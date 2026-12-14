@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "SubLine 자막 검증",
+  "version": "0.1.0",
+  "permissions": ["storage", "unlimitedStorage", "downloads"],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_popup": "popup.html"},
+  "content_scripts": [{
+    "matches": ["https://www.netflix.com/*", "http://127.0.0.1/watch/*"],
+    "js": ["vendor/compromise.js", "analysis.js", "capture.js"],
+    "run_at": "document_idle"
+  }]
+}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>SubLine 자막 검증</title>
+<style>
+  body { min-width: 255px; margin: 12px; color: #181818; background: white; font: 14px system-ui; }
+  h1 { margin: 0; font-size: 16px; }
+  p { margin: 10px 0; }
+  div { display: flex; gap: 6px; }
+  button { border: 1px solid; padding: 5px 8px; color: inherit; background: white; border-radius: 2px; }
+  button:disabled { opacity: .48; }
+</style>
+<h1>SubLine 자막 검증</h1>
+<p id="status" role="status">연결 중</p>
+<div>
+  <button id="start" disabled>시작</button>
+  <button id="stop" disabled>정지</button>
+  <button id="export" disabled>내보내기</button>
+</div>
+<script src="popup.js"></script>
+</html>

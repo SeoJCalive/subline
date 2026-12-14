@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>SubLine local player fixture</title>
+<main>
+  <div data-uia="video-title"><span>검증 작품</span> <span id="episode-label"></span></div>
+  <video src="/silence.wav" controls preload="auto" width="320" height="100"></video>
+  <div class="player-timedtext" data-uia="player-timedtext">
+    <div class="player-timedtext-text-container" aria-hidden="true"></div>
+    <div data-uia="timedtext-aria-live" aria-live="polite" style="position:absolute;clip-path:inset(100%)"></div>
+  </div>
+  <div data-uia="subtitle-menu" role="menu">
+    <button data-uia="subtitle-item-english" role="menuitemradio" aria-checked="true" lang="en">English</button>
+    <button data-uia="subtitle-item-off" role="menuitemradio" aria-checked="false">Off</button>
+  </div>
+  <button id="fullscreen">Fullscreen</button>
+  <button id="next">Next episode</button>
+  <a href="/watch/3">Open episode 3</a>
+</main>
+<script>
+const video = document.querySelector('video');
+const visible = document.querySelector('.player-timedtext-text-container');
+const accessible = document.querySelector('[aria-live]');
+const label = document.querySelector('#episode-label');
+function show(txt, aria = txt) {
+  visible.replaceChildren();
+  for (const [i, line] of txt.split('\n').entries()) {
+    if (i) visible.append(document.createElement('br'));
+    visible.append(document.createTextNode(line));
+  }
+  accessible.textContent = aria;
+}
+label.textContent = 'E' + location.pathname.split('/').at(-1);
+const track = video.addTextTrack('subtitles', 'English', 'en');
+track.mode = 'hidden';
+track.addCue(new VTTCue(12, 13, 'A future cue.'));
+for (const button of document.querySelectorAll('[role=menuitemradio]')) {
+  button.onclick = () => {
+    for (const item of document.querySelectorAll('[role=menuitemradio]')) item.setAttribute('aria-checked', String(item === button));
+    if (button.textContent === 'Off') show('');
+  };
+}
+document.querySelector('#fullscreen').onclick = () => document.querySelector('main').requestFullscreen();
+document.querySelector('#next').onclick = () => {
+  history.pushState(null, '', '/watch/2');
+  label.textContent = 'E2';
+};
+</script>
+</html>
