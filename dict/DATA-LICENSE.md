@@ -1,0 +1,8 @@
+# 사전 데이터 출처 및 이용 조건
+
+- 원저자: [영어 위키낱말사전](https://en.wiktionary.org/) 기여자. 개별 항목의 편집 이력은 해당 항목의 역사에서 확인할 수 있다.
+- 추출 및 제공: Tatu Ylönen의 [Wiktextract](https://github.com/tatuylonen/wiktextract), [Kaikki 원자료](https://kaikki.org/dictionary/rawdata.html).
+- 콘텐츠 이용 조건: [위키낱말사전 저작권 고지](https://en.wiktionary.org/wiki/Wiktionary:Copyrights), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). 이 조건은 코드나 추출 도구 자체의 라이선스와 별개다. 개별 항목의 별도 고지가 있으면 그 고지도 따른다.
+- 이 파이프라인의 변경: 영어 항목만 골라 표제어·품사를 정규화하고, 한국어 번역·활용형을 추출해 SQLite 색인으로 재편집한다. 번역을 새로 쓰거나 문맥 적합성을 판단하지 않는다.
+- 가공 색인을 배포할 때는 이 고지, 적용되는 CC BY-SA 조건 및 다운로드 메타데이터를 함께 제공한다. 원본 뜻 오류는 위키낱말사전, 추출 오류는 Wiktextract에 신고한다.
+- Kengdic 및 WordNet 데이터는 사용하지 않는다.

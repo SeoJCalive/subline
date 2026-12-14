@@ -1,0 +1,46 @@
+"""Exercise the CLI with deliberately different token/type denominators."""
+import csv
+import gzip
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+
+def call(*args):
+    return json.loads(subprocess.check_output([sys.executable, Path(__file__).with_name('coverage.py'), *args]))
+
+
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    source, index, capture, labels = [root / name for name in ('tiny.gz', 'ko.db', 'capture.json', 'labels.csv')]
+    entries = [
+        {'word': 'letter', 'pos': 'noun', 'lang_code': 'en', 'translations': [{'code': 'ko', 'word': '편지'}]},
+        {'word': 'letters', 'pos': 'noun', 'lang_code': 'en', 'senses': [{'form_of': [{'word': 'letter'}]}]},
+        {'word': 'letter', 'pos': 'verb', 'lang_code': 'en'},
+        {'word': 'give up', 'pos': 'verb', 'lang_code': 'en', 'translations': [{'lang_code': 'ko', 'word': '포기하다'}]},
+        {'word': 'light', 'pos': 'noun', 'lang_code': 'en', 'translations': [{'code': 'ko', 'word': '빛'}]},
+        {'word': 'light', 'pos': 'adj', 'lang_code': 'fr', 'translations': [{'code': 'ko', 'word': '가볍다'}]},
+    ]
+    with gzip.open(source, 'wt', encoding='utf-8') as file:
+        for entry in entries:
+            file.write(json.dumps(entry) + '\n')
+    assert call('build', '--source', source, '--index', index) == dict(entry=4, gloss=3, form=1)
+    rows = [("letters", "noun", ""), ("letter", "noun", ""), ("letter", "noun", ""),
+            ("letter", "verb", ""), ("light", "adj", ""), ("unlisted", "noun", ""), ("gave up", "verb", "give up")]
+    cues = [{'type': 'cue-start', 'cueId': 'test:1', 'analysis': {'targets': [dict(surface=s, pos=p, lemma=l) for s,p,l in rows]}}]
+    capture.write_text(json.dumps(dict(schemaVersion=1, episode={'id': 'test'}, events=cues)), encoding='utf-8')
+    with labels.open('w', newline='', encoding='utf-8') as file:
+        writer = csv.writer(file)
+        writer.writerow(['cue_id', 'surface', 'pos', 'lemma'])
+        writer.writerows(('test:1', *row) for row in rows if row[0] != 'unlisted')
+    auto = call('measure', '--index', index, capture, capture)
+    assert auto['types'] == dict(hit=2, missing_headword=1, missing_pos=1, missing_korean=1, total=5, missing_rate=3/5), auto
+    assert auto['tokens'] == dict(hit=4, missing_headword=1, missing_pos=1, missing_korean=1, total=7, missing_rate=3/7), auto
+    human = call('measure', '--index', index, '--labels', labels, capture)
+    assert human['selection'] == 'human' and human['tokens']['total'] == 6 and human['tokens']['missing_rate'] == 2/6, human
+    labels.write_text('cue_id,surface,pos,lemma\n', encoding='utf-8')
+    empty = call('measure', '--index', index, '--labels', labels, capture)
+    assert empty['types']['missing_rate'] is None and empty['tokens']['total'] == 0, empty
+print('SQLite and coverage: form_of, phrase, POS filtering, distinct type/token gaps, empty and human CSV passed.')
