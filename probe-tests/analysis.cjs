@@ -14,6 +14,9 @@ const dictionary = indexExpressions({schemaVersion: 3, entries: [
   ['count on', 'verb', null, 'preposition', 'object', false],
   ['be in trouble', 'verb', null, 'verb', 'no-object', false],
   ['be linked to', 'verb', null, 'preposition', 'no-object', false],
+  ['pair off', 'verb', null, 'particle', 'both', false],
+  ['pair off with', 'verb', null, 'preposition', 'both', false],
+  ['wolf spider', 'noun', null, 'fixed', 'both', false, ['spiders']],
 ], forms: [['wake', 'woke', 'woken'], ['change', 'changed'], ['call', 'called'],
   ['look', 'looked'], ['sort', 'sorted'], ['keep', 'kept'], ['run', 'ran'], ['be', 'was', 'were']]});
 const check = (text, kind, expected, index) => {
@@ -106,6 +109,22 @@ async function integration() {
     ['They', 'PRON', 2, 'nsubj'], ['kept', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'],
     ['plans', 'NOUN', 2, 'obj'], ['from', 'ADP', 6, 'case'], ['Mira', 'PROPN', 2, 'obl'],
   ], 'expression'), [['keep something from', [[5, 9], [20, 24]]]]);
+  assert.deepEqual(only('We pair off with strangers.', [
+    ['We', 'PRON', 2, 'nsubj'], ['pair', 'VERB', 0, 'root'], ['off', 'ADP', 2, 'compound:prt'],
+    ['with', 'ADP', 5, 'case'], ['strangers', 'NOUN', 2, 'obl'],
+  ], 'expression'), [['pair off with', [[3, 16]]]]);
+  assert.deepEqual(only('We pair them off with strangers.', [
+    ['We', 'PRON', 2, 'nsubj'], ['pair', 'VERB', 0, 'root'], ['them', 'PRON', 2, 'obj'],
+    ['off', 'ADP', 2, 'compound:prt'], ['with', 'ADP', 6, 'case'], ['strangers', 'NOUN', 2, 'obl'],
+  ], 'expression'), [['pair off with', [[3, 7], [13, 21]]]]);
+  assert.deepEqual(only('We saw wolf spiders.', [
+    ['We', 'PRON', 2, 'nsubj'], ['saw', 'VERB', 0, 'root'], ['wolf', 'NOUN', 4, 'compound'],
+    ['spiders', 'NOUN', 2, 'obj'],
+  ], 'expression'), [['wolf spider', [[7, 19]]]]);
+  assert.deepEqual(only('We called it right off.', [
+    ['We', 'PRON', 2, 'nsubj'], ['called', 'VERB', 0, 'root'], ['it', 'PRON', 2, 'obj'],
+    ['right', 'ADV', 5, 'advmod'], ['off', 'ADV', 2, 'advmod'],
+  ], 'expression'), [['call off', [[3, 9], [19, 22]]]]);
   assert.deepEqual(only('They count on the helper.', [
     ['They', 'PRON', 2, 'nsubj'], ['count', 'VERB', 0, 'root'], ['on', 'ADP', 5, 'case'],
     ['the', 'DET', 5, 'det'], ['helper', 'NOUN', 2, 'obl'],

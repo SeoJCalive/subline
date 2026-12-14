@@ -10,6 +10,7 @@
   const particle = /^(?:up|down|out|off|on|over|away|back|around|through|along|apart|aside|in|by|together)$/;
   const possessive = /^(?:my|your|his|her|its|our|their|.+['’]s)$/;
   const person = /^(?:me|you|him|her|us|them|someone|somebody)$/;
+  const spatialPreposition = /^(?:at|in|into|onto|out|over|through|under)$/i;
   const expressionSlots = ['someone', 'something'];
   const tag = (term, name) => term?.tags.includes(name);
   const predicate = term => term && (tag(term, 'Verb') && !tag(term, 'Particle') && term.word !== 'to'
@@ -25,13 +26,17 @@
   function indexExpressions({schemaVersion, entries, forms}) {
     if (schemaVersion !== 3) throw new Error('Unsupported expression dictionary version; rebuild expressions.json');
     const heads = new Map(), roots = new Map();
-    for (const [lemma, pos, gloss, frame, valency, literal] of entries) {
+    for (const [lemma, pos, gloss, frame, valency, literal, nounTails] of entries) {
       const words = word(lemma).split(' ');
       const head = words[0];
       if (!heads.has(head)) heads.set(head, new Map());
-      const tails = heads.get(head), next = words[1];
-      if (!tails.has(next)) tails.set(next, []);
-      tails.get(next).push({lemma, pos, gloss, words, frame, valency, literal});
+      const tails = heads.get(head);
+      const entry = {lemma, pos, gloss, words, frame, valency, literal, nounTails};
+      const second = words.length === 2 && nounTails ? [words[1], ...nounTails] : [words[1]];
+      for (const next of second) {
+        if (!tails.has(next)) tails.set(next, []);
+        tails.get(next).push(entry);
+      }
     }
     for (const [root, ...surfaces] of forms) for (const surface of surfaces) {
       if (!roots.has(surface)) roots.set(surface, []);
@@ -42,9 +47,10 @@
 
   const hasPreposition = frame => frame === 'preposition' || frame === 'preposition-object' || frame === 'particle-or-preposition';
   const hasParticle = frame => frame === 'particle' || frame === 'particle-or-preposition';
+  const hasParticlePrefix = ({frame, words}) => frame === 'preposition' && words.length === 3 && particle.test(words[1]);
 
   function expressionSyntax(sentences) {
-    const at = new Map(), parent = new Map(), objects = new Set(), allTokens = [];
+    const at = new Map(), parent = new Map(), objects = new Set(), subjects = new Set(), allTokens = [];
     for (const {tokens} of sentences) {
       const byId = new Map(tokens.map(token => [token.id, token]));
       for (const token of tokens) {
@@ -53,6 +59,7 @@
         parent.set(token, head);
         allTokens.push(token);
         if (token.deprel === 'obj') objects.add(head);
+        if (/^nsubj(?::|$)/.test(token.deprel)) subjects.add(head);
       }
     }
     const token = term => at.get(term.start);
@@ -79,7 +86,17 @@
       return token(terms[end - 1])?.upos !== 'CCONJ' && token(terms[start]).start <= object.start
         && object.end <= terms[end - 1].end ? end : start;
     };
-    const isParticle = (verb, part) => token(part)?.deprel === 'compound:prt' && above(token(part)) === token(verb);
+    const isParticle = (verb, part, literal) => {
+      const head = token(verb), tail = token(part);
+      if (!tail || above(tail) !== head) return false;
+      if (tail.deprel === 'compound:prt') return true;
+      // The parser also attaches lexical particles as adverbs (or as a second object).
+      return !literal && (tail.deprel === 'advmod' && /^(?:ADV|ADP)$/.test(tail.upos)
+        && (objects.has(head) || subjects.has(head))
+        && !allTokens.some(t => t.start > tail.end && above(t) === head && t.deprel === 'advmod' && /^(?:here|there)$/i.test(t.form))
+        || tail.deprel === 'obj' && tail.upos === 'ADP'
+        && allTokens.some(t => t.end <= tail.start && t.deprel === 'obj' && above(t) === head));
+    };
     const adverb = (term, verb, part) => token(term)?.deprel === 'advmod' &&
       (above(token(term)) === token(verb) || above(token(term)) === token(part));
     const supported = (entry, matched, terms) => {
@@ -88,7 +105,8 @@
       if (!first || !last) return false;
       const start = first.start, end = matched.at(-1).end;
       const inside = part => part && start <= part.start && part.end <= end;
-      if (matched.some(term => token(term)?.deprel === 'discourse' || token(term)?.upos === 'INTJ')) return false;
+      if (matched.some(term => /^(?:discourse|vocative)$/.test(token(term)?.deprel)
+        || token(term)?.upos === 'INTJ')) return false;
       if (hasParticle(frame) || hasPreposition(frame)) {
         if (!verbal(matched[0]) || valency === 'no-object' && objects.has(first)) return false;
         const host = first.deprel === 'cop' || first.deprel === 'aux:pass' ? above(first) : first;
@@ -96,15 +114,23 @@
           const part = token(matched[i]);
           if (!part || part !== host && above(part) !== host && !inside(above(part))) return false;
         }
-        if (hasParticle(frame) && isParticle(matched[0], matched.at(-1))) {
-          // An additional directional adverb can make the surface particle a literal continuation.
-          return !literal || !terms.some(term => term.start >= end && particle.test(term.word) && adverb(term, matched[0], matched.at(-1)));
+        if (hasParticle(frame) && isParticle(matched[0], matched.at(-1), literal)) {
+          if (!literal) return true;
+          return (objects.has(first) || subjects.has(first)) && !allTokens.some(part =>
+            part.deprel === 'obj' && above(part) === first && /^(?:this|that|these|those)$/i.test(part.form)
+            || part.start >= end && (
+              part.deprel === 'advmod' && particle.test(word(part.form)) && (above(part) === first || above(part) === last)
+              || part.deprel === 'case' && spatialPreposition.test(part.form) && above(above(part)) === first));
         }
-        if (!hasPreposition(frame) || frame !== 'preposition-object' && objects.has(first)) return false;
+        if (!hasPreposition(frame)) return false;
         const oblique = above(last), governor = above(oblique);
-        if (last.deprel === 'mark') return !literal && last.form === 'to' && oblique?.deprel === 'xcomp' && governor === host;
-        if (last.deprel !== 'case' || !/^obl(?::|$)/.test(oblique?.deprel) ||
-            !(governor === host || inside(governor) && above(governor) === host)) return false;
+        if (last.deprel === 'mark') return !literal && last.form === 'to' && governor === host
+          && (oblique.deprel === 'xcomp' || oblique.deprel === 'advcl' && /ing$/i.test(oblique.form));
+        const nested = inside(governor) && above(governor) === host;
+        if (last.deprel !== 'case' || !(governor === host && /^obl(?::|$)/.test(oblique?.deprel)
+            && (frame === 'preposition-object' || !objects.has(first)
+              || hasParticlePrefix(entry) && isParticle(matched[0], matched[1], literal))
+            || nested && /^(?:obl|nmod)(?::|$)/.test(oblique?.deprel))) return false;
         // An explicitly attested spatial reading can share the same tree. Keep only strong animate cues.
         if (!literal || /^(?:me|us|him|her|them|you|someone|somebody)$/i.test(oblique.form)) return true;
         const object = terms.find(term => term.start === oblique.start);
@@ -125,11 +151,9 @@
         }
       }
       if (!root) return false;
-      if (frame === 'verb') return (root === first || /^(?:cop|aux:pass)$/.test(first.deprel) && above(first) === root)
-        && !allTokens.some(part => part.deprel === 'case' && part.start >= end
-          && /^nmod(?::|$)/.test(above(part)?.deprel) && inside(above(above(part))));
+      if (frame === 'verb') return root === first || /^(?:cop|aux:pass)$/.test(first.deprel) && above(first) === root;
       if (entry.pos === 'noun') return root.upos === 'NOUN';
-      if (entry.pos === 'adj' && root.upos !== 'ADJ') return false;
+      if (entry.pos === 'adj' && (root.upos !== 'ADJ' || root.deprel === 'parataxis')) return false;
       if (entry.pos === 'adv' && !/^(?:advmod|root)(?::|$)/.test(root.deprel)) return false;
       return true;
     };
@@ -141,6 +165,7 @@
     if (!dictionary) return;
     const {heads, roots} = dictionary;
     const cleanGap = (left, right) => !text.slice(left.end, right.start).trim();
+    const candidates = [];
     for (let i = 0; i < terms.length - 1; i++) {
       const first = terms[i];
       if (first.end <= prefix || covered.has(first.id)) continue;
@@ -151,12 +176,12 @@
       let best;
       function search(head, second, at, inflected, lead = first, adverbGap = false) {
         for (const entry of heads.get(head)?.get(second) || []) {
-          const {words, pos, frame, valency, literal} = entry;
+          const {words, pos, frame, valency, literal, nounTails} = entry;
           const verbal = pos === 'verb';
           if (inflected && !verbal || verbal && lead === first && !isVerb && (syntax || !inflected)) continue;
           if (best && words.length < best.entry.words.length) continue;
-          if (at > i + 1 && (adverbGap ? !hasParticle(frame)
-            : !hasParticle(frame) && frame !== 'preposition-object' || valency === 'no-object')) continue;
+          if (at > i + 1 && (adverbGap ? !hasParticle(frame) && !hasParticlePrefix(entry)
+            : !hasParticle(frame) && !hasParticlePrefix(entry) && frame !== 'preposition-object' || valency === 'no-object')) continue;
           const matched = [lead];
           let j = at, k = 1;
           for (; k < words.length && j < terms.length; k++) {
@@ -173,14 +198,14 @@
               j++;
               continue;
             }
-            if (terms[j].word !== expected) break;
+            if (terms[j].word !== expected && !(k === words.length - 1 && nounTails?.includes(terms[j].word))) break;
             matched.push(terms[j++]);
           }
           if (k !== words.length || matched.length < 2) continue;
           if (syntax ? !syntax.supported(entry, matched, terms) : hasPreposition(frame) || literal) continue;
           const rank = (verbal ? 2 : 0) + (entry.gloss ? 1 : 0);
           if (!best || words.length > best.entry.words.length || rank > best.rank)
-            best = {entry, matched, end: j, rank};
+            best = {entry, matched, rank};
         }
       }
       function attempt(second, at, adverbGap) {
@@ -195,8 +220,9 @@
       if (syntax && isVerb && cleanGap(first, terms[i + 1])) {
         const afterObject = syntax.objectEnd(terms, i + 1, first);
         if (afterObject > i + 1 && terms[afterObject]) attempt(terms[afterObject].word, afterObject);
-        const part = terms[i + 2];
-        if (part && syntax.adverb(terms[i + 1], first, part)) attempt(part.word, i + 2, true);
+        const modifierAt = Math.max(i + 1, afterObject), part = terms[modifierAt + 1];
+        if (part && cleanGap(terms[modifierAt - 1], terms[modifierAt]) && syntax.adverb(terms[modifierAt], first, part))
+          attempt(part.word, modifierAt + 1, true);
       } else if (!syntax && isVerb) {
         // Without UD, only skip a short, uninterrupted nominal object.
         let noun = false;
@@ -208,8 +234,16 @@
           if (noun && particle.test(terms[j].word)) attempt(terms[j].word, j);
         }
       }
-      if (!best) continue;
-      const {entry: {lemma, pos, gloss}, matched, end} = best;
+      if (best) candidates.push(best);
+    }
+    // Resolve overlap after syntax checks. An object or modifier skipped by a winner stays free.
+    const winners = [];
+    for (const candidate of candidates.sort((a, b) => b.entry.words.length - a.entry.words.length)) {
+      if (candidate.matched.some(term => covered.has(term.id))) continue;
+      for (const term of candidate.matched) covered.add(term.id);
+      winners.push(candidate);
+    }
+    for (const {entry: {lemma, pos, gloss}, matched} of winners.sort((a, b) => a.matched[0].start - b.matched[0].start)) {
       const ranges = [];
       for (let j = 0; j < matched.length; j++) {
         const term = matched[j];
@@ -221,9 +255,6 @@
       }
       add('expression', lemma, ranges);
       target({lemma, pos, expression: true, ...(gloss && {gloss})}, ranges);
-      for (const term of matched) covered.add(term.id);
-      // Skipped arguments are not part of the expression and remain available to later lookups.
-      if (matched.length === end - i) i = end - 1;
     }
   }
 
