@@ -10,6 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from association import build as build_association, count
+from meanings import build_meanings
 from frames import compile_frames
 
 
@@ -84,6 +85,13 @@ with TemporaryDirectory() as directory:
         for entry in entries:
             file.write(json.dumps(entry) + '\n')
     assert call('build', '--source', source, '--index', index) == dict(entry=22, gloss=3, form=4)
+    with sqlite3.connect(index) as db:
+        display = build_meanings(db, [])
+        assert display['forms']['letters|noun'] == 'letter'
+        assert display['entries']['letter|noun'] == ['편지'] and 'letter|verb' not in display['entries']
+        db.execute("INSERT INTO form VALUES ('letters', 'noun', 'light')")
+        assert 'letters|noun' not in build_meanings(db, [])['forms']
+        db.rollback()
     expressions = root / 'expressions.json'
     call('build-expressions', '--source', source, '--index', index, '--output', expressions)
     data = json.loads(expressions.read_text(encoding='utf-8'))
