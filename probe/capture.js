@@ -127,8 +127,9 @@
 
   function read() {
     const containers = Array.from(document.querySelectorAll(visualSelector));
-    const visibleText = blocks(containers.filter(node => node.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})),
-      node => node.innerText);
+    const nodes = containers.filter(isVisible);
+    const visibleText = blocks(nodes, node => node.innerText);
+    if (globalThis.SubLinePlayer) return {visibleText, nodes};
     const aria = new Set(document.querySelectorAll(ariaSelector));
     for (const node of containers) {
       if (node.hasAttribute('aria-label')) aria.add(node);
@@ -137,6 +138,27 @@
     const accessibilityText = blocks(aria, node => node.closest('[aria-hidden="true"], [hidden]') ? ''
       : node.getAttribute('aria-label') || node.textContent);
     return {visibleText, accessibilityText};
+  }
+
+  // Production reads the same visible DOM and track state, without starting a recording.
+  if (globalThis.SubLinePlayer) {
+    globalThis.SubLinePlayer.read = () => {
+      const id = watchId();
+      if (!id || episode?.id !== id) {
+        episode = lastSelection = playerTitle = null;
+        if (!id) return null;
+      }
+      video = document.querySelector('video');
+      episode = metadata(id, episode);
+      const selection = selectedSubtitle();
+      if (selection) lastSelection = selection;
+      const language = lastSelection?.language;
+      if (video?.seeking || video?.ended || lastSelection?.off || (language && !/^en(?:-|$)/i.test(language))) {
+        return {episode, inactive: true};
+      }
+      return {...read(), episode};
+    };
+    return;
   }
 
   function sample() {
