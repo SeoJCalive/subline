@@ -27,7 +27,17 @@ with TemporaryDirectory() as directory:
         {'word': 'sudden brake', 'pos': 'noun', 'lang_code': 'en', 'senses': [{'glosses': ['An unexpected stop.']}]},
         {'word': 'bump into', 'pos': 'verb', 'lang_code': 'en', 'categories': ['English phrasal verbs'],
          'senses': [{'glosses': ['To collide with.'], 'tags': ['literally']},
-                    {'glosses': ['To meet by chance.'], 'tags': ['transitive']}]},
+                    {'glosses': ['To meet by chance.'], 'tags': ['idiomatic', 'transitive']}]},
+        {'word': 'go across', 'pos': 'verb', 'lang_code': 'en', 'categories': ['English phrasal verbs'],
+         'senses': [{'glosses': ['To move to the opposite side.'], 'tags': ['literally']}]},
+        {'word': 'spare my blushes', 'pos': 'intj', 'lang_code': 'en',
+         'senses': [{'glosses': ['An expression of embarrassment.'], 'tags': ['idiomatic']}]},
+        {'word': 'be allowed to', 'pos': 'verb', 'lang_code': 'en',
+         'senses': [{'glosses': ['To have permission.'], 'tags': ['idiomatic']}]},
+        {'word': 'fall back on somebody', 'pos': 'verb', 'lang_code': 'en',
+         'senses': [{'glosses': ['To rely on someone as a last resort.'], 'tags': ['idiomatic']}]},
+        {'word': 'shield from', 'pos': 'verb', 'lang_code': 'en', 'categories': ['English phrasal verbs'],
+         'senses': [{'glosses': ['To protect (someone or something) from harm.'], 'tags': ['transitive']}]},
         {'word': 'Blue Moon', 'pos': 'name', 'lang_code': 'en'},
         {'word': 'light', 'pos': 'noun', 'lang_code': 'en', 'translations': [{'code': 'ko', 'word': '빛'}]},
         {'word': 'light', 'pos': 'adj', 'lang_code': 'fr', 'translations': [{'code': 'ko', 'word': '가볍다'}]},
@@ -35,12 +45,14 @@ with TemporaryDirectory() as directory:
     with gzip.open(source, 'wt', encoding='utf-8') as file:
         for entry in entries:
             file.write(json.dumps(entry) + '\n')
-    assert call('build', '--source', source, '--index', index) == dict(entry=8, gloss=3, form=2)
+    assert call('build', '--source', source, '--index', index) == dict(entry=13, gloss=3, form=2)
     expressions = root / 'expressions.json'
     call('build-expressions', '--source', source, '--index', index, '--output', expressions)
     data = json.loads(expressions.read_text(encoding='utf-8'))
-    assert data['entries'] == [['bump into', 'verb', None, 'preposition', 'object', True, 3],
-                               ['give up', 'verb', '포기하다', 'particle', 'both', False, 3]], data
+    assert data['entries'] == [['bump into', 'verb', None, 'preposition', 'object', True],
+                               ['fall back on', 'verb', None, 'preposition', 'both', False],
+                               ['give up', 'verb', '포기하다', 'particle', 'both', False],
+                               ['shield something from', 'verb', None, 'preposition-object', 'object', False]], data
     assert data['forms'] == [['give', 'gave']] and data['source']['license'] == 'CC BY-SA 4.0', data
     rows = [("letters", "noun", ""), ("letter", "noun", ""), ("letter", "noun", ""),
             ("letter", "verb", ""), ("light", "adj", ""), ("unlisted", "noun", ""), ("gave up", "verb", "give up")]

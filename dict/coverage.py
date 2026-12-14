@@ -139,58 +139,90 @@ def build(source, index):
 
 # These can introduce an oblique. Directional particles such as 'up' and 'off'
 # are not licensed as prepositions by a phrasal-verb category alone.
-PREPOSITIONS = set('about against as at by for from into of on onto to upon with without'.split())
+PREPOSITIONS = set('about across after against as at by for from into of on onto to upon with without'.split())
+PARTICLES = set('along apart aside away back by down in off on out over together up'.split())
 SLOTS = {'someone', 'somebody', 'something'}
+GRAMMAR = {'used to', 'use to', 'have to', 'need to', 'going to', 'be going to', 'be allowed to'}
+FIXED = {'English collocations', 'English idioms', 'English light verb constructions',
+         'English terms with placeholder "it"'}
+SPEECH = {'English discourse markers', 'English filled pauses', 'English greetings', 'English speech-act adverbs'}
+FORMULA = re.compile(r'^(?:used (?:as|to) |(?:an? )?(?:expression|exclamation|greeting)\b|indicates?\b|expresses?\b)'
+                     r'|^an? [^.;]*\b(?:response|reply|filler|discourse marker)\b', re.I)
 
 
 def expression_frame(item, parts):
     pos = item['pos']
-    senses = [sense for sense in item.get('senses', []) if sense.get('glosses')
-              and not sense.get('alt_of') and not sense.get('form_of')
-              and not set(sense.get('tags', [])) & {'archaic', 'obsolete'}]
+    if pos == 'verb' and parts[0] in {'am', 'is', 'are', 'was', 'were', 'been', 'being'}:
+        parts[0] = 'be'
+    if pos not in {'verb', 'noun', 'adj', 'adv', 'prep_phrase', 'phrase'} or ' '.join(parts) in GRAMMAR:
+        return None
+
+    def categories(obj):
+        return {cat if isinstance(cat, str) else cat['name'] for cat in obj.get('categories', [])}
+
+    entry_categories = categories(item)
+    literal = False
+    senses = []
+    for sense in item.get('senses', []):
+        tags = set(sense.get('tags', []))
+        glosses = sense.get('glosses', [])
+        if not glosses or sense.get('alt_of') or sense.get('form_of') or tags & {'archaic', 'obsolete'}:
+            continue
+        if 'literally' in tags or any(gloss.lower().startswith('used other than figuratively or idiomatically') for gloss in glosses):
+            literal = True
+            continue
+        cats = categories(sense) | entry_categories
+        if cats & (SPEECH | {'English modal verbs'}) or pos in {'phrase', 'adv'} and (
+                'English phrasebook' in cats or any(FORMULA.search(gloss) for gloss in glosses)):
+            continue
+        mixed = any('(literally or figuratively)' in gloss.lower() for gloss in glosses)
+        literal |= mixed
+        senses.append((tags, cats, glosses, mixed))
     if not senses:
         return None
-    literal = any('literally' in sense.get('tags', []) or any(
-        gloss.lower().startswith('used other than figuratively or idiomatically') for gloss in sense['glosses'])
-        for sense in senses)
-    senses = [sense for sense in senses if 'literally' not in sense.get('tags', []) and not any(
-        gloss.lower().startswith('used other than figuratively or idiomatically') for gloss in sense['glosses'])]
-    if not senses:
-        return None
-    tags = [set(sense.get('tags', [])) for sense in senses]
-    categories = {cat if isinstance(cat, str) else cat['name'] for obj in (item, *senses)
-                  for cat in obj.get('categories', [])}
-    idiom = any('idiomatic' in tag for tag in tags) or 'English idioms' in categories
-    phrasal = 'English phrasal verbs' in categories
-    prepositional = 'English prepositional verbs' in categories
-    glosses = [gloss for sense in senses for gloss in sense['glosses']]
-    transitive = any('transitive' in tag or 'intransitive' not in tag for tag in tags)
-    intransitive = any('intransitive' in tag or 'transitive' not in tag for tag in tags)
+
+    # Entry-level categories are shared by homographs; phrasal evidence applies only to verbs.
+    fixed = any(tags & {'idiomatic', 'figuratively', 'euphemistic'} or cats & FIXED or mixed
+                for tags, cats, _, mixed in senses)
+    phrasal = any('English phrasal verbs' in cats for _, cats, _, _ in senses)
+    prepositional = any('English prepositional verbs' in cats for _, cats, _, _ in senses)
+    transitive = any('intransitive' not in tags or 'transitive' in tags for tags, _, _, _ in senses)
+    intransitive = any('transitive' not in tags or 'intransitive' in tags for tags, _, _, _ in senses)
     valency = 'both' if transitive and intransitive else 'object' if transitive else 'no-object'
-    tail = [part for part in parts[1:] if part not in SLOTS]
+    while len(parts) > 1 and parts[-1] in SLOTS:
+        parts.pop()
+    if len(parts) < 2:
+        return None
+
     if pos == 'verb':
-        if len(tail) == 1 and tail[0] == 'to' and phrasal:
-            return ['infinitive', valency, literal, 3]
-        if tail and tail[-1] in PREPOSITIONS:
-            prep = tail[-1]
-            recognized = idiom or phrasal or prepositional
-            # Untagged verb entries with a preposition-borne object are weaker evidence.
-            if recognized or len(tail) == 1 and valency == 'object' and not literal:
-                gap = any(re.search(rf'\([^)]*\b(?:someone|somebody|something)\b[^)]*\)\s+{prep}\b', gloss, re.I)
-                          for gloss in glosses) or any(part in SLOTS for part in parts[1:-1])
-                kind = 'preposition-object' if gap else 'particle-or-preposition' if phrasal and prep in {'on', 'by'} else 'preposition'
-                return [kind, valency, literal, 3 if recognized else 2]
-        if tail and (phrasal or idiom and len(tail) == 1 and tail[0] in {'in', 'out', 'up', 'down', 'off', 'away', 'over', 'back'}):
-            return ['particle', valency, literal, 3]
-        if (idiom and not literal) or (len(parts) >= 3 and (not literal or len(parts) >= 4)):
-            return ['verb', valency, literal, 3 if idiom else 1]
-    if pos == 'intj' or pos in {'phrase', 'adv'} and (idiom or any(
-            re.search(r'^(?:used to |an? (?:expression|greeting|exclamation)|indicates |expresses )|\b(?:a call to|an? expression of)\b|[!]', gloss, re.I)
-            for gloss in glosses)):
-        return ['formula', valency, literal, 2]
-    if not literal and (idiom or pos == 'prep_phrase' or pos == 'adv' and parts[0] in PREPOSITIONS
-                        or pos == 'noun' and 'English collocations' in categories):
-        return ['fixed', valency, literal, 3 if idiom else 1]
+        last = parts[-1]
+        if last in PREPOSITIONS:
+            slot = next(('something' if 'something' in match[1].lower() else 'someone'
+                         for _, _, glosses, _ in senses for gloss in glosses
+                         if (match := re.search(rf'\(((?:someone|somebody|something)(?: or (?:someone|somebody|something))?)\)\s+{last}\b', gloss, re.I))), None)
+            gap = any(part in SLOTS for part in parts[1:-1]) or phrasal and len(parts) == 2 and slot
+            if gap and (fixed or phrasal or prepositional):
+                if len(parts) == 2:
+                    parts.insert(1, slot)
+                return ['preposition-object', valency, literal]
+            # Selected, non-spatial adpositions can be licensed by a transitive phrasal entry.
+            selected = valency == 'object' and not literal and last in {'about', 'for', 'from', 'of', 'with'}
+            if fixed or prepositional or phrasal and (len(parts) > 2 or last in PARTICLES or selected):
+                if phrasal and last in PARTICLES:
+                    return ['particle-or-preposition' if fixed or prepositional else 'particle', valency, literal]
+                return ['preposition', valency, literal]
+        if last in PARTICLES and (phrasal or fixed):
+            return ['particle', valency, literal]
+        return ['verb', valency, False] if fixed and not literal else None
+    # A listed adverbial can have a lexical rather than idiomatic gloss: a single-word
+    # equivalent for a PP, or a conditional paraphrase for an invariant adverb.
+    adverbial = any(
+        pos == 'prep_phrase' and 'English prepositional phrases' in cats
+        and any(re.fullmatch(r'[a-z]+[.]?', gloss.split(',')[0], re.I) for gloss in glosses)
+        or pos == 'adv' and 'not-comparable' in tags and any(gloss.startswith('If ') for gloss in glosses)
+        for tags, cats, glosses, _ in senses)
+    if not literal and (fixed or adverbial):
+        return ['fixed', valency, False]
     return None
 
 
@@ -222,11 +254,14 @@ def build_expressions(index, output, source):
         parts = lemma.split(' ')
         frame = expression_frame(item, parts)
         if frame:
-            key = (lemma, pos, frame[0])
+            label = ' '.join('someone' if part == 'somebody' else part for part in parts)
+            key = (label, pos, frame[0])
             previous = frames.get(key)
-            if not previous or frame[-1] > previous[1][-1]:
-                frames[key] = label, frame
-            if pos == 'verb' or parts[0] == 'be':
+            if previous:
+                frame[1] = frame[1] if frame[1] == previous[1][1] else 'both'
+                frame[2] |= previous[1][2]
+            frames[key] = lemma, frame
+            if pos == 'verb':
                 heads.add(parts[0])
     entries = []
     with closing(sqlite3.connect(index.resolve().as_uri() + "?mode=ro", uri=True)) as db:
@@ -236,13 +271,13 @@ def build_expressions(index, output, source):
         glosses = {(lemma, pos): gloss for lemma, pos, gloss in db.execute("""
             SELECT lemma, pos, group_concat(korean, '; ') FROM gloss WHERE instr(lemma, ' ') > 0 GROUP BY lemma, pos
         """)}
-        for (lemma, pos, _), (label, frame) in sorted(frames.items()):
-            entries.append([label.replace('’', "'"), pos, glosses.get((lemma, pos)), *frame])
+        for (label, pos, _), (lemma, frame) in sorted(frames.items()):
+            entries.append([label, pos, glosses.get((lemma, pos)), *frame])
         for lemma, surface in db.execute("SELECT lemma, surface FROM form WHERE pos='verb' ORDER BY lemma, surface"):
             if lemma in heads and word.fullmatch(surface):
                 forms.setdefault(lemma, []).append(surface)
     credits = dict(metadata, **CREDITS, changes="Selected sense-derived English expression frames, Korean translations, and verb-head forms.")
-    data = dict(schemaVersion=2, source=credits, entries=entries, forms=[[head, *surfaces] for head, surfaces in forms.items()])
+    data = dict(schemaVersion=3, source=credits, entries=entries, forms=[[head, *surfaces] for head, surfaces in forms.items()])
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
     return dict(entries=len(entries), with_korean=sum(bool(row[2]) for row in entries), inflected_heads=len(forms))
