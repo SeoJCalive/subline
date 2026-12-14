@@ -303,7 +303,7 @@
     return 'simple-' + tense;
   }
 
-  function verbChunks(terms, text, question, add) {
+  function verbChunks(terms, text, question, add, finite) {
     const gap = (left, right) => !text.slice(left.end, right.start).trim();
     const before = (i, pattern) => pattern.test(terms[i - 1]?.word || '') && gap(terms[i - 1], terms[i]);
     const base = term => term && (/^(?:be|have|do)$/.test(term.word)
@@ -391,6 +391,7 @@
       }
       add('verb', 'verb', ranges);
       add('form', label, ranges);
+      if (!nonfiniteForm.test(label) && !tag(first, 'Participle')) finite(first.start);
       previousVerb = head.index;
       i = j;
     }
@@ -417,20 +418,23 @@
     yield {text: text.slice(start), start};
   }
 
+  function previousTail(previousCue, endsSentence) {
+    if (!previousCue) return '';
+    let last;
+    for (const turn of speakerTurns(previousCue)) last = turn.text;
+    if (singing.test(last)) return '';
+    const context = mask(last).trim();
+    let end = 0;
+    for (const match of context.matchAll(terminal)) {
+      if (!endsSentence || endsSentence(match[0])) end = match.index + match[0].length;
+    }
+    return context.slice(end).trim();
+  }
+
   // UTF-16 offsets in parser results are relative to each returned text, including its masked spaces.
   function prepareUtterances(text, previousCue = '') {
     const turns = [];
-    let context = '';
-    if (previousCue) {
-      let last;
-      for (const turn of speakerTurns(previousCue)) last = turn.text;
-      if (!singing.test(last)) {
-        context = mask(last).trim();
-        let end = 0;
-        for (const match of context.matchAll(terminal)) end = match.index + match[0].length;
-        context = context.slice(end).trim();
-      }
-    }
+    const context = previousTail(previousCue);
     for (const turn of speakerTurns(text)) {
       const current = mask(turn.text);
       if (!current.trim()) continue;
@@ -440,7 +444,51 @@
     return turns;
   }
 
-  const shortVerblessLimit = 4;
+  const structureKinds = new Set(['role', 'chunk', 'boundary']);
+  const completeEnding = punctuation => /^\.(?![.…])|[!?]/.test(punctuation);
+  const nonfiniteForm = /^(?:to-infinitive|bare-infinitive|participle|gerund-phrase)$/;
+  // A complementizer before an already determined NP is not its determiner.
+  const clauseMarker = /^that\s+(?=(?:the|a|an|my|your|his|her|its|our|their|this|that|these|those)\b)/i;
+  const withoutMarker = (text, [a, b]) => [a + (text.slice(a, b).match(clauseMarker)?.[0].length ?? 0), b];
+
+  function structureSentences(raw, source, prefix) {
+    const sentences = [];
+    const notes = [...source.matchAll(/[♩♪♫♬]/g)];
+    const speech = (start, end) => {
+      const part = raw.slice(start, end);
+      let from = 0;
+      for (const match of part.matchAll(terminal)) {
+        if (!completeEnding(match[0])) continue;
+        const to = match.index + match[0].length;
+        if (start + to > prefix && part.slice(from, match.index).trim()) {
+          sentences.push({start: start + from, end: start + to, reason: 'no-predicate'});
+        }
+        from = to;
+      }
+      if (end > prefix && part.slice(from).trim()) sentences.push({start: start + from, end, reason: 'unfinished'});
+    };
+    let start = 0;
+    for (let i = 0; i < notes.length; i += 2) {
+      const opening = notes.length === 1 ? 0 : notes[i].index;
+      const end = notes[i + 1] ? notes[i + 1].index + 1 : raw.length;
+      speech(start, opening);
+      sentences.push({start: opening, end, reason: 'song-or-sound'});
+      start = end;
+    }
+    speech(start, raw.length);
+    return sentences;
+  }
+
+  function parsedPredicate(token, tokens) {
+    if (!/^(?:VERB|AUX)$/.test(token.upos)) return false;
+    const form = typeof token.feats === 'string' ? token.feats : token.feats?.VerbForm;
+    if (form && /(?:^|[|])(?:VerbForm=)?(?:Inf|Ger|Part|Conv)(?:[|]|$)/.test(form)) return false;
+    if (form && /(?:^|[|])(?:VerbForm=)?Fin(?:[|]|$)/.test(form)) return true;
+    // SlopSift's token output omits VerbForm. Exclude explicit non-finite constructions.
+    return !tokens.some(t => t.head === token.id && t.deprel === 'mark' && word(t.form) === 'to')
+      && !/^(?:xcomp|acl)(?::|$)/.test(token.deprel)
+      && !/^(?:been|done|gone|gotten|seen|shown|taken|written)$|ing$/i.test(token.form);
+  }
 
   // parse[i] is the UD sentence array for prepareUtterances(text, previousCue)[i].
   // mapDependencies is the same mapper in Node and the parser-enabled browser bundle.
@@ -461,29 +509,58 @@
         const visible = project(ranges);
         if (visible.length) targets.push({...entry, surface: visible.map(([a, b]) => text.slice(a, b)).join(' ')});
       };
-      const source = parsed || dictionary ? raw.slice(0, prefix) + text.slice(start, start + raw.length - prefix) : raw;
-      analyzeUtterance(raw, dictionary && !singing.test(source) ? dictionary : undefined, add, target, parsed, source, prefix);
+      const original = raw.slice(0, prefix) + text.slice(start, start + raw.length - prefix);
+      const source = parsed || dictionary ? original : raw;
+      const sentences = structureSentences(raw, original, prefix);
+      const sentenceAt = a => sentences.find(sentence => a >= sentence.start && a < sentence.end);
+      const pending = [];
+      const recordPredicate = a => {
+        const sentence = sentenceAt(a);
+        if (sentence?.reason === 'no-predicate') sentence.reason = null;
+      };
+      const collect = (kind, label, ranges) => {
+        if (structureKinds.has(kind)) pending.push({kind, label, ranges});
+        else add(kind, label, ranges);
+      };
+      analyzeUtterance(raw, dictionary && !singing.test(source) ? dictionary : undefined, collect, target, parsed, source, prefix, recordPredicate);
       if (parsed) {
-        const mapped = mapDependencies(parsed, source);
-        let words = 0, finiteOrNonfinite = false;
-        for (const {tokens} of parsed) for (const {upos} of tokens) {
-          if (!/^(PUNCT|SYM|SPACE)$/.test(upos)) words++;
-          if (/^(VERB|AUX)$/.test(upos)) finiteOrNonfinite = true;
+        for (const {tokens} of parsed) for (const token of tokens) {
+          if (sentenceAt(token.start)?.reason === 'no-predicate' && parsedPredicate(token, tokens)) recordPredicate(token.start);
         }
-        const suppress = words <= shortVerblessLimit && !finiteOrNonfinite;
-        for (const [kind, annotations] of Object.entries(mapped)) {
-          if (kind === 'boundary' && suppress) continue;
+      }
+      // Keep the lexical context unchanged; only structure treats earlier ellipses as pauses.
+      const first = sentences[0];
+      if (first?.start === 0 && first.reason === 'no-predicate' && !start && !speaker.test(original)
+        && !singing.test(original) && /\.{2,}|…/.test(previousCue ?? '')) {
+        const context = previousTail(previousCue, completeEnding);
+        if (context.length > Math.max(0, prefix - 1)) {
+          const joined = context + ' ' + raw.slice(prefix, first.end);
+          const ignore = () => {};
+          analyzeUtterance(joined, undefined, ignore, ignore, [], joined, 0, () => { first.reason = null; });
+        }
+      }
+      if (parsed && sentences.some(sentence => !sentence.reason)) {
+        for (const [kind, annotations] of Object.entries(mapDependencies(parsed, source))) {
           for (const annotation of annotations) {
             const [label, spans] = annotation.split('@');
-            add(kind, label, spans.split('+').map(span => span.split(':').map(Number)));
+            collect(kind, label, spans.split('+').map(span => span.split(':').map(Number)));
           }
         }
+      }
+      const lastChunk = new Set();
+      for (const {kind, label, ranges} of pending) {
+        const sentence = sentenceAt(ranges[0][0]);
+        if (!sentence || sentence.reason || ranges.some(([, b]) => b > sentence.end)) continue;
+        // Rule chunks can be adjacent across two sentences in one speaker turn.
+        if (!parsed && kind === 'boundary' && !lastChunk.has(sentence)) continue;
+        add(kind, label, label === 'subject' ? ranges.map(range => withoutMarker(raw, range)) : ranges);
+        if (kind === 'chunk') lastChunk.add(sentence);
       }
     }
     return {items, targets};
   }
 
-  function analyzeUtterance(text, dictionary, add, target, parsed, source, prefix) {
+  function analyzeUtterance(text, dictionary, add, target, parsed, source, prefix, finite) {
       // Compromise treats newlines as sentence breaks; preserve offsets across visual wrapping.
       const doc = nlp(text.replace(/[\r\n]/g, ' '));
       const bounds = term => {
@@ -516,7 +593,7 @@
               start: start - suffix.length, end, index: grammar.length});
           }
         }
-        verbChunks(grammar, text, sentence.text.endsWith('?'), add);
+        verbChunks(grammar, text, sentence.text.endsWith('?'), add, finite);
         matchExpressions(visible, source, prefix, dictionary, add, target, covered, syntax);
         const sentenceIndex = sentence.terms[0]?.index[0];
         let groups = verbs.filter(group => group.terms[0].index[0] === sentenceIndex);
@@ -540,7 +617,22 @@
           if (!covered.has(head.id) && head.text && !head.tags.includes('Modal') && lemma) target({lemma, pos: 'verb'}, [bounds(head)]);
           for (const term of group.terms) if (term.tags.some(tag => ['Verb', 'Particle', 'Auxiliary'].includes(tag))) covered.add(term.id);
         }
-        // Candidate roles only for a single predicate; a bare post-verbal NP is not always an object.
+        // In clauses with several predicates, require a subject immediately before its verb.
+        if (!parsed && groups.length > 1) {
+          for (const {terms} of groups) {
+            const [start] = span(terms);
+            const subject = sentenceNouns.find(noun => {
+              const [, end] = span(noun);
+              return end <= start && !text.slice(end, start).trim();
+            });
+            if (subject && !/\bto\s*$/i.test(text.slice(0, start))) {
+              const range = withoutMarker(text, span(subject));
+              chunks.push(['subject', range]);
+              add('role', 'subject', [range]);
+            }
+          }
+        }
+        // A bare post-verbal NP is not always an object.
         if (!parsed && groups.length === 1) {
           const verb = groups[0];
           const [start, end] = span(verb.terms);
@@ -548,7 +640,7 @@
             b <= start || (a < start && start < b && /['’]/.test(text[start])));
           const objects = sentenceNouns.filter(terms => span(terms)[0] >= end);
           if (subject) {
-            const range = questionSubject ? subject : [subject[0], Math.min(subject[1], start)];
+            const range = withoutMarker(text, questionSubject ? subject : [subject[0], Math.min(subject[1], start)]);
             chunks.push(['subject', range]);
             add('role', 'subject', [range]);
           }
@@ -577,8 +669,8 @@
       let previous;
       for (const [label, range] of chunks.sort((a, b) => a[1][0] - b[1][0])) {
         if (previous && previous[1] > range[0]) continue;
-        add('chunk', label, [range]);
         if (previous) add('boundary', '/', [[range[0], range[0]]]);
+        add('chunk', label, [range]);
         previous = range;
       }
       for (const term of allTerms) {

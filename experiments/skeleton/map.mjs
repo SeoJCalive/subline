@@ -10,7 +10,7 @@ function ranges(tokens, text) {
   const result = [];
   for (const { start, end } of [...tokens].sort((a, b) => a.start - b.start)) {
     const last = result.at(-1);
-    if (last && /^\s*$/.test(text.slice(last[1], start))) last[1] = end;
+    if (last && /^(?:\s*|[-‐‑])$/.test(text.slice(last[1], start))) last[1] = end;
     else result.push([start, end]);
   }
   return result;
@@ -46,7 +46,8 @@ export function mapDependencies(sentences, text) {
     const kids = token => children.get(token.id) ?? [];
     const subtree = (root, follow) => [root, ...kids(root).filter(follow).flatMap(t => subtree(t, follow))];
     const phrase = root => subtree(root, t => modifier.test(base(t)) || t.deprel === 'nmod:poss' ||
-      (base(t) === 'case' && /^['’]s$/i.test(t.form)) || (base(t) === 'advmod' && t.head === root.id && root.upos === 'ADJ'));
+      (/^(?:case|punct)$/.test(base(t)) && /^['’]s$/i.test(t.form)) ||
+      (base(t) === 'advmod' && t.head === root.id && root.upos === 'ADJ'));
     const chunks = [];
     const used = new Set();
     const add = (name, parts) => {

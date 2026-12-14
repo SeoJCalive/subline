@@ -249,18 +249,63 @@ async function integration() {
   assert.deepEqual(labels(analyze('repaired the clock.', dictionary, {previousCue: 'Nora has'}), 'form'),
     [['present-perfect', [[0, 8]]]]);
 
+  const structure = result => result.items.filter(item => ['role', 'boundary', 'chunk'].includes(item.kind));
+  const shown = (text, options) => structure(analyze(text, dictionary, options));
+  for (const [text, previousCue] of [
+    ["He's upstairs with the doctors."], ['over an hour, Hopper.', 'I have been waiting here'],
+    ['of me to say how happy I am?', 'Would it be terribly unconstitutional'],
+    ['Slow down.'], ["Let's get him back on his feet."], ['He is... close.'],
+    ['[door closes] He is nearby.”'], ['upstairs with the doctors.', 'He is...'],
+    ['♪ I need a sex education right away ♪ He is upstairs.'],
+  ]) assert.ok(shown(text, {previousCue}).length, text);
+  for (const text of [
+    'Very good.', 'No vulnerability.', 'A malignant tumor.', '-How often?\n-All the time.',
+    "As I'm sure you all know,", 'I guess that...', 'lawfully begotten,\nthe dignities of Baron Greenwich,',
+    '♪ I need a sex education right away ♪', '[crowd cheering outside]', 'I was there—', 'I was there…',
+    'Painting the wall.', 'To leave now.', 'Gone home.',
+  ]) assert.deepEqual(shown(text), [], text);
+
+  const lyrics = '♪ I need a sex education right away ♪';
+  assert.ok(shown(`${lyrics} He is upstairs.`).every(({ranges}) => ranges[0][0] > lyrics.length));
+  for (const [first, second, showSecond] of [
+    ['The party needs me.', 'The country needs me.', true],
+    ["-It's a beautiful morning for duck.", '-What?'],
+    ['Thanks for everything, Mum.', 'Uh, Jean. Jean. Definitely Jean.'],
+    ["I'll let you off.", 'This time.'],
+  ]) {
+    const both = shown(`${first}\n${second}`);
+    assert.ok(both.some(({ranges}) => ranges[0][0] < first.length), first);
+    assert.equal(both.some(({ranges}) => ranges[0][0] > first.length), Boolean(showSecond), second);
+  }
+
+  const previous = "I'm happy to say the procedure went well,";
+  const current = "and that His Majesty's immediate\npost-operative condition is satisfactory.";
+  const subject = "His Majesty's immediate\npost-operative condition";
+  assert.deepEqual(shown(previous), []);
+  const carried = prepareUtterances(current, previous)[0].text;
+  const carriedParse = parse(carried, [
+    ['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'cop'], ['happy', 'ADJ', 0, 'root'],
+    ['to', 'PART', 5, 'mark'], ['say', 'VERB', 3, 'xcomp'], ['the', 'DET', 7, 'det'],
+    ['procedure', 'NOUN', 8, 'nsubj'], ['went', 'VERB', 5, 'ccomp'], ['well', 'ADV', 8, 'advmod'],
+    ['and', 'CCONJ', 20, 'cc'], ['that', 'SCONJ', 20, 'mark'], ['His', 'PRON', 13, 'nmod:poss'],
+    ['Majesty', 'PROPN', 18, 'nmod:poss'], ["'s", 'PART', 13, 'punct'], ['immediate', 'ADJ', 18, 'amod'],
+    ['post', 'ADJ', 17, 'amod'], ['operative', 'ADJ', 18, 'amod'], ['condition', 'NOUN', 20, 'nsubj'],
+    ['is', 'AUX', 20, 'cop'], ['satisfactory', 'ADJ', 8, 'conj'],
+  ]);
+  for (const options of [{previousCue: previous}, {previousCue: previous, parse: [carriedParse], mapDependencies}]) {
+    assert.deepEqual(shown(current, options).filter(item => item.kind === 'role' && item.label === 'subject')
+      .map(({ranges}) => ranges.map(([a, b]) => current.slice(a, b)).join(' ')), [subject]);
+  }
+
   const fragment = [['Yes', 'INTJ', 3, 'discourse'], ['blue', 'ADJ', 3, 'amod'], ['ribbons', 'NOUN', 0, 'root']];
-  assert.deepEqual(only('Yes, blue ribbons.', fragment, 'boundary'), []);
-  assert.deepEqual(only('Yes, blue ribbons.', fragment, 'chunk'),
-    [['discourse-marker', [[0, 3]]], ['noun-phrase', [[5, 17]]]]);
-  assert.deepEqual(only('Yes, long blue ribbons.', [
-    ['Yes', 'INTJ', 4, 'discourse'], ['long', 'ADJ', 4, 'amod'],
-    ['blue', 'ADJ', 4, 'amod'], ['ribbons', 'NOUN', 0, 'root'],
-  ], 'boundary'), []);
-  assert.deepEqual(only('Yes, four long blue ribbons.', [
-    ['Yes', 'INTJ', 5, 'discourse'], ['four', 'NUM', 5, 'nummod'], ['long', 'ADJ', 5, 'amod'],
-    ['blue', 'ADJ', 5, 'amod'], ['ribbons', 'NOUN', 0, 'root'],
-  ], 'boundary'), [['/', [[5, 5]]]]);
+  const command = [['Slow', 'VERB', 0, 'root'], ['down', 'ADP', 1, 'compound:prt']];
+  const noPredicate = 'Yes, blue ribbons.';
+  const mixed = `${noPredicate} Slow down.`;
+  const tree = parse(mixed, [...fragment, ...command]).map(({tokens}) => ({tokens}));
+  assert.deepEqual(shown(noPredicate, {parse: [parse(noPredicate, fragment)], mapDependencies}), []);
+  assert.deepEqual(shown('Slow down...', {parse: [parse('Slow down...', command)], mapDependencies}), []);
+  assert.ok(shown(mixed, {parse: [tree], mapDependencies}).every(({ranges}) => ranges[0][0] > noPredicate.length));
+  assert.ok(shown(mixed, {parse: [tree], mapDependencies}).some(({kind}) => kind === 'chunk'));
 }
 
 integration().then(() => console.log('Verb, expression, and dependency integration rules passed.')).catch(error => {
