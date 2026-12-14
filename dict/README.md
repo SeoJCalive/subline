@@ -18,9 +18,10 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 
 ### 확장용 표현 목록
 
-`build-expressions`는 기존 SQLite 색인을 오프라인에서 읽어 `data/expressions.json`을 만든다. 기본 경로는 `--index`, `--output`으로 바꿀 수 있다.
+`build-expressions`는 Kaikki 원본의 뜻별 분류와 기존 SQLite 색인의 한국어 번역·활용형을 합쳐 `data/expressions.json`을 만든다. 기본 경로는 `--source`, `--index`, `--output`으로 바꿀 수 있다. 버전 1 파일은 이 명령으로 다시 생성한다.
 
-- `schemaVersion: 1`, `source`: 데이터 형식 버전과 출처·라이선스·변경 내역.
-- `entries`: `[표제어, Kaikki 품사, 한국어 번역(선택)]` 배열. 영어 공백 구분 토큰으로 검색할 수 있는 항목만 포함하고 고유명·기호 등은 뺀다. 번역이 없어도 표제어를 남긴다.
+- `schemaVersion: 2`, `source`: 데이터 형식 버전과 출처·라이선스·변경 내역.
+- `entries`: `[표제어, Kaikki 품사, 한국어 번역 또는 null, 구문 유형, 목적어 허용 유형, 직역 후보 유무, 근거 등급]`. 구문 유형은 불변화사(`particle`), 전치사(`preposition`), 사이에 직접목적어를 두는 전치사(`preposition-object`), 두 문형이 가능한 항목(`particle-or-preposition`), 부정사 표지(`infinitive`), 기타 동사 표현(`verb`), 정형 발화(`formula`), 고정구(`fixed`)다.
+- 근거 등급은 위키낱말사전의 구동사·전치사동사·관용구 분류(3), 정형 발화 및 비표지 타동사+전치사 후보(2), 일부 다단어 동사구·전치사구(1) 순이다. 등급은 관측 빈도나 문맥별 뜻의 확률이 아니다. 지원할 영어 뜻이 있는 항목만 남기며 영어 뜻 본문은 내보내지 않는다.
 - `forms`: `[동사 첫 단어의 원형, 활용형, …]` 배열. 활용형을 표현 표제어에 중복 저장하지 않는다.
 - 파일과 [DATA-LICENSE.md](DATA-LICENSE.md)를 확장의 `probe/data/`에 함께 넣는다. 데이터는 확장 코드 라이선스와 별개다.

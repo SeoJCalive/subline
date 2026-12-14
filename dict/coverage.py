@@ -137,34 +137,115 @@ def build(source, index):
         temp.unlink(missing_ok=True)
 
 
-def build_expressions(index, output):
-    """Export tokenizable multiword entries and the inflections of their verbal heads."""
+# These can introduce an oblique. Directional particles such as 'up' and 'off'
+# are not licensed as prepositions by a phrasal-verb category alone.
+PREPOSITIONS = set('about against as at by for from into of on onto to upon with without'.split())
+SLOTS = {'someone', 'somebody', 'something'}
+
+
+def expression_frame(item, parts):
+    pos = item['pos']
+    senses = [sense for sense in item.get('senses', []) if sense.get('glosses')
+              and not sense.get('alt_of') and not sense.get('form_of')
+              and not set(sense.get('tags', [])) & {'archaic', 'obsolete'}]
+    if not senses:
+        return None
+    literal = any('literally' in sense.get('tags', []) or any(
+        gloss.lower().startswith('used other than figuratively or idiomatically') for gloss in sense['glosses'])
+        for sense in senses)
+    senses = [sense for sense in senses if 'literally' not in sense.get('tags', []) and not any(
+        gloss.lower().startswith('used other than figuratively or idiomatically') for gloss in sense['glosses'])]
+    if not senses:
+        return None
+    tags = [set(sense.get('tags', [])) for sense in senses]
+    categories = {cat if isinstance(cat, str) else cat['name'] for obj in (item, *senses)
+                  for cat in obj.get('categories', [])}
+    idiom = any('idiomatic' in tag for tag in tags) or 'English idioms' in categories
+    phrasal = 'English phrasal verbs' in categories
+    prepositional = 'English prepositional verbs' in categories
+    glosses = [gloss for sense in senses for gloss in sense['glosses']]
+    transitive = any('transitive' in tag or 'intransitive' not in tag for tag in tags)
+    intransitive = any('intransitive' in tag or 'transitive' not in tag for tag in tags)
+    valency = 'both' if transitive and intransitive else 'object' if transitive else 'no-object'
+    tail = [part for part in parts[1:] if part not in SLOTS]
+    if pos == 'verb':
+        if len(tail) == 1 and tail[0] == 'to' and phrasal:
+            return ['infinitive', valency, literal, 3]
+        if tail and tail[-1] in PREPOSITIONS:
+            prep = tail[-1]
+            recognized = idiom or phrasal or prepositional
+            # Untagged verb entries with a preposition-borne object are weaker evidence.
+            if recognized or len(tail) == 1 and valency == 'object' and not literal:
+                gap = any(re.search(rf'\([^)]*\b(?:someone|somebody|something)\b[^)]*\)\s+{prep}\b', gloss, re.I)
+                          for gloss in glosses) or any(part in SLOTS for part in parts[1:-1])
+                kind = 'preposition-object' if gap else 'particle-or-preposition' if phrasal and prep in {'on', 'by'} else 'preposition'
+                return [kind, valency, literal, 3 if recognized else 2]
+        if tail and (phrasal or idiom and len(tail) == 1 and tail[0] in {'in', 'out', 'up', 'down', 'off', 'away', 'over', 'back'}):
+            return ['particle', valency, literal, 3]
+        if (idiom and not literal) or (len(parts) >= 3 and (not literal or len(parts) >= 4)):
+            return ['verb', valency, literal, 3 if idiom else 1]
+    if pos == 'intj' or pos in {'phrase', 'adv'} and (idiom or any(
+            re.search(r'^(?:used to |an? (?:expression|greeting|exclamation)|indicates |expresses )|\b(?:a call to|an? expression of)\b|[!]', gloss, re.I)
+            for gloss in glosses)):
+        return ['formula', valency, literal, 2]
+    if not literal and (idiom or pos == 'prep_phrase' or pos == 'adv' and parts[0] in PREPOSITIONS
+                        or pos == 'noun' and 'English collocations' in categories):
+        return ['fixed', valency, literal, 3 if idiom else 1]
+    return None
+
+
+def build_expressions(index, output, source):
+    """Join Korean translations and inflections to sense-derived expression frames."""
     token = r"[a-z]+(?:['-][a-z]+)*"
     phrase = re.compile(rf"{token}(?: {token})+")
     word = re.compile(token)
-    entries, heads, forms = [], set(), {}
+    frames, heads, forms = {}, set(), {}
+    source_metadata = json.loads(sidecar(source).read_text(encoding='utf-8')) if sidecar(source).exists() else {}
+    # Prefilter JSONL before decoding; the authoritative word and language are checked below.
+    multiword = re.compile(rb'"word"\s*:\s*"[^"\\]* [^"\\]*"')
+    english = b'", "lang": "English", "lang_code": "en"'
+    for line in records(source, source_metadata.get('partial_sample', False)):
+        marker = line.find(english)
+        if marker >= 0:  # Kaikki writes the headword immediately before the language fields.
+            start = line.rfind(b'"word": "', 0, marker)
+            if start >= 0 and b' ' not in line[start + len(b'"word": "'):marker]:
+                continue
+        elif not (b'"lang_code": "en"' in line or b'"lang_code":"en"' in line) or not multiword.search(line):
+            continue
+        item = json.loads(line)
+        if not item.get('word') or not item.get('pos'):
+            continue
+        label, pos = item['word'], item['pos']
+        lemma = normal(label)
+        if item.get('lang_code') != 'en' or not phrase.fullmatch(lemma):
+            continue
+        parts = lemma.split(' ')
+        frame = expression_frame(item, parts)
+        if frame:
+            key = (lemma, pos, frame[0])
+            previous = frames.get(key)
+            if not previous or frame[-1] > previous[1][-1]:
+                frames[key] = label, frame
+            if pos == 'verb' or parts[0] == 'be':
+                heads.add(parts[0])
+    entries = []
     with closing(sqlite3.connect(index.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         metadata = json.loads(db.execute("SELECT value FROM metadata WHERE key='source'").fetchone()[0])
-        rows = db.execute("""
-            SELECT lemma, pos, (SELECT group_concat(korean, '; ') FROM gloss WHERE lemma=e.lemma AND pos=e.pos)
-            FROM entry e WHERE instr(lemma, ' ') > 0 AND pos NOT IN ('name', 'punct', 'symbol', 'suffix', 'circumfix')
-            ORDER BY lemma, pos
-        """)
-        for lemma, pos, gloss in rows:
-            if not phrase.fullmatch(lemma):
-                continue
-            entries.append([lemma, pos, gloss] if gloss else [lemma, pos])
-            head = lemma.split(' ', 1)[0]
-            if pos == 'verb' or (head == 'be' and pos == 'phrase'):
-                heads.add(head)
+        if source_metadata.get('sha256') and metadata.get('sha256') and source_metadata['sha256'] != metadata['sha256']:
+            raise ValueError('expression source and Korean index are from different dumps')
+        glosses = {(lemma, pos): gloss for lemma, pos, gloss in db.execute("""
+            SELECT lemma, pos, group_concat(korean, '; ') FROM gloss WHERE instr(lemma, ' ') > 0 GROUP BY lemma, pos
+        """)}
+        for (lemma, pos, _), (label, frame) in sorted(frames.items()):
+            entries.append([label.replace('’', "'"), pos, glosses.get((lemma, pos)), *frame])
         for lemma, surface in db.execute("SELECT lemma, surface FROM form WHERE pos='verb' ORDER BY lemma, surface"):
             if lemma in heads and word.fullmatch(surface):
                 forms.setdefault(lemma, []).append(surface)
-    source = dict(metadata, **CREDITS, changes="Selected tokenizable multiword English entries, Korean translations, and verb-head forms.")
-    data = dict(schemaVersion=1, source=source, entries=entries, forms=[[head, *surfaces] for head, surfaces in forms.items()])
+    credits = dict(metadata, **CREDITS, changes="Selected sense-derived English expression frames, Korean translations, and verb-head forms.")
+    data = dict(schemaVersion=2, source=credits, entries=entries, forms=[[head, *surfaces] for head, surfaces in forms.items()])
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
-    return dict(entries=len(entries), with_korean=sum(len(row) == 3 for row in entries), inflected_heads=len(forms))
+    return dict(entries=len(entries), with_korean=sum(bool(row[2]) for row in entries), inflected_heads=len(forms))
 
 
 def read_cues(paths):
@@ -254,6 +335,7 @@ def main():
     make.add_argument("--source", type=Path, default=DATA / "kaikki.jsonl.gz")
     make.add_argument("--index", type=Path, default=DATA / "ko.sqlite")
     expressions = commands.add_parser("build-expressions")
+    expressions.add_argument("--source", type=Path, default=DATA / "kaikki.jsonl.gz")
     expressions.add_argument("--index", type=Path, default=DATA / "ko.sqlite")
     expressions.add_argument("--output", type=Path, default=DATA / "expressions.json")
     check = commands.add_parser("measure")
@@ -266,7 +348,7 @@ def main():
     elif args.command == "build":
         result = build(args.source, args.index)
     elif args.command == "build-expressions":
-        result = build_expressions(args.index, args.output)
+        result = build_expressions(args.index, args.output, args.source)
     else:
         result = measure(args.index, args.exports, args.labels)
     print(json.dumps(result, ensure_ascii=False, indent=2))
