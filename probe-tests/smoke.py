@@ -41,6 +41,25 @@ class Player(BaseHTTPRequestHandler):
         pass
 
 
+def wait_for_record(popup, episode, event_type, **event):
+    popup.evaluate('''([episode, event]) => new Promise((resolve, reject) => {
+        const matches = (actual, expected) => Object.entries(expected).every(([key, value]) => actual[key] === value);
+        const check = entries => {
+            if (Object.entries(entries).some(([key, rows]) => key.startsWith('log:') && rows?.some(
+                row => matches(row.episode, episode) && matches(row.event, event)))) finish(resolve);
+        };
+        const changed = changes => check(Object.fromEntries(Object.entries(changes).map(([key, change]) => [key, change.newValue])));
+        const finish = (done, value) => {
+            clearTimeout(deadline);
+            chrome.storage.local.onChanged.removeListener(changed);
+            done(value);
+        };
+        const deadline = setTimeout(() => finish(reject, new Error('Missing capture: ' + JSON.stringify([episode, event]))), 5000);
+        chrome.storage.local.onChanged.addListener(changed);
+        chrome.storage.local.get(null).then(check, error => finish(reject, error));
+    })''', [episode, dict(type=event_type, **event)])
+
+
 def browser_smoke(url, output):
     with TemporaryDirectory() as profile, sync_playwright() as playwright:
         extension = ROOT / 'probe'
@@ -58,12 +77,18 @@ def browser_smoke(url, output):
             popup.screenshot(path=output / 'popup.png')
             popup.get_by_role('button', name='시작').click()
             expect(popup.get_by_role('status')).to_have_text('기록 중')
+            wait_for_record(popup, dict(id='local-1', title='임시 작품', episodeLabel='1화', episodeTitle='임시 제목'), 'episode-start')
+            page.evaluate("showMetadata('<span>유리 정원</span><span><span>시즌 2: 1화</span></span><span>달빛 우편</span>')")
+            first_episode = dict(id='local-1', title='유리 정원', episodeLabel='시즌 2: 1화', episodeTitle='달빛 우편')
+            wait_for_record(popup, first_episode, 'episode-metadata')
 
             page.evaluate('document.querySelector("video").play()')
             page.evaluate("show('She gave it up.', 'She gave it up!')")
-            expect(page.locator('.player-timedtext-text-container')).to_have_text('She gave it up.')
+            wait_for_record(popup, first_episode, 'cue-start', visibleText='She gave it up.')
             page.evaluate("show('We have been waiting.\\n- I can wait.')")
+            page.evaluate("showMetadata('유리 정원 - 광고 후 시작됩니다', '유리 정원 - 광고 후 시작됩니다 | Netflix')")
             page.evaluate('document.querySelector("video").pause()')
+            wait_for_record(popup, first_episode, 'pause')
             page.evaluate('document.querySelector("video").play()')
             page.evaluate('document.querySelector("video").currentTime = 6')
             page.wait_for_function('!document.querySelector("video").seeking && document.querySelector("video").currentTime >= 6')
@@ -75,7 +100,12 @@ def browser_smoke(url, output):
             page.get_by_role('menuitemradio', name='Off').click()
             page.get_by_role('menuitemradio', name='English').click()
             page.get_by_role('button', name='Next episode').click()
+            wait_for_record(popup, dict(id='local-2', title=None, episodeLabel=None, episodeTitle=None), 'episode-change')
+            page.evaluate("showMetadata('<span>2화</span><span>별빛 정류장</span>', '유리 정원 | Netflix')")
+            second_episode = dict(id='local-2', title='유리 정원', episodeLabel='2화', episodeTitle='별빛 정류장')
+            wait_for_record(popup, second_episode, 'episode-metadata')
             page.evaluate("show('They sent her a letter.')")
+            wait_for_record(popup, second_episode, 'cue-start', visibleText='They sent her a letter.')
             page.get_by_role('link', name='Open episode 3').click()
             page.wait_for_url('**/watch/3')
             page.evaluate("show('Do they turn the light off?')")
@@ -88,13 +118,30 @@ def browser_smoke(url, output):
 
             downloads = []
             popup.on('download', lambda download: downloads.append(download))
+            # Chromium reports the Blob URL name to Playwright, not the requested Chrome download path.
+            popup.evaluate('''() => {
+                window.requestedFilenames = [];
+                const download = chrome.downloads.download.bind(chrome.downloads);
+                chrome.downloads.download = options => {
+                    requestedFilenames.push(options.filename);
+                    return download(options);
+                };
+            }''')
             popup.get_by_role('button', name='내보내기').click()
             expect(popup.get_by_role('status')).to_have_text('3편 다운로드 요청')
             assert len(downloads) == 3, downloads
+            assert sorted(popup.evaluate('requestedFilenames')) == sorted([
+                'subline/유리 정원 - 시즌 2_ 1화-local-1.json',
+                'subline/유리 정원 - 2화-local-2.json',
+                'subline/유리 정원 - 시즌 2 _ 3화-local-3.json',
+            ])
+            expected_episodes = {episode['id']: episode for episode in (first_episode, second_episode,
+                dict(id='local-3', title='유리 정원', episodeLabel='시즌 2 · 3화', episodeTitle='안개 지도'))}
             captures = {}
             for download in downloads:
                 data = json.loads(download.path().read_text(encoding='utf-8'))
                 episode_id = data['episode']['id']
+                assert data['schemaVersion'] == 1 and data['episode'] == expected_episodes[episode_id], data['episode']
                 target = output / f'episode-{episode_id}.json'
                 download.save_as(target)
                 captures[episode_id] = (target, data['events'])
@@ -170,9 +217,8 @@ assert.ok(!analyze('Yes.').items.some(item => item.kind === 'verb'));
 
 
 if __name__ == '__main__':
-    output = ROOT / 'probe-results/smoke'
-    output.mkdir(parents=True, exist_ok=True)
-    with HTTPServer(('127.0.0.1', 0), Player) as server:
+    with TemporaryDirectory() as directory, HTTPServer(('127.0.0.1', 0), Player) as server:
+        output = Path(directory)
         thread = Thread(target=partial(server.serve_forever, poll_interval=0.1))
         thread.start()
         try:
@@ -180,7 +226,7 @@ if __name__ == '__main__':
         finally:
             server.shutdown()
             thread.join()
-    inspect(captures)
-    labeling(captures, output)
+        inspect(captures)
+        labeling(captures, output)
     grammar_examples()
-    print('Chrome MV3: 3 episode downloads; cue lifecycle, ARIA, timing, seek, pause/play, fullscreen, subtitle off, SPA and navigation; CSV precision and recall passed.')
+    print('Chrome MV3: 3 episode downloads; episode metadata, ad overlays, cue lifecycle, ARIA, timing, seek, pause/play, fullscreen, subtitle off, SPA and navigation; CSV precision and recall passed.')

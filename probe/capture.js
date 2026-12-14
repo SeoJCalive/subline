@@ -4,7 +4,7 @@
   const ariaSelector = '[data-uia="player-timedtext"] [aria-live]:not([aria-live="off"]), .player-timedtext [aria-live]:not([aria-live="off"]), [data-uia="timedtext-aria-live"], [data-uia="subtitle-aria-live"]';
   const segment = crypto.randomUUID();
   const writes = new Set();
-  let state, episode, video, cue, lastVisible, lastAria, lastTrack, lastSelection;
+  let state, episode, video, cue, lastVisible, lastAria, lastTrack, lastSelection, playerTitle;
   let sequence = 0, queue = [], writeError, busy = false;
 
   function watchId() {
@@ -12,10 +12,48 @@
     return id && (local ? 'local-' + id : id);
   }
 
-  function metadata(id) {
-    const title = document.querySelector('[data-uia="video-title"]');
-    const parts = title ? Array.from(title.querySelectorAll('span'), span => span.textContent.trim()).filter(Boolean) : [];
-    return {id, title: parts[0] || title?.textContent.trim() || null, episodeLabel: parts.slice(1).join(' · ') || null};
+  const adNotice = /(?:광고\s*후\s*(?:시작|재개|계속)|\b(?:starts?|resumes?|continues?|begins?)\s+after\s+(?:the\s+|these\s+)?ads?\b)/iu;
+  const episodeNumber = /^(시즌\s*\d+(?:\s*[·,:-]?\s*\d+\s*[화회])?|\d+\s*[화회]|S\d+\s*[:·-]?\s*E\d+|(?:S(?:eason\s+)?|E(?:pisode\s+)?)\d+)(?:\s*[:·–—-]\s*|\s+|$)(.*)$/iu;
+  const clean = text => text.replace(/\s+/g, ' ').trim();
+  const isVisible = node => node.checkVisibility({checkOpacity: true, checkVisibilityCSS: true});
+
+  function* titleParts(node) {
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) yield clean(child.textContent);
+      if (child instanceof HTMLElement && isVisible(child)) {
+        if (child.querySelector('span')) yield* titleParts(child);
+        else yield clean(child.innerText);
+      }
+    }
+  }
+
+  function metadata(id, previous = null) {
+    let title = null, episodeTitle = null;
+    const labels = [];
+    for (const node of document.querySelectorAll('[data-uia="video-title"]')) {
+      if (!isVisible(node) || adNotice.test(clean(node.innerText))) continue;
+      for (const text of titleParts(node)) {
+        if (!text) continue;
+        const number = text.match(episodeNumber);
+        if (number) {
+          if (!labels.includes(number[1])) labels.push(number[1]);
+          if (number[2]) episodeTitle = number[2];
+        } else if (!title && !labels.length) {
+          title = text;
+        } else if (text !== title) {
+          episodeTitle = text;
+        }
+      }
+      if (title || labels.length) break;
+    }
+    playerTitle = title || (previous && playerTitle);
+    const pageTitle = clean(document.title).replace(/\s*[|–—-]\s*Netflix$/iu, '');
+    const fallback = /^Netflix$/iu.test(pageTitle) || episodeNumber.test(pageTitle) || adNotice.test(pageTitle) ? null : pageTitle;
+    title = playerTitle || fallback || previous?.title || null;
+    const episodeLabel = labels.join(' · ') || previous?.episodeLabel || null;
+    episodeTitle ||= previous?.episodeTitle || null;
+    return previous?.title === title && previous.episodeLabel === episodeLabel && previous.episodeTitle === episodeTitle
+      ? previous : {id, title, episodeLabel, episodeTitle};
   }
 
   function emit(type, details = {}) {
@@ -123,9 +161,10 @@
         lastAria = lastTrack = lastSelection = undefined;
       } else {
         bindVideo(document.querySelector('video'));
-        if (!episode.episodeLabel) {
-          const updated = metadata(id);
-          if (updated.title && (updated.title !== episode.title || updated.episodeLabel)) episode = updated;
+        const updated = metadata(id, episode);
+        if (updated !== episode) {
+          episode = updated;
+          emit('episode-metadata');
         }
       }
       const selection = selectedSubtitle();
@@ -210,6 +249,7 @@
         observe();
       }
       if (type === 'stop' && state) {
+        sample();
         busy = true;
         try {
           await session(null);

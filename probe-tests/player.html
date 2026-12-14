@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<title>SubLine local player fixture</title>
+<title>Netflix</title>
 <main>
-  <div data-uia="video-title"><span>검증 작품</span> <span id="episode-label"></span></div>
+  <div data-uia="video-title"></div>
   <video src="/silence.wav" controls preload="auto" width="320" height="100"></video>
   <div class="player-timedtext" data-uia="player-timedtext">
     <div class="player-timedtext-text-container" aria-hidden="true"></div>
@@ -21,7 +21,11 @@
 const video = document.querySelector('video');
 const visible = document.querySelector('.player-timedtext-text-container');
 const accessible = document.querySelector('[aria-live]');
-const label = document.querySelector('#episode-label');
+const heading = document.querySelector('[data-uia="video-title"]');
+function showMetadata(markup, tabTitle = 'Netflix') {
+  heading.innerHTML = markup;
+  document.title = tabTitle;
+}
 function show(txt, aria = txt) {
   visible.replaceChildren();
   for (const [i, line] of txt.split('\n').entries()) {
@@ -30,7 +34,8 @@ function show(txt, aria = txt) {
   }
   accessible.textContent = aria;
 }
-label.textContent = 'E' + location.pathname.split('/').at(-1);
+if (location.pathname === '/watch/1') showMetadata('<span>1화</span><span>임시 제목</span>', '임시 작품 | Netflix');
+else showMetadata('유리 정원 <div><span>시즌 2</span><span>3화</span><span>안개 지도</span></div>');
 const track = video.addTextTrack('subtitles', 'English', 'en');
 track.mode = 'hidden';
 track.addCue(new VTTCue(12, 13, 'A future cue.'));
@@ -43,7 +48,7 @@ for (const button of document.querySelectorAll('[role=menuitemradio]')) {
 document.querySelector('#fullscreen').onclick = () => document.querySelector('main').requestFullscreen();
 document.querySelector('#next').onclick = () => {
   history.pushState(null, '', '/watch/2');
-  label.textContent = 'E2';
+  showMetadata('<span>유리 정원 - 광고 후 시작됩니다</span>');
 };
 </script>
 </html>

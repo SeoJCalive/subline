@@ -25,20 +25,34 @@ async function exportEpisodes() {
   const episodes = new Map();
   for (const [key, batch] of Object.entries(await chrome.storage.local.get(null))) {
     if (!key.startsWith('log:')) continue;
-    for (const {episode, event} of batch) {
-      let data = episodes.get(episode.id);
-      if (!data) episodes.set(episode.id, data = {schemaVersion: 1, episode, events: []});
-      if (episode.title) data.episode = episode;
-      data.events.push(event);
+    for (const row of batch) {
+      const id = row.episode.id;
+      let rows = episodes.get(id);
+      if (!rows) episodes.set(id, rows = []);
+      rows.push(row);
     }
   }
-  for (const data of episodes.values()) {
-    data.events.sort((a, b) => a.atMs - b.atMs || a.sequence - b.sequence);
-    const title = (data.episode.title || 'subline').replace(/[^\p{L}\p{N}_ -]/gu, '_').slice(0, 60).trim() || 'subline';
+  for (const [id, rows] of episodes) {
+    rows.sort(({event: a}, {event: b}) => a.atMs - b.atMs || a.sequence - b.sequence);
+    let episode = {...rows[0].episode};
+    for (const {episode: next} of rows) {
+      if ('episodeTitle' in next) {
+        // Do not use legacy title guesses to fill gaps in a new capture.
+        if (!('episodeTitle' in episode)) episode = {...next};
+        episode.title = next.title || episode.title;
+        episode.episodeLabel = next.episodeLabel || episode.episodeLabel;
+        episode.episodeTitle = next.episodeTitle || episode.episodeTitle;
+      } else if (!('episodeTitle' in episode) && next.title) {
+        episode = {...next};
+      }
+    }
+    const namePart = (text, limit) => (text || '').replace(/[^\p{L}\p{N}_ -]/gu, '_').slice(0, limit).trim();
+    const title = [namePart(episode.title, 60), namePart(episode.episodeLabel || episode.episodeTitle, 30)].filter(Boolean).join(' - ') || 'subline';
+    const data = {schemaVersion: 1, episode, events: rows.map(row => row.event)};
     const file = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
     const url = URL.createObjectURL(file);
     try {
-      await chrome.downloads.download({url, filename: 'subline/' + title + '-' + data.episode.id + '.json', conflictAction: 'uniquify'});
+      await chrome.downloads.download({url, filename: 'subline/' + title + '-' + id + '.json', conflictAction: 'uniquify'});
     } finally {
       // The download request has acquired the Blob; release the popup's reference.
       URL.revokeObjectURL(url);
