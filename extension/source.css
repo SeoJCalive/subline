@@ -1,0 +1,2 @@
+/* Clipping preserves innerText, layout, the visibility probe and Netflix's ARIA path. */
+.player-timedtext-text-container[data-subline-covered] { clip-path: inset(100%) !important; }

@@ -1,0 +1,16 @@
+.sl-layer { position:relative; display:grid; justify-items:center; width:max-content; pointer-events:none; font:14px/1.4 sans-serif; color:white; direction:ltr; }
+.sl-row { position:relative; width:max-content; white-space:pre; background:#090909db; padding:var(--top) 12px var(--below); margin:1px 0; text-align:left; }
+.sl-row button, .sl-note { appearance:none; background:none; color:inherit; font:inherit; padding:0; margin:0; border:0; cursor:pointer; pointer-events:auto; }
+.sl-row button:hover, .sl-row button:focus-visible { background:#565656; color:white; outline:1px solid white; }
+.sl-row [aria-pressed=true] { background:#ededed; color:#141414; }
+.sl-row .sl-group { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:.14em; text-decoration-skip-ink:none; }
+.sl-slash { opacity:.68; font-weight:400; margin-right:.25em; }
+.sl-note { position:absolute; transform:translateX(-50%); white-space:pre; }
+.sl-row .above { top:3px; pointer-events:none; }
+.sl-row .below { bottom:3px; }
+.sl-lookup { position:fixed; z-index:2147483647; box-sizing:border-box; width:320px; max-width:96vw; padding:14px; border:1px solid #aaa; background:#fff; color:#111; font:15px/1.5 sans-serif; pointer-events:auto; text-align:left; overflow:auto; max-height:42vh; overflow-wrap:anywhere; }
+.sl-lookup strong { font-size:20px; }
+.sl-lookup p { margin:10px 0; }
+.sl-lookup button, .sl-lookup select { cursor:pointer; background:white; border:1px solid; color:black; padding:5px 9px; font:14px sans-serif; }
+.sl-lookup .close { float:right; }
+.sl-lookup select { margin-right:10px; }
