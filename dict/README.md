@@ -21,7 +21,19 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 `build-expressions`는 Kaikki 원본의 뜻별 분류와 기존 SQLite 색인의 한국어 번역·활용형을 합쳐 `data/expressions.json`을 만든다. 기본 경로는 `--source`, `--index`, `--output`으로 바꿀 수 있다. 구버전 파일은 이 명령으로 다시 생성한다.
 
 - `schemaVersion: 3`, `source`: 데이터 형식 버전과 출처·라이선스·변경 내역.
-- `entries`: `[묶음 이름, Kaikki 품사, 한국어 번역 또는 null, 구문 유형, 목적어 허용 유형, 직역 후보 유무]`. 구문 유형은 불변화사(`particle`), 전치사(`preposition`), 사이에 직접목적어를 두는 전치사(`preposition-object`), 두 문형이 가능한 항목(`particle-or-preposition`), 기타 동사 표현(`verb`), 고정구(`fixed`)다.
-- 관용·연어 근거가 있는 뜻과 구동사·전치사동사 문형으로 제한한다. 발화 공식·담화 표지·문법 구성 및 직역뿐인 항목은 내보내지 않는다. 묶음 이름은 소문자 기본형으로 쓰고 끝의 가변 목적어 자리는 뺀다. 영어 뜻 본문과 신뢰도 등급은 내보내지 않는다.
+- `entries`: `[묶음 이름, Kaikki 품사, 한국어 번역 또는 null, 구문 유형, 목적어 허용 유형, 직역 후보 유무]`. 구문 유형은 불변화사(`particle`), 전치사(`preposition`), 사이에 직접목적어를 두는 전치사(`preposition-object`), 두 문형이 가능한 항목(`particle-or-preposition`), 기타 동사 표현(`verb`), 고정구(`fixed`), 감탄사와 동형인 서술형 형용사구(`predicative`)다.
+- 관용·연어 근거가 있는 뜻과 구동사·전치사동사 문형으로 제한한다. 원자료의 반복 용례가 뒷받침하는 고정 보어도 포함한다. 발화 공식·담화 표지·문법 구성 및 직역뿐인 항목은 내보내지 않는다. 묶음 이름에 사전의 대소문자를 보존하고 끝의 가변 목적어 자리는 뺀다. 영어 뜻 본문은 내보내지 않는다.
 - `forms`: `[동사 첫 단어의 원형, 활용형, …]` 배열. 활용형을 표현 표제어에 중복 저장하지 않는다.
 - 파일과 [DATA-LICENSE.md](DATA-LICENSE.md)를 확장의 `probe/data/`에 함께 넣는다. 데이터는 확장 코드 라이선스와 별개다.
+
+### 코퍼스 연관도 포함 빌드
+
+[Tatoeba 다운로드](https://tatoeba.org/en/downloads)에서 영어 문장 압축 파일 `eng_sentences.tsv.bz2`를 받는다. `count`는 기본 사전, 비교할 기존 사전, SQLite 명사구 후보의 빈도만 기록한다. `build`는 기본 표현 목록에 관측 2회 이상·PMI 12 이상인 명사구 후보를 추가한다. 연관도 후보에는 영어 구문 파서가 필요하며 기존 구문 유형은 바뀌지 않는다. 원문 파일은 목록 배포에 필요하지 않다.
+
+```sh
+python3 coverage.py build-expressions --output data/expressions-base.json
+python3 association.py count /경로/eng_sentences.tsv.bz2 data/ko.sqlite data/association-counts.json data/expressions-base.json
+python3 association.py build data/ko.sqlite data/expressions-base.json data/association-counts.json data/expressions.json
+```
+
+- `association.scores`: 정규화 표제어별 `[관측 빈도, PMI]`. `corpus-compound`는 두 단어가 UD `compound` 또는 `amod`로 연결된 명사구에, `corpus-nominal`은 사전에 등재된 명사–전치사–명사구에 적용된다. 어느 쪽도 사전 등재나 구문 검사 없이 표시하지 않는다.

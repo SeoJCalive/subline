@@ -153,11 +153,38 @@ FORMULA = re.compile(r'^(?:used (?:as|to) |(?:an? )?(?:expression|exclamation|gr
 COMPLEMENT = re.compile(r"\bwith ['‘’\u201c\u201d\"]([a-z]+)['‘’\u201c\u201d\"]|\(([a-z]+) [a-z ]+\)", re.I)
 
 
+def example_tails(item, parts):
+    """Extend verb–noun idioms with recurring lexical prepositional complements."""
+    if len(parts) != 2:
+        return ()
+    head, noun = parts
+    prefix = ' '.join(parts)
+    surfaces = {head}
+    for form in item.get('forms', []):
+        words = normal(form.get('form', '')).split()
+        if len(words) == 2 and words[1] == noun:
+            surfaces.add(words[0])
+    pattern = re.compile(rf"\b(?:{'|'.join(map(re.escape, sorted(surfaces)))}) {re.escape(noun)} "
+                         rf"({'|'.join(sorted(PREPOSITIONS))}) (the )?([a-z]+)\b")
+    counts, bare = Counter(), set()
+    for sense in item.get('senses', []):
+        if not set(sense.get('tags', [])) & IDIOM_TAGS:
+            continue
+        for text in {normal(ex.get('text', '')) for ex in sense.get('examples', [])}:
+            for prep, det, tail in set(pattern.findall(text)):
+                if tail in {'i', 'you', 'he', 'she', 'we', 'they', 'it', 'what', 'who', 'the', 'a', 'an', 'his', 'her', 'my', 'their', 'our', 'your', 'this', 'that'}:
+                    continue
+                counts[prep, tail] += 1
+                if not det:
+                    bare.add((prep, tail))
+    return (f'{prefix} {prep} {tail}' for prep, tail in sorted(bare) if counts[prep, tail] >= 2)
+
+
 def expression_frame(item, parts):
     pos = item['pos']
     if pos == 'verb' and parts[0] in {'am', 'is', 'are', 'was', 'were', 'been', 'being'}:
         parts[0] = 'be'
-    if pos not in {'verb', 'noun', 'adj', 'adv', 'prep_phrase', 'phrase'} or ' '.join(parts) in GRAMMAR:
+    if pos not in {'verb', 'noun', 'adj', 'adv', 'prep', 'prep_phrase', 'phrase'} or ' '.join(parts) in GRAMMAR:
         return None
 
     def categories(obj):
@@ -205,6 +232,10 @@ def expression_frame(item, parts):
     if len(parts) < 2:
         return None
 
+    if pos == 'prep':
+        if len(parts) >= 3 and fixed and parts[-1] in PREPOSITIONS:
+            return ['linking-complement', valency, False]
+        return None
     if pos == 'verb':
         last = parts[-1]
         if last in PREPOSITIONS:
@@ -219,6 +250,11 @@ def expression_frame(item, parts):
             if fixed or prepositional or phrasal and (len(parts) > 2 or last in PARTICLES):
                 if phrasal and last in PARTICLES:
                     return ['particle-or-preposition' if fixed or prepositional else 'particle', valency, literal]
+                # An independently listed particle+preposition sense need not take the
+                # direct object of its shorter homograph (source/direction adjunct).
+                if len(parts) == 3 and parts[1] in PARTICLES and all(
+                        'transitive' not in tags for tags, _, _, _ in senses):
+                    valency = 'no-object'
                 return ['preposition', valency, literal]
         if last in PARTICLES and (phrasal or fixed):
             # Some literal continuations are ordinary definitions rather than tagged literal senses.
@@ -230,6 +266,7 @@ def expression_frame(item, parts):
     # equivalent for a PP, or a conditional paraphrase for an invariant adverb.
     adverbial = any(
         pos == 'prep_phrase' and 'English prepositional phrases' in cats
+        and 'English modal adverbs' not in cats and 'modal' not in tags
         and any(re.fullmatch(r'[a-z]+[.]?', gloss.split(',')[0], re.I) for gloss in glosses)
         or pos == 'adv' and 'not-comparable' in tags and any(gloss.startswith('If ') for gloss in glosses)
         for tags, cats, glosses, _ in senses)
@@ -244,11 +281,11 @@ def expression_frame(item, parts):
         if closed_spelling or pos == 'noun' and any(
                 'English compound terms' in cats or any(c.startswith('English terms calqued from ') for c in cats)
                 for _, cats, _, _ in senses):
-            return ['fixed', valency, False]
+            return ['predicative' if pos == 'adj' and 'English interjections' in entry_categories else 'fixed', valency, False]
     if not literal and (fixed or adverbial):
         return ['fixed', valency, False]
     # A listed longer nominal can incorporate another fixed nominal as its complement.
-    if pos == 'noun' and not literal and len(parts) >= 4 and parts[1] in PREPOSITIONS:
+    if pos == 'noun' and not literal and len(parts) >= 3 and parts[1] in PREPOSITIONS:
         return ['nominal-complement', valency, False]
     return None
 
@@ -312,11 +349,12 @@ def build_expressions(index, output, source):
         if frame:
             label = ' '.join('someone' if part == 'somebody' else part for part in parts)
             key = (label, pos, frame[0])
+            display = item['word'] if normal(item['word']) == label else label
             previous = frames.get(key)
             if previous:
                 frame[1] = frame[1] if frame[1] == previous[1][1] else 'both'
                 frame[2] |= previous[1][2]
-            frames[key] = lemma, frame
+            frames[key] = lemma, frame, display
             if pos == 'noun':
                 stem = ' '.join(parts[:-1]) + ' '
                 for form in item.get('forms', []):
@@ -327,16 +365,30 @@ def build_expressions(index, output, source):
             if pos == 'verb':
                 heads.add(parts[0])
                 for prep in particle_complements(item, parts, frame):
-                    frames.setdefault((f'{label} {prep}', pos, 'preposition'),
-                                      (lemma, ['preposition', 'both', False]))
+                    extended = f'{label} {prep}'
+                    frames.setdefault((extended, pos, 'preposition'),
+                                      (lemma, ['preposition', 'both', False], extended))
+                if frame[0] == 'verb':
+                    for extended in example_tails(item, parts):
+                        frames.setdefault((extended, pos, 'verb'), (lemma, frame, extended))
     for key in list(frames):
         label, pos, kind = key
-        if kind != 'nominal-complement':
-            continue
-        lemma, (_, valency, literal) = frames.pop(key)
-        complement = label.split(' ', 2)[2]
-        if (complement, 'noun', 'fixed') in frames:
-            frames.setdefault((label, pos, 'fixed'), (lemma, ['fixed', valency, literal]))
+        if kind == 'linking-complement':
+            frames.pop(key)
+            # A lexical preposition can be the predicate of a continuative copula.
+            # Only extend an existing verbal prefix, not arbitrary verbs before PPs.
+            first = label.split()[0]
+            for verb in ('keep', 'remain', 'stay'):
+                if any((f'{verb} {first}', 'verb', f) in frames for f in ('particle', 'particle-or-preposition', 'preposition')):
+                    extended = f'{verb} {label}'
+                    frames.setdefault((extended, 'verb', 'preposition'),
+                                      (extended, ['preposition', 'no-object', False], extended))
+        elif kind == 'nominal-complement':
+            lemma, (_, valency, literal), display = frames.pop(key)
+            _, pp = label.split(' ', 1)
+            _, complement = pp.split(' ', 1)
+            if (complement, 'noun', 'fixed') in frames or (pp, 'prep_phrase', 'fixed') in frames:
+                frames.setdefault((label, pos, 'fixed'), (lemma, ['fixed', valency, literal], display))
     entries = []
     with closing(sqlite3.connect(index.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         metadata = json.loads(db.execute("SELECT value FROM metadata WHERE key='source'").fetchone()[0])
@@ -345,9 +397,9 @@ def build_expressions(index, output, source):
         glosses = {(lemma, pos): gloss for lemma, pos, gloss in db.execute("""
             SELECT lemma, pos, group_concat(korean, '; ') FROM gloss WHERE instr(lemma, ' ') > 0 GROUP BY lemma, pos
         """)}
-        for key, (lemma, frame) in sorted(frames.items()):
-            label, pos, _ = key
-            row = [label, pos, glosses.get((lemma, pos)), *frame]
+        for key, (lemma, frame, display) in sorted(frames.items()):
+            _, pos, _ = key
+            row = [display, pos, glosses.get((lemma, pos)), *frame]
             if tails := noun_tails.get(key):
                 row.append(sorted(tails))
             entries.append(row)

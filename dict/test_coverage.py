@@ -1,11 +1,15 @@
 """Exercise the CLI with deliberately different token/type denominators."""
+import bz2
 import csv
 import gzip
 import json
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+
+from association import build as build_association, count
 
 
 def call(*args):
@@ -51,6 +55,17 @@ with TemporaryDirectory() as directory:
         {'word': 'pair off', 'pos': 'verb', 'lang_code': 'en', 'categories': ['English phrasal verbs'],
          'senses': [{'glosses': ['To form a couple.'], 'examples': [{'text': 'They pair off with strangers.'}]},
                     {'glosses': ['To form a couple with each other.'], 'tags': ['reciprocal', 'intransitive']}]},
+        {'word': 'Roman numeral', 'pos': 'noun', 'lang_code': 'en', 'categories': ['English compound terms'],
+         'senses': [{'glosses': ['A symbol in the ancient numeral system.']}]},
+        {'word': 'make sense', 'pos': 'verb', 'lang_code': 'en',
+         'forms': [{'form': 'made sense', 'tags': ['past']}],
+         'senses': [{'glosses': ['To understand.'], 'tags': ['idiomatic'], 'examples': [
+             {'text': 'We made sense of the chaos that followed.'},
+             {'text': 'Mira tried to make sense of chaos before noon.'},
+             {'text': 'They made sense of rituals.'}]}]},
+        {'word': 'in truth', 'pos': 'prep_phrase', 'lang_code': 'en',
+         'categories': ['English modal adverbs', 'English prepositional phrases'],
+         'senses': [{'glosses': ['Actually; as is the case.'], 'tags': ['modal']}]},
         {'word': 'Blue Moon', 'pos': 'name', 'lang_code': 'en'},
         {'word': 'light', 'pos': 'noun', 'lang_code': 'en', 'translations': [{'code': 'ko', 'word': '빛'}]},
         {'word': 'light', 'pos': 'adj', 'lang_code': 'fr', 'translations': [{'code': 'ko', 'word': '가볍다'}]},
@@ -58,16 +73,19 @@ with TemporaryDirectory() as directory:
     with gzip.open(source, 'wt', encoding='utf-8') as file:
         for entry in entries:
             file.write(json.dumps(entry) + '\n')
-    assert call('build', '--source', source, '--index', index) == dict(entry=19, gloss=3, form=3)
+    assert call('build', '--source', source, '--index', index) == dict(entry=22, gloss=3, form=4)
     expressions = root / 'expressions.json'
     call('build-expressions', '--source', source, '--index', index, '--output', expressions)
     data = json.loads(expressions.read_text(encoding='utf-8'))
     assert data['entries'] == [['brown bear', 'noun', None, 'fixed', 'both', False],
                                ['bump into', 'verb', None, 'preposition', 'object', True],
-                               ['fall back on', 'verb', None, 'preposition', 'both', False],
+                               ['fall back on', 'verb', None, 'preposition', 'no-object', False],
                                ['give up', 'verb', '포기하다', 'particle', 'both', False],
+                               ['make sense', 'verb', None, 'verb', 'both', False],
+                               ['make sense of chaos', 'verb', None, 'verb', 'both', False],
                                ['pair off', 'verb', None, 'particle', 'both', False],
                                ['pair off with', 'verb', None, 'preposition', 'both', False],
+                               ['Roman numeral', 'noun', None, 'fixed', 'both', False],
                                ['shield something from', 'verb', None, 'preposition-object', 'object', False],
                                ['wolf spider', 'noun', None, 'fixed', 'both', False, ['spiders']]], data
     assert data['forms'] == [['give', 'gave']] and data['source']['license'] == 'CC BY-SA 4.0', data
@@ -87,4 +105,22 @@ with TemporaryDirectory() as directory:
     labels.write_text('cue_id,surface,pos,lemma\n', encoding='utf-8')
     empty = call('measure', '--index', index, '--labels', labels, capture)
     assert empty['types']['missing_rate'] is None and empty['tokens']['total'] == 0, empty
-print('SQLite and coverage: form_of, phrase, POS filtering, distinct type/token gaps, empty and human CSV passed.')
+
+    # Punctuation breaks a candidate, and a lone occurrence is insufficient.
+    with sqlite3.connect(index) as db:
+        db.executemany('INSERT INTO entry VALUES (?, ?)', [
+            ('silver', 'adj'), ('bronze', 'adj'), ('lantern', 'noun'), ('silver lantern', 'noun'),
+            ('bronze lantern', 'noun'),
+        ])
+    corpus, counts, enriched = (root / name for name in ('sentences.tsv.bz2', 'counts.json', 'enriched.json'))
+    with bz2.open(corpus, 'wt', encoding='utf-8') as file:
+        sentences = ['A silver lantern shone.', 'Mira purchased a silver lantern.',
+                     'Silver, lantern, candle.', 'A bronze lantern fell.']
+        for i, sentence in enumerate(sentences + ['The boats floated past the old gate at dawn.'] * 3000):
+            file.write(f'{i}\teng\t{sentence}\n')
+    count(corpus, index, [expressions], counts)
+    build_association(index, expressions, counts, enriched)
+    association = json.loads(enriched.read_text(encoding='utf-8'))
+    assert [r[:2] for r in association['entries'] if r[3].startswith('corpus-')] == [['silver lantern', 'noun']]
+    assert association['association']['scores']['silver lantern'][0] == 2
+print('SQLite and coverage: form_of, phrase, POS filtering, coverage metrics and corpus admission passed.')
