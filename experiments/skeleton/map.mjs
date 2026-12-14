@@ -16,12 +16,22 @@ function ranges(tokens, text) {
   return result;
 }
 
-function emit(out, chunks, text) {
+function emit(out, chunks, text, allChunks = true) {
   const starts = [];
   for (const [name, tokens] of chunks) {
     const spans = ranges(tokens, text);
     const annotation = name + '@' + spans.map(span => span.join(':')).join('+');
-    out.chunk.push(annotation);
+    // Inversion splits the displayed VP, not the tense annotation (Did / you / go?).
+    if (name === 'verb') {
+      for (const [start, end] of spans) out.chunk.push(`verb@${start}:${end}`);
+    } else if (allChunks) out.chunk.push(annotation);
+    else if (name !== 'noun-phrase' && spans.length === 1) {
+      // A residual NP has no resolved function. Keep its slash, not a guess at its name.
+      const [start, end] = spans[0];
+      const clustered = name === 'adverbial' && (/(?:ly|\bnot|\bstill|\byet)\s+$/i.test(text.slice(0, start))
+        || /^\s+(?:not|just|yet|enough|\w+ly)\b/i.test(text.slice(end)));
+      if (!clustered) out.chunk.push(annotation);
+    }
     if (Object.values(roles).includes(name) || name === 'complement') out.role.push(annotation);
     starts.push(...spans);
   }
@@ -35,7 +45,7 @@ function emit(out, chunks, text) {
   }
 }
 
-export function mapDependencies(sentences, text) {
+export function mapDependencies(sentences, text, {allChunks = false} = {}) {
   const out = labels();
   for (const { tokens } of sentences) {
     const children = new Map();
@@ -47,7 +57,9 @@ export function mapDependencies(sentences, text) {
     const subtree = (root, follow) => [root, ...kids(root).filter(follow).flatMap(t => subtree(t, follow))];
     const phrase = root => subtree(root, t => modifier.test(base(t)) || t.deprel === 'nmod:poss' ||
       (/^(?:case|punct)$/.test(base(t)) && /^['’]s$/i.test(t.form)) ||
-      (base(t) === 'advmod' && t.head === root.id && root.upos === 'ADJ'));
+      (base(t) === 'case' && surface(t) === 'of' && t.start > root.end) ||
+      (t.deprel === 'nmod' && t.start > root.end && kids(t).some(c => base(c) === 'case' && surface(c) === 'of')) ||
+      (base(t) === 'advmod' && t.head === root.id && root.upos === 'ADJ' && surface(t) !== 'not'));
     const chunks = [];
     const used = new Set();
     const add = (name, parts) => {
@@ -57,14 +69,21 @@ export function mapDependencies(sentences, text) {
       for (const t of available) used.add(t);
     };
     for (const t of tokens) {
-      const name = roles[base(t)] ?? (base(t) === 'expl' && surface(t) === 'there' ? 'subject' : null);
+      const next = tokens[t.id], after = tokens[t.id + 1];
+      if (surface(t) === 'let' && next && surface(next) === "'s" && after?.upos === 'VERB') {
+        add('verb', [t, next, after]);
+      }
+      if (next && /^(?:you know|i mean)$/.test(surface(t) + ' ' + surface(next)) && text[next.end] === ',') {
+        add('discourse-marker', [t, next]);
+      }
+      const name = roles[base(t)] ?? (base(t) === 'expl' && /^(it|there)$/.test(surface(t)) ? 'subject' : null);
       if (name) add(name, phrase(t));
     }
     for (const t of tokens) {
       const dependents = kids(t);
+      if (surface(t) === "n't") continue;
       const aux = dependents.filter(d => ['aux', 'cop'].includes(base(d)) ||
-        d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to') ||
-        /^(?:n't|n’t)$/.test(d.form));
+        d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to'));
       if (dependents.some(d => base(d) === 'cop')) {
         const cases = dependents.filter(d => base(d) === 'case');
         add('complement', [...cases.flatMap(d => subtree(d, c => base(c) === 'fixed')), ...phrase(t)]);
@@ -72,16 +91,34 @@ export function mapDependencies(sentences, text) {
         add('complement', phrase(t));
       }
       const verbs = t.upos === 'VERB' || t.upos === 'AUX' && !['aux', 'cop'].includes(base(t));
-      if (verbs || aux.length) add('verb', verbs ? [t, ...aux] : aux);
+      if (verbs || aux.length) {
+        const group = verbs ? [t, ...aux] : aux;
+        // Negative clitics can attach to the predicate or even its subject.
+        for (const v of [...group]) {
+          const next = tokens[v.id];
+          if (next && v.end === next.start && surface(next) === "n't" && !group.includes(next)) group.push(next);
+        }
+        if (verbs) group.push(...dependents.filter(d => d.deprel === 'advmod' && d.start > t.end &&
+          /^(?:up|out|off|on|away|back|over|around|down)$/.test(surface(d)) &&
+          /^[\s]*(?:(?:back|on)\s+)?$/i.test(text.slice(t.end, d.start))));
+        add('verb', group);
+      }
     }
     for (const t of tokens) {
       if (used.has(t) || /^(?:PUNCT|SYM)$/.test(t.upos)) continue;
       const cases = kids(t).filter(d => base(d) === 'case' && !/^['’]s$/i.test(d.form));
-      if (cases.length) add('prepositional-phrase', [...cases.flatMap(d => subtree(d, c => base(c) === 'fixed')), ...phrase(t)]);
+      if (cases.length) {
+        const intensifiers = kids(t).filter(d => base(d) === 'advmod' && /^(?:right|straight|just)$/.test(surface(d)) && d.end < cases[0].start);
+        add('prepositional-phrase', [...intensifiers, ...cases.flatMap(d => subtree(d, c => base(c) === 'fixed')), ...phrase(t)]);
+      }
     }
     for (const t of tokens) {
       if (used.has(t) || /^(?:PUNCT|SYM)$/.test(t.upos)) continue;
-      if (base(t) === 'vocative') add('discourse-marker', phrase(t));
+      if (base(t) === 'vocative' || /^(sir|ma'am|madam|miss|mom|dad|mum)$/.test(surface(t)) &&
+          /^\s*[,!?\.]/.test(text.slice(t.end))) add('discourse-marker', phrase(t));
+      else if (surface(t) === 'so' && /^\s*,/.test(text.slice(t.end))) add('discourse-marker', [t]);
+      else if (surface(t) === 'when' && tokens[t.head - 1]?.deprel === 'advcl') add('conjunction', [t]);
+      else if (t.deprel === 'obl:unmarked' || /^(?:today|yesterday|tomorrow|tonight)$/.test(surface(t))) add('adverbial', phrase(t));
       else if (base(t) === 'discourse' || t.upos === 'INTJ') add('discourse-marker', subtree(t, d => base(d) === 'fixed'));
       else if (t.upos === 'CCONJ' || t.upos === 'SCONJ' || base(t) === 'mark') add('conjunction', subtree(t, d => base(d) === 'fixed'));
       else if (t.upos === 'ADV' || base(t) === 'advmod' || t.deprel === 'obl:tmod') add('adverbial', subtree(t, d => /^(advmod|fixed)$/.test(base(d))));
@@ -90,7 +127,20 @@ export function mapDependencies(sentences, text) {
         add(t.upos === 'ADJ' ? 'complement' : 'noun-phrase', phrase(t));
       }
     }
-    emit(out, chunks, text);
+    // Join adjacent semi-auxiliaries before emitting slash positions.
+    chunks.sort((a, b) => a[1][0].start - b[1][0].start);
+    for (let i = chunks.length - 1; i > 0; i--) {
+      const [name, left] = chunks[i - 1], [kind, right] = chunks[i];
+      if (name !== 'verb' || kind !== 'verb') continue;
+      const start = Math.min(...right.map(t => t.start));
+      const end = Math.max(...left.map(t => t.end));
+      if (start > end && !text.slice(end, start).trim() && /^to\s/i.test(text.slice(start)) &&
+          left.some(t => t.end === end && /^(?:have|has|had|used|going|ought)$/.test(surface(t)))) {
+        left.push(...right);
+        chunks.splice(i, 1);
+      }
+    }
+    emit(out, chunks, text, allChunks);
   }
   return out;
 }

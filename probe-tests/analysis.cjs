@@ -37,6 +37,8 @@ forms('Did the ranger quietly close it?', ['simple-past', 'Did', 'close']);
 forms('Are the robots polishing it?', ['present-progressive', 'Are', 'polishing']);
 forms('Where’d the geese go?', ['simple-past', '’d', 'go']);
 forms('I’m still measuring the door.', ['present-progressive', '’m', 'measuring']);
+forms("I'm gonna fix it.", ['simple-future', "'m gonna fix"]);
+forms('The lights have been replaced.', ['passive-present-perfect', 'have been replaced']);
 forms("He's nearby.", ['simple-present', "'s"]);
 forms('The machine is going to stop.', ['simple-future', 'is going to stop']);
 forms('Are they going to fold it?', ['simple-future', 'Are', 'going to fold']);
@@ -85,6 +87,14 @@ async function integration() {
   function only(text, tree, kind) {
     return labels(analyze(text, dictionary, {parse: [parse(text, tree)], mapDependencies}), kind);
   }
+  const question = [['Can', 'AUX', 3, 'aux'], ['we', 'PRON', 3, 'nsubj'], ['swim', 'VERB', 0, 'root']];
+  assert.deepEqual(only('Can we swim?', question, 'chunk').filter(([label]) => label === 'verb'),
+    [['verb', [[0, 3]]], ['verb', [[7, 11]]]]);
+  assert.deepEqual(only('Can we swim?', question, 'form'), [['modal-infinitive', [[0, 3], [7, 11]]]]);
+  assert.deepEqual(only('We gave it away.', [
+    ['We', 'PRON', 2, 'nsubj'], ['gave', 'VERB', 0, 'root'], ['it', 'PRON', 2, 'obj'], ['away', 'ADP', 2, 'compound:prt'],
+  ], 'form'), [['simple-past', [[3, 7], [11, 15]]]]);
+  assert.deepEqual(only('Will?', [['Will', 'PROPN', 0, 'root']], 'form'), []);
   assert.deepEqual(only('Mira looked up the chimney.', [
     ['Mira', 'PROPN', 2, 'nsubj'], ['looked', 'VERB', 0, 'root'], ['up', 'ADP', 5, 'case'],
     ['the', 'DET', 5, 'det'], ['chimney', 'NOUN', 2, 'obl'],

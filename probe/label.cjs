@@ -43,9 +43,10 @@ function captureRows(paths) {
 async function main() {
   const {values, positionals} = parseArgs({allowPositionals: true, options: {
     expressions: {type: 'string'}, slopsift: {type: 'boolean'}, labels: {type: 'string'}, output: {type: 'string'},
+    'all-chunks': {type: 'boolean'},
   }});
   if (values.labels ? positionals.length || !values.output : !positionals.length) {
-    console.error('Usage: node probe/label.cjs [--expressions DICTIONARY.json] [--slopsift]\n' +
+    console.error('Usage: node probe/label.cjs [--expressions DICTIONARY.json] [--slopsift [--all-chunks]]\n' +
       '  CAPTURE.json [...] | --labels INPUT.csv --output NEW_OUTPUT.csv');
     process.exitCode = 2;
     return;
@@ -62,7 +63,8 @@ async function main() {
     if (!cues.has(key)) cues.set(key, []);
     cues.get(key).push(row);
   }
-  const {parser, mapDependencies} = values.slopsift ? await loadSlopSift() : {};
+  const {parser, mapDependencies: map} = values.slopsift ? await loadSlopSift() : {};
+  const mapDependencies = values['all-chunks'] ? (sentences, text) => map(sentences, text, {allChunks: true}) : map;
   const parseCue = async (text, previousCue) => {
     const parse = [];
     for (const turn of prepareUtterances(text, previousCue)) parse.push(await parser.parse(turn.text));

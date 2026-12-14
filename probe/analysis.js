@@ -10,7 +10,7 @@
   const particle = /^(?:up|down|out|off|on|over|away|back|around|through|along|apart|aside|in|by|together)$/;
   const possessive = /^(?:my|your|his|her|its|our|their|.+['’]s)$/;
   const person = /^(?:me|you|him|her|us|them|someone|somebody)$/;
-  const spatialPreposition = /^(?:at|in|into|onto|out|over|through|under)$/i;
+  const spatialPreposition = /^(?:at|in|into|on|onto|out|over|through|under)$/i;
   const expressionSlots = ['someone', 'something'];
   const tag = (term, name) => term?.tags.includes(name);
   const predicate = term => term && (tag(term, 'Verb') && !tag(term, 'Particle') && term.word !== 'to'
@@ -118,8 +118,11 @@
         }
         if (hasParticle(frame) && isParticle(matched[0], matched.at(-1), literal)) {
           if (!literal) return true;
-          return (objects.has(first) || subjects.has(first)) && !allTokens.some(part =>
-            part.deprel === 'obj' && above(part) === first && /^(?:this|that|these|those)$/i.test(part.form)
+          // Imperatives and controlled infinitives share an implicit subject.
+          const implicit = /^(?:xcomp|acl|conj|root)$/.test(first.deprel) &&
+            !allTokens.some(t => above(t) === first && t.deprel === 'obj' && t.start >= end);
+          return (objects.has(first) || subjects.has(first) || implicit) && !allTokens.some(part =>
+            part.deprel === 'obj' && above(part) === first && part.start >= end && /^(?:this|that|these|those)$/i.test(part.form)
             || part.start >= end && (
               part.deprel === 'advmod' && particle.test(word(part.form)) && (above(part) === first || above(part) === last)
               || part.deprel === 'case' && spatialPreposition.test(part.form) && above(above(part)) === first));
@@ -129,14 +132,17 @@
           && (oblique.deprel === 'xcomp' || oblique.deprel === 'advcl' && /ing$/i.test(oblique.form));
         const nested = inside(governor) && above(governor) === host;
         if (last.deprel !== 'case' || !(governor === host && /^obl(?::|$)/.test(oblique?.deprel)
-            && (frame === 'preposition-object' || !objects.has(first)
+            && (frame === 'preposition-object' || !objects.has(first) || matched.some(t => above(token(t)) === first && token(t).deprel === 'obj')
               || hasParticlePrefix(entry) && isParticle(matched[0], matched[1], literal))
             || nested && /^(?:obl|nmod)(?::|$)/.test(oblique?.deprel))) return false;
         // With a simple verb, an animate recipient is evidence for a literal dative,
         // not for a lexicalized sense. Explicit literal readings of non-spatial pairs
         // cannot be separated from the idiom by this parse alone.
-        if (entry.words.length === 2 && literal && !spatialPreposition.test(last.form)) return false;
-        if (entry.words.length === 2 && !hasParticle(frame)) {
+        if (entry.words.length > 2) return true;
+        if (literal && !spatialPreposition.test(last.form)) return false;
+        // An ordinary place adjunct is not evidence for a second, prepositional sense.
+        if (hasParticle(frame) && spatialPreposition.test(last.form) && oblique.upos === 'NOUN') return false;
+        if (!hasParticle(frame)) {
           if (word(last.form) === 'to' && (oblique.upos === 'PRON' || oblique.upos === 'PROPN'
               || terms.some(t => t.start === oblique.start && (tag(t, 'Person') || tag(t, 'Actor'))))) return false;
         }
@@ -163,11 +169,23 @@
       if (frame === 'verb') return root === first || /^(?:cop|aux:pass)$/.test(first.deprel) && above(first) === root;
       if (frame === 'corpus-compound') return root === last && last.upos === 'NOUN' && above(first) === last
         && (first.upos === 'NOUN' && first.deprel === 'compound' || first.upos === 'ADJ' && first.deprel === 'amod');
-      if (entry.pos === 'noun') return root.upos === 'NOUN';
+      if (entry.pos === 'noun') {
+        // Avoid quoted mentions, bare fragments and compound fragments inside longer NPs.
+        return root.upos === 'NOUN' && !/^(?:appos|compound)$/.test(root.deprel)
+          && !allTokens.some(t => above(t) === root && !inside(t) && (t.deprel === 'compound'
+            || t.deprel === 'advmod' && root.deprel === 'root' && t.start >= end
+            || t.deprel === 'amod' && above(root)?.upos === 'VERB' && allTokens.some(c => above(c) === root && c.deprel === 'case')));
+      }
       if (entry.pos === 'adj' && (root.upos !== 'ADJ' || root.deprel === 'parataxis')) return false;
       if (frame === 'predicative' && !allTokens.some(t => above(t) === root && t.deprel === 'cop')) return false;
-      // The parser can make either the wh-pronoun or the PP noun the head of a locative question.
+      if (entry.pos === 'prep_phrase') {
+        // A to-infinitive or an ordinary PP with a pronoun is not a lexical adverbial.
+        if (first.deprel === 'mark' || root.upos === 'VERB' || root.upos === 'PRON' && matched.length === 2) return false;
+        if (root.deprel === 'nmod' && above(root)?.upos === 'NOUN'
+            || allTokens.some(t => above(t) === root && t.deprel === 'case' && !inside(t))) return false;
+      }
       if (entry.pos === 'prep_phrase' && first.deprel === 'case') {
+        // The parser can make either the wh-pronoun or the PP noun the head of a locative question.
         const interrogative = t => t?.upos === 'PRON' && /^(?:what|which|who|where)$/i.test(t.form);
         const governor = above(root);
         if (interrogative(governor) && allTokens.some(t => above(t) === governor && t.deprel === 'cop')
@@ -198,10 +216,13 @@
         for (const entry of heads.get(head)?.get(second) || []) {
           const {words, pos, frame, valency, literal, nounTails} = entry;
           const verbal = pos === 'verb';
+          if (frame === 'corpus-compound' && i && possessive.test(terms[i - 1].word)
+              && /^[A-Z]/.test(text[first.start]) && /^[A-Z]/.test(text[terms[at].start])) continue;
           if (inflected && !verbal || verbal && lead === first && !isVerb && (syntax || !inflected)) continue;
           if (best && words.length < best.entry.words.length) continue;
           if (at > i + 1 && (adverbGap ? !hasParticle(frame) && !hasParticlePrefix(entry)
-            : !hasParticle(frame) && !hasParticlePrefix(entry) && frame !== 'preposition-object' || valency === 'no-object')) continue;
+            : !hasParticle(frame) && !hasParticlePrefix(entry) && frame !== 'preposition-object'
+              && !(frame === 'verb' && particle.test(words[1])) || valency === 'no-object')) continue;
           const matched = [lead];
           let j = at, k = 1;
           for (; k < words.length && j < terms.length; k++) {
@@ -213,6 +234,10 @@
               j = end;
               continue;
             }
+            if (expected === 'oneself' && /^(?:(?:my|your|him|her|it|one)self|(?:our|your|them)selves)$/.test(terms[j].word)) {
+              j++;
+              continue;
+            }
             if (expected === "one's") {
               if (!possessive.test(terms[j].word) || syntax && !syntax.possessive(terms[j])) break;
               j++;
@@ -222,6 +247,8 @@
             matched.push(terms[j++]);
           }
           if (k !== words.length || matched.length < 2) continue;
+          if (pos === 'prep_phrase' && text[matched.at(-1).end] === ','
+              && (!i || !cleanGap(terms[i - 1], first)) && /^(?:other|more|related|breaking|recent)$/.test(second)) continue;
           const corpus = frame === 'corpus-compound' || frame === 'corpus-nominal';
           if (syntax ? !syntax.supported(entry, matched, terms) : hasPreposition(frame) || literal || corpus
             || frame === 'predicative' && (!i || !tag(terms[i - 1], 'Copula') || !cleanGap(terms[i - 1], first))) continue;
@@ -239,6 +266,7 @@
       attempt(next, i + 1);
       if (next !== "one's" && possessive.test(next)) attempt("one's", i + 1);
       for (const slot of expressionSlots) if (slot !== next && isVerb) attempt(slot, i + 1);
+      if (isVerb && /(?:self|selves)$/.test(next)) attempt('oneself', i + 1);
       if (syntax && isVerb && cleanGap(first, terms[i + 1])) {
         const afterObject = syntax.objectEnd(terms, i + 1, first);
         if (afterObject > i + 1 && terms[afterObject]) attempt(terms[afterObject].word, afterObject);
@@ -288,7 +316,7 @@
     if (first === 'used' && chain[1]?.word === 'to') return 'habitual-past';
     const words = chain.map(term => term.word);
     if (words.some((word, i) => word === 'to' && have.test(words[i - 1]))) return 'modal-infinitive';
-    if (words.some((word, i) => word === 'going' && be.test(words[i - 1]) && words[i + 1] === 'to')) return 'simple-future';
+    if (words.some((word, i) => be.test(words[i - 1]) && (word === 'gonna' || word === 'going' && words[i + 1] === 'to'))) return 'simple-future';
     const last = chain.at(-1);
     const future = /^(?:will|shall)$/.test(first);
     const modalForm = modal.test(first) && !future;
@@ -297,13 +325,56 @@
     const progressive = chain.some((term, i) => be.test(term.word) && gerund(chain[i + 1]));
     const passive = chain.length > 1 && be.test(chain.at(-2).word) && participle(last);
     if (modalForm) return perfect ? 'modal-perfect' : passive ? 'modal-passive' : progressive ? 'modal-progressive' : 'modal-infinitive';
-    if (passive && !perfect && !progressive) return 'passive-' + tense;
+    if (passive && !progressive) return 'passive-' + tense + (perfect ? '-perfect' : '');
     if (perfect || progressive) return tense + (perfect ? '-perfect' : '') + (progressive ? '-progressive' : '') + (passive ? '-passive' : '');
     if (gerund(last)) return 'participle';
     return 'simple-' + tense;
   }
 
-  function verbChunks(terms, text, question, add, finite) {
+  // Compromise supplies the inflection. Use aligned UD evidence to veto homographs
+  // and recover split particles and spoken auxiliaries, without changing lookup terms.
+  function verbEvidence(sentences, text) {
+    const at = new Map();
+    for (const {tokens} of sentences) {
+      for (const token of tokens) at.set(token.start, {token, tokens});
+    }
+    return (label, ranges) => {
+      const [[start, end]] = ranges;
+      const row = at.get(start);
+      if (!row) return label;
+      const {token: t, tokens} = row;
+      const prev = tokens[t.id - 2], next = tokens[t.id], head = tokens[t.head - 1];
+      const single = ranges.length === 1 && t.end === end;
+      if (single && !/^(?:VERB|AUX)$/.test(t.upos)) return;
+      if (single && (t.deprel === 'discourse' || t.upos === 'AUX' && modal.test(word(t.form))
+          && t.deprel === 'root' && !tokens.some(v => v.head === t.id && v.deprel === 'nsubj'))) return;
+      if (single && prev && /^(?:you know|i mean)$/.test(word(prev.form + ' ' + t.form)) && text[end] === ',') return;
+      if (t.deprel === 'cop' && head?.upos === 'ADJ' && head.end === end && /perfect|passive/.test(label)) {
+        ranges[0][1] = t.end;
+        return past.test(word(t.form)) ? 'simple-past' : 'simple-present';
+      }
+      if (t.deprel === 'aux' && next?.id === head?.id && head?.upos === 'VERB' && be.test(word(t.form).replace(/^'(?:s|m|re)$/, 'is'))
+          && /ing$/i.test(head.form) && single && !text.slice(t.end, head.start).trim()) {
+        ranges[0][1] = head.end;
+        return past.test(word(t.form)) ? 'past-progressive' : 'present-progressive';
+      }
+      if (single && t.upos === 'VERB') {
+        const part = tokens.find(v => v.deprel === 'compound:prt' && v.head === t.id && v.start > end);
+        if (part) {
+          const gap = text.slice(end, part.start);
+          if (!gap.trim()) ranges[0][1] = part.end;
+          else if (/^\s*(?:it|me|us|you|him|her|them|this|that)\s*$/i.test(gap) && next.deprel === 'obj') ranges.push([part.start, part.end]);
+        }
+      }
+      if (single && t.upos === 'VERB' && prev?.deprel === 'obj' && t.deprel === 'xcomp' && /ed$/i.test(t.form)) return;
+      if (single && label === 'simple-present' && t.upos === 'VERB' && prev && word(prev.form) === 'wanna') return 'bare-infinitive';
+      if (single && t.upos === 'VERB' && label === 'simple-present' && t.deprel === 'root' && prev?.form === ','
+          && !tokens.some(v => v.head === t.id && /^(?:nsubj|aux)/.test(v.deprel)) && text.endsWith('?')) return 'imperative';
+      return label;
+    };
+  }
+
+  function verbChunks(terms, text, question, add, finite, evidence) {
     const gap = (left, right) => !text.slice(left.end, right.start).trim();
     const before = (i, pattern) => pattern.test(terms[i - 1]?.word || '') && gap(terms[i - 1], terms[i]);
     const base = term => term && (/^(?:be|have|do)$/.test(term.word)
@@ -350,6 +421,12 @@
         const current = chain.at(-1).word, next = terms[k];
         if (!next || !gap(terms[k - 1], next)) break;
         const to = terms[k + 1], main = terms[k + 2];
+        if (be.test(current) && next.word === 'gonna' && to && gap(next, to) && base(to)) {
+          chain.push(next, to);
+          included.push(next, to);
+          j = k + 1;
+          break;
+        }
         if (be.test(current) && next.word === 'going' && to?.word === 'to' && base(main)
           && gap(next, to) && gap(to, main)) {
           chain.push(next, to, main);
@@ -389,9 +466,12 @@
         if (last && (term.start < last[1] || previous?.end === last[1] && gap(previous, term))) last[1] = Math.max(last[1], term.end);
         else ranges.push([term.start, term.end]);
       }
-      add('verb', 'verb', ranges);
-      add('form', label, ranges);
       if (!nonfiniteForm.test(label) && !tag(first, 'Participle')) finite(first.start);
+      const form = evidence ? evidence(label, ranges) : label;
+      if (form) {
+        add('verb', 'verb', ranges);
+        add('form', form, ranges);
+      }
       previousVerb = head.index;
       i = j;
     }
@@ -578,6 +658,7 @@
       const covered = new Set();
       const chunks = [];
       const syntax = dictionary && parsed && expressionSyntax(parsed);
+      const evidence = parsed && verbEvidence(parsed, text);
       for (const sentence of sentences) {
         const visible = [], grammar = [];
         for (const term of sentence.terms) {
@@ -585,7 +666,7 @@
           if (term.text) {
             const token = {word: word(term.text), tags: term.tags, start, end};
             if (dictionary) visible.push({...token, id: term.id});
-            grammar.push({...token, word: term.implicit && tag(term, 'Verb') && token.word !== "let's" ? term.implicit : token.word,
+            grammar.push({...token, word: term.implicit && tag(term, 'Verb') && token.word !== "let's" && token.word !== 'gonna' ? term.implicit : token.word,
               index: grammar.length});
           } else if (tag(term, 'Verb')) {
             const suffix = text.slice(Math.max(0, start - 3), start).match(/['’](?:ve|d|ll|re|m|s)$/i)?.[0];
@@ -593,7 +674,7 @@
               start: start - suffix.length, end, index: grammar.length});
           }
         }
-        verbChunks(grammar, text, sentence.text.endsWith('?'), add, finite);
+        verbChunks(grammar, text, sentence.text.endsWith('?'), add, finite, evidence);
         matchExpressions(visible, source, prefix, dictionary, add, target, covered, syntax);
         const sentenceIndex = sentence.terms[0]?.index[0];
         let groups = verbs.filter(group => group.terms[0].index[0] === sentenceIndex);

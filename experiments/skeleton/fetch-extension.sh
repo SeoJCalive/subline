@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+dictionary=${1:+$(realpath "$1")}
 cd -- "$(dirname -- "$0")"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -28,5 +29,13 @@ tar -xf "$ort" -C "$out" --strip-components=2 \
   package/dist/ort-wasm-simd-threaded.mjs \
   package/dist/ort-wasm-simd-threaded.wasm
 cp map.mjs mask.mjs "$out/"
+if [[ -n "$dictionary" ]]; then
+  cp ../../probe/analysis.js ../../probe/vendor/compromise.{js,LICENSE} "$out/"
+  cp "$dictionary" "$out/expressions.json"
+  cp "$(dirname "$dictionary")/../DATA-LICENSE.md" "$out/"
+  echo 'export const fullAnalysis = true;' > "$out/mode.mjs"
+else
+  echo 'export const fullAnalysis = false;' > "$out/mode.mjs"
+fi
 mkdir -p extension/assets
 cp -R "$out/." extension/assets/

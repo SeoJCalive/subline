@@ -2,6 +2,7 @@ import * as ort from './assets/ort.wasm.min.mjs';
 import { OnnxParser } from './assets/parser.mjs';
 import { mask } from './assets/mask.mjs';
 import { mapDependencies } from './assets/map.mjs';
+import { fullAnalysis } from './assets/mode.mjs';
 
 const asset = name => new URL('./assets/' + name, import.meta.url).href;
 const model = name => asset('model/' + name);
@@ -23,25 +24,40 @@ export function preload() {
   return loading ??= (async () => {
     const start = performance.now();
     const options = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
-    const [manifest, tokenizer, parser, relations] = await Promise.all([
+    const [manifest, tokenizer, parser, relations, dictionary] = await Promise.all([
       json(model('manifest.json')),
       json(model('tokenizer/tokenizer.json')),
       ort.InferenceSession.create(model('parser.onnx'), options),
       ort.InferenceSession.create(model('relations.onnx'), options),
+      fullAnalysis && loadExpressions(),
     ]);
     return {
       parser: new OnnxParser(parser, relations, manifest, tokenizer.model.vocab, 16),
+      dictionary,
       loadMs: performance.now() - start,
     };
   })();
 }
 
+async function loadExpressions() {
+  await import('./assets/compromise.js');
+  await import('./assets/analysis.js');
+  return globalThis.SubLineAnalysis.indexExpressions(await json(asset('expressions.json')));
+}
+
 // Do not interleave the two WASM sessions of successive cues.
 let queue = Promise.resolve();
-export function analyze(text) {
+export function analyze(text, previousCue) {
   const run = queue.then(async () => {
-    const { parser } = await preload();
+    const { parser, dictionary } = await preload();
     const start = performance.now();
+    if (fullAnalysis) {
+      const api = globalThis.SubLineAnalysis;
+      const parse = [];
+      for (const turn of api.prepareUtterances(text, previousCue)) parse.push(await parser.parse(turn.text));
+      const { items } = api.analyze(text, dictionary, { previousCue, parse, mapDependencies });
+      return { items, analysisMs: performance.now() - start };
+    }
     const { role, boundary } = mapDependencies(await parser.parse(mask(text)), text);
     return { role, boundary, analysisMs: performance.now() - start };
   });
