@@ -19,6 +19,8 @@
 - 문법: `node probe/label.cjs probe-results/평가/*.json > probe-results/labels.csv`. 각 줄의 `gold`에 정답을 적습니다. 구조는 `이름@시작:끝`, 여러 항목은 `;`, 떨어진 구성어는 `+`로 잇습니다. 위치는 0부터 시작하고 끝은 포함하지 않습니다(UTF-16). `/`는 다음 덩어리 시작 위치에 시작과 끝을 같게 씁니다.
 - 예를 들어 `She gave it up.`의 묶음은 `give up@4:8+12:14`입니다. 후보가 놓친 항목도 정답에 적습니다. 정답이 없으면 `-`, 미검토면 빈칸을 유지하세요. `python3 probe/score.py probe-results/labels.csv`가 항목별 정밀도·재현율을 냅니다.
 - 사전: 별도 `subline-dict` 폴더에서 `python3 coverage.py download` → `python3 coverage.py build` → `python3 coverage.py measure /경로/평가/*.json`. 전체 원본은 약 3.08 GB(압축)입니다. 표본 명령은 사전 저장소의 `README.md`를 참고하세요. 표본 누락률은 전체 사전 수치가 아닙니다.
+- 묶음 표현을 켜려면 `subline-dict`에서 `python3 coverage.py build-expressions`를 실행하고 `data/expressions.json`과 `DATA-LICENSE.md`를 확장의 `probe/data/`에 함께 복사한 뒤 확장과 재생 탭을 새로고침하세요. 파일이 없으면 동사 분석은 계속되지만 묶음 표현은 나오지 않습니다.
+- 같은 표현 목록으로 CSV를 만들려면 `label.cjs`에 `--expressions /경로/expressions.json`을 추가하세요. `score.py`에 `--expression-range-only`를 추가하면 묶음 표현만 이름을 빼고 범위로 채점합니다.
 - 사람이 뜻 대상을 고를 때: `measure`에 `--labels 파일.csv`를 추가하세요. 열은 `cue_id,surface,pos,lemma`입니다. 같은 말이 여러 번 나오면 등장마다 한 행, 묶음은 한 행으로 씁니다. `pos`는 Kaikki 표기(`noun`, `verb`, `adj`, `adv` 등), 기본형을 알고 있으면 `lemma`를 채웁니다. 목록이 없으면 확장이 뽑은 내용어 후보를 씁니다.
 - JSON의 `events`는 관찰 시각(`atMs`, Unix 밀리초)과 영상 위치(`positionSec`)를 담습니다. `cue-start`·`cue-end`는 `cueId`로 연결됩니다. 화면 줄바꿈은 `visibleLines`에 남고, 접근성 글자가 나중에 갱신되면 별도 `accessibility-change`가 생깁니다.
 - `prefetch-observation`은 공개 `TextTrack`에서 현재 위치 이후의 대사가 보였는지만 기록합니다. 전체 자막을 받았다는 뜻이 아니며, 실제 넷플릭스에서 전체 확보 여부는 미확인입니다. `timingMs`의 사전 조회는 내장 소형 검증 어휘 기준입니다. 원본 누락률은 별도 Kaikki 색인으로 계산합니다.

@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
 import json
 from pathlib import Path
+from shutil import copytree
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -60,9 +61,9 @@ def wait_for_record(popup, episode, event_type, **event):
     })''', [episode, dict(type=event_type, **event)])
 
 
-def browser_smoke(url, output):
+def browser_smoke(url, extension):
+    output = extension.parent
     with TemporaryDirectory() as profile, sync_playwright() as playwright:
-        extension = ROOT / 'probe'
         context = playwright.chromium.launch_persistent_context(profile, channel='chromium', headless=True,
             accept_downloads=True, args=[f'--disable-extensions-except={extension}', f'--load-extension={extension}'])
         try:
@@ -172,10 +173,11 @@ def inspect(captures):
     assert any(e['type'] == 'cue-end' and e['reason'] in ('seek', 'subtitles-off', 'cleared') for e in first)
 
 
-def labeling(captures, output):
+def labeling(captures, output, dictionary):
     labels = output / 'labels-test.csv'
     with labels.open('w', encoding='utf-8', newline='') as file:
-        subprocess.run(['node', ROOT / 'probe/label.cjs', *[file for file, _ in captures.values()]], stdout=file, check=True)
+        subprocess.run(['node', ROOT / 'probe/label.cjs', '--expressions', dictionary,
+                        *[file for file, _ in captures.values()]], stdout=file, check=True)
     with labels.open(encoding='utf-8', newline='') as file:
         reader = csv.DictReader(file)
         headers, rows = reader.fieldnames, list(reader)
@@ -196,6 +198,15 @@ def labeling(captures, output):
     metrics = json.loads(subprocess.check_output([sys.executable, ROOT / 'probe/score.py', labels]))
     assert metrics['expression'] == dict(reviewed=3, unreviewed=1, correct=2, predicted=2, gold=3, precision=1, recall=2/3), metrics
     assert metrics['verb']['precision'] == 0 and metrics['verb']['recall'] is None
+    for row in rows:
+        if row['gold'] == 'give up@4:8+12:14':
+            row['gold'] = 'renamed@4:8+12:14'
+    with labels.open('w', encoding='utf-8', newline='') as file:
+        writer = csv.DictWriter(file, headers)
+        writer.writeheader()
+        writer.writerows(rows)
+    range_metrics = json.loads(subprocess.check_output([sys.executable, ROOT / 'probe/score.py', labels, '--expression-range-only']))
+    assert range_metrics['expression'] == metrics['expression'], range_metrics
 
 
 def grammar_examples():
@@ -219,14 +230,20 @@ assert.ok(!analyze('Yes.').items.some(item => item.kind === 'verb'));
 if __name__ == '__main__':
     with TemporaryDirectory() as directory, HTTPServer(('127.0.0.1', 0), Player) as server:
         output = Path(directory)
+        extension = copytree(ROOT / 'probe', output / 'extension', ignore=lambda _path, names: {'data'} & set(names))
+        dictionary = extension / 'data/expressions.json'
+        dictionary.parent.mkdir()
+        dictionary.write_text(json.dumps(dict(schemaVersion=1,
+            entries=[['give up', 'verb', '포기하다'], ['turn off', 'verb']],
+            forms=[['give', 'gave']])), encoding='utf-8')
         thread = Thread(target=partial(server.serve_forever, poll_interval=0.1))
         thread.start()
         try:
-            captures = browser_smoke(f'http://127.0.0.1:{server.server_port}/watch/1', output)
+            captures = browser_smoke(f'http://127.0.0.1:{server.server_port}/watch/1', extension)
         finally:
             server.shutdown()
             thread.join()
         inspect(captures)
-        labeling(captures, output)
+        labeling(captures, output, dictionary)
     grammar_examples()
     print('Chrome MV3: 3 episode downloads; episode metadata, ad overlays, cue lifecycle, ARIA, timing, seek, pause/play, fullscreen, subtitle off, SPA and navigation; CSV precision and recall passed.')

@@ -20,7 +20,7 @@ def annotations(cell):
     return items
 
 
-def score(path):
+def score(path, expression_range_only=False):
     counts = defaultdict(lambda: dict(reviewed=0, unreviewed=0, correct=0, predicted=0, gold=0))
     seen = set()
     with open(path, encoding="utf-8-sig", newline="") as file:
@@ -35,6 +35,8 @@ def score(path):
                 bucket["unreviewed"] += 1
                 continue
             predicted, expected = annotations(row["predicted"].strip()), annotations(gold)
+            if expression_range_only and key[-1] == "expression":
+                predicted, expected = ({ranges for _, ranges in items} for items in (predicted, expected))
             bucket["reviewed"] += 1
             bucket["correct"] += len(predicted & expected)
             bucket["predicted"] += len(predicted)
@@ -49,5 +51,6 @@ def score(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("labels")
+    parser.add_argument("--expression-range-only", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(score(args.labels), ensure_ascii=False, indent=2))
+    print(json.dumps(score(args.labels, args.expression_range_only), ensure_ascii=False, indent=2))

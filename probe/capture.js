@@ -6,6 +6,7 @@
   const writes = new Set();
   let state, episode, video, cue, lastVisible, lastAria, lastTrack, lastSelection, playerTitle;
   let sequence = 0, queue = [], writeError, busy = false;
+  let expressions;
 
   function watchId() {
     const id = location.pathname.match(/^\/watch\/(\d+)\/?$/)?.[1];
@@ -198,9 +199,9 @@
       endCue(visible ? 'replaced' : selection?.off ? 'subtitles-off' : 'cleared', atMs);
       if (!visible) return;
       const analysisStart = performance.now();
-      const analysis = SubLineAnalysis.analyze(visible);
+      const analysis = SubLineAnalysis.analyze(visible, expressions);
       const lookupStart = performance.now();
-      const lookup = SubLineAnalysis.lookup(analysis.targets);
+      const lookup = SubLineAnalysis.lookup(analysis.targets, expressions);
       const finished = performance.now();
       cue = segment + ':' + (sequence + 1);
       emit('cue-start', {cueId: cue, visibleText: visible, accessibilityText: accessible, atMs, positionSec,
@@ -234,7 +235,14 @@
     persist();
   });
 
-  const initialized = session().then(current => {
+  const dictionary = fetch(chrome.runtime.getURL('data/expressions.json')).then(response => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }).then(SubLineAnalysis.indexExpressions).catch(error => {
+    console.warn('SubLine: expression dictionary unavailable:', error.message);
+  });
+  const initialized = Promise.all([session(), dictionary]).then(([current, index]) => {
+    expressions = index;
     state = current;
     if (state) observe();
   });
