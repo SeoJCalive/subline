@@ -6,7 +6,7 @@
   "background": {"service_worker": "worker.js"},
   "action": {"default_popup": "popup.html"},
   "web_accessible_resources": [{
-    "resources": ["data/expressions.json"],
+    "resources": ["data/expressions.json", "data/meanings.json"],
     "matches": ["https://www.netflix.com/*", "http://127.0.0.1/*"]
   }],
   "content_scripts": [{

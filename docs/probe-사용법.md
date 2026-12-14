@@ -23,6 +23,8 @@
 - 같은 표현 목록으로 CSV를 만들려면 `label.cjs`에 `--expressions /경로/expressions.json`을 추가하세요. `score.py`에 `--expression-range-only`를 추가하면 묶음 표현만 이름을 빼고 범위로 채점합니다.
 - 사람이 뜻 대상을 고를 때: `measure`에 `--labels 파일.csv`를 추가하세요. 열은 `cue_id,surface,pos,lemma`입니다. 같은 말이 여러 번 나오면 등장마다 한 행, 묶음은 한 행으로 씁니다. `pos`는 Kaikki 표기(`noun`, `verb`, `adj`, `adv` 등), 기본형을 알고 있으면 `lemma`를 채웁니다. 목록이 없으면 확장이 뽑은 내용어 후보를 씁니다.
 - JSON의 `events`는 관찰 시각(`atMs`, Unix 밀리초)과 영상 위치(`positionSec`)를 담습니다. `cue-start`·`cue-end`는 `cueId`로 연결됩니다. 화면 줄바꿈은 `visibleLines`에 남고, 접근성 글자가 나중에 갱신되면 별도 `accessibility-change`가 생깁니다.
-- `prefetch-observation`은 공개 `TextTrack`에서 현재 위치 이후의 대사가 보였는지만 기록합니다. 전체 자막을 받았다는 뜻이 아니며, 실제 넷플릭스에서 전체 확보 여부는 미확인입니다. `timingMs`의 사전 조회는 내장 소형 검증 어휘 기준입니다. 원본 누락률은 별도 Kaikki 색인으로 계산합니다.
+- `prefetch-observation`은 공개 `TextTrack`에서 현재 위치 이후의 대사가 보였는지만 기록합니다. 전체 자막을 받았다는 뜻이 아니며, 실제 넷플릭스에서 전체 확보 여부는 미확인입니다. `timingMs.lookup`은 로컬 사전 조회 시간입니다. 원본 누락률은 별도 Kaikki 색인으로 계산합니다.
+- 단어 뜻: `subline-dict`에서 색인을 만든 뒤 `python3 meanings.py`를 실행하세요. `data/meanings.json`과 `DATA-LICENSE.md`를 표현 목록과 함께 `probe/data/`에 복사하고 확장과 탭을 새로고침하세요. `lookup.source`가 `meanings`일 때 `lookup.hits[].meanings`에 기본 두 칸까지 기록합니다. 이 파일이 없으면 표현 목록 자체의 번역만 쓸 수 있습니다.
+- 표시 뜻 CSV: `npm ci --prefix experiments/skeleton`으로 기존 CSV 의존성을 한 번 준비한 뒤 `node probe/meanings.cjs cues.csv > shown.csv`를 실행하세요. 입력은 `cue_id,text`(선택 `episode_id`), 출력은 표시 한 건마다 원문 범위와 `meaning1,meaning2,meaning3`입니다. 미표시 자리는 출력하지 않으므로 정답 원본에 대조하세요. `--count 1` 또는 `--count 3`으로 개수를, `--expressions 파일 --meanings 파일`로 사전 경로를 지정할 수 있습니다.
 - 브라우저 분석기: [compromise 14.21.0](https://www.npmjs.com/package/compromise/v/14.21.0), [MIT 고지](../probe/vendor/compromise.LICENSE). 동사·문장 뼈대·묶음은 후보입니다. 한 화면의 줄바꿈은 이어 읽지만, 여러 자막에 걸친 문장은 합치지 않습니다. 한국어 뉘앙스는 문맥 근거 없이 붙이지 않습니다.
 - 개발자 로컬 시험: Playwright Chromium, Python, Node가 설치된 환경에서 `python3 probe-tests/smoke.py`.

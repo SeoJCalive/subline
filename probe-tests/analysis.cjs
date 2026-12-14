@@ -72,6 +72,20 @@ expressions('Heavy\nrain left Mira under the weather.', ['heavy rain', 'Heavy\nr
 check('We woke up early.', 'expression', []);
 assert.deepEqual(lookup(analyze('We woke him up.', dictionary).targets, dictionary).hits,
   [{word: 'wake up', pos: 'verb', gloss: '깨우다'}]);
+const display = {schemaVersion: 1, entries: {'take|verb': ['가져가다', '데려가다', '걸리다'],
+  'minute|noun': ['분', '잠깐'], 'wake up|verb': ['잠이 깨다', '깨우다']}, forms: {'minutes|noun': 'minute'}};
+const shown = (text, count) => lookup(analyze(text, dictionary).targets, dictionary, display, text, count).hits;
+assert.deepEqual(shown('It takes minutes.').map(hit => hit.meanings), [['걸리다', '가져가다'], ['분', '잠깐']]);
+assert.deepEqual(shown('We woke him up.', 1)[0].ranges, [[3, 7], [12, 14]]);
+assert.deepEqual(shown('We woke him up.', 1)[0].meanings, ['잠이 깨다']);
+assert.deepEqual(shown('They take notes.', 3)[0].meanings, ['가져가다', '데려가다', '걸리다']);
+assert.throws(() => shown('They take notes.', 4), RangeError);
+const local = {schemaVersion: 1, forms: {}, entries: {'get|verb': ['받다', '되다', '가지고 있다'],
+  'know|verb': ['알다'], 'just|adv': ['그냥', '방금']}};
+const meaningsFor = text => lookup(analyze(text, dictionary).targets, dictionary, local, text).hits.map(h => h.meanings);
+assert.deepEqual(meaningsFor("I've got an umbrella."), [['가지고 있다', '받다']]);
+assert.deepEqual(meaningsFor('You know, I know.'), [['알다']]);
+assert.deepEqual(meaningsFor("It's just a joke."), [['그냥', '방금']]);
 async function integration() {
   const {mapDependencies} = await import('../experiments/skeleton/map.mjs');
   function parse(text, rows) {

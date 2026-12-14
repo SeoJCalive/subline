@@ -6,7 +6,7 @@
   const writes = new Set();
   let state, episode, video, cue, lastVisible, lastAria, lastTrack, lastSelection, playerTitle;
   let sequence = 0, queue = [], writeError, busy = false;
-  let expressions;
+  let expressions, meanings;
 
   function watchId() {
     const id = location.pathname.match(/^\/watch\/(\d+)\/?$/)?.[1];
@@ -201,7 +201,7 @@
       const analysisStart = performance.now();
       const analysis = SubLineAnalysis.analyze(visible, expressions);
       const lookupStart = performance.now();
-      const lookup = SubLineAnalysis.lookup(analysis.targets, expressions);
+      const lookup = SubLineAnalysis.lookup(analysis.targets, expressions, meanings, visible);
       const finished = performance.now();
       cue = segment + ':' + (sequence + 1);
       emit('cue-start', {cueId: cue, visibleText: visible, accessibilityText: accessible, atMs, positionSec,
@@ -235,14 +235,22 @@
     persist();
   });
 
-  const dictionary = fetch(chrome.runtime.getURL('data/expressions.json')).then(response => {
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response.json();
-  }).then(SubLineAnalysis.indexExpressions).catch(error => {
-    console.warn('SubLine: expression dictionary unavailable:', error.message);
-  });
-  const initialized = Promise.all([session(), dictionary]).then(([current, index]) => {
+  async function loadDictionary(file, prepare) {
+    try {
+      const response = await fetch(chrome.runtime.getURL('data/' + file));
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return prepare(await response.json());
+    } catch (error) {
+      console.warn(`SubLine: ${file} unavailable:`, error.message);
+    }
+  }
+  const initialized = Promise.all([session(), loadDictionary('expressions.json', SubLineAnalysis.indexExpressions),
+    loadDictionary('meanings.json', data => {
+      if (data.schemaVersion !== 1 || !data.entries || !data.forms) throw new Error('Invalid meanings dictionary');
+      return data;
+    })]).then(([current, index, display]) => {
     expressions = index;
+    meanings = display;
     state = current;
     if (state) observe();
   });

@@ -164,7 +164,21 @@ def inspect(captures):
     end = next(e for e in first if e['type'] == 'cue-end' and e['cueId'] == initial['cueId'])
     assert end['reason'] == 'replaced' and end['positionSec'] >= initial['positionSec'] and end['atMs'] >= initial['atMs']
     assert all(0 <= initial['timingMs'][stage] <= initial['timingMs']['total'] for stage in ('read', 'analyze', 'lookup'))
-    assert initial['lookup']['hits'] == [{'word': 'give up', 'pos': 'verb', 'gloss': '포기하다'}]
+    assert initial['lookup']['hits'][0]['meanings'] == ['포기하다', '그만두다']
+    assert initial['lookup']['hits'][0]['ranges'] == [[4, 8], [12, 14]]
+    assert cues[1]['lookup']['hits'][0]['meanings'] == ['기다리다']
+    inputs = captures['local-1'][0].with_name('cues.csv')
+    with inputs.open('w', encoding='utf-8-sig', newline='') as file:
+        writer = csv.writer(file)
+        writer.writerow(['cue_id', 'text'])
+        writer.writerows((e['cueId'], e['visibleText']) for e in cues)
+    data = inputs.parent / 'extension/data'
+    output = subprocess.check_output(['node', ROOT / 'probe/meanings.cjs', inputs,
+        '--expressions', data / 'expressions.json', '--meanings', data / 'meanings.json'], text=True)
+    assert [(r['cue_id'], r['ranges'], r['meaning1'], r['meaning2'], r['meaning3'])
+            for r in csv.DictReader(output.splitlines())] == [
+        (e['cueId'], '+'.join(f'{a}:{b}' for a,b in h['ranges']), *h['meanings'], *([''] * (3 - len(h['meanings']))))
+        for e in cues for h in e['lookup']['hits']]
     assert {'kind': 'expression', 'label': 'give up', 'ranges': [[4, 8], [12, 14]]} in initial['analysis']['items']
     for events, previous, expected in [(changes, 'local-1', 'They sent her a letter.'), (last, 'local-2', 'Do they turn the light off?')]:
         assert any(e['type'] == 'episode-change' and e['previousEpisodeId'] == previous for e in events), events
@@ -237,6 +251,8 @@ if __name__ == '__main__':
             entries=[['give up', 'verb', '포기하다', 'particle', 'both', False],
                      ['turn off', 'verb', None, 'particle', 'object', False]],
             forms=[['give', 'gave']])), encoding='utf-8')
+        dictionary.with_name('meanings.json').write_text(json.dumps(dict(schemaVersion=1, forms={},
+            entries={'give up|verb': ['포기하다', '그만두다', '양보하다'], 'wait|verb': ['기다리다']})), encoding='utf-8')
         thread = Thread(target=partial(server.serve_forever, poll_interval=0.1))
         thread.start()
         try:

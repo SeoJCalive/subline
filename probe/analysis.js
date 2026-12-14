@@ -476,12 +476,6 @@
       i = j;
     }
   }
-  // Local, authored calibration vocabulary: this measures lookup cost, not Kaikki coverage.
-  const calibration = new Map(Object.entries({
-    'give up|verb': '포기하다', 'turn off|verb': '끄다', 'wait|verb': '기다리다',
-    'letter|noun': '편지', 'coffee|noun': '커피', 'bag|noun': '가방', 'street|noun': '거리',
-    'lose|verb': '잃어버리다', 'light|noun': '불빛', 'quietly|adv': '조용히', 'quiet|adj': '조용한',
-  }));
 
   const speaker = /^[ \t]*[-–—](?=[ \t]|\p{L})/u;
   const singing = /[♩♪♫♬]/;
@@ -587,7 +581,7 @@
       };
       const target = (entry, ranges) => {
         const visible = project(ranges);
-        if (visible.length) targets.push({...entry, surface: visible.map(([a, b]) => text.slice(a, b)).join(' ')});
+        if (visible.length) targets.push({...entry, ranges: visible, surface: visible.map(([a, b]) => text.slice(a, b)).join(' ')});
       };
       const original = raw.slice(0, prefix) + text.slice(start, start + raw.length - prefix);
       const source = parsed || dictionary ? original : raw;
@@ -763,14 +757,72 @@
       }
   }
 
-  function lookup(targets, dictionary) {
-    const hits = [];
-    for (const {surface, lemma, pos, gloss: dictionaryGloss} of targets) {
-      const word = (lemma || surface).toLowerCase();
-      const gloss = dictionaryGloss || calibration.get(word + '|' + pos);
-      if (gloss) hits.push({word, pos, gloss});
+  function displaySenses(target, index, text) {
+    const {expression, ranges} = target;
+    const surface = word(target.surface);
+    const before = ranges && text ? text.slice(0, ranges[0][0]).trimEnd() : '';
+    const after = ranges && text ? text.slice(ranges.at(-1)[1]).trimStart() : '';
+    let pos = target.pos;
+    let lemma = word(target.lemma || surface).replace(/[.,!?;:]+$/, '');
+    if (!expression) {
+      // Do not attach a contracted auxiliary's meaning to the following word.
+      if (pos === 'verb' && (be.test(surface) || lemma === 'be' || modal.test(surface))) return;
+      if (lemma === 'have' && ((!have.test(surface) && surface !== 'having')
+        || /^(?:(?:i|you|we|he|she|it|they)\s+)?got\b/i.test(after))) return;
+      if (lemma === 'do' && (/n't$/.test(surface) || (support.test(surface)
+        && !/\b(?:to|can|could|will|would|should|did|don't)$/i.test(before)
+        && /^(?:i|you|we|he|she|it|they|that|this)\s+\w/i.test(after)))) return;
+      if (surface === "let's" || (surface === 'know' && /\byou$/i.test(before) && /^[,.?]/.test(after))) return;
+      if (pos === 'noun' && /^(?:will|can|may|might|would|could|should|shall|anyone|someone|everyone|anything|something|everything)$/.test(surface)) return;
+      if (surface === 'there' && /^(?:is|are|was|were|(?:must|may|can|might|will)\s+be)\b/i.test(after)) return;
+      if (/^(?:here|there|later|just)$/.test(surface)) pos = 'adv';
+      if (surface === 'next' && pos === 'noun') pos = 'adj';
+      if (surface === 'mean' && pos === 'adj' && /\b(?:it|that|this|you)$/i.test(before)) pos = 'verb';
+      // A group infinitive can include other words. Prefer the attested single-word form.
+      const base = surface.replace(/'s$/, '');
+      const root = index.forms[base + '|' + pos];
+      if (root) lemma = root;
+      else if (lemma.includes(' ') || !index.entries[lemma + '|' + pos]) lemma = base;
+      if (pos === 'adj' && !index.entries[lemma + '|adj'] && /(?:ing|ed)$/.test(base) && index.forms[base + '|verb']) {
+        pos = 'verb';
+        lemma = index.forms[base + '|verb'];
+      }
     }
-    return {source: dictionary ? 'authored-calibration+wiktionary' : 'authored-calibration', queried: targets.length, hits};
+    const senses = index.entries[lemma + '|' + pos];
+    if (!senses) return;
+    // Promote a reviewed sense only when the local complement supports it.
+    let preferred;
+    if (lemma === 'take' && /^(?:(?:a|an|one|two|three|some|\d+)\s+)?(?:time|while|minutes?|seconds?|hours?|days?|years?)\b/i.test(after)) preferred = '걸리다';
+    if (lemma === 'make' && /^(?:money|a living|a profit|\$)/i.test(after)) preferred = '벌다';
+    if (lemma === 'see' && /^(?:[.!?]|$)/.test(after) && /\bi$/i.test(before)) preferred = '이해하다';
+    if (lemma === 'get' && surface === 'got' && /(?:\b(?:have|has)(?:\s+\w+)?|['’](?:s|ve))$/i.test(before)) preferred = '가지고 있다';
+    if (lemma === 'then' && /\b(?:back|by|until|since)$/i.test(before)) preferred = '그때';
+    if (lemma === 'really' && /(?:\bnot|n't)$/i.test(before)) preferred = '그다지';
+    if (lemma === 'have' && /^(?:(?:a|some)\s+)?(?:breakfast|lunch|dinner|food|meal|snack)\b/i.test(after)) preferred = '먹다';
+    if (preferred && senses.includes(preferred)) return {lemma, pos, senses: [preferred, ...senses.filter(s => s !== preferred)]};
+    return {lemma, pos, senses};
+  }
+
+  function lookup(targets, dictionary, index, text, count = 2) {
+    if (![1, 2, 3].includes(count)) throw new RangeError('Expected 1–3 meanings');
+    if (index && index.schemaVersion !== 1) throw new Error('Unsupported meanings dictionary version');
+    const hits = [];
+    for (const target of targets) {
+      const {surface, lemma, pos, gloss: dictionaryGloss} = target;
+      const display = index && displaySenses(target, index, text);
+      const word = display?.lemma || (lemma || surface).toLowerCase();
+      const senses = display?.senses || dictionaryGloss?.split('; ');
+      if (!senses) continue;
+      // A contraction can yield two POS candidates anchored to the same token.
+      if (index && target.ranges?.length === 1 && hits.some(h => h.ranges?.length === 1
+        && h.ranges[0][0] === target.ranges[0][0] && h.ranges[0][1] === target.ranges[0][1])) continue;
+      const meanings = senses.slice(0, count);
+      const hit = {word, pos: display?.pos || pos, gloss: meanings.join('; ')};
+      if (index) Object.assign(hit, {meanings, ranges: target.ranges, surface, expression: !!target.expression});
+      hits.push(hit);
+    }
+    return {source: index ? 'meanings' : dictionary ? 'wiktionary' : 'unavailable',
+      queried: targets.length, hits};
   }
 
   const api = {analyze, prepareUtterances, indexExpressions, lookup, categories};
