@@ -20,13 +20,21 @@ with TemporaryDirectory() as directory:
         {'word': 'letters', 'pos': 'noun', 'lang_code': 'en', 'senses': [{'form_of': [{'word': 'letter'}]}]},
         {'word': 'letter', 'pos': 'verb', 'lang_code': 'en'},
         {'word': 'give up', 'pos': 'verb', 'lang_code': 'en', 'translations': [{'lang_code': 'ko', 'word': '포기하다'}]},
+        {'word': 'give', 'pos': 'verb', 'lang_code': 'en', 'forms': [{'form': 'gave', 'tags': ['past']}]},
+        {'word': 'sudden brake', 'pos': 'noun', 'lang_code': 'en'},
+        {'word': 'Blue Moon', 'pos': 'name', 'lang_code': 'en'},
         {'word': 'light', 'pos': 'noun', 'lang_code': 'en', 'translations': [{'code': 'ko', 'word': '빛'}]},
         {'word': 'light', 'pos': 'adj', 'lang_code': 'fr', 'translations': [{'code': 'ko', 'word': '가볍다'}]},
     ]
     with gzip.open(source, 'wt', encoding='utf-8') as file:
         for entry in entries:
             file.write(json.dumps(entry) + '\n')
-    assert call('build', '--source', source, '--index', index) == dict(entry=4, gloss=3, form=1)
+    assert call('build', '--source', source, '--index', index) == dict(entry=7, gloss=3, form=2)
+    expressions = root / 'expressions.json'
+    call('build-expressions', '--index', index, '--output', expressions)
+    data = json.loads(expressions.read_text(encoding='utf-8'))
+    assert data['entries'] == [['give up', 'verb', '포기하다'], ['sudden brake', 'noun']], data
+    assert data['forms'] == [['give', 'gave']] and data['source']['license'] == 'CC BY-SA 4.0', data
     rows = [("letters", "noun", ""), ("letter", "noun", ""), ("letter", "noun", ""),
             ("letter", "verb", ""), ("light", "adj", ""), ("unlisted", "noun", ""), ("gave up", "verb", "give up")]
     cues = [{'type': 'cue-start', 'cueId': 'test:1', 'analysis': {'targets': [dict(surface=s, pos=p, lemma=l) for s,p,l in rows]}}]

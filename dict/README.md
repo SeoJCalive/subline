@@ -5,6 +5,7 @@
 ```sh
 python3 coverage.py download
 python3 coverage.py build
+python3 coverage.py build-expressions
 python3 coverage.py measure /경로/화별.json
 python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 ```
@@ -14,3 +15,12 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 - 사람 지정 CSV: `cue_id,surface,pos,lemma`. 뜻을 띄울 등장마다 한 행(묶음은 한 행), Kaikki 품사 코드를 사용한다. `lemma`를 비우면 색인 활용형으로 역변환한다. 자동 선택은 JSON의 내용어·묶음 후보를 쓴다.
 - `types`는 표제어·품사 쌍, `tokens`는 등장 횟수다. `missing_headword`는 표제어 없음, `missing_pos`는 표제어가 있으나 해당 품사 없음, `missing_korean`은 해당 품사에 한국어 뜻 없음이다. 세 경우를 합산해 `missing_rate`를 낸다. 분모가 0이면 `null`이다. 활용형 후보가 복수이고 문맥 기본형 단서가 없으면 표면형을 세고 해당 등장 수를 `ambiguous_occurrences`에 표시한다.
 - 출처·이용 조건: [DATA-LICENSE.md](DATA-LICENSE.md). 로컬 검증: `python3 test_coverage.py`.
+
+### 확장용 표현 목록
+
+`build-expressions`는 기존 SQLite 색인을 오프라인에서 읽어 `data/expressions.json`을 만든다. 기본 경로는 `--index`, `--output`으로 바꿀 수 있다.
+
+- `schemaVersion: 1`, `source`: 데이터 형식 버전과 출처·라이선스·변경 내역.
+- `entries`: `[표제어, Kaikki 품사, 한국어 번역(선택)]` 배열. 영어 공백 구분 토큰으로 검색할 수 있는 항목만 포함하고 고유명·기호 등은 뺀다. 번역이 없어도 표제어를 남긴다.
+- `forms`: `[동사 첫 단어의 원형, 활용형, …]` 배열. 활용형을 표현 표제어에 중복 저장하지 않는다.
+- 파일과 [DATA-LICENSE.md](DATA-LICENSE.md)를 확장의 `probe/data/`에 함께 넣는다. 데이터는 확장 코드 라이선스와 별개다.

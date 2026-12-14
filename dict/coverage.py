@@ -137,6 +137,36 @@ def build(source, index):
         temp.unlink(missing_ok=True)
 
 
+def build_expressions(index, output):
+    """Export tokenizable multiword entries and the inflections of their verbal heads."""
+    token = r"[a-z]+(?:['-][a-z]+)*"
+    phrase = re.compile(rf"{token}(?: {token})+")
+    word = re.compile(token)
+    entries, heads, forms = [], set(), {}
+    with closing(sqlite3.connect(index.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        metadata = json.loads(db.execute("SELECT value FROM metadata WHERE key='source'").fetchone()[0])
+        rows = db.execute("""
+            SELECT lemma, pos, (SELECT group_concat(korean, '; ') FROM gloss WHERE lemma=e.lemma AND pos=e.pos)
+            FROM entry e WHERE instr(lemma, ' ') > 0 AND pos NOT IN ('name', 'punct', 'symbol', 'suffix', 'circumfix')
+            ORDER BY lemma, pos
+        """)
+        for lemma, pos, gloss in rows:
+            if not phrase.fullmatch(lemma):
+                continue
+            entries.append([lemma, pos, gloss] if gloss else [lemma, pos])
+            head = lemma.split(' ', 1)[0]
+            if pos == 'verb' or (head == 'be' and pos == 'phrase'):
+                heads.add(head)
+        for lemma, surface in db.execute("SELECT lemma, surface FROM form WHERE pos='verb' ORDER BY lemma, surface"):
+            if lemma in heads and word.fullmatch(surface):
+                forms.setdefault(lemma, []).append(surface)
+    source = dict(metadata, **CREDITS, changes="Selected tokenizable multiword English entries, Korean translations, and verb-head forms.")
+    data = dict(schemaVersion=1, source=source, entries=entries, forms=[[head, *surfaces] for head, surfaces in forms.items()])
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
+    return dict(entries=len(entries), with_korean=sum(len(row) == 3 for row in entries), inflected_heads=len(forms))
+
+
 def read_cues(paths):
     cues = {}
     for path in paths:
@@ -223,6 +253,9 @@ def main():
     make = commands.add_parser("build")
     make.add_argument("--source", type=Path, default=DATA / "kaikki.jsonl.gz")
     make.add_argument("--index", type=Path, default=DATA / "ko.sqlite")
+    expressions = commands.add_parser("build-expressions")
+    expressions.add_argument("--index", type=Path, default=DATA / "ko.sqlite")
+    expressions.add_argument("--output", type=Path, default=DATA / "expressions.json")
     check = commands.add_parser("measure")
     check.add_argument("exports", type=Path, nargs="+")
     check.add_argument("--index", type=Path, default=DATA / "ko.sqlite")
@@ -232,6 +265,8 @@ def main():
         result = download(args.output, args.sample_bytes)
     elif args.command == "build":
         result = build(args.source, args.index)
+    elif args.command == "build-expressions":
+        result = build_expressions(args.index, args.output)
     else:
         result = measure(args.index, args.exports, args.labels)
     print(json.dumps(result, ensure_ascii=False, indent=2))
