@@ -39,42 +39,127 @@
     return {heads, roots};
   }
 
-  function matchExpressions(terms, text, dictionary, add, targets, covered) {
+  function expressionSyntax(sentences, text) {
+    const at = new Map(), parent = new Map(), particles = new Map();
+    for (const {tokens} of sentences) {
+      const byId = new Map(tokens.map(token => [token.id, token]));
+      for (const token of tokens) {
+        at.set(token.start, token);
+        const head = byId.get(token.head);
+        parent.set(token, head);
+        if (head && token.deprel === 'compound:prt') {
+          if (!particles.has(head)) particles.set(head, []);
+          particles.get(head).push(token);
+        }
+      }
+    }
+    const token = term => at.get(term.start);
+    const above = term => parent.get(term);
+    const verbal = term => /^(VERB|AUX)$/.test(token(term)?.upos);
+    const objectOf = (term, head) => {
+      for (let child = token(term); child && child !== head; child = above(child)) {
+        if (above(child) === head) return child.deprel === 'obj' ? child : undefined;
+      }
+    };
+    const objectEnd = (terms, start, verb) => {
+      const head = token(verb), object = objectOf(terms[start], head);
+      if (!object) return start;
+      let end = start + 1;
+      while (end < terms.length && objectOf(terms[end], head) === object) end++;
+      return token(terms[start]).start <= object.start && object.end <= terms[end - 1].end ? end : start;
+    };
+    const isParticle = (verb, part) => token(part)?.deprel === 'compound:prt' && above(token(part)) === token(verb);
+    const supported = (entry, matched, phrasal, separated, slot) => {
+      const first = token(matched[0]);
+      if (!first) return false;
+      if (phrasal) {
+        let attached = false;
+        for (let i = 1; i < matched.length; i++) {
+          const part = token(matched[i]);
+          if (!part || part.deprel === 'case') return false;
+          attached ||= isParticle(matched[0], matched[i]);
+        }
+        return attached && verbal(matched[0]);
+      }
+      if (separated || slot || entry.pos === 'verb' && !verbal(matched[0])) return false;
+      const start = matched[0].start, end = matched.at(-1).end;
+      const inside = part => part && part.start >= start && part.end <= end;
+      let root, fixed = false, compound = false, subject = false;
+      for (const term of matched) {
+        const part = token(term);
+        if (!part) return false;
+        if (!inside(above(part))) {
+          if (root) return false;
+          root = part;
+        } else {
+          fixed ||= part.deprel === 'fixed';
+          compound ||= /^(?:compound|flat)(?::|$)/.test(part.deprel);
+          subject ||= /^nsubj(?::|$)/.test(part.deprel);
+        }
+      }
+      if (!root) return false;
+      if (fixed) return true;
+      if (entry.pos === 'verb') return root === first || first.deprel === 'cop' && above(first) === root;
+      if (entry.pos === 'noun') return compound && /^(NOUN|PROPN)$/.test(root.upos);
+      if (entry.pos === 'pron') return false;
+      if (entry.pos === 'adj') return root.upos === 'ADJ' && matched.length > 2;
+      if (entry.pos === 'intj') return root.upos === 'INTJ' || /^(?:discourse|vocative)$/.test(root.deprel)
+        || /^\s*(?:[,!?.;:…–—-]|$)/u.test(text.slice(end));
+      // A connected clause is not sufficient evidence for a generic dictionary phrase.
+      if (entry.pos === 'phrase' && subject) return false;
+      return true;
+    };
+    return {verbal, isParticle, objectEnd, supported, particlesOf: term => particles.get(token(term))};
+  }
+
+  function matchExpressions(terms, text, dictionary, add, target, covered, syntax) {
     if (!dictionary) return;
     const {heads, roots} = dictionary;
     const cleanGap = (left, right) => !text.slice(left.end, right.start).trim();
+    const placeholder = /^(?:someone|somebody|something)$/;
     for (let i = 0; i < terms.length - 1; i++) {
       const first = terms[i];
+      const isVerb = syntax ? syntax.verbal(first) : predicate(first);
       let best;
       function search(head, second, at, inflected) {
         for (const entry of heads.get(head)?.get(second) || []) {
           const {words, pos, gloss} = entry;
           const verbal = pos === 'verb' || head === 'be' && pos === 'phrase';
           if (inflected && !verbal) continue;
-          if (pos === 'verb' && !predicate(first) && !inflected && !tag(first, 'Adjective')
-            && !words.slice(1).some(part => particle.test(part))) continue;
+          if (pos === 'verb' && !isVerb && (syntax || !inflected && !tag(first, 'Adjective')
+            && !words.slice(1).some(part => particle.test(part)))) continue;
           if (words.length > terms.length - i || best && words.length < best.entry.words.length) continue;
           if (at > i + 1 && (pos !== 'verb' || second === 'from' && words.length !== 2)) continue;
           const matched = [first];
-          let j = at;
-          for (let k = 1; k < words.length && j < terms.length; k++, j++) {
+          let j = at, slot = false, k = 1;
+          for (; k < words.length && j < terms.length; k++) {
             const expected = words[k];
-            const matches = term => term.word === expected || (expected === "one's" && possessive.test(term.word))
-              || ((expected === 'someone' || expected === 'somebody') && person.test(term.word));
             if (!cleanGap(terms[j - 1], terms[j])) break;
-            if (!matches(terms[j])) break;
-            matched.push(terms[j]);
+            if (syntax && pos === 'verb' && placeholder.test(expected)) {
+              const end = syntax.objectEnd(terms, j, first);
+              if (end === j) break;
+              j = end;
+              slot = true;
+              continue;
+            }
+            if (terms[j].word !== expected && !(expected === "one's" && possessive.test(terms[j].word))
+              && !(!syntax && (expected === 'someone' || expected === 'somebody') && person.test(terms[j].word))) break;
+            matched.push(terms[j++]);
           }
-          if (matched.length !== words.length) continue;
+          if (k !== words.length || matched.length < 2) continue;
           const separated = matched[1] !== terms[i + 1];
-          const phrasal = pos === 'verb' && (particle.test(words[1])
-            || words.length === 2 && /^(?:at|for|from|into|of|with)$/.test(words[1]));
-          const rank = (!separated ? 4 : 0) + (phrasal || verbal && predicate(first) ? 2 : 0) + (gloss ? 1 : 0);
+          const particleWord = particle.test(words[slot ? 2 : 1]);
+          const prepositional = words.length === 2 && /^(?:at|for|from|into|of|with)$/.test(words[1]);
+          const phrasal = syntax ? (pos === 'verb' || pos === 'intj') && (slot || separated
+            || syntax.isParticle(first, matched[1]) || pos === 'verb' && words.length === 2 && (particleWord || prepositional))
+            : pos === 'verb' && (particleWord || prepositional);
+          if (syntax && !syntax.supported(entry, matched, phrasal, separated, slot)) continue;
+          const rank = (!separated ? 4 : 0) + (phrasal || verbal && isVerb ? 2 : 0) + (gloss ? 1 : 0);
           if (!best || words.length > best.entry.words.length || rank > best.rank)
             best = {entry, matched, end: j, phrasal, separated, rank};
         }
       }
-      const inflections = predicate(first) || tag(first, 'Adjective') ? roots.get(first.word) : null;
+      const inflections = isVerb || !syntax && tag(first, 'Adjective') ? roots.get(first.word) : null;
       function attempt(second, at) {
         search(first.word, second, at, false);
         if (inflections) for (const root of inflections) search(root, second, at, true);
@@ -82,8 +167,16 @@
       const next = terms[i + 1].word;
       attempt(next, i + 1);
       if (next !== "one's" && possessive.test(next)) attempt("one's", i + 1);
-      if (next !== 'someone' && person.test(next)) attempt('someone', i + 1);
-      if (predicate(first)) {
+      if (syntax && isVerb) {
+        const afterObject = syntax.objectEnd(terms, i + 1, first);
+        if (afterObject > i + 1) {
+          for (const slot of ['someone', 'somebody', 'something']) if (slot !== next) attempt(slot, i + 1);
+          for (const token of syntax.particlesOf(first) || []) {
+            if (terms[afterObject]?.start === token.start) attempt(terms[afterObject].word, afterObject);
+          }
+        }
+      } else if (!syntax && next !== 'someone' && person.test(next)) attempt('someone', i + 1);
+      if (!syntax && isVerb) {
         // A movable object must be short, nominal and bounded by uninterrupted whitespace.
         let noun = false;
         for (let j = i + 2; j < terms.length && j <= i + 6; j++) {
@@ -100,7 +193,7 @@
         : pos === 'verb' && words[1] === "one's" ? [[first.start, first.end], [matched[1].start, matched.at(-1).end]]
         : [[first.start, matched.at(-1).end]];
       add('expression', lemma, ranges);
-      targets.push({surface: ranges.map(([a, b]) => text.slice(a, b)).join(' '), lemma, pos, ...(gloss && {gloss})});
+      target({lemma, pos, ...(gloss && {gloss})}, ranges);
       for (const term of matched) covered.add(term.id);
       if (!separated) i = end - 1;
     }
@@ -228,56 +321,127 @@
     'lose|verb': '잃어버리다', 'light|noun': '불빛', 'quietly|adv': '조용히', 'quiet|adj': '조용한',
   }));
 
-  function analyze(text, dictionary) {
+  const speaker = /^[ \t]*[-–—](?=[ \t]|\p{L})/u;
+  const singing = /[♩♪♫♬]/;
+  const terminal = /[.!?…]+["”’')\]]*(?=\s|$)/g;
+  const mask = text => text.replace(speaker, match => ' '.repeat(match.length))
+    .replace(/\[[^\]\r\n]*\]|[♩♪♫♬]/g, match => ' '.repeat(match.length));
+
+  function* speakerTurns(text) {
+    let start = 0;
+    for (const split of text.matchAll(/\r?\n(?=[ \t]*[-–—](?:[ \t]|\p{L}))/gu)) {
+      yield {text: text.slice(start, split.index), start};
+      start = split.index + split[0].length;
+    }
+    yield {text: text.slice(start), start};
+  }
+
+  // UTF-16 offsets in parser results are relative to each returned text, including its masked spaces.
+  function prepareUtterances(text, previousCue = '') {
+    const turns = [];
+    let context = '';
+    if (previousCue) {
+      let last;
+      for (const turn of speakerTurns(previousCue)) last = turn.text;
+      if (!singing.test(last)) {
+        context = mask(last).trim();
+        let end = 0;
+        for (const match of context.matchAll(terminal)) end = match.index + match[0].length;
+        context = context.slice(end).trim();
+      }
+    }
+    for (const turn of speakerTurns(text)) {
+      const current = mask(turn.text);
+      if (!current.trim()) continue;
+      const prefix = turn.start === 0 && context && !speaker.test(turn.text) && !singing.test(turn.text) ? context + ' ' : '';
+      turns.push({text: prefix + current, start: turn.start, prefix: prefix.length});
+    }
+    return turns;
+  }
+
+  const shortVerblessLimit = 4;
+
+  // parse[i] is the UD sentence array for prepareUtterances(text, previousCue)[i].
+  // mapDependencies is the same mapper in Node and the parser-enabled browser bundle.
+  function analyze(text, dictionary, {previousCue, parse, mapDependencies} = {}) {
     const items = [], targets = [];
-    const add = (kind, label, ranges) => items.push({kind, label, ranges});
-    // Real line breaks are not grammatical breaks, except explicit speaker turns.
-    for (const turn of text.matchAll(/(?:^|\n(?=\s*[-–—]\s))[^]*?(?=\n\s*[-–—]\s|$)/g)) {
-      const raw = turn[0];
-      if (!raw.trim()) continue;
-      const base = turn.index;
+    const turns = prepareUtterances(text, previousCue);
+    for (let i = 0; i < turns.length; i++) {
+      const {text: raw, start, prefix} = turns[i];
+      const parsed = parse?.[i];
+      const project = !start && !prefix ? ranges => ranges : ranges => ranges
+        .filter(([a, b]) => a === b ? a >= prefix : b > prefix)
+        .map(([a, b]) => [start + Math.max(a - prefix, 0), start + b - prefix]);
+      const add = (kind, label, ranges) => {
+        const visible = project(ranges);
+        if (visible.length) items.push({kind, label, ranges: visible});
+      };
+      const target = (entry, ranges) => {
+        const visible = project(ranges);
+        if (visible.length) targets.push({...entry, surface: visible.map(([a, b]) => text.slice(a, b)).join(' ')});
+      };
+      analyzeUtterance(raw, dictionary, add, target, parsed);
+      if (parsed) {
+        const source = raw.slice(0, prefix) + text.slice(start, start + raw.length - prefix);
+        const mapped = mapDependencies(parsed, source);
+        let words = 0, finiteOrNonfinite = false;
+        for (const {tokens} of parsed) for (const {upos} of tokens) {
+          if (!/^(PUNCT|SYM|SPACE)$/.test(upos)) words++;
+          if (/^(VERB|AUX)$/.test(upos)) finiteOrNonfinite = true;
+        }
+        const suppress = words <= shortVerblessLimit && !finiteOrNonfinite;
+        for (const [kind, annotations] of Object.entries(mapped)) {
+          if (kind === 'boundary' && suppress) continue;
+          for (const annotation of annotations) {
+            const [label, spans] = annotation.split('@');
+            add(kind, label, spans.split('+').map(span => span.split(':').map(Number)));
+          }
+        }
+      }
+    }
+    return {items, targets};
+  }
+
+  function analyzeUtterance(text, dictionary, add, target, parsed) {
       // Compromise treats newlines as sentence breaks; preserve offsets across visual wrapping.
-      const doc = nlp(raw.replace(/[\r\n]/g, ' '));
+      const doc = nlp(text.replace(/[\r\n]/g, ' '));
       const bounds = term => {
         const start = term.offset.start;
-        const elision = !term.text && term.tags.includes('Auxiliary') && raw.slice(0, start).match(/['’](?:ve|d|ll|re|m|s)$/i);
-        return elision ? [base + start - elision[0].length, base + start]
-          : [base + start, base + start + term.offset.length];
+        const elision = !term.text && term.tags.includes('Auxiliary') && text.slice(Math.max(0, start - 3), start).match(/['’](?:ve|d|ll|re|m|s)$/i);
+        return elision ? [start - elision[0].length, start] : [start, start + term.offset.length];
       };
       const span = terms => [bounds(terms[0])[0], bounds(terms.at(-1))[1]];
       const verbs = doc.verbs().json({offset: true}).map(group => ({...group,
         terms: group.terms.filter(term => term.text || bounds(term)[0] < bounds(term)[1])})).filter(group => group.terms.length);
-      const nouns = doc.nouns().json({offset: true}).map(group => group.terms.filter(term => term.text))
+      const nouns = parsed ? [] : doc.nouns().json({offset: true}).map(group => group.terms.filter(term => term.text))
         .filter(group => group.length);
       const sentences = doc.json({offset: true});
       const allTerms = sentences.flatMap(sentence => sentence.terms).filter(term => term.text);
       const covered = new Set();
       const chunks = [];
-      const directions = [...raw.matchAll(/\[[^\]]*\]/g)];
+      const syntax = dictionary && parsed && expressionSyntax(parsed, text);
       for (const sentence of sentences) {
         const visible = [], grammar = [];
         for (const term of sentence.terms) {
-          const offset = term.offset.start;
-          if (directions.some(match => match.index <= offset && offset < match.index + match[0].length)) continue;
-          const start = base + offset, end = start + term.offset.length;
+          const start = term.offset.start, end = start + term.offset.length;
           if (term.text) {
             const token = {word: word(term.text), tags: term.tags, start, end};
             if (dictionary) visible.push({...token, id: term.id});
             grammar.push({...token, word: term.implicit && tag(term, 'Verb') && token.word !== "let's" ? term.implicit : token.word,
               index: grammar.length});
           } else if (tag(term, 'Verb')) {
-            const suffix = raw.slice(Math.max(0, offset - 3), offset).match(/['’](?:ve|d|ll|re|m|s)$/i)?.[0];
+            const suffix = text.slice(Math.max(0, start - 3), start).match(/['’](?:ve|d|ll|re|m|s)$/i)?.[0];
             if (suffix) grammar.push({word: term.implicit, suffix: word(suffix), tags: term.tags,
               start: start - suffix.length, end, index: grammar.length});
           }
         }
         verbChunks(grammar, text, sentence.text.endsWith('?'), add);
-        matchExpressions(visible, text, dictionary, add, targets, covered);
+        matchExpressions(visible, text, dictionary, add, target, covered, syntax);
         const sentenceIndex = sentence.terms[0]?.index[0];
         let groups = verbs.filter(group => group.terms[0].index[0] === sentenceIndex);
         const sentenceNouns = nouns.filter(terms => terms[0].index[0] === sentenceIndex);
         let questionSubject;
-        if (groups.length === 2 && sentence.text.endsWith('?')) {
+        if (!parsed && groups.length === 2 && sentence.text.endsWith('?')) {
           const [aux, verb] = groups;
           const between = sentenceNouns.find(terms => span(terms)[0] >= span(aux.terms)[1] && span(terms)[1] <= span(verb.terms)[0]);
           const first = aux.terms[0].normal;
@@ -288,16 +452,15 @@
           }
         }
         for (const group of groups) {
-          const ranges = group.ranges || [span(group.terms)];
-          for (const range of ranges) chunks.push(['verb', range]);
+          if (!parsed) for (const range of group.ranges || [span(group.terms)]) chunks.push(['verb', range]);
           const lexical = group.lexicalTerms || group.terms;
           const head = lexical.find(term => term.tags.includes('Verb') && !term.tags.some(tag => ['Auxiliary', 'Particle', 'Modal'].includes(tag))) || lexical[0];
           const lemma = group.verb.infinitive.replace(/^[^a-z]+/i, '').toLowerCase();
-          if (!covered.has(head.id) && head.text && !head.tags.includes('Modal') && lemma) targets.push({surface: head.text, lemma, pos: 'verb'});
+          if (!covered.has(head.id) && head.text && !head.tags.includes('Modal') && lemma) target({lemma, pos: 'verb'}, [bounds(head)]);
           for (const term of group.terms) if (term.tags.some(tag => ['Verb', 'Particle', 'Auxiliary'].includes(tag))) covered.add(term.id);
         }
         // Candidate roles only for a single predicate; a bare post-verbal NP is not always an object.
-        if (groups.length === 1) {
+        if (!parsed && groups.length === 1) {
           const verb = groups[0];
           const [start, end] = span(verb.terms);
           const subject = questionSubject ? span(questionSubject) : sentenceNouns.map(span).findLast(([a, b]) =>
@@ -342,10 +505,8 @@
         const tags = term.tags;
         const pos = tags.includes('Noun') && !tags.includes('Pronoun') && !tags.includes('Possessive') ? 'noun'
           : tags.includes('Adjective') ? 'adj' : tags.includes('Adverb') && !tags.includes('Negative') ? 'adv' : null;
-        if (pos) targets.push({surface: term.text, pos});
+        if (pos) target({pos}, [bounds(term)]);
       }
-    }
-    return {items, targets};
   }
 
   function lookup(targets, dictionary) {
@@ -358,7 +519,7 @@
     return {source: dictionary ? 'authored-calibration+wiktionary' : 'authored-calibration', queried: targets.length, hits};
   }
 
-  const api = {analyze, indexExpressions, lookup, categories};
+  const api = {analyze, prepareUtterances, indexExpressions, lookup, categories};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();
