@@ -38,6 +38,19 @@ with TemporaryDirectory() as directory:
          'senses': [{'glosses': ['To rely on someone as a last resort.'], 'tags': ['idiomatic']}]},
         {'word': 'shield from', 'pos': 'verb', 'lang_code': 'en', 'categories': ['English phrasal verbs'],
          'senses': [{'glosses': ['To protect (someone or something) from harm.'], 'tags': ['transitive']}]},
+        {'word': 'wolf spider', 'pos': 'noun', 'lang_code': 'en', 'categories': ['English compound terms'],
+         'forms': [{'form': 'wolf spiders', 'tags': ['plural']}], 'senses': [{'glosses': ['A hunting spider.']}]},
+        {'word': 'brown bear', 'pos': 'noun', 'lang_code': 'en', 'categories': ['English collocations'],
+         'senses': [{'glosses': ['A large bear species.']}]},
+        {'word': 'linger for', 'pos': 'verb', 'lang_code': 'en', 'categories': ['English phrasal verbs'],
+         'senses': [{'glosses': ['To linger for a specified interval.'], 'tags': ['transitive']}]},
+        {'word': 'gather round now', 'pos': 'phrase', 'lang_code': 'en', 'categories': ['English discourse markers'],
+         'senses': [{'glosses': ['Pay attention.'], 'tags': ['idiomatic']}]},
+        {'word': 'be all like', 'pos': 'verb', 'lang_code': 'en',
+         'senses': [{'glosses': ['To say.'], 'tags': ['idiomatic'], 'raw_glosses': ['(with a clause)']}]},
+        {'word': 'pair off', 'pos': 'verb', 'lang_code': 'en', 'categories': ['English phrasal verbs'],
+         'senses': [{'glosses': ['To form a couple.'], 'examples': [{'text': 'They pair off with strangers.'}]},
+                    {'glosses': ['To form a couple with each other.'], 'tags': ['reciprocal', 'intransitive']}]},
         {'word': 'Blue Moon', 'pos': 'name', 'lang_code': 'en'},
         {'word': 'light', 'pos': 'noun', 'lang_code': 'en', 'translations': [{'code': 'ko', 'word': '빛'}]},
         {'word': 'light', 'pos': 'adj', 'lang_code': 'fr', 'translations': [{'code': 'ko', 'word': '가볍다'}]},
@@ -45,14 +58,18 @@ with TemporaryDirectory() as directory:
     with gzip.open(source, 'wt', encoding='utf-8') as file:
         for entry in entries:
             file.write(json.dumps(entry) + '\n')
-    assert call('build', '--source', source, '--index', index) == dict(entry=13, gloss=3, form=2)
+    assert call('build', '--source', source, '--index', index) == dict(entry=19, gloss=3, form=3)
     expressions = root / 'expressions.json'
     call('build-expressions', '--source', source, '--index', index, '--output', expressions)
     data = json.loads(expressions.read_text(encoding='utf-8'))
-    assert data['entries'] == [['bump into', 'verb', None, 'preposition', 'object', True],
+    assert data['entries'] == [['brown bear', 'noun', None, 'fixed', 'both', False],
+                               ['bump into', 'verb', None, 'preposition', 'object', True],
                                ['fall back on', 'verb', None, 'preposition', 'both', False],
                                ['give up', 'verb', '포기하다', 'particle', 'both', False],
-                               ['shield something from', 'verb', None, 'preposition-object', 'object', False]], data
+                               ['pair off', 'verb', None, 'particle', 'both', False],
+                               ['pair off with', 'verb', None, 'preposition', 'both', False],
+                               ['shield something from', 'verb', None, 'preposition-object', 'object', False],
+                               ['wolf spider', 'noun', None, 'fixed', 'both', False, ['spiders']]], data
     assert data['forms'] == [['give', 'gave']] and data['source']['license'] == 'CC BY-SA 4.0', data
     rows = [("letters", "noun", ""), ("letter", "noun", ""), ("letter", "noun", ""),
             ("letter", "verb", ""), ("light", "adj", ""), ("unlisted", "noun", ""), ("gave up", "verb", "give up")]
