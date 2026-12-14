@@ -1,4 +1,4 @@
-"""Exact label and range matching, including gold-only items."""
+"""Exact label and range matching; expression names compare case-insensitively."""
 import argparse
 from collections import defaultdict
 import csv
@@ -23,7 +23,8 @@ def annotations(cell, expression_text=None):
                 ranges[-1] = (ranges[-1][0], end)
             else:
                 ranges.append((start, end))
-        items.add((label.strip(), tuple(ranges)))
+        label = label.strip()
+        items.add((label.casefold() if expression_text is not None else label, tuple(ranges)))
     return items
 
 

@@ -17,6 +17,13 @@ const dictionary = indexExpressions({schemaVersion: 3, entries: [
   ['pair off', 'verb', null, 'particle', 'both', false],
   ['pair off with', 'verb', null, 'preposition', 'both', false],
   ['wolf spider', 'noun', null, 'fixed', 'both', false, ['spiders']],
+  ['Roman numeral', 'noun', null, 'fixed', 'both', false],
+  ['all right', 'adj', null, 'predicative', 'both', false],
+  ['in the bag', 'prep_phrase', null, 'fixed', 'both', false],
+  ['speak to', 'verb', null, 'preposition', 'both', false],
+  ['lose track', 'verb', null, 'verb', 'both', false],
+  ['lose track of time', 'verb', null, 'verb', 'both', false],
+  ['silver lantern', 'noun', null, 'corpus-compound', 'both', false, ['lanterns']],
 ], forms: [['wake', 'woke', 'woken'], ['change', 'changed'], ['call', 'called'],
   ['look', 'looked'], ['sort', 'sorted'], ['keep', 'kept'], ['run', 'ran'], ['be', 'was', 'were']]});
 const check = (text, kind, expected, index) => {
@@ -56,6 +63,8 @@ expressions('We woke the baby up.', ['wake up', 'woke', 'up']);
 expressions('We woke the very sleepy baby up.', ['wake up', 'woke', 'up']);
 expressions('We woke, the baby up ahead.');
 expressions('They called it. Off went the timer.');
+expressions('All right, move the crate.');
+expressions('The driver is all right.', ['all right', 'all right']);
 expressions('Mira changed her mind.', ["change one's mind", 'changed', 'mind']);
 expressions('Heavy\nrain left Mira under the weather.', ['heavy rain', 'Heavy\nrain'], ['under the weather', 'under the weather']);
 check('We woke up early.', 'expression', []);
@@ -165,6 +174,52 @@ async function integration() {
     ['They', 'PRON', 2, 'nsubj'], ['sorted', 'VERB', 0, 'root'], ['prints', 'NOUN', 2, 'obj'],
     ['then', 'ADV', 7, 'advmod'], ['the', 'DET', 6, 'det'], ['lamps', 'NOUN', 7, 'nsubj'],
     ['went', 'VERB', 2, 'parataxis'], ['out', 'ADP', 7, 'compound:prt'],
+  ], 'expression'), []);
+  assert.deepEqual(only('We wrote a roman numeral.', [
+    ['We', 'PRON', 2, 'nsubj'], ['wrote', 'VERB', 0, 'root'], ['a', 'DET', 5, 'det'],
+    ['roman', 'ADJ', 5, 'amod'], ['numeral', 'NOUN', 2, 'obj'],
+  ], 'expression'), [['Roman numeral', [[11, 24]]]]);
+  assert.deepEqual(only('All right, move the crate.', [
+    ['All', 'ADV', 2, 'advmod'], ['right', 'ADJ', 3, 'parataxis'], ['move', 'VERB', 0, 'root'],
+    ['the', 'DET', 5, 'det'], ['crate', 'NOUN', 3, 'obj'],
+  ], 'expression'), []);
+  assert.deepEqual(only('The driver is all right.', [
+    ['The', 'DET', 2, 'det'], ['driver', 'NOUN', 5, 'nsubj'], ['is', 'AUX', 5, 'cop'],
+    ['all', 'ADV', 5, 'advmod'], ['right', 'ADJ', 0, 'root'],
+  ], 'expression'), [['all right', [[14, 23]]]]);
+  assert.deepEqual(only('What is in the bag now?', [
+    ['What', 'PRON', 0, 'root'], ['is', 'AUX', 1, 'cop'], ['in', 'ADP', 5, 'case'],
+    ['the', 'DET', 5, 'det'], ['bag', 'NOUN', 1, 'nmod'], ['now', 'ADV', 1, 'advmod'],
+  ], 'expression'), []);
+  assert.deepEqual(only('What is in the bag now?', [
+    ['What', 'PRON', 5, 'nsubj'], ['is', 'AUX', 5, 'cop'], ['in', 'ADP', 5, 'case'],
+    ['the', 'DET', 5, 'det'], ['bag', 'NOUN', 0, 'root'], ['now', 'ADV', 5, 'advmod'],
+  ], 'expression'), []);
+  assert.deepEqual(only('The contract is in the bag.', [
+    ['The', 'DET', 2, 'det'], ['contract', 'NOUN', 6, 'nsubj'], ['is', 'AUX', 6, 'cop'],
+    ['in', 'ADP', 6, 'case'], ['the', 'DET', 6, 'det'], ['bag', 'NOUN', 0, 'root'],
+  ], 'expression'), [['in the bag', [[16, 26]]]]);
+  assert.deepEqual(only('Please speak to Ezra.', [
+    ['Please', 'ADV', 2, 'advmod'], ['speak', 'VERB', 0, 'root'],
+    ['to', 'ADP', 4, 'case'], ['Ezra', 'PROPN', 2, 'obl'],
+  ], 'expression'), []);
+  assert.deepEqual(only('The invoice can speak to the discrepancy.', [
+    ['The', 'DET', 2, 'det'], ['invoice', 'NOUN', 4, 'nsubj'], ['can', 'AUX', 4, 'aux'],
+    ['speak', 'VERB', 0, 'root'], ['to', 'ADP', 7, 'case'], ['the', 'DET', 7, 'det'],
+    ['discrepancy', 'NOUN', 4, 'obl'],
+  ], 'expression'), [['speak to', [[16, 24]]]]);
+  assert.deepEqual(only('I always lose track of time in the workshop.', [
+    ['I', 'PRON', 3, 'nsubj'], ['always', 'ADV', 3, 'advmod'], ['lose', 'VERB', 0, 'root'],
+    ['track', 'NOUN', 3, 'obj'], ['of', 'ADP', 6, 'case'], ['time', 'NOUN', 4, 'nmod'],
+    ['in', 'ADP', 9, 'case'], ['the', 'DET', 9, 'det'], ['workshop', 'NOUN', 3, 'obl'],
+  ], 'expression'), [['lose track of time', [[9, 27]]]]);
+  assert.deepEqual(only('Mira collected silver lanterns.', [
+    ['Mira', 'PROPN', 2, 'nsubj'], ['collected', 'VERB', 0, 'root'], ['silver', 'ADJ', 4, 'amod'],
+    ['lanterns', 'NOUN', 2, 'obj'],
+  ], 'expression'), [['silver lantern', [[15, 30]]]]);
+  assert.deepEqual(only('Call Silver Lanterns tomorrow.', [
+    ['Call', 'VERB', 0, 'root'], ['Silver', 'PROPN', 3, 'compound'], ['Lanterns', 'PROPN', 1, 'obj'],
+    ['tomorrow', 'ADV', 1, 'advmod'],
   ], 'expression'), []);
   assert.deepEqual(only('She felt under the weather.', [
     ['She', 'PRON', 2, 'nsubj'], ['felt', 'VERB', 0, 'root'], ['under', 'ADP', 5, 'case'],

@@ -18,9 +18,10 @@ with TemporaryDirectory() as directory:
             ['test', 3, 'expression', 'fold it up', 'fold up@0:10', 'fold up@0:4+8:10'],
             ['test', 4, 'expression', 'fold, up', 'fold up@0:8', 'fold up@0:4+6:8'],
             ['test', 5, 'expression', 'fold up', 'wrap up@0:4+5:7', 'fold up@0:7'],
-            ['test', 1, 'form', 'fold up', 'imperative@0:4+5:7', 'imperative@0:7'],
+            ['test', 6, 'expression', 'Roman numeral', 'Roman numeral@0:13', 'roman numeral@0:13'],
+            ['test', 1, 'form', 'fold up', 'Imperative@0:7', 'imperative@0:7'],
         ])
     exact, ranges = score(path), score(path, expression_range_only=True)
-    assert exact['expression']['correct'] == 2, exact
-    assert ranges['expression']['correct'] == 3, ranges
-    assert exact['form']['correct'] == ranges['form']['correct'] == 0
+    assert exact['expression']['correct'] == 3, exact
+    assert ranges['expression']['correct'] == 4, ranges
+    assert exact['form']['correct'] == 0 and ranges['form']['correct'] == 0

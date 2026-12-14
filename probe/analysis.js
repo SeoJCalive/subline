@@ -110,9 +110,11 @@
       if (hasParticle(frame) || hasPreposition(frame)) {
         if (!verbal(matched[0]) || valency === 'no-object' && objects.has(first)) return false;
         const host = first.deprel === 'cop' || first.deprel === 'aux:pass' ? above(first) : first;
+        const oblique = above(last), governor = above(oblique);
         for (let i = 1; i < matched.length - 1; i++) {
           const part = token(matched[i]);
-          if (!part || part !== host && above(part) !== host && !inside(above(part))) return false;
+          if (!part || part !== host && above(part) !== host && !inside(above(part))
+              && !(governor === host && above(part) === oblique && /^(?:case|fixed)$/.test(part.deprel))) return false;
         }
         if (hasParticle(frame) && isParticle(matched[0], matched.at(-1), literal)) {
           if (!literal) return true;
@@ -123,14 +125,21 @@
               || part.deprel === 'case' && spatialPreposition.test(part.form) && above(above(part)) === first));
         }
         if (!hasPreposition(frame)) return false;
-        const oblique = above(last), governor = above(oblique);
-        if (last.deprel === 'mark') return !literal && last.form === 'to' && governor === host
+        if (last.deprel === 'mark') return !literal && word(last.form) === 'to' && governor === host
           && (oblique.deprel === 'xcomp' || oblique.deprel === 'advcl' && /ing$/i.test(oblique.form));
         const nested = inside(governor) && above(governor) === host;
         if (last.deprel !== 'case' || !(governor === host && /^obl(?::|$)/.test(oblique?.deprel)
             && (frame === 'preposition-object' || !objects.has(first)
               || hasParticlePrefix(entry) && isParticle(matched[0], matched[1], literal))
             || nested && /^(?:obl|nmod)(?::|$)/.test(oblique?.deprel))) return false;
+        // With a simple verb, an animate recipient is evidence for a literal dative,
+        // not for a lexicalized sense. Explicit literal readings of non-spatial pairs
+        // cannot be separated from the idiom by this parse alone.
+        if (entry.words.length === 2 && literal && !spatialPreposition.test(last.form)) return false;
+        if (entry.words.length === 2 && !hasParticle(frame)) {
+          if (word(last.form) === 'to' && (oblique.upos === 'PRON' || oblique.upos === 'PROPN'
+              || terms.some(t => t.start === oblique.start && (tag(t, 'Person') || tag(t, 'Actor'))))) return false;
+        }
         // An explicitly attested spatial reading can share the same tree. Keep only strong animate cues.
         if (!literal || /^(?:me|us|him|her|them|you|someone|somebody)$/i.test(oblique.form)) return true;
         const object = terms.find(term => term.start === oblique.start);
@@ -152,8 +161,19 @@
       }
       if (!root) return false;
       if (frame === 'verb') return root === first || /^(?:cop|aux:pass)$/.test(first.deprel) && above(first) === root;
+      if (frame === 'corpus-compound') return root === last && last.upos === 'NOUN' && above(first) === last
+        && (first.upos === 'NOUN' && first.deprel === 'compound' || first.upos === 'ADJ' && first.deprel === 'amod');
       if (entry.pos === 'noun') return root.upos === 'NOUN';
       if (entry.pos === 'adj' && (root.upos !== 'ADJ' || root.deprel === 'parataxis')) return false;
+      if (frame === 'predicative' && !allTokens.some(t => above(t) === root && t.deprel === 'cop')) return false;
+      // The parser can make either the wh-pronoun or the PP noun the head of a locative question.
+      if (entry.pos === 'prep_phrase' && first.deprel === 'case') {
+        const interrogative = t => t?.upos === 'PRON' && /^(?:what|which|who|where)$/i.test(t.form);
+        const governor = above(root);
+        if (interrogative(governor) && allTokens.some(t => above(t) === governor && t.deprel === 'cop')
+            || allTokens.some(t => above(t) === root && /^nsubj(?::|$)/.test(t.deprel) && interrogative(t))
+              && allTokens.some(t => above(t) === root && t.deprel === 'cop')) return false;
+      }
       if (entry.pos === 'adv' && !/^(?:advmod|root)(?::|$)/.test(root.deprel)) return false;
       return true;
     };
@@ -202,8 +222,10 @@
             matched.push(terms[j++]);
           }
           if (k !== words.length || matched.length < 2) continue;
-          if (syntax ? !syntax.supported(entry, matched, terms) : hasPreposition(frame) || literal) continue;
-          const rank = (verbal ? 2 : 0) + (entry.gloss ? 1 : 0);
+          const corpus = frame === 'corpus-compound' || frame === 'corpus-nominal';
+          if (syntax ? !syntax.supported(entry, matched, terms) : hasPreposition(frame) || literal || corpus
+            || frame === 'predicative' && (!i || !tag(terms[i - 1], 'Copula') || !cleanGap(terms[i - 1], first))) continue;
+          const rank = corpus ? -1 : (verbal ? 2 : 0) + (entry.gloss ? 1 : 0);
           if (!best || words.length > best.entry.words.length || rank > best.rank)
             best = {entry, matched, rank};
         }
@@ -238,7 +260,7 @@
     }
     // Resolve overlap after syntax checks. An object or modifier skipped by a winner stays free.
     const winners = [];
-    for (const candidate of candidates.sort((a, b) => b.entry.words.length - a.entry.words.length)) {
+    for (const candidate of candidates.sort((a, b) => b.entry.words.length - a.entry.words.length || (a.rank < 0) - (b.rank < 0))) {
       if (candidate.matched.some(term => covered.has(term.id))) continue;
       for (const term of candidate.matched) covered.add(term.id);
       winners.push(candidate);
