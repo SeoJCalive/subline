@@ -75,6 +75,8 @@ async function main() {
     }
   }
   const included = [], excluded = [], previous = new Map();
+  const expressions = {detected: 0, withKorean: 0};
+  const expressionTypes = new Map();
   for (const cueRows of cues.values()) {
     const {text, episode_id} = cueRows[0];
     const previousCue = previous.get(episode_id);
@@ -83,18 +85,26 @@ async function main() {
     const start = performance.now();
     const parse = parser ? await parseCue(text, previousCue) : undefined;
     const ready = performance.now();
-    const {items} = analyze(text, dictionary, {previousCue, parse, mapDependencies});
+    const {items, targets} = analyze(text, dictionary, {previousCue, parse, mapDependencies});
     const end = performance.now();
     included.push(end - start);
     excluded.push(end - ready);
     for (const row of cueRows) row.predicted = predicted(items, row.category);
+    if (values.labels && cueRows.some(row => row.category === 'expression' && row.gold.trim())) {
+      for (const {expression, lemma, pos, gloss} of targets) if (expression) {
+        expressions.detected++;
+        if (gloss) expressions.withKorean++;
+        expressionTypes.set(JSON.stringify([lemma, pos]), Boolean(gloss));
+      }
+    }
   }
   for (const row of rows) if (values.labels && !row.gold.trim()) row.predicted = '-';
   const output = [csv(columns), ...rows.map(row => csv(columns.map(column => row[column])))].join('\n') + '\n';
   if (values.output) writeFileSync(values.output, output, {flag: 'wx'});
   else process.stdout.write(output);
   if (included.length && values.labels) console.error(JSON.stringify({runtime: process.version,
-    parseIncludedMs: stats(included), parseExcludedMs: stats(excluded)}));
+    parseIncludedMs: stats(included), parseExcludedMs: stats(excluded), expressions: {...expressions,
+      types: expressionTypes.size, typesWithKorean: [...expressionTypes.values()].filter(Boolean).length}}));
 }
 
 main().catch(error => {

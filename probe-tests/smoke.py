@@ -233,8 +233,9 @@ if __name__ == '__main__':
         extension = copytree(ROOT / 'probe', output / 'extension', ignore=lambda _path, names: {'data'} & set(names))
         dictionary = extension / 'data/expressions.json'
         dictionary.parent.mkdir()
-        dictionary.write_text(json.dumps(dict(schemaVersion=1,
-            entries=[['give up', 'verb', '포기하다'], ['turn off', 'verb']],
+        dictionary.write_text(json.dumps(dict(schemaVersion=2,
+            entries=[['give up', 'verb', '포기하다', 'particle', 'both', False, 3],
+                     ['turn off', 'verb', None, 'particle', 'object', False, 3]],
             forms=[['give', 'gave']])), encoding='utf-8')
         thread = Thread(target=partial(server.serve_forever, poll_interval=0.1))
         thread.start()

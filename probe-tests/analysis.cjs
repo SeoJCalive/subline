@@ -1,12 +1,21 @@
 const assert = require('node:assert/strict');
 const {analyze, indexExpressions, lookup, prepareUtterances} = require('../probe/analysis.js');
 
-const dictionary = indexExpressions({schemaVersion: 1, entries: [
-  ['wake up', 'verb', '깨우다'], ['heavy rain', 'noun'], ['under the weather', 'phrase'],
-  ["change one's mind", 'verb'], ['call off', 'verb'], ['look up', 'verb'],
-  ['sort something out', 'verb'], ['i collect', 'phrase'],
+const dictionary = indexExpressions({schemaVersion: 2, entries: [
+  ['wake up', 'verb', '깨우다', 'particle', 'both', false, 3],
+  ['heavy rain', 'noun', null, 'fixed', 'both', false, 3],
+  ['under the weather', 'phrase', null, 'fixed', 'both', false, 3],
+  ["change one's mind", 'verb', null, 'verb', 'object', false, 3],
+  ['call off', 'verb', null, 'particle', 'object', false, 3],
+  ['look up', 'verb', null, 'particle', 'both', true, 3],
+  ['sort something out', 'verb', null, 'particle', 'object', false, 3],
+  ['run into', 'verb', null, 'preposition', 'both', true, 3],
+  ['keep from', 'verb', null, 'preposition-object', 'both', false, 3],
+  ['have to', 'verb', null, 'infinitive', 'both', false, 3],
+  ['count on', 'verb', null, 'preposition', 'object', false, 3],
+  ['be in trouble', 'verb', null, 'verb', 'no-object', false, 3],
 ], forms: [['wake', 'woke', 'woken'], ['change', 'changed'], ['call', 'called'],
-  ['look', 'looked'], ['sort', 'sorted']]});
+  ['look', 'looked'], ['sort', 'sorted'], ['keep', 'kept'], ['run', 'ran'], ['be', 'was', 'were']]});
 const check = (text, kind, expected, index) => {
   const actual = analyze(text, index).items.filter(item => item.kind === kind)
     .map(({label, ranges}) => [label, ...ranges.map(([start, end]) => text.slice(start, end))]);
@@ -75,6 +84,51 @@ async function integration() {
     ['whole', 'ADJ', 5, 'amod'], ['pile', 'NOUN', 2, 'obj'], ['of', 'ADP', 7, 'case'],
     ['receipts', 'NOUN', 5, 'nmod'], ['out', 'ADP', 2, 'compound:prt'],
   ], 'expression'), [['sort something out', [[3, 9], [37, 40]]]]);
+  assert.deepEqual(only('Mira ran into Leon.', [
+    ['Mira', 'PROPN', 2, 'nsubj'], ['ran', 'VERB', 0, 'root'], ['into', 'ADP', 4, 'case'],
+    ['Leon', 'PROPN', 2, 'obl'],
+  ], 'expression'), [['run into', [[5, 8], [9, 13]]]]);
+  assert.deepEqual(only('Mira ran into a neighbor.', [
+    ['Mira', 'PROPN', 2, 'nsubj'], ['ran', 'VERB', 0, 'root'], ['into', 'ADP', 5, 'case'],
+    ['a', 'DET', 5, 'det'], ['neighbor', 'NOUN', 2, 'obl'],
+  ], 'expression'), [['run into', [[5, 8], [9, 13]]]]);
+  assert.deepEqual(only('Mira ran into the tunnel.', [
+    ['Mira', 'PROPN', 2, 'nsubj'], ['ran', 'VERB', 0, 'root'], ['into', 'ADP', 5, 'case'],
+    ['the', 'DET', 5, 'det'], ['tunnel', 'NOUN', 2, 'obl'],
+  ], 'expression'), []);
+  assert.deepEqual(only('They kept the plans from Mira.', [
+    ['They', 'PRON', 2, 'nsubj'], ['kept', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'],
+    ['plans', 'NOUN', 2, 'obj'], ['from', 'ADP', 6, 'case'], ['Mira', 'PROPN', 2, 'obl'],
+  ], 'expression'), [['keep from', [[5, 9], [20, 24]]]]);
+  assert.deepEqual(only('They count on the helper.', [
+    ['They', 'PRON', 2, 'nsubj'], ['count', 'VERB', 0, 'root'], ['on', 'ADP', 5, 'case'],
+    ['the', 'DET', 5, 'det'], ['helper', 'NOUN', 2, 'obl'],
+  ], 'expression'), [['count on', [[5, 10], [11, 13]]]]);
+  assert.deepEqual(only('They count on the platform.', [
+    ['They', 'PRON', 2, 'nsubj'], ['count', 'VERB', 0, 'root'], ['on', 'ADP', 5, 'case'],
+    ['the', 'DET', 5, 'det'], ['platform', 'NOUN', 2, 'nmod'],
+  ], 'expression'), []);
+  assert.deepEqual(only('They count ballots on Mondays.', [
+    ['They', 'PRON', 2, 'nsubj'], ['count', 'VERB', 0, 'root'], ['ballots', 'NOUN', 2, 'obj'],
+    ['on', 'ADP', 5, 'case'], ['Mondays', 'NOUN', 2, 'obl'],
+  ], 'expression'), []);
+  assert.deepEqual(only('We have to leave.', [
+    ['We', 'PRON', 2, 'nsubj'], ['have', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'],
+    ['leave', 'VERB', 2, 'xcomp'],
+  ], 'expression'), [['have to', [[3, 10]]]]);
+  assert.deepEqual(only('They were in trouble.', [
+    ['They', 'PRON', 4, 'nsubj'], ['were', 'AUX', 4, 'cop'], ['in', 'ADP', 4, 'case'],
+    ['trouble', 'NOUN', 0, 'root'],
+  ], 'expression'), [['be in trouble', [[5, 20]]]]);
+  assert.deepEqual(only("We're in trouble.", [
+    ['We', 'PRON', 4, 'nsubj'], ["'re", 'AUX', 4, 'cop'], ['in', 'ADP', 4, 'case'],
+    ['trouble', 'NOUN', 0, 'root'],
+  ], 'expression'), [['be in trouble', [[2, 16]]]]);
+  assert.deepEqual(only('They sorted prints and out went the lights.', [
+    ['They', 'PRON', 2, 'nsubj'], ['sorted', 'VERB', 0, 'root'], ['prints', 'NOUN', 2, 'obj'],
+    ['and', 'CCONJ', 6, 'cc'], ['out', 'ADP', 2, 'compound:prt'], ['went', 'VERB', 2, 'conj'],
+    ['the', 'DET', 8, 'det'], ['lights', 'NOUN', 6, 'nsubj'],
+  ], 'expression'), []);
   assert.deepEqual(only('I collect badges.', [
     ['I', 'PRON', 2, 'nsubj'], ['collect', 'VERB', 0, 'root'], ['badges', 'NOUN', 2, 'obj'],
   ], 'expression'), []);
