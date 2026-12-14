@@ -10,6 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from association import build as build_association, count
+from frames import compile_frames
 
 
 def call(*args):
@@ -19,6 +20,15 @@ def call(*args):
 with TemporaryDirectory() as directory:
     root = Path(directory)
     source, index, capture, labels = [root / name for name in ('tiny.gz', 'ko.db', 'capture.json', 'labels.csv')]
+    with sqlite3.connect(root / 'forms.db') as db:
+        db.execute('CREATE TABLE form(lemma, surface, pos)')
+        db.execute("INSERT INTO form VALUES ('rely', 'relies', 'verb')")
+    original = ['take place', 'verb', None, 'verb', 'both', False]
+    frames = compile_frames({'schemaVersion': 3, 'entries': [original], 'forms': [], 'source': {'changes': ''}},
+                            root / 'forms.db')
+    assert ['rely', 'relies'] in frames['forms']
+    assert [row for row in frames['entries'] if row[0] == 'take place'] == [original]
+    assert ['reach out to', 'verb', None, 'preposition', 'both', False] in frames['entries']
     entries = [
         {'word': 'letter', 'pos': 'noun', 'lang_code': 'en', 'translations': [{'code': 'ko', 'word': '편지'}]},
         {'word': 'letters', 'pos': 'noun', 'lang_code': 'en', 'senses': [{'form_of': [{'word': 'letter'}]}]},
