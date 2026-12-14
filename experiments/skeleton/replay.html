@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>SubLine cue replay</title>
+<style>
+  body { margin: 0; background: #171717; color: white; font: 16px system-ui; }
+  main { position: relative; height: 100vh; }
+  .player-timedtext-text-container {
+    position: absolute; bottom: 12%; inset-inline: 3%; text-align: center;
+    white-space: pre-wrap; font: 24px/1.5 system-ui;
+  }
+  #controls { position: absolute; top: 1rem; left: 1rem; }
+</style>
+<main>
+  <div class="player-timedtext"></div>
+  <div id="controls">
+    <select id="recording" aria-label="Recording"></select>
+    <button id="play">Replay at recorded timing</button>
+    <output id="status"></output>
+  </div>
+</main>
+<script type="module" src="/replay.js"></script>

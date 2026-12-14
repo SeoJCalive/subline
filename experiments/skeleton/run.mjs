@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { basename, join, resolve } from 'node:path';
 import { parse } from 'csv-parse/sync';
 import { mapDependencies, mapPos } from './map.mjs';
+import { mask } from './mask.mjs';
 
 function bytes(dir) {
   return readdirSync(dir, { withFileTypes: true }).reduce((sum, entry) => {
@@ -45,13 +46,6 @@ export async function load(candidate) {
     };
   }
   throw Error('Model must be slopsift or wink');
-}
-
-function mask(text) {
-  // Blank captions for non-speech without moving the original UTF-16 offsets.
-  return text.replace(/\[[^\]\r\n]*\]|[♩♪♫♬]/g, match => ' '.repeat(match.length))
-    .replace(/(^|\r?\n)([ \t]*)[-–—](?=\s|\p{L})/gu,
-      (_, line, indent) => (line ? ' '.repeat(line.length - 1) + '\u2029' : '') + indent + ' ');
 }
 
 function* turns(text) {

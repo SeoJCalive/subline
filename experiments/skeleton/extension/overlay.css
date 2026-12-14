@@ -1,0 +1,17 @@
+#subline-overlay {
+  position: absolute;
+  bottom: 24%;
+  inset-inline: 3%;
+  color: white;
+  font: 24px/1.8 system-ui, sans-serif;
+  text-align: center;
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+#subline-overlay .role {
+  position: absolute;
+  transform: translateY(-55%);
+  color: #9ce2ff;
+  font-size: 12px;
+}
+#subline-overlay .slash { color: #9ce2ff; padding-inline: .2em; }

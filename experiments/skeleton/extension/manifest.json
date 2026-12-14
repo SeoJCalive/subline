@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "SubLine Skeleton Latency",
+  "version": "0.1.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["offscreen"],
+  "background": { "service_worker": "worker.js" },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "content_scripts": [{
+    "matches": ["http://127.0.0.1/replay*"],
+    "js": ["content.js"],
+    "css": ["overlay.css"],
+    "run_at": "document_end"
+  }],
+  "web_accessible_resources": [{
+    "resources": ["engine.mjs", "assets/*", "assets/model/*", "assets/model/tokenizer/*"],
+    "matches": ["http://127.0.0.1/*"]
+  }]
+}
