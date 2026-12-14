@@ -1,0 +1,12 @@
+{
+  "name": "subline-skeleton-experiment",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test skeleton.test.mjs" },
+  "dependencies": {
+    "csv-parse": "7.0.3",
+    "wink-eng-lite-web-model": "1.8.1",
+    "wink-nlp": "2.4.0",
+    "writinglint-parser-node": "0.3.3"
+  }
+}

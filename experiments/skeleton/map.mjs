@@ -1,0 +1,175 @@
+const roles = { nsubj: 'subject', obj: 'object', iobj: 'indirect-object' };
+const nominal = /^(NOUN|PROPN|PRON|NUM)$/;
+const modifier = /^(det|amod|nummod|compound|flat|fixed|clf)$/;
+const be = /^(?:am|is|are|was|were|be|been|being|'m|'re|'s)$/i;
+const base = token => token.deprel?.split(':')[0];
+const surface = token => token.form.replaceAll('’', "'").toLowerCase();
+const labels = () => ({ role: [], boundary: [], chunk: [] });
+
+function ranges(tokens, text) {
+  const result = [];
+  for (const { start, end } of [...tokens].sort((a, b) => a.start - b.start)) {
+    const last = result.at(-1);
+    if (last && /^\s*$/.test(text.slice(last[1], start))) last[1] = end;
+    else result.push([start, end]);
+  }
+  return result;
+}
+
+function emit(out, chunks, text) {
+  const starts = [];
+  for (const [name, tokens] of chunks) {
+    const spans = ranges(tokens, text);
+    const annotation = name + '@' + spans.map(span => span.join(':')).join('+');
+    out.chunk.push(annotation);
+    if (Object.values(roles).includes(name) || name === 'complement') out.role.push(annotation);
+    starts.push(...spans);
+  }
+  starts.sort((a, b) => a[0] - b[0]);
+  for (let i = 1; i < starts.length; i++) {
+    const [start] = starts[i];
+    // Keep a suffix label, but never a slash inside the contraction or across sentence punctuation.
+    if (!/^[\s\p{P}]/u.test(text.slice(start - 1, start)) || /^[’']/.test(text.slice(start)) ||
+        /[.!?][\s\p{P}]*$/u.test(text.slice(starts[i - 1][1], start))) continue;
+    out.boundary.push('/@' + start + ':' + start);
+  }
+}
+
+export function mapDependencies(sentences, text) {
+  const out = labels();
+  for (const { tokens } of sentences) {
+    const children = new Map();
+    for (const token of tokens) {
+      if (!children.has(token.head)) children.set(token.head, []);
+      children.get(token.head).push(token);
+    }
+    const kids = token => children.get(token.id) ?? [];
+    const subtree = (root, follow) => [root, ...kids(root).filter(follow).flatMap(t => subtree(t, follow))];
+    const phrase = root => subtree(root, t => modifier.test(base(t)) || t.deprel === 'nmod:poss' ||
+      (base(t) === 'case' && /^['’]s$/i.test(t.form)) || (base(t) === 'advmod' && t.head === root.id && root.upos === 'ADJ'));
+    const chunks = [];
+    const used = new Set();
+    const add = (name, parts) => {
+      const available = parts.filter(t => !used.has(t));
+      if (!available.length) return;
+      chunks.push([name, available]);
+      for (const t of available) used.add(t);
+    };
+    for (const t of tokens) {
+      const name = roles[base(t)] ?? (base(t) === 'expl' && surface(t) === 'there' ? 'subject' : null);
+      if (name) add(name, phrase(t));
+    }
+    for (const t of tokens) {
+      const dependents = kids(t);
+      const aux = dependents.filter(d => ['aux', 'cop'].includes(base(d)) ||
+        d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to') ||
+        /^(?:n't|n’t)$/.test(d.form));
+      if (dependents.some(d => base(d) === 'cop')) {
+        const cases = dependents.filter(d => base(d) === 'case');
+        add('complement', [...cases.flatMap(d => subtree(d, c => base(c) === 'fixed')), ...phrase(t)]);
+      } else if (base(t) === 'xcomp' && /^(ADJ|NOUN|PROPN)$/.test(t.upos)) {
+        add('complement', phrase(t));
+      }
+      const verbs = t.upos === 'VERB' || t.upos === 'AUX' && !['aux', 'cop'].includes(base(t));
+      if (verbs || aux.length) add('verb', verbs ? [t, ...aux] : aux);
+    }
+    for (const t of tokens) {
+      if (used.has(t) || /^(?:PUNCT|SYM)$/.test(t.upos)) continue;
+      const cases = kids(t).filter(d => base(d) === 'case' && !/^['’]s$/i.test(d.form));
+      if (cases.length) add('prepositional-phrase', [...cases.flatMap(d => subtree(d, c => base(c) === 'fixed')), ...phrase(t)]);
+    }
+    for (const t of tokens) {
+      if (used.has(t) || /^(?:PUNCT|SYM)$/.test(t.upos)) continue;
+      if (base(t) === 'vocative') add('discourse-marker', phrase(t));
+      else if (base(t) === 'discourse' || t.upos === 'INTJ') add('discourse-marker', subtree(t, d => base(d) === 'fixed'));
+      else if (t.upos === 'CCONJ' || t.upos === 'SCONJ' || base(t) === 'mark') add('conjunction', subtree(t, d => base(d) === 'fixed'));
+      else if (t.upos === 'ADV' || base(t) === 'advmod' || t.deprel === 'obl:tmod') add('adverbial', subtree(t, d => /^(advmod|fixed)$/.test(base(d))));
+      else if (nominal.test(t.upos) || t.upos === 'ADJ') {
+        if (modifier.test(base(t)) && tokens.some(parent => parent.id === t.head && !used.has(parent))) continue;
+        add(t.upos === 'ADJ' ? 'complement' : 'noun-phrase', phrase(t));
+      }
+    }
+    emit(out, chunks, text);
+  }
+  return out;
+}
+
+export function mapPos(sentences, text) {
+  const out = labels();
+  for (const { tokens } of sentences) {
+    const chunks = [];
+    for (let i = 0; i < tokens.length;) {
+      const t = tokens[i++];
+      const part = [t];
+      const next = () => tokens[i];
+      const take = () => part.push(tokens[i++]);
+      const noun = () => {
+        // A pronoun is complete by itself; adjacent pronouns can have separate roles.
+        while (next() && /^(DET|ADJ|NUM)$/.test(next().upos)) take();
+        if (next() && nominal.test(next().upos)) {
+          take();
+          while (next() && /^(NOUN|PROPN)$/.test(next().upos) && /^(NOUN|PROPN)$/.test(part.at(-1).upos)) take();
+        }
+      };
+      let name;
+      if (/^(PUNCT|SYM|SPACE)$/.test(t.upos)) continue;
+      if (t.upos === 'ADP' && !(surface(t) === 'to' && next()?.upos === 'VERB')) {
+        name = 'prepositional-phrase';
+        noun();
+      } else if (/^(VERB|AUX)$/.test(t.upos) || surface(t) === 'to' && next()?.upos === 'VERB') {
+        name = 'verb';
+        while (next() && (/^(?:n't|n’t)$/.test(next().form) ||
+          part.at(-1).upos === 'AUX' && /^(AUX|VERB)$/.test(next().upos) ||
+          surface(part.at(-1)) === 'to' && next().upos === 'VERB')) take();
+      } else if (t.upos === 'INTJ' || /^(yes|yeah|no|nope|okay|ok|oh|hey|well|uh|um|hmm|wow|hi|hello|bye)$/i.test(t.form) &&
+           (!next() || /^(?:[,!?;:.…])$/.test(next().form))) name = 'discourse-marker';
+      else if (/^(CCONJ|SCONJ)$/.test(t.upos)) name = 'conjunction';
+      else if (t.upos === 'ADV') {
+        if (next()?.upos === 'ADJ') { name = 'adjective'; take(); noun(); }
+        else name = 'adverbial';
+      } else if (nominal.test(t.upos) || /^(DET|ADJ)$/.test(t.upos)) {
+        name = t.upos === 'ADJ' ? 'adjective' : 'noun-phrase';
+        if (!nominal.test(t.upos)) noun();
+        else if (/^(NOUN|PROPN)$/.test(t.upos)) {
+          while (next() && /^(NOUN|PROPN)$/.test(next().upos)) take();
+        }
+        if (t.upos === 'ADJ' && nominal.test(part.at(-1).upos)) name = 'noun-phrase';
+      } else continue;
+      chunks.push([name, part]);
+    }
+    let subject = false;
+    let previousVerb = null;
+    for (let i = 0; i < chunks.length; i++) {
+      const [name, part] = chunks[i];
+      if (name === 'conjunction' && chunks[i + 1]?.[0] === 'noun-phrase' && chunks[i + 2]?.[0] === 'verb') {
+        subject = false;
+        previousVerb = null;
+      }
+      if (name === 'verb') { previousVerb = part; continue; }
+      if (/^(prepositional-phrase|adverbial)$/.test(name) && chunks[i - 1]?.[1] === previousVerb &&
+          previousVerb?.length === 1 && be.test(surface(previousVerb[0])) && part.length > 1) {
+        chunks[i][0] = 'complement';
+        continue;
+      }
+      if (name === 'adjective') {
+        if (previousVerb?.some(t => be.test(surface(t)))) chunks[i][0] = 'complement';
+        else if (nominal.test(part.at(-1).upos)) chunks[i][0] = 'noun-phrase';
+        else chunks[i][0] = 'adverbial';
+        continue;
+      }
+      if (name !== 'noun-phrase') continue;
+      const followingVerb = chunks[i + 1]?.[0] === 'verb' || chunks[i + 1]?.[0] === 'adverbial' && chunks[i + 2]?.[0] === 'verb';
+      const inverted = previousVerb?.every(t => t.upos === 'AUX') && !subject &&
+        (followingVerb || !chunks.slice(0, i - 1).some(([label]) => label === 'noun-phrase'));
+      if (followingVerb || inverted) {
+        chunks[i][0] = 'subject';
+        subject = true;
+      } else if (previousVerb) {
+        if (previousVerb.length === 1 && be.test(surface(previousVerb[0]))) chunks[i][0] = 'complement';
+        else chunks[i][0] = chunks[i + 1]?.[0] === 'noun-phrase' && part[0].upos === 'PRON' ? 'indirect-object' : 'object';
+      }
+    }
+    emit(out, chunks, text);
+  }
+  return out;
+}
