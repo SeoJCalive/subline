@@ -1,0 +1,249 @@
+"""python3 extension/tests/replay.py /absolute/path/to/probe-results"""
+import csv
+import json
+import math
+from pathlib import Path
+from statistics import median
+import sys
+from tempfile import TemporaryDirectory
+from threading import Thread
+from zipfile import ZipFile
+
+from playwright.sync_api import sync_playwright, expect
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'probe-tests'))
+from smoke import HTTPServer, Player
+
+ROOT = Path(sys.argv[1])
+OUT = ROOT / '확장1단계'
+STYLE = """
+body { background:#363636; margin:0; color:#eee; font:18px sans-serif; }
+main { padding:32px; } video,button,a {display:none}
+.player-timedtext-text-container {position:fixed;left:0;right:0;bottom:16%;text-align:center;font:600 32px/1.4 Arial;}
+"""
+
+
+def recorded():
+    allowed = set((ROOT / '묶음재표시/dev-cue-ids.txt').read_text().splitlines())
+    for path in sorted((ROOT / '조정').glob('1화-*.json')):
+        events = json.loads(path.read_text())['events']
+        yield [e['visibleText'] for e in events if e['type'] == 'cue-start' and e['cueId'] in allowed]
+
+
+def measure(page, cues):
+    # Each replacement starts at the DOM insertion, not after analysis.
+    timings = page.evaluate('''async lines => {
+      const samples = [];
+      for (const text of lines) {
+        show('');
+        await Promise.resolve();
+        const start = performance.now();
+        show(text);
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(Error('No paint at '+samples.length)), 1500);
+          const observer = new MutationObserver(() => {
+            if (!visible.hasAttribute('data-subline-covered')) return;
+            observer.disconnect();
+            const write = performance.now()-start;
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              clearTimeout(timer);
+              samples.push([write,performance.now()-start]); resolve();
+            }));
+          });
+          observer.observe(visible,{attributes:true});
+        });
+      }
+      return samples;
+    }''', cues)
+    for stage, series in zip(('write','frame'),zip(*timings)):
+        p95 = sorted(series)[math.ceil(len(series)*.95)-1]
+        print(stage, len(series), 'median',median(series),'p95',p95,'max',max(series),'over',sum(n >= 100 for n in series))
+    (OUT / 'latency.json').write_text(json.dumps(timings))
+
+
+def check(ctx, url):
+    ctx.set_default_timeout(6000)
+    page = ctx.pages[0]
+    page.on('console',lambda msg: print('player',msg.text) if msg.type in ('warning','error') else None)
+    page.on('pageerror',lambda err: print('error',err))
+    page.goto(url,wait_until='networkidle')
+    page.add_style_tag(content=STYLE)
+    worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event('serviceworker')
+    ui = next((p for p in ctx.pages if p.url.endswith('settings.html')),None)
+    if not ui:
+        ui = ctx.wait_for_event('page',predicate=lambda p:p != page)
+    ui.on('console',lambda msg: print('settings',msg.text) if msg.type == 'error' else None)
+    ui.on('pageerror',lambda err: print('error',err))
+    ui.bring_to_front()
+    expect(ui.locator('.sl-layer')).to_be_visible()
+    def capture(p,name):
+        p.screenshot(path=OUT/(name+'.png'),full_page=True)
+    def tab(index):
+        ui.locator('nav button').nth(index).click()
+    capture(ui,'01-첫설정')
+    expect(ui.locator('.sl-group')).to_have_count(0)
+    expect(ui.locator('.above').filter(has_text='현재완료')).to_be_visible()
+    expect(ui.locator('.sl-slash').first).to_be_visible()
+    for i,name in [(1,'02-문법'),(2,'03-뜻'),(3,'04-모양'),(4,'05-빈목록')]:
+        tab(i); capture(ui,name)
+    tab(1)
+    for key in ('pair','idiom'):
+        ui.locator('#'+key).check()
+        expect(ui.locator('.sl-group').first).to_be_visible()
+        ui.locator('#'+key).uncheck()
+    ui.locator('#phrasal').check()
+    expect(ui.locator('.sl-group')).to_have_count(2)
+    capture(ui,'16-밑줄켜기')
+    tab(0)
+    ui.locator('form input').fill('coffee')
+    ui.locator('form button').click()
+    ui.locator('input[value="3"]').check()
+    expect(ui.locator('#rules select')).to_have_value('show')
+    capture(ui,'17-예외')
+    expect(ui.locator('.below').filter(has_text='커피')).to_be_visible()
+    ui.locator('#rules select').select_option('')
+    expect(ui.locator('.below').filter(has_text='커피')).to_have_count(0)
+    ui.locator('input[value="1"]').check()
+    tab(2)
+    ui.locator('#auto').uncheck()
+    expect(ui.locator('.below')).to_have_count(0)
+    capture(ui,'18-자동뜻끄기')
+    ui.locator('#auto').check()
+    tab(3)
+    ui.locator('#mainSize').select_option('48')
+    expect(ui.locator('.sl-row')).to_have_css('font-size','48px')
+    ui.locator('#reset').click()
+    expect(ui.locator('.sl-row')).to_have_css('font-size','32px')
+    ui.locator('#done').click()
+    ui.wait_for_event('close') if not ui.is_closed() else None
+    page.bring_to_front()
+    layer = page.locator('.sl-layer')
+    source = page.locator('.player-timedtext-text-container')
+    def show(line):
+        page.evaluate('s => show(s)',line)
+        expect(layer).to_be_visible()
+        expect(layer.locator('.sl-row')).to_have_count(line.count('\n')+1)
+        expect(source).to_have_css('clip-path','inset(100%)')
+    def original():
+        expect(layer).to_have_count(0)
+        expect(source).to_have_css('clip-path','none')
+    first,second = recorded()
+    print('browser',ctx.browser.version)
+    page.evaluate('showMetadata("기묘한 이야기")')
+    sample = next(t for t in second if t.startswith('Mornings are for coffee'))
+    show(sample)
+    def center(box):
+        return box['y'] + box['height']/2
+    assert abs(center(source.bounding_box()) - center(layer.bounding_box())) < 2
+    capture(page,'06-녹화')
+    show(next(t for t in second if t.startswith('A shadow grows')))
+    capture(page,'07-두줄')
+    show('She gave it up.')
+    expect(layer.locator('.sl-group')).to_have_text(['gave','up'])
+    expect(layer.locator('.above').filter(has_text='과거')).to_have_count(1)
+    capture(page,'08-분리')
+    layer.locator('.sl-group').first.click()
+    expect(layer.locator('[aria-pressed=true]')).to_have_count(2)
+    before = layer.bounding_box()
+    layer.locator('.sl-group').last.click(modifiers=['Shift'])
+    expect(page.locator('.sl-lookup')).to_be_visible()
+    assert before == layer.bounding_box()
+    capture(page,'09-조회')
+    page.locator('.close').click()
+    show('"Zzxq, hello.\n- Is that coffee?"')
+    layer.get_by_text('Zzxq',exact=True).click()
+    show('She has given up coffee.')
+    expect(layer.locator('.above').filter(has_text='현재완료')).to_be_visible()
+    capture(page,'10-예시')
+    page.set_viewport_size({'width':650,'height':430})
+    show('She has given up coffee.\n- We have been waiting here.')
+    assert layer.bounding_box()['width'] <= 650
+    capture(page,'11-좁은창')
+    page.set_viewport_size({'width':1366,'height':768})
+    show('Yes.')
+    expect(layer.locator('.above')).to_have_count(0)
+    capture(page,'12-불완전')
+    ui = ctx.new_page()
+    ui.goto(worker.url.rsplit('/',1)[0]+'/settings.html')
+    ui.set_viewport_size({'width':650,'height':600})
+    expect(ui.locator('.sl-layer')).to_be_visible()
+    tab(1); capture(ui,'13-팝업')
+    tab(4); capture(ui,'14-단어장')
+    for fmt in ['csv','anki']:
+        with ui.expect_download() as download:
+            ui.locator('#'+fmt).click()
+        with download.value.path().open(encoding='utf-8-sig',newline='') as f:
+            for _ in range(1 if fmt == 'csv' else 3): next(f)
+            rows = list(csv.reader(f,delimiter=',' if fmt == 'csv' else '\t'))
+            assert all(len(row)==4 for row in rows)
+            saved = {row[0]:row[1:] for row in rows}
+            assert saved['give up'][1:] == ['She gave it up.','기묘한 이야기'] and saved['give up'][0]
+            assert saved['zzxq'] == ['', '"Zzxq, hello.\n- Is that coffee?"','기묘한 이야기']
+    tab(1)
+    ui.locator('#phrasal').uncheck()
+    ui.locator('#enabled').uncheck(); original()
+    page.evaluate('s => show(s)',sample)
+    capture(page,'15-원문')
+    ui.locator('#enabled').check()
+    ui.close(); page.bring_to_front()
+    expect(layer).to_be_visible()
+    page.evaluate('document.querySelector("button[lang=en]").lang="ko"'); original()
+    page.evaluate('document.querySelector("button[lang=ko]").lang="en"'); expect(layer).to_be_visible()
+    page.evaluate('document.querySelector("[data-uia=subtitle-item-off]").click()'); original()
+    page.evaluate('document.querySelector("[data-uia=subtitle-item-english]").click()')
+    show('English captions are back.')
+    page.evaluate('visible.style.display="none"'); original()
+    page.evaluate('visible.style.display=""'); expect(layer).to_be_visible()
+    page.evaluate('show("")'); original()
+    page.evaluate('''() => {
+        window.paints = [];
+        const root = document.querySelector('subline-view').shadowRoot;
+        new MutationObserver(() => {
+          const line = root.querySelector('.sl-row');
+          if (line) paints.push(line.textContent);
+        }).observe(root,{childList:true,subtree:true});
+        show('A delayed line.');
+        setTimeout(() => show('We moved on.'),10);
+    }''')
+    expect(layer.get_by_text('moved',exact=True)).to_be_visible()
+    assert not page.evaluate('paints.some(s => s.includes("delayed"))')
+    page.evaluate("show('Trigger read failure.')"); original()
+    show('Recovered.')
+    page.evaluate('history.pushState(null,"","/browse")'); original()
+    page.evaluate('history.pushState(null,"","/watch/2")')
+    expect(layer).to_be_visible()
+    lines = [s for cues in (first,second) for s in cues[:50] if any(c.isascii() and c.isalpha() for c in s)]
+    measure(page,lines)
+    page.evaluate('window.dispatchEvent(new PageTransitionEvent("pagehide"))'); original()
+
+
+def run():
+    with TemporaryDirectory() as temp, HTTPServer(('127.0.0.1',0),Player) as server, sync_playwright() as pw:
+        ext = Path(temp)/'extension'
+        with ZipFile(OUT/'subline-extension-0.1.0.zip') as z:
+            z.extractall(ext)
+        manifest = (ext/'manifest.json').read_text()
+        (ext/'manifest.json').write_text(manifest.replace('https://www.netflix.com','http://127.0.0.1'))
+        # Test-only visibility and deterministic fault injection in the disposable copy.
+        script = ext/'content.js'
+        source = script.read_text().replace("mode:'closed'","mode:'open'")
+        source = source.replace('const next = read();', '''const next = read();
+          if (next?.visibleText === 'Trigger read failure.') throw Error('Injected failure');''')
+        source = source.replace('const cue = await analyze', '''if (job.visibleText === 'A delayed line.') await new Promise(resolve => setTimeout(resolve,75));
+          const cue = await analyze''')
+        script.write_text(source)
+        thread = Thread(target=server.serve_forever,args=(.1,))
+        thread.start()
+        try:
+            ctx = pw.chromium.launch_persistent_context(Path(temp)/'profile',channel='chromium',headless=True,
+                viewport={'width':1366,'height':768},args=[f'--disable-extensions-except={ext}',f'--load-extension={ext}'])
+            try:
+                check(ctx,f'http://127.0.0.1:{server.server_port}/watch/2')
+            finally:
+                ctx.close()
+        finally:
+            server.shutdown(); thread.join()
+
+
+if __name__ == '__main__':
+    run()
