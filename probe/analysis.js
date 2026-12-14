@@ -10,6 +10,7 @@
   const particle = /^(?:up|down|out|off|on|over|away|back|around|through|along|apart|aside|in|by|together)$/;
   const possessive = /^(?:my|your|his|her|its|our|their|.+['’]s)$/;
   const person = /^(?:me|you|him|her|us|them|someone|somebody)$/;
+  const expressionSlots = ['someone', 'something'];
   const tag = (term, name) => term?.tags.includes(name);
   const predicate = term => term && (tag(term, 'Verb') && !tag(term, 'Particle') && term.word !== 'to'
     || !tag(term, 'ProperNoun') && (be.test(term.word) || modal.test(term.word) || support.test(term.word) || have.test(term.word)));
@@ -22,15 +23,15 @@
   const nominal = term => tag(term, 'Noun') || tag(term, 'Determiner') || tag(term, 'Adjective') || tag(term, 'Value');
 
   function indexExpressions({schemaVersion, entries, forms}) {
-    if (schemaVersion !== 2) throw new Error('Unsupported expression dictionary version; rebuild expressions.json');
+    if (schemaVersion !== 3) throw new Error('Unsupported expression dictionary version; rebuild expressions.json');
     const heads = new Map(), roots = new Map();
-    for (const [lemma, pos, gloss, frame, valency, literal, evidence] of entries) {
+    for (const [lemma, pos, gloss, frame, valency, literal] of entries) {
       const words = word(lemma).split(' ');
       const head = words[0];
       if (!heads.has(head)) heads.set(head, new Map());
       const tails = heads.get(head), next = words[1];
       if (!tails.has(next)) tails.set(next, []);
-      tails.get(next).push({lemma: lemma.replace(/\bsomebody\b/g, 'someone'), pos, gloss, words, frame, valency, literal, evidence});
+      tails.get(next).push({lemma, pos, gloss, words, frame, valency, literal});
     }
     for (const [root, ...surfaces] of forms) for (const surface of surfaces) {
       if (!roots.has(surface)) roots.set(surface, []);
@@ -42,8 +43,8 @@
   const hasPreposition = frame => frame === 'preposition' || frame === 'preposition-object' || frame === 'particle-or-preposition';
   const hasParticle = frame => frame === 'particle' || frame === 'particle-or-preposition';
 
-  function expressionSyntax(sentences, text) {
-    const at = new Map(), parent = new Map(), subjects = new Map(), objects = new Set(), complements = new Map(), allTokens = [];
+  function expressionSyntax(sentences) {
+    const at = new Map(), parent = new Map(), objects = new Set(), allTokens = [];
     for (const {tokens} of sentences) {
       const byId = new Map(tokens.map(token => [token.id, token]));
       for (const token of tokens) {
@@ -52,11 +53,6 @@
         parent.set(token, head);
         allTokens.push(token);
         if (token.deprel === 'obj') objects.add(head);
-        if (/^(?:nsubj|csubj)(?::|$)/.test(token.deprel)) subjects.set(head, token);
-        if (/^(?:aux|[xc]comp)(?::|$)/.test(token.deprel)) {
-          if (!complements.has(head)) complements.set(head, []);
-          complements.get(head).push(token);
-        }
       }
     }
     const token = term => at.get(term.start);
@@ -84,26 +80,15 @@
         && object.end <= terms[end - 1].end ? end : start;
     };
     const isParticle = (verb, part) => token(part)?.deprel === 'compound:prt' && above(token(part)) === token(verb);
-    const supported = (entry, matched, separated, terms) => {
+    const adverb = (term, verb, part) => token(term)?.deprel === 'advmod' &&
+      (above(token(term)) === token(verb) || above(token(term)) === token(part));
+    const supported = (entry, matched, terms) => {
       const {frame, valency, literal} = entry;
       const first = token(matched[0]), last = token(matched.at(-1));
       if (!first || !last) return false;
       const start = first.start, end = matched.at(-1).end;
       const inside = part => part && start <= part.start && part.end <= end;
-      if (frame === 'formula') {
-        // Conventional utterances are not productive subject/verb combinations.
-        if (literal && !/^\s*(?:[,!?.;:…–—]|$)/u.test(text.slice(end))) return false;
-        for (const term of matched) {
-          const part = token(term);
-          const subject = subjects.get(part);
-          if (part && (subject && !inside(subject) || complements.get(part)?.some(child => !inside(child)))) return false;
-        }
-        return !separated;
-      }
-      if (frame === 'infinitive') {
-        const complement = above(last);
-        return verbal(matched[0]) && last.deprel === 'mark' && complement?.deprel === 'xcomp' && above(complement) === first;
-      }
+      if (matched.some(term => token(term)?.deprel === 'discourse' || token(term)?.upos === 'INTJ')) return false;
       if (hasParticle(frame) || hasPreposition(frame)) {
         if (!verbal(matched[0]) || valency === 'no-object' && objects.has(first)) return false;
         const host = first.deprel === 'cop' || first.deprel === 'aux:pass' ? above(first) : first;
@@ -111,9 +96,13 @@
           const part = token(matched[i]);
           if (!part || part !== host && above(part) !== host && !inside(above(part))) return false;
         }
-        if (hasParticle(frame) && isParticle(matched[0], matched.at(-1))) return true;
+        if (hasParticle(frame) && isParticle(matched[0], matched.at(-1))) {
+          // An additional directional adverb can make the surface particle a literal continuation.
+          return !literal || !terms.some(term => term.start >= end && particle.test(term.word) && adverb(term, matched[0], matched.at(-1)));
+        }
         if (!hasPreposition(frame) || frame !== 'preposition-object' && objects.has(first)) return false;
         const oblique = above(last), governor = above(oblique);
+        if (last.deprel === 'mark') return !literal && last.form === 'to' && oblique?.deprel === 'xcomp' && governor === host;
         if (last.deprel !== 'case' || !/^obl(?::|$)/.test(oblique?.deprel) ||
             !(governor === host || inside(governor) && above(governor) === host)) return false;
         // An explicitly attested spatial reading can share the same tree. Keep only strong animate cues.
@@ -139,78 +128,75 @@
       if (frame === 'verb') return (root === first || /^(?:cop|aux:pass)$/.test(first.deprel) && above(first) === root)
         && !allTokens.some(part => part.deprel === 'case' && part.start >= end
           && /^nmod(?::|$)/.test(above(part)?.deprel) && inside(above(above(part))));
-      if (entry.pos === 'noun') return /^(NOUN|PROPN)$/.test(root.upos);
+      if (entry.pos === 'noun') return root.upos === 'NOUN';
       if (entry.pos === 'adj' && root.upos !== 'ADJ') return false;
-      if (entry.pos === 'adv' && !/^(?:advmod|discourse|root)(?::|$)/.test(root.deprel)) return false;
-      return !separated;
+      if (entry.pos === 'adv' && !/^(?:advmod|root)(?::|$)/.test(root.deprel)) return false;
+      return true;
     };
-    return {verbal, contractedBe, objectEnd, supported, endsInCase: term => token(term)?.deprel === 'case',
-      possessive: term => /^(?:nmod|det):poss$/.test(token(term)?.deprel)};
+    return {verbal, contractedBe, objectEnd, adverb, supported,
+      possessive: term => /^(?:(?:nmod|det):poss|det)$/.test(token(term)?.deprel)};
   }
 
-  const verbalFormula = ({words}) => words.length === 2 && particle.test(words[1]);
-
-  function matchExpressions(terms, text, dictionary, add, target, covered, syntax) {
+  function matchExpressions(terms, text, prefix, dictionary, add, target, covered, syntax) {
     if (!dictionary) return;
     const {heads, roots} = dictionary;
     const cleanGap = (left, right) => !text.slice(left.end, right.start).trim();
-    const slots = ['someone', 'somebody', 'something'];
     for (let i = 0; i < terms.length - 1; i++) {
       const first = terms[i];
-      if (covered.has(first.id)) continue;
+      if (first.end <= prefix || covered.has(first.id)) continue;
       const isVerb = syntax ? syntax.verbal(first) : predicate(first);
       const inflections = isVerb || !syntax && tag(first, 'Adjective') ? roots.get(first.word) : null;
       const copula = syntax?.contractedBe(first);
       if (!heads.has(first.word) && !inflections && !copula) continue;
       let best;
-      function search(head, second, at, inflected, lead = first) {
+      function search(head, second, at, inflected, lead = first, adverbGap = false) {
         for (const entry of heads.get(head)?.get(second) || []) {
-          const {words, pos, frame, valency, evidence, literal} = entry;
+          const {words, pos, frame, valency, literal} = entry;
           const verbal = pos === 'verb';
-          const particleFrame = hasParticle(frame) || hasPreposition(frame);
           if (inflected && !verbal || verbal && lead === first && !isVerb && (syntax || !inflected)) continue;
           if (best && words.length < best.entry.words.length) continue;
-          if (at > i + 1 && ((!hasParticle(frame) && frame !== 'preposition-object') || valency === 'no-object')) continue;
+          if (at > i + 1 && (adverbGap ? !hasParticle(frame)
+            : !hasParticle(frame) && frame !== 'preposition-object' || valency === 'no-object')) continue;
           const matched = [lead];
           let j = at, k = 1;
           for (; k < words.length && j < terms.length; k++) {
             const expected = words[k];
             if (!cleanGap(terms[j - 1], terms[j])) break;
-            if (verbal && slots.includes(expected)) {
+            if (verbal && expressionSlots.includes(expected)) {
               const end = syntax ? syntax.objectEnd(terms, j, first) : person.test(terms[j].word) || terms[j].word === 'it' ? j + 1 : j;
               if (end === j) break;
               j = end;
               continue;
             }
-            if (terms[j].word !== expected && !(expected === "one's" && possessive.test(terms[j].word)
-              && (!syntax || syntax.possessive(terms[j])))
-              && !(frame === 'formula' && slots.includes(expected) && person.test(terms[j].word))) break;
+            if (expected === "one's") {
+              if (!possessive.test(terms[j].word) || syntax && !syntax.possessive(terms[j])) break;
+              j++;
+              continue;
+            }
+            if (terms[j].word !== expected) break;
             matched.push(terms[j++]);
           }
           if (k !== words.length || matched.length < 2) continue;
-          const separated = matched[1] !== terms[i + 1];
-          if (syntax ? !syntax.supported(entry, matched, separated, terms)
-            : !hasParticle(frame) && hasPreposition(frame) || evidence === 1 && frame === 'verb'
-              || literal && frame !== 'formula' && (!hasParticle(frame) || !separated && nominal(terms[j]))
-              || frame === 'infinitive' && !predicate(terms[j])
-              || frame === 'formula' && literal && terms[j] && cleanGap(terms[j - 1], terms[j])) continue;
-          const rank = evidence * 4 + (verbal ? 2 : 0) + (entry.gloss ? 1 : 0);
+          if (syntax ? !syntax.supported(entry, matched, terms) : hasPreposition(frame) || literal) continue;
+          const rank = (verbal ? 2 : 0) + (entry.gloss ? 1 : 0);
           if (!best || words.length > best.entry.words.length || rank > best.rank)
-            best = {entry, matched, end: j, perToken: particleFrame || frame === 'formula' && verbalFormula(entry), rank};
+            best = {entry, matched, end: j, rank};
         }
       }
-      function attempt(second, at) {
-        search(first.word, second, at, false);
-        if (inflections) for (const root of inflections) search(root, second, at, true);
-        if (copula) search('be', second, at, true, copula);
+      function attempt(second, at, adverbGap) {
+        search(first.word, second, at, false, first, adverbGap);
+        if (inflections) for (const root of inflections) search(root, second, at, true, first, adverbGap);
+        if (copula) search('be', second, at, true, copula, adverbGap);
       }
       const next = terms[i + 1].word;
       attempt(next, i + 1);
       if (next !== "one's" && possessive.test(next)) attempt("one's", i + 1);
-      for (const slot of slots) if (slot !== next && (isVerb || person.test(terms[i + 1].word))) attempt(slot, i + 1);
-      if (syntax && isVerb) {
+      for (const slot of expressionSlots) if (slot !== next && isVerb) attempt(slot, i + 1);
+      if (syntax && isVerb && cleanGap(first, terms[i + 1])) {
         const afterObject = syntax.objectEnd(terms, i + 1, first);
         if (afterObject > i + 1 && terms[afterObject]) attempt(terms[afterObject].word, afterObject);
+        const part = terms[i + 2];
+        if (part && syntax.adverb(terms[i + 1], first, part)) attempt(part.word, i + 2, true);
       } else if (!syntax && isVerb) {
         // Without UD, only skip a short, uninterrupted nominal object.
         let noun = false;
@@ -223,12 +209,11 @@
         }
       }
       if (!best) continue;
-      const {entry: {lemma, pos, gloss, words, frame}, matched, perToken, end} = best;
+      const {entry: {lemma, pos, gloss}, matched, end} = best;
       const ranges = [];
       for (let j = 0; j < matched.length; j++) {
         const term = matched[j];
-        if (j === 0 || perToken || !cleanGap(matched[j - 1], term)
-          || j === 1 && frame === 'verb' && (words[1] === "one's" || syntax?.endsInCase(matched.at(-1)))) {
+        if (j === 0 || !cleanGap(matched[j - 1], term)) {
           ranges.push([term.start, term.end]);
         } else {
           ranges.at(-1)[1] = term.end;
@@ -423,9 +408,9 @@
         const visible = project(ranges);
         if (visible.length) targets.push({...entry, surface: visible.map(([a, b]) => text.slice(a, b)).join(' ')});
       };
-      analyzeUtterance(raw, dictionary, add, target, parsed);
+      const source = parsed || dictionary ? raw.slice(0, prefix) + text.slice(start, start + raw.length - prefix) : raw;
+      analyzeUtterance(raw, dictionary && !singing.test(source) ? dictionary : undefined, add, target, parsed, source, prefix);
       if (parsed) {
-        const source = raw.slice(0, prefix) + text.slice(start, start + raw.length - prefix);
         const mapped = mapDependencies(parsed, source);
         let words = 0, finiteOrNonfinite = false;
         for (const {tokens} of parsed) for (const {upos} of tokens) {
@@ -445,7 +430,7 @@
     return {items, targets};
   }
 
-  function analyzeUtterance(text, dictionary, add, target, parsed) {
+  function analyzeUtterance(text, dictionary, add, target, parsed, source, prefix) {
       // Compromise treats newlines as sentence breaks; preserve offsets across visual wrapping.
       const doc = nlp(text.replace(/[\r\n]/g, ' '));
       const bounds = term => {
@@ -462,7 +447,7 @@
       const allTerms = sentences.flatMap(sentence => sentence.terms).filter(term => term.text);
       const covered = new Set();
       const chunks = [];
-      const syntax = dictionary && parsed && expressionSyntax(parsed, text);
+      const syntax = dictionary && parsed && expressionSyntax(parsed);
       for (const sentence of sentences) {
         const visible = [], grammar = [];
         for (const term of sentence.terms) {
@@ -479,7 +464,7 @@
           }
         }
         verbChunks(grammar, text, sentence.text.endsWith('?'), add);
-        matchExpressions(visible, text, dictionary, add, target, covered, syntax);
+        matchExpressions(visible, source, prefix, dictionary, add, target, covered, syntax);
         const sentenceIndex = sentence.terms[0]?.index[0];
         let groups = verbs.filter(group => group.terms[0].index[0] === sentenceIndex);
         const sentenceNouns = nouns.filter(terms => terms[0].index[0] === sentenceIndex);

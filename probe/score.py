@@ -5,7 +5,7 @@ import csv
 import json
 
 
-def annotations(cell):
+def annotations(cell, expression_text=None):
     if cell == "-":
         return set()
     items = set()
@@ -16,7 +16,14 @@ def annotations(cell):
         pairs = [tuple(map(int, part.split(":"))) for part in ranges.split("+")]
         if any(len(pair) != 2 or not 0 <= pair[0] <= pair[1] for pair in pairs):
             raise ValueError(f"invalid range: {item}")
-        items.add((label.strip(), tuple(sorted(pairs))))
+        ranges = []
+        for start, end in sorted(pairs):
+            if (expression_text is not None and ranges and ranges[-1][1] <= start
+                    and not expression_text[2 * ranges[-1][1]:2 * start].decode('utf-16-le', 'surrogatepass').strip()):
+                ranges[-1] = (ranges[-1][0], end)
+            else:
+                ranges.append((start, end))
+        items.add((label.strip(), tuple(ranges)))
     return items
 
 
@@ -34,7 +41,9 @@ def score(path, expression_range_only=False):
             if not gold:
                 bucket["unreviewed"] += 1
                 continue
-            predicted, expected = annotations(row["predicted"].strip()), annotations(gold)
+            expression_text = row['text'].encode('utf-16-le') if key[-1] == 'expression' else None
+            predicted = annotations(row['predicted'].strip(), expression_text)
+            expected = annotations(gold, expression_text)
             if expression_range_only and key[-1] == "expression":
                 predicted, expected = ({ranges for _, ranges in items} for items in (predicted, expected))
             bucket["reviewed"] += 1
