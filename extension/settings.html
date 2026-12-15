@@ -23,8 +23,14 @@
         <label><input type="checkbox" id="auto">자막 아래에 자동으로 표시</label>
         <div class="line"><label for="count">뜻 개수</label><select id="count"><option value="1">1개</option><option value="2">2개</option><option value="3">3개</option></select></div>
         <label><input type="checkbox" id="posName">뜻 앞에 품사 표시</label>
+        <label id="pause"><input type="checkbox" id="pauseOnLookup">전체 뜻 창을 열 때 일시정지 <small>닫은 뒤 직접 재생</small></label>
       </section>
-      <section hidden id="style"><div class="bar"><h2>글꼴·크기·색</h2><button id="reset">기본 모양으로</button></div></section>
+      <section hidden id="style">
+        <div class="bar"><h2>글꼴·크기·색</h2><button id="reset">기본 모양으로</button></div>
+        <div id="rows"></div>
+        <div class="line"><label for="position">자막 위치</label><select id="position"><option value="original">넷플릭스 원래 자리</option><option value="up">한 단계 위</option></select></div>
+        <label><input type="checkbox" id="background">자막 배경 <small>반투명 검정</small></label>
+      </section>
     </div>
     <aside>
       <div class="bar"><h2>자막 미리보기</h2><select id="sample" aria-label="예문"><option>커피 끊기</option><option>두 줄 대화</option><option>떨어진 표현</option><option>짝꿍 표현</option><option>관용구</option></select></div>

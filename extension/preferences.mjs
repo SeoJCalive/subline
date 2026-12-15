@@ -5,6 +5,7 @@ export const appearance = {
   topFont: 'sans-serif', topSize: 15, topColor: '#8ed6ff',
   mainFont: 'Arial', mainSize: 32, mainColor: '#ffffff',
   belowFont: 'sans-serif', belowSize: 16, belowColor: '#ffda80',
+  position: 'original', background: false,
 };
 export const groups = {
   '문장 구조': {verbs:'동사 덩어리', tense:'시제·문법 이름', feeling:'짧은 느낌', roles:'문장 뼈대', slash:'끊어 읽기 /', chunks:'구문 이름'},
@@ -12,7 +13,7 @@ export const groups = {
   '뜻을 볼 품사': {noun:'명사', verb:'동사', adj:'형용사', adv:'부사', prep:'전치사', other:'그 외 품사'},
 };
 export const posNames = {...groups['뜻을 볼 품사'], phrase:'표현', prep_phrase:'전치사구'};
-const defaults = {...appearance, auto:true, count:2, posName:false,
+const defaults = {...appearance, auto:true, count:2, posName:false, pauseOnLookup:false,
   ...Object.fromEntries(Object.values(groups).flatMap(g => Object.keys(g).map(k => [k, !['prep','other','phrasal','pair','idiom'].includes(k)])))};
 
 export function settings(store) {

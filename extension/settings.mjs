@@ -59,7 +59,8 @@ for (const [title,fields] of Object.entries(groups)) {
     label.append(input,name);
     grid.append(label);
   }
-  $(fields.noun ? '#words' : '#grammar').append(el('h2',title),grid);
+  if (fields.noun) $('#pause').before(el('h2',title),grid);
+  else $('#grammar').append(el('h2',title),grid);
 }
 for (const [key,name] of [['top','문법'],['main','영어 원문'],['below','한국어 뜻']]) {
   const line = el('div',name,'line');
@@ -72,7 +73,7 @@ for (const [key,name] of [['top','문법'],['main','영어 원문'],['below','�
     element.setAttribute('aria-label',name+' '+title);
     line.append(element);
   }
-  $('#style').append(line);
+  $('#rows').append(line);
 }
 $('#reset').onclick = () => local.remove(Object.keys(appearance).map(key => 'option:'+key));
 for (const input of document.querySelectorAll('#controls [id]:is(input,select)')) {
@@ -143,7 +144,7 @@ function update() {
   for (const field of document.querySelectorAll('#controls [id]:is(input,select)')) {
     if (field.type === 'checkbox') field.checked = opts[field.id];
     else field.value = opts[field.id];
-    if (field.closest('#words') && field.id !== 'auto') field.disabled = !opts.auto;
+    if (field.closest('#words') && !['auto','pauseOnLookup'].includes(field.id)) field.disabled = !opts.auto;
   }
   lists(); preview(); status();
 }

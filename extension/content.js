@@ -39,7 +39,8 @@
     if (!width || !height || height > innerHeight) throw Error('Overlay does not fit');
     const frame = host.getBoundingClientRect();
     const x = Math.max(0,Math.min(innerWidth-width,(left+right-width)/2));
-    const y = Math.max(0,Math.min(innerHeight-height,(top+bottom-height)/2));
+    const lift = layer.classList.contains('sl-raised') ? innerHeight * .1 : 0;
+    const y = Math.max(0,Math.min(innerHeight-height,(top+bottom-height)/2-lift));
     // zoom affects CSS offsets too; position in the unscaled parent's coordinates.
     layer.style.left = (x-frame.left)/Number(layer.style.zoom)+'px';
     layer.style.top = (y-frame.top)/Number(layer.style.zoom)+'px';

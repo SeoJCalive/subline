@@ -3,6 +3,10 @@
   text-shadow:-1px -1px 1px #000, 1px -1px 1px #000, -1px 1px 1px #000, 1px 1px 1px #000, 0 2px 3px #000;
 }
 .sl-row button, .sl-note { appearance:none; background:none; color:inherit; font:inherit; text-shadow:inherit; padding:0; margin:0; border:0; cursor:pointer; pointer-events:auto; }
+.sl-backdrop .sl-row { isolation:isolate; }
+.sl-backdrop .sl-row::before { content:''; position:absolute; inset:var(--top) 7px var(--below); z-index:-1; background:rgb(0 0 0 / 55%); border-radius:4px; }
+.sl-backdrop .sl-row:not(:has(.sl-note))::before { inset-block:3px; }
+.sl-backdrop .sl-note { background:rgb(0 0 0 / 55%); padding:0 2px; border-radius:3px; }
 .sl-row button:hover, .sl-row button:focus-visible { background:#565656; color:white; outline:1px solid white; }
 .sl-row [aria-pressed=true] { background:#ededed; color:#141414; text-shadow:none; box-shadow:0 0 0 1px #141414; }
 .sl-row .sl-group { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:.14em; text-decoration-skip-ink:none; }

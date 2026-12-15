@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
-import {settings, showMeaning, serialize} from '../preferences.mjs';
+import {appearance, settings, showMeaning, serialize} from '../preferences.mjs';
 const noun = {pos:'noun'};
 const preset = settings({level:0});
+assert.deepEqual([preset.topSize,preset.mainSize,preset.belowSize],[15,32,16]);
+assert.deepEqual([preset.position,preset.background,preset.pauseOnLookup],['original',false,false]);
+const custom = {'option:position':'up','option:background':true,'option:pauseOnLookup':true,'option:auto':false,
+  'option:topColor':'#123456','option:mainSize':48,'option:belowFont':'serif'};
+const opts = settings(custom);
+assert.deepEqual([opts.position,opts.background,opts.pauseOnLookup],['up',true,true]);
+assert.deepEqual([opts.verbColor,opts.mainSize,opts.belowFont],['#123456',48,'serif']);
+for (const key of Object.keys(appearance)) delete custom['option:'+key];
+assert.deepEqual(settings(custom),{...settings({}),pauseOnLookup:true,auto:false});
 for (const key of ['roles','slash','chunks','verbs','tense']) assert.ok(preset[key]);
 for (const key of ['phrasal','pair','idiom']) assert.equal(preset[key],false);
 const changed = settings({level:3, 'option:noun':false});

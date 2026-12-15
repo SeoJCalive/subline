@@ -105,7 +105,12 @@ function annotate(row, notes, spans, font, above, open) {
 export function draw(root, cue, store, maxWidth) {
   const o = settings(store);
   const layer = node('div','','sl-layer');
-  const open = (el,item) => lookup(root,el,item,cue,store);
+  if (o.position === 'up') layer.classList.add('sl-raised');
+  if (o.background) layer.classList.add('sl-backdrop');
+  const open = (el,item) => {
+    lookup(root,el,item,cue,store);
+    if (o.pauseOnLookup) document.querySelector('video')?.pause();
+  };
   const top = grammar(cue,o), below = [];
   const groups = cue.words.filter(w => w.family && (o[w.family] || store['rule:'+w.word] === 'show'));
   const words = [...groups, ...cue.words.filter(w => !w.family && !groups.some(g => overlaps(g,w)))];
