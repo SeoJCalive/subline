@@ -91,6 +91,22 @@ section > h2,section > .bar,aside .bar { margin-bottom:15px; }
 }
 #preview:has(.sl-raised) { grid-template-rows:1fr auto 2fr; }
 #preview .sl-raised { grid-row:2; }
+#preview > span { position:relative; isolation:isolate; }
+#preview > span::before {
+  content:''; position:absolute; z-index:-1; inset:-7px -14px; border-radius:8px;
+  background:#0b101de6; box-shadow:0 2px 8px #0004,inset 0 0 0 1px #ffffff24;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #preview > span::after {
+    content:''; position:absolute; bottom:-6px; left:-3px; width:21px; height:2px;
+    border-radius:2px; background:var(--accent); opacity:0;
+    animation:prepare 800ms 200ms ease-in-out infinite alternate;
+  }
+  @keyframes prepare {
+    from { opacity:1; transform:translateX(0); }
+    to { opacity:1; transform:translateX(300%); }
+  }
+}
 .tips { gap:24px; margin:16px 0; font-size:14px; flex-wrap:wrap; color:var(--muted); }
 kbd { font:13px Arial; padding:3px 6px; color:#edeff5; background:var(--surface); border:1px solid #525966; border-radius:5px; box-shadow:inset 0 1px #ffffff14,0 1px #555b66,0 2px 2px #0008; }
 label { display:flex; align-items:center; cursor:pointer; gap:9px; min-height:36px; }
