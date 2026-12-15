@@ -4,10 +4,16 @@
 <title>SubLine · 자막 설정과 외울 단어</title>
 <link rel="stylesheet" href="settings.css">
 <link rel="stylesheet" href="overlay.css">
-<header><b>SubLine</b><span id="status" role="status"></span><label><input type="checkbox" id="enabled">학습 자막</label></header>
+<header>
+  <b><svg viewBox="0 0 32 28" aria-hidden="true"><rect x="1" y="1" width="30" height="26" rx="7" fill="currentColor"/><path fill="#151619" d="M13 5.5 22 11l-9 5.5zM6 19h8v2.5H6zm10 0h10v2.5H16z"/></svg>SubLine</b>
+  <span id="status" role="status"></span><label><input type="checkbox" id="enabled">학습 자막</label>
+</header>
 <main>
   <div class="bar"><h1>자막 설정</h1><button id="done" hidden>설정 마치기</button></div>
-  <nav><button>단어 수준</button><button>문법·표현</button><button>단어 뜻</button><button>모양</button><button>외울 단어</button></nav>
+  <nav>
+    <button>단어 수준</button><button>문법·표현</button><button>단어 뜻</button><button>모양</button>
+    <button><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 17.5V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v13.5L10 14z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>외울 단어</button>
+  </nav>
   <div id="layout">
     <div id="controls">
       <section>
