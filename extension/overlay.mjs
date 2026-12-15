@@ -41,7 +41,7 @@ function grammar(cue, o) {
       if (parts.length === 2 && name === '동사' && o.tense) parts.shift();
       else parts.pop();
     }
-    if (choices.length) notes.push({...chunk, choices});
+    if (choices.length) notes.push({...chunk, choices, color:chunk.label === 'verb' ? o.verbColor : o.topColor});
   }
   return notes;
 }
@@ -79,7 +79,7 @@ export function lookup(root, anchor, item, cue, store) {
 }
 
 const measure = document.createElement('canvas').getContext('2d');
-function annotate(row, notes, spans, font, color, above, open) {
+function annotate(row, notes, spans, font, above, open) {
   const taken = [];
   measure.font = font;
   const width = row.offsetWidth;
@@ -93,7 +93,7 @@ function annotate(row, notes, spans, font, color, above, open) {
       const left = Math.max(0, Math.min((start+end-w)/2, width-w));
       if (taken.some(r => intersects(r,[left,left+w]))) continue;
       const el = node(above ? 'span' : 'button',label,'sl-note '+(above ? 'above' : 'below'));
-      Object.assign(el.style,{font,color,left:(left+w/2)+'px'});
+      Object.assign(el.style,{font,color:item.color,left:(left+w/2)+'px'});
       if (!above) el.onclick = e => { e.stopPropagation(); open(el,item); };
       row.append(el);
       taken.push([left,left+w]);
@@ -113,7 +113,7 @@ export function draw(root, cue, store, maxWidth) {
     if (!item.senses.length || !showMeaning(item,cue.ranks.get(item.word),o,store['rule:'+item.word])) continue;
     const prefix = o.posName ? (posNames[item.pos] || '기타')+' · ' : '';
     const choices = item.senses.slice(0,o.count).map((_,i) => prefix+item.senses.slice(0,i+1).join(' · ')).reverse();
-    below.push({...item,choices});
+    below.push({...item,choices,color:o.belowColor});
   }
   below.sort((a,b) => Boolean(b.family)-Boolean(a.family));
   const breaks = new Set(cue.items.filter(i => o.slash && i.kind === 'boundary').map(i => i.ranges[0][0]));
@@ -121,10 +121,10 @@ export function draw(root, cue, store, maxWidth) {
   let offset = 0;
   for (const line of cue.text.split('\n')) {
     const row = node('div','','sl-row'), spans = [];
-    row.style.font = `600 ${o.mainSize}px/1.4 ${o.mainFont}`;
+    row.style.font = `600 ${o.mainSize}px/1.15 ${o.mainFont}`;
     row.style.color = o.mainColor;
-    row.style.setProperty('--top', (o.topSize*1.4+4)+'px');
-    row.style.setProperty('--below', (o.belowSize*1.4+6)+'px');
+    row.style.setProperty('--top', (o.topSize*1.2+2)+'px');
+    row.style.setProperty('--below', (o.belowSize*1.2+3)+'px');
     let cursor = 0;
     for (const match of line.matchAll(/[\p{L}\d]+(?:['’\-][\p{L}\d]+)*/gu)) {
       const a = offset+match.index, range = [a,a+match[0].length];
@@ -157,8 +157,8 @@ export function draw(root, cue, store, maxWidth) {
     s.right = s.left+s.el.offsetWidth;
   }
   for (const {row,spans} of rows) {
-    annotate(row,top,spans,`500 ${o.topSize}px/1.4 ${o.topFont}`,o.topColor,true,open);
-    annotate(row,below,spans,`500 ${o.belowSize}px/1.4 ${o.belowFont}`,o.belowColor,false,open);
+    annotate(row,top,spans,`500 ${o.topSize}px/1.2 ${o.topFont}`,true,open);
+    annotate(row,below,spans,`500 ${o.belowSize}px/1.2 ${o.belowFont}`,false,open);
     if (!row.querySelector('.sl-note')) row.style.paddingBlock = '3px';
   }
   const scale = Math.min(1,maxWidth/layer.offsetWidth);

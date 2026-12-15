@@ -1,5 +1,5 @@
 .sl-layer { position:relative; display:grid; justify-items:center; width:max-content; pointer-events:none; font:14px/1.4 sans-serif; color:white; direction:ltr; }
-.sl-row { position:relative; width:max-content; white-space:pre; padding:var(--top) 12px var(--below); margin:1px 0; text-align:left;
+.sl-row { position:relative; width:max-content; white-space:pre; padding:var(--top) 12px var(--below); text-align:left;
   text-shadow:-1px -1px 1px #000, 1px -1px 1px #000, -1px 1px 1px #000, 1px 1px 1px #000, 0 2px 3px #000;
 }
 .sl-row button, .sl-note { appearance:none; background:none; color:inherit; font:inherit; text-shadow:inherit; padding:0; margin:0; border:0; cursor:pointer; pointer-events:auto; }
@@ -8,8 +8,8 @@
 .sl-row .sl-group { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:.14em; text-decoration-skip-ink:none; }
 .sl-slash { opacity:.68; font-weight:400; margin-right:.25em; }
 .sl-note { position:absolute; transform:translateX(-50%); white-space:pre; }
-.sl-row .above { top:3px; pointer-events:none; }
-.sl-row .below { bottom:3px; }
+.sl-row .above { top:1px; pointer-events:none; }
+.sl-row .below { bottom:1px; }
 .sl-lookup { position:fixed; z-index:2147483647; box-sizing:border-box; width:320px; max-width:96vw; padding:14px; border:1px solid #aaa; background:#fff; color:#111; font:15px/1.5 sans-serif; pointer-events:auto; text-align:left; overflow:auto; max-height:42vh; overflow-wrap:anywhere; }
 .sl-lookup strong { font-size:20px; }
 .sl-lookup p { margin:10px 0; }
