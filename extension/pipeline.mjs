@@ -31,16 +31,15 @@ export async function prepare() {
     for (const turn of api.prepareUtterances(text, previousCue)) {
       const sentences = await parser.parse(turn.text);
       parse.push(sentences);
-      for (const sentence of sentences) for (const t of sentence.tokens) {
+      for (const sentence of sentences) for (const [i,t] of sentence.tokens.entries()) {
         if (t.start < turn.prefix || /^(PUNCT|SYM|SPACE)$/.test(t.upos)) continue;
         const a = turn.start + t.start - turn.prefix, b = a + t.end - t.start;
-        tokens.push({surface:text.slice(a,b),part:pos[t.upos] || 'other',ranges:[[a,b]]});
+        const next = sentence.tokens[i+1];
+        tokens.push({surface:text.slice(a,b),pos:pos[t.upos] || 'other',ranges:[[a,b]],upos:t.upos,deprel:t.deprel,
+          beforeInfinitive:next?.upos === 'PART' && next.deprel === 'mark' && sentence.tokens[i+2]?.upos === 'VERB'});
       }
     }
     const {items, targets} = api.analyze(text, dictionary, {parse, previousCue, mapDependencies});
-    // Ranged lookup is supplied by the dictionary worker. Earlier probes only
-    // expose the surface, so use the parser offsets and preordered index there.
-    const hits = usable && targets[0]?.ranges ? api.lookup(targets,dictionary,index,text,3).hits : null;
     const words = [];
     for (const {kind,label,ranges} of items) {
       if (kind !== 'expression') continue;
@@ -59,13 +58,20 @@ export async function prepare() {
       if (usable && !item.senses.length && target.gloss) item.senses = target.gloss.split('; ');
       words.push(item);
     }
-    for (const {surface,part,ranges} of tokens) {
-      const target = targets.find(t => !t.expression && t.surface === surface && t.pos === part &&
-        (!t.ranges || t.ranges[0][0] === ranges[0][0]));
-      if (hits && target) {
-        const hit = hits.find(h => h.ranges === target.ranges);
-        words.push({word:hit?.word || target.lemma || surface.toLowerCase(),pos:hit?.pos || part,ranges,senses:hit?.meanings || []});
-      } else words.push(entry(target?.lemma, surface, part, ranges));
+    // Even when underlines are off, use the particle to disambiguate the verb.
+    // Keep the original token's word, rank and range; never cover a split object.
+    for (const token of tokens) {
+      const start = token.ranges[0][0];
+      const target = targets.find(t => !t.expression && t.pos === token.pos &&
+        t.ranges[0][0] === start && t.surface === token.surface);
+      token.lemma = target?.lemma;
+      if (token.pos === 'verb') token.phrasal = words.find(w => w.family === 'phrasal' &&
+        w.pos === 'verb' && w.ranges[0][0] === start);
+    }
+    const hits = usable ? api.lookup(tokens,dictionary,index,text,3).hits : [];
+    for (const {surface,pos,ranges,lemma} of tokens) {
+      const hit = hits.find(h => h.ranges === ranges);
+      words.push({word:hit?.word || lemma || surface.toLowerCase(),pos:hit?.pos || pos,ranges,senses:hit?.meanings || []});
     }
     return {text, items, words, ranks, unavailable: !usable};
   };

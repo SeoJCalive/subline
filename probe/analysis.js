@@ -757,6 +757,36 @@
       }
   }
 
+  // Only reinterpret an attested entry. Punctuation matters: 'right here',
+  // 'the right turn' and 'Right, ...' have different functions in dialogue.
+  function conversationalSense(surface, before, after, target) {
+    const edge = !before || /[.!?,:;\]"“—-]$/.test(before);
+    const pause = !after || /^[.,!?:;…—-]/.test(after);
+    if (surface === 'right' && /,$/.test(before) && after.startsWith('?')) return '맞지';
+    if (pause && (edge || target.deprel === 'vocative' || /\b(?:hey|hi|oh)$/i.test(before))) {
+      if (surface === 'so') return after.startsWith('?') ? '그래서' : '그럼';
+      if (surface === 'guys') return '얘들아';
+      if (surface === 'man' || surface === 'dude') return '이봐';
+      if (surface === 'honey' || surface === 'sweetheart') return '자기야';
+      if (surface === 'morning' && !/^\?/.test(after)) return '좋은 아침';
+      if (surface === 'well') return '음';
+      if (surface === 'right') return after.startsWith(',') ? '자' : '그래';
+    }
+    if (surface === 'mean' && /(?:^|[.!?,:;\]—-]\s*)i$/i.test(before) && after.startsWith(',')) return '그러니까';
+    if (surface === 'course' && (/\bof$/i.test(before) || (edge && /^not\b/i.test(after)))) return '물론';
+    if (surface === 'hell' && /\b(?:what|who|where|when|why|how) the$/i.test(before)) return '도대체';
+    if (surface === 'little' && /\ba$/i.test(before) && /^bit\b/i.test(after)) return '조금';
+    if (surface === 'barely' && /^any\b/i.test(after)) return '거의 없는';
+    if (surface === 'why' && /\b(?:that|this|which|it)(?:['’]s| is| was)$/i.test(before)) return '이유';
+    if (target.beforeInfinitive && /^to\b/i.test(after)) {
+      if (have.test(surface)) return '해야 하다';
+      if (surface === 'going') return '할 예정이다';
+      if (surface === 'used' && !/(?:\b(?:am|is|are|was|were|be|been)|['’](?:m|s|re))$/i.test(before)) return '하곤 했다';
+    }
+    if (surface === 'known' && /(?:\b(?:be|is|are|was|were|been)|['’]s)$/i.test(before)) return '알려진';
+    if (surface === 'watch' && /^(?:where|out)\b/i.test(after)) return '조심하다';
+  }
+
   function displaySenses(target, index, text) {
     const {expression, ranges} = target;
     const surface = word(target.surface);
@@ -775,13 +805,18 @@
       if (surface === "let's" || (surface === 'know' && /\byou$/i.test(before) && /^[,.?]/.test(after))) return;
       if (pos === 'noun' && /^(?:will|can|may|might|would|could|should|shall|anyone|someone|everyone|anything|something|everything)$/.test(surface)) return;
       if (surface === 'there' && /^(?:is|are|was|were|(?:must|may|can|might|will)\s+be)\b/i.test(after)) return;
-      if (/^(?:here|there|later|just)$/.test(surface)) pos = 'adv';
+      if (pos !== 'other' && /^(?:here|there|later|just)$/.test(surface)) pos = 'adv';
       if (surface === 'next' && pos === 'noun') pos = 'adj';
+      if (surface === 'miss' && target.surface === 'Miss' && /^[A-Z][a-z]/.test(after)) pos = 'noun';
+      if (surface === 'well' && index.entries['well|adj'] && /^(?:enough|again|today)\b/i.test(after) &&
+        /(?:\b(?:be|is|are|was|were|been|feel|feeling)|['’](?:s|m|re))(?:\s+(?:not|yet|very|quite|still))*$/i.test(before)) pos = 'adj';
       if (surface === 'mean' && pos === 'adj' && /\b(?:it|that|this|you)$/i.test(before)) pos = 'verb';
       // A group infinitive can include other words. Prefer the attested single-word form.
       const base = surface.replace(/'s$/, '');
       const root = index.forms[base + '|' + pos];
-      if (root) lemma = root;
+      if (base === 'minutes' && pos === 'noun' && index.entries['minute|noun'] &&
+        /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|few|several|many|couple of)$/i.test(before)) lemma = 'minute';
+      else if (root) lemma = root;
       else if (lemma.includes(' ') || !index.entries[lemma + '|' + pos]) lemma = base;
       if (pos === 'adj' && !index.entries[lemma + '|adj'] && /(?:ing|ed)$/.test(base) && index.forms[base + '|verb']) {
         pos = 'verb';
@@ -789,9 +824,26 @@
       }
     }
     const senses = index.entries[lemma + '|' + pos];
+    if (target.phrasal?.senses.length) return {lemma:target.phrasal.word.split(' ')[0], pos, senses:target.phrasal.senses};
     if (!senses) return;
+    if (!expression && ranges && text) {
+      const context = conversationalSense(surface, before, after, target);
+      if (context) return {lemma, pos, senses:[context]};
+      // A bare one-syllable noun is poor evidence for a title or a personal name.
+      if (pos === 'noun' && /^[A-Z][a-z]/.test(target.surface) && senses.length === 1 && senses[0].length === 1 &&
+        (target.deprel === 'vocative' || (target.upos === 'PROPN' && target.deprel === 'flat') ||
+          (/^(?:[,!?.]|$)/.test(after) && /(?:,|\bhey|\bhi)$/i.test(before)) ||
+          ((!before || /[-\]]$/.test(before)) && after.startsWith(',')))) return;
+      if (surface === 'little' && /\ba$/i.test(before) && /^[a-z]/i.test(after)) {
+        return {lemma, pos, senses:[senses[0], '약간의', ...senses.slice(1)]};
+      }
+      if (surface === 'got' && /^it\s*[!.?]/i.test(after) && /\b(?:i|you|we)$/i.test(before)) {
+        return {lemma, pos, senses:['이해하다', ...senses]};
+      }
+    }
     // Promote a reviewed sense only when the local complement supports it.
     let preferred;
+    if (surface === 'just' && /^(?:when|as|then|in time)\b/i.test(after)) preferred = '딱';
     if (lemma === 'take' && /^(?:(?:a|an|one|two|three|some|\d+)\s+)?(?:time|while|minutes?|seconds?|hours?|days?|years?)\b/i.test(after)) preferred = '걸리다';
     if (lemma === 'make' && /^(?:money|a living|a profit|\$)/i.test(after)) preferred = '벌다';
     if (lemma === 'see' && /^(?:[.!?]|$)/.test(after) && /\bi$/i.test(before)) preferred = '이해하다';

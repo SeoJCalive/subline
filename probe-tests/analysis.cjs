@@ -86,6 +86,44 @@ const meaningsFor = text => lookup(analyze(text, dictionary).targets, dictionary
 assert.deepEqual(meaningsFor("I've got an umbrella."), [['가지고 있다', '받다']]);
 assert.deepEqual(meaningsFor('You know, I know.'), [['알다']]);
 assert.deepEqual(meaningsFor("It's just a joke."), [['그냥', '방금']]);
+const conversation = {schemaVersion:1, forms:{'guys|noun':'guy'}, entries:{
+  'right|adj':['오른쪽의'], 'guy|noun':['남자'], 'minutes|noun':['회의록'], 'minute|noun':['분'],
+  'chief|noun':['장'], 'hell|noun':['지옥'], 'shut|verb':['닫다'], 'mean|verb':['뜻하다'],
+  'have|verb':['가지고 있다'], 'there|adv':['거기'], 'use|verb':['쓰다'], 'so|adv':['너무'],
+  'barely|adv':['간신히'], 'know|verb':['알다'], 'little|adj':['작은','어린'],
+}};
+function sense(text, surface, pos, extra = {}) {
+  const a = text.indexOf(surface);
+  const target = {surface, pos, ranges:[[a,a+surface.length]], ...extra};
+  return lookup([target], dictionary, conversation, text, 1).hits[0]?.meanings[0];
+}
+assert.equal(sense('Right, let’s start.', 'Right', 'adj'), '자');
+assert.equal(sense('Ready, right?', 'right', 'adj'), '맞지');
+assert.equal(sense('The right door.', 'right', 'adj'), '오른쪽의');
+assert.equal(sense('Guys, listen.', 'Guys', 'noun'), '얘들아');
+assert.equal(sense('Two guys walked in.', 'guys', 'noun'), '남자');
+assert.equal(sense('So, where next?', 'So', 'adv'), '그럼');
+assert.equal(sense('So cold!', 'So', 'adv'), '너무');
+assert.equal(sense("There's a queue.", 'There', 'other', {upos:'PRON',deprel:'expl'}), undefined);
+assert.equal(sense('I have to leave.', 'have', 'verb', {beforeInfinitive:true}), '해야 하다');
+assert.equal(sense('All I have to my name.', 'have', 'verb'), '가지고 있다');
+assert.equal(sense('I used to dance.', 'used', 'verb', {lemma:'use',beforeInfinitive:true}), '하곤 했다');
+assert.equal(sense('It was used to cut paper.', 'used', 'verb', {lemma:'use',beforeInfinitive:true}), '쓰다');
+assert.equal(sense('Wait a few minutes.', 'minutes', 'noun'), '분');
+assert.equal(sense('Read the minutes.', 'minutes', 'noun'), '회의록');
+assert.equal(sense('Barely any time.', 'Barely', 'adv'), '거의 없는');
+assert.equal(sense('Barely awake.', 'Barely', 'adv'), '간신히');
+assert.equal(sense('It was known as home.', 'known', 'verb', {lemma:'know'}), '알려진');
+assert.equal(sense('I have known you.', 'known', 'verb', {lemma:'know'}), '알다');
+assert.equal(sense('A little bit.', 'little', 'adj'), '조금');
+assert.equal(sense('A little girl.', 'little', 'adj'), '작은');
+assert.equal(sense('Yes, Chief.', 'Chief', 'noun', {deprel:'vocative'}), undefined);
+assert.equal(sense('Our chief arrived.', 'chief', 'noun'), '장');
+assert.equal(sense('What the hell?', 'hell', 'noun'), '도대체');
+assert.equal(sense('I mean, why?', 'mean', 'verb'), '그러니까');
+assert.equal(sense('Do you know what I mean, though?', 'mean', 'verb'), '뜻하다');
+assert.equal(sense('Shut it tight.', 'Shut', 'verb'), '닫다');
+assert.equal(sense('Shut it up.', 'Shut', 'verb', {phrasal:{word:'shut up', senses:['입을 다물다']}}), '입을 다물다');
 async function integration() {
   const {mapDependencies} = await import('../experiments/skeleton/map.mjs');
   function parse(text, rows) {
