@@ -91,6 +91,10 @@ with TemporaryDirectory() as directory:
         assert display['entries']['letter|noun'] == ['편지'] and 'letter|verb' not in display['entries']
         db.execute("INSERT INTO form VALUES ('letters', 'noun', 'light')")
         assert 'letters|noun' not in build_meanings(db, [])['forms']
+        db.executemany('INSERT INTO gloss VALUES (?,?,?)', [
+            ('leg', 'noun', word) for word in ('각', '경기', '구간', '다리')])
+        db.execute("INSERT INTO gloss VALUES ('hind leg','noun','뒷다리')")
+        assert build_meanings(db, [])['entries']['leg|noun'] == ['다리', '각', '경기']
         db.rollback()
     expressions = root / 'expressions.json'
     call('build-expressions', '--source', source, '--index', index, '--output', expressions)

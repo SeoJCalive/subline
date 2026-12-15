@@ -1,5 +1,6 @@
 """Build the local display dictionary independently of expression and grammar data."""
 import argparse
+from collections import defaultdict
 from contextlib import closing
 import csv
 import hashlib
@@ -28,17 +29,34 @@ def lookup_forms(db, entries):
     return {k: v for k, v in forms.items() if v}
 
 
+def noun_contexts(db):
+    # Other headwords are independent evidence: hind leg → 뒷다리 supports leg → 다리.
+    contexts = defaultdict(set)
+    for lemma, gloss in db.execute("SELECT lemma,korean FROM gloss WHERE instr(lemma, ' ') > 0"):
+        parts = lemma.split()
+        for word in (parts[0], parts[-1]):
+            contexts[word].add(gloss)
+    return contexts
+
+
 def build_meanings(db, corrections):
     source = json.loads(db.execute("SELECT value FROM metadata WHERE key='source'").fetchone()[0])
-    source['changes'] = 'Short Korean display senses, conversational edits and unambiguous inflections.'
+    source['changes'] = 'Short Korean senses, noun ranking by multiword translations, conversational edits and unambiguous inflections.'
     source['corrections'] = {}
     entries = {}
     for lemma, pos, gloss in db.execute('SELECT lemma,pos,korean FROM gloss ORDER BY lemma,pos,korean'):
         gloss = re.sub(r'\([一-鿿]+\)', '', gloss)
         if pos in POSITIONS and re.fullmatch(r'[가-힣][가-힣 ]{0,13}', gloss):
             senses = entries.setdefault(lemma + '|' + pos, [])
-            if len(senses) < 3 and gloss not in senses:
+            if gloss not in senses:
                 senses.append(gloss)
+    contexts = noun_contexts(db)
+    for key, senses in entries.items():
+        if len(senses) > 1 and key.endswith('|noun'):
+            evidence = contexts.get(key[:-5])
+            if evidence:
+                senses.sort(key=lambda sense: -sum(sense in other for other in evidence))
+        del senses[3:]
     # A later layer can replace a reviewed entry, but duplicates inside one are errors.
     for path in corrections:
         seen = set()

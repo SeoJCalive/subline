@@ -11,4 +11,5 @@
 - 브라우저 구문 분석에는 [WritingLint 0.3.3 배포본](https://registry.npmjs.org/writinglint-parser-node/-/writinglint-parser-node-0.3.3.tgz)의 `compact-int8-v1`을 사용한다. Nikhil Verma 및 WritingLint 기여자의 ONNX 그래프(UD English EWT 기반)는 CC BY-SA 4.0, Google BERT 계열 토크나이저는 [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)이다. 원본 그래프·토크나이저를 수정하지 않았다. 확장에 동봉할 때 원 배포본의 `MODEL_LICENSE.md`(기여자·변경 이력)와 해당 라이선스·저작권 고지를 함께 제공한다.
 - `meanings.csv`와 `supplement.csv`는 SubLine 기여자가 작성한 짧은 한국어 풀이·표시 순서다. 두 파일과 `meanings.json`은 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode.en)으로 제공한다. 원본 색인의 한국어 번역 중 짧은 한글 풀이와 활용형을 골라, 기본형·품사별로 위 두 파일의 풀이를 우선 적용했다. 자막 원문·작품 정보는 포함하지 않는다. `source`에 위키 원본 메타데이터와 보정 파일별 SHA-256을 포함한다.
 - 가공 자료는 상업적으로도 재배포할 수 있다. 출처·저작자·조건 링크·변경 사실을 유지하고, 다시 가공해 공유할 때도 동일하거나 호환되는 허용 조건을 적용한다. 수령인의 재사용을 제한하는 추가 약관이나 기술적 조치를 붙이지 않는다. 코드의 MIT 조건과는 별개다.
+- `meanings.json`의 단일 명사 후보는 같은 Wiktionary 색인에서 그 단어로 시작하거나 끝나는 다단어 표제어의 한국어 번역에 해당 풀이가 얼마나 자주 포함되는지에 따라 재정렬했다. 동률은 기존 순서, 수동 보정은 항상 우선이다. SubLine 기여자가 작성한 문맥별 짧은 한국어 풀이도 위 CC BY-SA 4.0으로 제공한다. 별도 학습 사전의 문구나 자막은 사용하지 않는다.
 - Kengdic 및 WordNet 데이터는 사용하지 않는다.
