@@ -1,5 +1,6 @@
 import {preload} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
+import {findPhrasals} from './phrasal.mjs';
 
 const local = async name => {
   const response = await fetch(new URL(`./assets/${name}.json`, import.meta.url));
@@ -27,10 +28,11 @@ export async function prepare() {
     return {word,pos:part,ranges,senses:senses || [],family:group};
   }
   const analyze = async (text, previousCue = '') => {
-    const parse = [], tokens = [];
+    const parse = [], tokens = [], phrasals = [];
     for (const turn of api.prepareUtterances(text, previousCue)) {
       const sentences = await parser.parse(turn.text);
       parse.push(sentences);
+      for (const {tokens} of sentences) phrasals.push(...findPhrasals(tokens,dictionary,turn,text));
       for (const sentence of sentences) for (const [i,t] of sentence.tokens.entries()) {
         if (t.start < turn.prefix || /^(PUNCT|SYM|SPACE)$/.test(t.upos)) continue;
         const a = turn.start + t.start - turn.prefix, b = a + t.end - t.start;
@@ -40,7 +42,7 @@ export async function prepare() {
       }
     }
     const {items, targets} = api.analyze(text, dictionary, {parse, previousCue, mapDependencies});
-    const words = [];
+    let words = [];
     for (const {kind,label,ranges} of items) {
       if (kind !== 'expression') continue;
       const target = targets.find(t => t.expression && t.lemma === label);
@@ -69,6 +71,13 @@ export async function prepare() {
         w.pos === 'verb' && w.ranges[0][0] === start);
     }
     const hits = usable ? api.lookup(tokens,dictionary,index,text,3).hits : [];
+    // Replace only the underline candidates, after the original verb hints have been consumed.
+    const original = words;
+    words = phrasals.map(({word,ranges}) => {
+      const known = original.find(w => w.word === word && w.pos === 'verb');
+      return known ? {...known, ranges, family:'phrasal'} : entry(word,word,'verb',ranges,'phrasal');
+    });
+    for (const item of original) if (item.family !== 'phrasal') words.push(item);
     for (const {surface,pos,ranges,lemma} of tokens) {
       const hit = hits.find(h => h.ranges === ranges);
       words.push({word:hit?.word || lemma || surface.toLowerCase(),pos:hit?.pos || pos,ranges,senses:hit?.meanings || []});
