@@ -757,16 +757,42 @@
       }
   }
 
+  // Capitalization and PROPN also apply to ranks, offices and institutions.
+  // Restrict name collisions to personal names with a misleading common meaning.
+  const personalNames = new Set([
+    'amber', 'ash', 'barry', 'ben', 'bill', 'bob', 'chad', 'chase', 'chuck',
+    'cliff', 'dawn', 'dick', 'dusty', 'frank', 'harry', 'jack', 'jim', 'john', 'joy',
+    'justin', 'lily', 'lucy', 'mark', 'matt', 'max', 'mike', 'pat', 'penny', 'peter', 'ray',
+    'rob', 'roger', 'rose', 'sandy', 'sue', 'ted', 'tom', 'tony', 'victor', 'violet',
+  ]);
+
   // Only reinterpret an attested entry. Punctuation matters: 'right here',
   // 'the right turn' and 'Right, ...' have different functions in dialogue.
   function conversationalSense(surface, before, after, target) {
     const edge = !before || /[.!?,:;\]"“—-]$/.test(before);
     const pause = !after || /^[.,!?:;…—-]/.test(after);
     if (surface === 'right' && /,$/.test(before) && after.startsWith('?')) return '맞지';
+    if (surface === 'right' && /^(?:here|there|now|away|before|after|behind|next|in front)\b/i.test(after)) return '바로';
+    if (surface === 'right' && /\ball$/i.test(before)) return /^all$/i.test(before) && pause ? '좋아' : '괜찮은';
+    if (/^(?:god|gosh|goodness|jesus|christ|heavens)$/.test(surface) && pause &&
+      (edge || /\b(?:oh|my|dear|good|thank|jesus)$/i.test(before))) return /\bthank$/i.test(before) ? '다행이다' : '세상에';
+    if (/^(?:damn|shit|fuck|crap|hell)$/.test(surface) && pause && (edge || /\boh$/i.test(before))) return '젠장';
+    if (/^(?:hell|heck|fuck)$/.test(surface) && /\bthe$/i.test(before) && /^(?:out|off|away|up|down)\b/i.test(after)) return '완전히';
+    if (surface === 'please' && (edge || pause) && !/^(?:me|him|her|them|us|yourself)\b/i.test(after)) return '부디';
+    if (surface === 'excuse' && /^me\b/i.test(after) && edge) return '실례합니다';
+    if (surface === 'pardon' && (pause || /^me\b/i.test(after)) && edge) return after.startsWith('?') ? '뭐라고요' : '실례합니다';
+    if (surface === 'sure' && edge && pause) return '물론';
+    if (surface === 'fine' && edge && pause) return '좋아';
+    if (surface === 'enough' && edge && pause) return '그만';
+    if (surface === 'look' && edge && after.startsWith(',')) return '있잖아';
+    if ((surface === 'kind' || surface === 'sort') && /^of\b/i.test(after) &&
+      !/\b(?:a|the|what|which|this|that|some|any|no|same|different)$/i.test(before)) return '좀';
     if (pause && (edge || target.deprel === 'vocative' || /\b(?:hey|hi|oh)$/i.test(before))) {
       if (surface === 'so') return after.startsWith('?') ? '그래서' : '그럼';
       if (surface === 'guys') return '얘들아';
-      if (surface === 'man' || surface === 'dude') return '이봐';
+      if (/^(?:man|dude|buddy|pal|mate|bro)$/.test(surface)) return '이봐';
+      if (surface === 'boy' && edge && after.startsWith(',')) return '이런';
+      if (surface === 'son' || surface === 'kid') return '얘야';
       if (surface === 'honey' || surface === 'sweetheart') return '자기야';
       if (surface === 'morning' && !/^\?/.test(after)) return '좋은 아침';
       if (surface === 'well') return '음';
@@ -774,7 +800,14 @@
     }
     if (surface === 'mean' && /(?:^|[.!?,:;\]—-]\s*)i$/i.test(before) && after.startsWith(',')) return '그러니까';
     if (surface === 'course' && (/\bof$/i.test(before) || (edge && /^not\b/i.test(after)))) return '물론';
-    if (surface === 'hell' && /\b(?:what|who|where|when|why|how) the$/i.test(before)) return '도대체';
+    if (/^(?:hell|heck|fuck)$/.test(surface) && /\b(?:what|who|where|when|why|how) the$/i.test(before)) return '도대체';
+    if (surface === 'sake' && /\bfor\s+(?:god|christ|heaven|goodness|fuck)(?:['’]s)?$/i.test(before) && pause) return '제발';
+    if (surface === 'supposed' && /^to\b/i.test(after)) return '하기로 되어 있다';
+    if (surface === 'miss' && /^\p{Lu}\p{Ll}/u.test(after) && target.surface === 'Miss') return '양';
+    if (surface === 'prime' && /^minister\b/i.test(after)) return '수석';
+    if (surface === 'minister' && /\bprime$/i.test(before)) return '총리';
+    if (surface === 'lord' && /\bmy$/i.test(before)) return '각하';
+    if (/^honou?r$/.test(surface) && /\byour$/i.test(before) && pause) return '재판장님';
     if (surface === 'little' && /\ba$/i.test(before) && /^bit\b/i.test(after)) return '조금';
     if (surface === 'barely' && /^any\b/i.test(after)) return '거의 없는';
     if (surface === 'why' && /\b(?:that|this|which|it)(?:['’]s| is| was)$/i.test(before)) return '이유';
@@ -803,10 +836,14 @@
         && !/\b(?:to|can|could|will|would|should|did|don't)$/i.test(before)
         && /^(?:i|you|we|he|she|it|they|that|this)\s+\w/i.test(after)))) return;
       if (surface === "let's" || (surface === 'know' && /\byou$/i.test(before) && /^[,.?]/.test(after))) return;
+      if (target.upos === 'PROPN' && /^[A-Z][a-z]/.test(target.surface) && personalNames.has(surface) &&
+        !/\b(?:a|an|the|my|your|his|her|our|their|this|that|last|next|in|on)$/i.test(before)) return;
       if (pos === 'noun' && /^(?:will|can|may|might|would|could|should|shall|anyone|someone|everyone|anything|something|everything)$/.test(surface)) return;
       if (surface === 'there' && /^(?:is|are|was|were|(?:must|may|can|might|will)\s+be)\b/i.test(after)) return;
       if (pos !== 'other' && /^(?:here|there|later|just)$/.test(surface)) pos = 'adv';
       if (surface === 'next' && pos === 'noun') pos = 'adj';
+      if (pos === 'noun' && /^(?:good|okay|sure|pretty|nice|cool|sorry|great|wrong|right|alright)$/.test(surface) &&
+        !/\b(?:a|the|my|your)$/i.test(before) && index.entries[surface+'|adj']) pos = 'adj';
       if (surface === 'miss' && target.surface === 'Miss' && /^[A-Z][a-z]/.test(after)) pos = 'noun';
       if (surface === 'well' && index.entries['well|adj'] && /^(?:enough|again|today)\b/i.test(after) &&
         /(?:\b(?:be|is|are|was|were|been|feel|feeling)|['’](?:s|m|re))(?:\s+(?:not|yet|very|quite|still))*$/i.test(before)) pos = 'adj';
@@ -825,6 +862,12 @@
     }
     const senses = index.entries[lemma + '|' + pos];
     if (target.phrasal?.senses.length) return {lemma:target.phrasal.word.split(' ')[0], pos, senses:target.phrasal.senses};
+    if (!senses && !expression && pos === 'adv' && surface.endsWith('ly')) {
+      // Only derive adverbs from regular Korean adjective endings, never from a noun gloss.
+      const adj = surface.endsWith('ily') ? surface.slice(0,-3)+'y' : surface.slice(0,-2);
+      const glosses = index.entries[adj+'|adj']?.filter(s => /(?:한|적인)$/.test(s));
+      if (glosses?.length) return {lemma:surface, pos, senses:glosses.map(s => s.replace(/한$/, '하게').replace(/적인$/, '적으로'))};
+    }
     if (!senses) return;
     if (!expression && ranges && text) {
       const context = conversationalSense(surface, before, after, target);

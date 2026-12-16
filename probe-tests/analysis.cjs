@@ -119,6 +119,22 @@ assert.equal(sense('A little bit.', 'little', 'adj'), '조금');
 assert.equal(sense('A little girl.', 'little', 'adj'), '작은');
 assert.equal(sense('Yes, Chief.', 'Chief', 'noun', {deprel:'vocative'}), undefined);
 assert.equal(sense('Our chief arrived.', 'chief', 'noun'), '장');
+Object.assign(conversation.entries, {'king|noun':['국왕'], 'duke|noun':['공작'], 'cabinet|noun':['내각'],
+  'rose|noun':['장미'], 'minister|noun':['장관'], 'patient|adj':['참을성 있는'], 'urgent|adj':['긴급한'],
+  'god|noun':['신'], 'darling|noun':['얘야', '자기야']});
+const proper = {upos:'PROPN', deprel:'nsubj'};
+assert.equal(sense('Rose arrived.', 'Rose', 'noun', proper), undefined);
+assert.equal(sense('A rose bloomed.', 'rose', 'noun'), '장미');
+assert.equal(sense('King Arthur arrived.', 'King', 'noun', proper), '국왕');
+assert.equal(sense('Duke of York', 'Duke', 'noun', proper), '공작');
+assert.equal(sense('Cabinet meets today.', 'Cabinet', 'noun', proper), '내각');
+assert.equal(sense('The Prime Minister spoke.', 'Minister', 'noun', proper), '총리');
+assert.equal(sense('Oh my God!', 'God', 'noun', proper), '세상에');
+assert.equal(sense('I believe in God.', 'God', 'noun', proper), '신');
+assert.equal(sense('Call urgently.', 'urgently', 'adv'), '긴급하게');
+assert.equal(sense('Wait patiently.', 'patiently', 'adv'), undefined);
+assert.deepEqual(lookup([{surface:'Darling',pos:'noun',ranges:[[0,7]]}], dictionary, conversation, 'Darling!').hits[0].meanings,
+  ['얘야','자기야']);
 assert.equal(sense('What the hell?', 'hell', 'noun'), '도대체');
 assert.equal(sense('I mean, why?', 'mean', 'verb'), '그러니까');
 assert.equal(sense('Do you know what I mean, though?', 'mean', 'verb'), '뜻하다');
