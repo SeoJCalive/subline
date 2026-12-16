@@ -766,6 +766,7 @@
     'rob', 'roger', 'rose', 'sandy', 'sue', 'ted', 'tom', 'tony', 'victor', 'violet',
   ]);
 
+  const quantity = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|few|several|many|couple of)$/i;
   // Only reinterpret an attested entry. Punctuation matters: 'right here',
   // 'the right turn' and 'Right, ...' have different functions in dialogue.
   function conversationalSense(surface, before, after, target) {
@@ -800,7 +801,11 @@
     }
     if (surface === 'mean' && /(?:^|[.!?,:;\]—-]\s*)i$/i.test(before) && after.startsWith(',')) return '그러니까';
     if (surface === 'course' && (/\bof$/i.test(before) || (edge && /^not\b/i.test(after)))) return '물론';
-    if (/^(?:hell|heck|fuck)$/.test(surface) && /\b(?:what|who|where|when|why|how) the$/i.test(before)) return '도대체';
+    if (/^(?:hell|heck|fuck)$/.test(surface) && /\b(?:what|who|where|when|why|how)\s+(?:in\s+)?the$/i.test(before)) return '도대체';
+    if (/^(?:loads|tons|heaps)$/.test(surface) && /^of\b/i.test(after) && !quantity.test(before)) return '아주 많은';
+    if (surface === 'ex' && /^-\p{L}/u.test(after)) return '이전의';
+    if (surface === 'better' && /\b(?:had|i|you|we|he|she|they|it|that|[a-z]+['’]d)$/i.test(before) &&
+      (target.beforeVerb || /^not\b/i.test(after))) return '하는 게 좋다';
     if (surface === 'sake' && /\bfor\s+(?:god|christ|heaven|goodness|fuck)(?:['’]s)?$/i.test(before) && pause) return '제발';
     if (surface === 'supposed' && /^to\b/i.test(after)) return '하기로 되어 있다';
     if (surface === 'miss' && /^\p{Lu}\p{Ll}/u.test(after) && target.surface === 'Miss') return '양';
@@ -852,7 +857,8 @@
       const base = surface.replace(/'s$/, '');
       const root = index.forms[base + '|' + pos];
       if (base === 'minutes' && pos === 'noun' && index.entries['minute|noun'] &&
-        /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|few|several|many|couple of)$/i.test(before)) lemma = 'minute';
+        (quantity.test(before) || /\b(?:last|next|more|extra)$/i.test(before) ||
+          /^(?:ago|later|early|late|left|away|before|after|until|to go)\b/i.test(after))) lemma = 'minute';
       else if (root) lemma = root;
       else if (lemma.includes(' ') || !index.entries[lemma + '|' + pos]) lemma = base;
       if (pos === 'adj' && !index.entries[lemma + '|adj'] && /(?:ing|ed)$/.test(base) && index.forms[base + '|verb']) {
@@ -886,6 +892,17 @@
     }
     // Promote a reviewed sense only when the local complement supports it.
     let preferred;
+    if (surface === 'afraid' && /\bi(?:['’]m| am)$/i.test(before) &&
+      /^(?:that|i|you|we|they|he|she|it|there|not|so|the|this|these|those)\b/i.test(after)) preferred = '유감이지만';
+    if (surface === 'cool' && (/^with\b/i.test(after) || (/^(?:[?.!,]|$)/.test(after) &&
+      /(?:\b(?:that|this|it|we|you|is|are)|['’](?:s|re))$/i.test(before)))) preferred = '괜찮은';
+    if (lemma === 'cast' && /^(?:spells?|curses?|magic|hex)$/i.test(target.object)) preferred = '주문을 걸다';
+    if (lemma === 'cast' && /^(?:me|us|him|her|them|you|actors?)$/i.test(target.object)) preferred = '배역을 맡기다';
+    if (lemma === 'count' && !target.object) {
+      if (/^as\b/i.test(after) || /\b(?:that|it|this|those|these|doesn't|don't|didn't)$/i.test(before)) preferred = '인정되다';
+      else if (/\b(?:every|each)\s+\w+$/i.test(before)) preferred = '중요하다';
+    }
+    if (lemma === 'copy' && /\b(?:do you|can you|i)$/i.test(before) && /^[.?!]/.test(after)) preferred = '수신하다';
     if (surface === 'just' && /^(?:when|as|then|in time)\b/i.test(after)) preferred = '딱';
     if (lemma === 'take' && /^(?:(?:a|an|one|two|three|some|\d+)\s+)?(?:time|while|minutes?|seconds?|hours?|days?|years?)\b/i.test(after)) preferred = '걸리다';
     if (lemma === 'make' && /^(?:money|a living|a profit|\$)/i.test(after)) preferred = '벌다';

@@ -38,6 +38,8 @@ export async function prepare() {
         const a = turn.start + t.start - turn.prefix, b = a + t.end - t.start;
         const next = sentence.tokens[i+1];
         tokens.push({surface:text.slice(a,b),pos:pos[t.upos] || 'other',ranges:[[a,b]],upos:t.upos,deprel:t.deprel,
+          object:t.upos === 'VERB' && sentence.tokens.find(child => child.head === t.id && child.deprel === 'obj')?.form,
+          beforeVerb:next?.upos === 'VERB',
           beforeInfinitive:next?.upos === 'PART' && next.deprel === 'mark' && sentence.tokens[i+2]?.upos === 'VERB'});
       }
     }
@@ -75,7 +77,13 @@ export async function prepare() {
     const original = words;
     words = phrasals.map(({word,ranges}) => {
       const known = original.find(w => w.word === word && w.pos === 'verb');
-      return known ? {...known, ranges, family:'phrasal'} : entry(word,word,'verb',ranges,'phrasal');
+      const item = known ? {...known, ranges, family:'phrasal'} : entry(word,word,'verb',ranges,'phrasal');
+      // A direct object changes the reading, not the detected verb or its spans.
+      const transitive = word === 'get together' ? '모으다' : word === 'break in' ? '길들이다' :
+        word === 'piss off' ? '화나게 하다' : null;
+      if (transitive && item.senses.includes(transitive) && tokens.find(t => t.ranges[0][0] === ranges[0][0])?.object)
+        item.senses = [transitive, ...item.senses.filter(s => s !== transitive)];
+      return item;
     });
     for (const item of original) if (item.family !== 'phrasal') words.push(item);
     for (const {surface,pos,ranges,lemma} of tokens) {

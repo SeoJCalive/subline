@@ -136,6 +136,27 @@ assert.equal(sense('Wait patiently.', 'patiently', 'adv'), undefined);
 assert.deepEqual(lookup([{surface:'Darling',pos:'noun',ranges:[[0,7]]}], dictionary, conversation, 'Darling!').hits[0].meanings,
   ['얘야','자기야']);
 assert.equal(sense('What the hell?', 'hell', 'noun'), '도대체');
+assert.equal(sense('Why in the hell would I?', 'hell', 'noun'), '도대체');
+assert.equal(sense('Twelve minutes.', 'minutes', 'noun'), '분');
+assert.equal(sense('Read the county minutes.', 'minutes', 'noun'), '회의록');
+Object.assign(conversation.entries, {'afraid|adj':['두려워하는','걱정되는','유감이지만'],
+  'cast|verb':['던지다','배역을 맡기다','주문을 걸다'], 'better|adv':['더 잘'],
+  'count|verb':['세다','중요하다','인정되다'],
+  'cool|adj':['멋진','시원한','괜찮은'], 'load|noun':['짐'], 'ex|noun':['전 애인']});
+assert.equal(sense("I'm afraid not.", 'afraid', 'adj'), '유감이지만');
+assert.equal(sense("I'm afraid of dogs.", 'afraid', 'adj'), '두려워하는');
+assert.equal(sense('Cool with lunch?', 'Cool', 'adj'), '괜찮은');
+assert.equal(sense('They cast a net.', 'cast', 'verb', {object:'net'}), '던지다');
+assert.equal(sense('They cast a hex.', 'cast', 'verb', {object:'hex'}), '주문을 걸다');
+assert.equal(sense('Does this count?', 'count', 'verb'), '인정되다');
+assert.equal(sense('Every second counts.', 'counts', 'verb', {lemma:'count'}), '중요하다');
+assert.equal(sense('We count votes.', 'count', 'verb', {object:'votes'}), '세다');
+assert.equal(sense('I can count.', 'count', 'verb'), '세다');
+assert.equal(sense('We better leave.', 'better', 'adv', {beforeVerb:true}), '하는 게 좋다');
+assert.equal(sense('We sing better now.', 'better', 'adv'), '더 잘');
+assert.equal(sense('Loads of fun!', 'Loads', 'noun', {lemma:'load'}), '아주 많은');
+assert.equal(sense('Three loads of laundry.', 'loads', 'noun', {lemma:'load'}), '짐');
+assert.equal(sense('An ex-president.', 'ex', 'noun'), '이전의');
 assert.equal(sense('I mean, why?', 'mean', 'verb'), '그러니까');
 assert.equal(sense('Do you know what I mean, though?', 'mean', 'verb'), '뜻하다');
 assert.equal(sense('Shut it tight.', 'Shut', 'verb'), '닫다');
