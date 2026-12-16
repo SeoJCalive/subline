@@ -12,7 +12,8 @@ assert.deepEqual([opts.verbColor,opts.mainSize,opts.belowFont],['#123456',48,'se
 for (const key of Object.keys(appearance)) delete custom['option:'+key];
 assert.deepEqual(settings(custom),{...settings({}),pauseOnLookup:true,auto:false});
 for (const key of ['roles','slash','chunks','verbs','tense']) assert.ok(preset[key]);
-for (const key of ['phrasal','pair','idiom']) assert.equal(preset[key],false);
+assert.equal(preset.phrasal,true);
+for (const key of ['pair','idiom']) assert.equal(preset[key],false);
 const changed = settings({level:3, 'option:noun':false});
 assert.ok(showMeaning(noun,400,preset));
 assert.ok(!showMeaning(noun,400,settings({level:1})));

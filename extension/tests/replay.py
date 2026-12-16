@@ -81,12 +81,14 @@ def check(ctx, url):
     def tab(index):
         ui.locator('nav button').nth(index).click()
     capture(ui,'01-첫설정')
-    expect(ui.locator('.sl-group')).to_have_count(0)
+    expect(ui.locator('.sl-group')).to_have_count(2)
     expect(ui.locator('.above').filter(has_text='현재완료')).to_be_visible()
     expect(ui.locator('.sl-slash').first).to_be_visible()
     for i,name in [(1,'02-문법'),(2,'03-뜻'),(3,'04-모양'),(4,'05-빈목록')]:
         tab(i); capture(ui,name)
     tab(1)
+    ui.locator('#phrasal').uncheck()
+    expect(ui.locator('.sl-group')).to_have_count(0)
     for key in ('pair','idiom'):
         ui.locator('#'+key).check()
         expect(ui.locator('.sl-group').first).to_be_visible()
