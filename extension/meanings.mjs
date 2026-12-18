@@ -106,6 +106,10 @@ function reading(t, before, after) {
   if (w === 'dear' && /\boh$/i.test(before) && end) return '이런';
 }
 
+// Frequency alone also admits compositional pairs (e.g. chronic disease).
+// For untranslated expressions require a lexical anchor, not just adjacency.
+const anchor = /\b(?:arms?|backs?|blood|bones?|brains?|breath|brows?|butts?|chest|ears?|elbows?|eyes?|face|feet|fingers?|fists?|foot|guts?|hair|hands?|heads?|heart|heels?|hips?|knees?|legs?|lips?|mouth|neck|nerves?|nose|shoulders?|skin|stomach|teeth|throat|thumbs?|toes?|tongue|tooth|wrist|ass|balls?|beans?|belt|boat|book|box|bridge|bucket|cards?|cat|chair|clock|corner|door|fire|floor|glass|ice|knife|line|mask|nail|needle|page|paper|plate|pot|road|rope|shoe|stick|stone|table|towel|wall|water|wheel|window|hell|heck|damn|shit|fuck)\b/;
+
 // The parser may split don't, God's, etc. Keep token indices for personal rules.
 // A dictionary boundary without a translation still owns its components.
 function fixedReading(text, tokens, singles, i, entries, fixed, units) {
@@ -138,9 +142,10 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units) {
     const word = keys.find(k => fixed[k]) || keys.find(k => units?.[k]);
     if (!word) continue;
     const pos = fixed[word] || units[word];
-    if (pos === 'verb' && singles[i].pos !== 'verb') continue;
+    if (pos === 'verb' && (singles[i].pos !== 'verb' || !(anchor.test(word) || word.includes("'s ")))) continue;
     if (pos === 'noun' && !fixed[word] && t.pos !== 'noun') continue;
-    if (pos === 'name' && !(capital.test(tokens[i].surface) && capital.test(tokens[j].surface))) continue;
+    if (pos === 'name' && !(capital.test(tokens[i].surface) && capital.test(tokens[j].surface) &&
+        (tokens[i].upos === 'PROPN' || tokens[j].upos === 'PROPN'))) continue;
     const senses = entries[word+'|'+pos] || [];
     match = {word,pos,ranges:[[start,b]],senses,size:j-i+1};
   }
@@ -158,7 +163,8 @@ function named(text, tokens, i) {
     if (!other || !capital.test(other.surface) || title.test(other.surface)) continue;
     const first = i < j ? t : other, last = i < j ? other : t;
     if (!/^[ \t]+$/.test(text.slice(first.ranges[0][1],last.ranges[0][0]))) continue;
-    if (institution.test(last.surface) || first.upos === 'PROPN' && last.upos === 'PROPN') return true;
+    if (institution.test(last.surface) || first.upos === 'PROPN' && last.upos === 'PROPN' &&
+        (first.namePart || last.deprel === 'flat')) return true;
   }
   return false;
 }
@@ -168,9 +174,10 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
   // skipped object, ordinary verb + preposition or a compositional predicate.
   for (const g of groups) {
     if (g.family !== 'idiom' && !(g.family === 'pair' && g.pos === 'noun')) continue;
+    if (!['verb','noun','phrase'].includes(g.pos)) continue;
+    if (g.ranges.length === 1 && !anchor.test(g.word) && !g.senses?.length && g.pos !== 'phrase') continue;
     const parts = singles.filter(w => g.ranges.some(([a,b]) => a <= w.ranges[0][0] && b >= w.ranges[0][1]));
     if (g.pos === 'verb' && !parts.some(w => w.pos === 'noun')) continue;
-    if (!['verb','noun','phrase'].includes(g.pos)) continue;
     for (const part of parts) part.unitPart = true;
   }
   for (const [i, t] of tokens.entries()) {

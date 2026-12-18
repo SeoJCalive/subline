@@ -107,7 +107,12 @@ const leg = {"pull someone's leg":'verb'};
 assert.deepEqual(display('pulled my leg',['VERB','DET','NOUN'],leg),["pull someone's leg"]);
 assert.deepEqual(display('pulled, my leg',['VERB','DET','NOUN'],leg),['pull','my','leg']);
 assert.deepEqual(display('shaving cream',['VERB','NOUN'],{'shaving cream':'noun'}),[]);
-assert.deepEqual(display('glue stick',['NOUN','NOUN'],{},[{family:'pair',pos:'noun',ranges:[[0,10]]}]),[]);
+assert.deepEqual(display('glue stick',['NOUN','NOUN'],{},[{word:'glue stick',family:'pair',pos:'noun',ranges:[[0,10]]}]),[]);
+for (const [word,family] of [['chronic disease','pair'],['secondary education','idiom']]) {
+  assert.deepEqual(display(word,['ADJ','NOUN'],{},[{word,family,pos:'noun',ranges:[[0,word.length]]}]),word.split(' '));
+}
+assert.deepEqual(display('Good Morning',['PROPN','PROPN']),['good','morning']);
+assert.deepEqual(display('walk the dog',['VERB','DET','NOUN'],{'walk the dog':'verb'}),['walk','the','dog']);
 const split = [{family:'idiom',pos:'verb',ranges:[[0,4],[13,19]]}];
 assert.deepEqual(display('give someone credit',['VERB','PRON','NOUN'],{},split),['someone']);
 assert.deepEqual(display('give someone credit',['VERB','PRON','NOUN'],{},split,{'rule:credit':'show'}),['someone','credit']);
