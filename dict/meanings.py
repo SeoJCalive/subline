@@ -5,9 +5,11 @@ from contextlib import closing
 import csv
 import hashlib
 import json
+import lzma
 from pathlib import Path
 import re
 import sqlite3
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parent
 POSITIONS = {'noun', 'verb', 'adj', 'adv', 'prep_phrase', 'phrase', 'prep'}
@@ -21,7 +23,7 @@ def lookup_forms(db, entries):
     db.executemany('INSERT INTO lookup_root VALUES (?)', roots)
     for surface, pos, lemma in db.execute("""
             SELECT surface,pos,lemma FROM form JOIN lookup_root ON key = lemma || '|' || pos
-            WHERE instr(surface,' ')=0"""):
+            WHERE instr(surface,' ')=0 ORDER BY surface,pos,lemma"""):
         key = surface + '|' + pos
         if key not in entries:
             forms[key] = None if key in forms else lemma
@@ -37,6 +39,32 @@ def noun_contexts(db):
         for word in (parts[0], parts[-1]):
             contexts[word].add(gloss)
     return contexts
+
+
+# Display boundaries only. Keep lexicalized product/service heads, not arbitrary
+# noun pairs. A missing translation must not turn a component into a gloss.
+PRODUCTS = set('''cream lotion gel soap spray shampoo conditioner polish remover cleaner detergent bleach
+powder oil balm mask brush paste wash perfume tissue towel paper bag case box bottle can cup glass
+juice milk tea coffee butter sauce bread cheese cake pie soup salad sandwich bar candy gum drink water
+pill medicine shot test machine dryer iron pump filter battery cable charger screen phone camera clock
+card ticket pass permit license licence plan policy insurance service care treatment surgery therapy
+support delivery rental loan account fee tax bill rate fund check transfer order report record form'''.split())
+
+
+def unit_index(db):
+    units = {}
+    for lemma, pos in db.execute("""SELECT lemma,pos FROM entry WHERE instr(lemma,' ')>0
+            AND pos IN ('verb','noun','name') ORDER BY lemma,pos"""):
+        if not re.fullmatch(r"[a-z']+(?: [a-z']+){1,5}", lemma):
+            continue
+        parts = lemma.split()
+        if pos == 'verb' and set(parts[1:-1]).intersection({"one's", "someone's", 'the', 'a', 'an'}):
+            units[lemma] = pos
+        elif pos == 'noun' and parts[-1] in PRODUCTS:
+            units[lemma] = pos
+        elif pos == 'name' and parts[0] not in ('a', 'the'):
+            units[lemma] = pos
+    return units
 
 
 def build_meanings(db, corrections, general=None):
@@ -96,18 +124,24 @@ def build_meanings(db, corrections, general=None):
     names = [lemma for lemma, in db.execute("SELECT lemma FROM entry WHERE pos='name' ORDER BY lemma")
              if lemma in nouns]
     source['changes'] += ' General dialogue and verb review; proper-name collisions (see DATA-LICENSE.md).'
-    return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names, fixed=fixed)
+    source['changes'] += ' Indexed multiword names, idiomatic verb frames and product/service compounds.'
+    return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names, fixed=fixed,
+                units=unit_index(db))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--index', type=Path, default=ROOT / 'data/ko.sqlite')
+    parser.add_argument('--index', type=Path, help='Override the pinned release index for experiments')
     parser.add_argument('--output', type=Path, default=ROOT / 'data/meanings.json')
     parser.add_argument('--corrections', nargs='*', type=Path, default=[ROOT / 'meanings.csv', ROOT / 'supplement.csv'])
     args = parser.parse_args()
-    with closing(sqlite3.connect(args.index.resolve().as_uri() + '?mode=ro', uri=True)) as db:
-        db.execute('PRAGMA mmap_size=134217728')
-        data = build_meanings(db, args.corrections, ROOT / 'general.csv')
+    with TemporaryDirectory() as temp:
+        index = args.index or Path(temp) / 'ko.sqlite'
+        if not args.index:
+            index.write_bytes(lzma.decompress((ROOT / 'release/ko.sqlite.xz').read_bytes()))
+        with closing(sqlite3.connect(index.resolve().as_uri() + '?mode=ro', uri=True)) as db:
+            db.execute('PRAGMA mmap_size=134217728')
+            data = build_meanings(db, args.corrections, ROOT / 'general.csv')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(json.dumps({key: len(data[key]) for key in ('entries', 'forms')}))

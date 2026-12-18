@@ -91,10 +91,18 @@ with TemporaryDirectory() as directory:
         db.execute('SAVEPOINT test_review')
         db.execute("INSERT INTO entry VALUES ('light','name')")
         db.execute("INSERT INTO form VALUES ('letters','noun','aunt')")
+        db.executemany('INSERT INTO entry VALUES (?,?)', [
+            ('spill the beans', 'verb'), ('shaving cream', 'noun'), ('wooden chair', 'noun')])
         reviewed = build_meanings(db, [], Path(__file__).with_name('general.csv'))
         assert 'light' in reviewed['names'] and 'blue moon' not in reviewed['names']
         assert reviewed['forms']['letters|noun'] == 'letter'
         assert reviewed['fixed']['good grief'] == 'phrase'
+        assert reviewed['units']['blue moon'] == 'name'
+        assert reviewed['units']['shaving cream'] == 'noun' and 'wooden chair' not in reviewed['units']
+        assert reviewed['units']['spill the beans'] == 'verb'
+        db.execute('PRAGMA reverse_unordered_selects=ON')
+        assert json.dumps(build_meanings(db, [], Path(__file__).with_name('general.csv'))) == json.dumps(reviewed)
+        db.execute('PRAGMA reverse_unordered_selects=OFF')
         correction = index.with_name('local.csv')
         correction.write_text('pos,lemma,first,second,third\nnoun,charge,요금,,\n', encoding='utf-8')
         local = build_meanings(db, [correction], Path(__file__).with_name('general.csv'))
