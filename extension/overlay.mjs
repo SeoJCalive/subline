@@ -1,4 +1,5 @@
-import {settings, rules, setRule, posNames, showMeaning, toggle} from './preferences.mjs';
+import {settings, rules, setRule, posNames, toggle} from './preferences.mjs';
+import {automatic} from './meanings.mjs';
 
 const labels = {subject:'주어', object:'목적어', 'indirect-object':'간접목적어', complement:'보어',
   verb:'동사', 'prepositional-phrase':'전치사구', 'noun-phrase':'명사구', adverbial:'부사어',
@@ -114,8 +115,7 @@ export function draw(root, cue, store, maxWidth) {
   const top = grammar(cue,o), below = [];
   const groups = cue.words.filter(w => w.family && (o[w.family] || store['rule:'+w.word] === 'show'));
   const words = [...groups, ...cue.words.filter(w => !w.family && !groups.some(g => overlaps(g,w)))];
-  for (const item of words) {
-    if (!item.senses.length || !showMeaning(item,cue.ranks.get(item.word),o,store['rule:'+item.word])) continue;
+  for (const item of automatic(words,cue.ranks,o,store)) {
     const prefix = o.posName ? (posNames[item.pos] || '기타')+' · ' : '';
     const choices = item.senses.slice(0,o.count).map((_,i) => prefix+item.senses.slice(0,i+1).join(' · ')).reverse();
     below.push({...item,choices,color:o.belowColor});

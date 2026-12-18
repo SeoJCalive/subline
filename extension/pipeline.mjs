@@ -1,6 +1,7 @@
 import {preload} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
+import {markMeanings} from './meanings.mjs';
 
 const local = async name => {
   const response = await fetch(new URL(`./assets/${name}.json`, import.meta.url));
@@ -20,6 +21,7 @@ export async function prepare() {
   const api = globalThis.SubLineAnalysis;
   const ranks = new Map(list.map((word, i) => [word, i + 1]));
   const usable = index?.schemaVersion === 1 && index.entries && index.forms;
+  const names = new Set(index?.names);
   // The dictionary owns the order. Retain all supplied senses for manual lookup.
   function entry(lemma, surface, part, ranges, group) {
     const key = surface.toLowerCase().replaceAll('’',"'");
@@ -37,7 +39,12 @@ export async function prepare() {
         if (t.start < turn.prefix || /^(PUNCT|SYM|SPACE)$/.test(t.upos)) continue;
         const a = turn.start + t.start - turn.prefix, b = a + t.end - t.start;
         const next = sentence.tokens[i+1];
+        const head = sentence.tokens[t.head-1];
         tokens.push({surface:text.slice(a,b),pos:pos[t.upos] || 'other',ranges:[[a,b]],upos:t.upos,deprel:t.deprel,
+          namePart:(head?.upos === 'PROPN' && t.deprel === 'compound') ||
+            (next?.upos === 'PROPN' && next.head === t.id && next.deprel === 'flat'),
+          modifiesNext:next?.upos === 'NOUN' && head === next &&
+            (t.upos === 'NOUN' && t.deprel === 'compound' || t.upos === 'ADJ' && t.deprel === 'amod'),
           object:t.upos === 'VERB' && sentence.tokens.find(child => child.head === t.id && child.deprel === 'obj')?.form,
           beforeVerb:next?.upos === 'VERB',
           beforeInfinitive:next?.upos === 'PART' && next.deprel === 'mark' && sentence.tokens[i+2]?.upos === 'VERB'});
@@ -86,10 +93,12 @@ export async function prepare() {
       return item;
     });
     for (const item of original) if (item.family !== 'phrasal') words.push(item);
-    for (const {surface,pos,ranges,lemma} of tokens) {
+    const singles = tokens.map(({surface,pos,ranges,lemma}) => {
       const hit = hits.find(h => h.ranges === ranges);
-      words.push({word:hit?.word || lemma || surface.toLowerCase(),pos:hit?.pos || pos,ranges,senses:hit?.meanings || []});
-    }
+      return {word:hit?.word || lemma || surface.toLowerCase(),pos:hit?.pos || pos,ranges,senses:hit?.meanings || []};
+    });
+    if (usable) markMeanings(text,tokens,singles,index.entries,names);
+    words.push(...singles);
     return {text, items, words, ranks, unavailable: !usable};
   };
   await analyze('She has given up coffee.');
