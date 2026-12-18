@@ -143,10 +143,14 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units) {
     if (!word) continue;
     const pos = fixed[word] || units[word];
     if (pos === 'verb' && (singles[i].pos !== 'verb' || !(anchor.test(word) || word.includes("'s ")))) continue;
-    if (pos === 'noun' && !fixed[word] && t.pos !== 'noun') continue;
-    if (pos === 'name' && !(capital.test(tokens[i].surface) && capital.test(tokens[j].surface) &&
-        (tokens[i].upos === 'PROPN' || tokens[j].upos === 'PROPN'))) continue;
     const senses = entries[word+'|'+pos] || [];
+    if (pos === 'noun' && !fixed[word]) {
+      if (t.pos !== 'noun') continue;
+      // A free adjective before a product isn't necessarily a product name.
+      if (!senses.length && tokens[i].upos === 'ADJ' && !tokens[i].modifiesNext) continue;
+    }
+    if (pos === 'name' && !(capital.test(tokens[i].surface) && capital.test(tokens[j].surface) &&
+        (institution.test(tokens[j].surface) || tokens[i].upos === 'PROPN' && tokens[j].upos === 'PROPN'))) continue;
     match = {word,pos,ranges:[[start,b]],senses,size:j-i+1};
   }
   return match;

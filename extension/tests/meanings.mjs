@@ -112,6 +112,9 @@ for (const [word,family] of [['chronic disease','pair'],['secondary education','
   assert.deepEqual(display(word,['ADJ','NOUN'],{},[{word,family,pos:'noun',ranges:[[0,word.length]]}]),word.split(' '));
 }
 assert.deepEqual(display('Good Morning',['PROPN','PROPN']),['good','morning']);
+assert.deepEqual(display('blue bottle',['ADJ','NOUN'],{'blue bottle':'noun'}),['blue','bottle']);
+assert.deepEqual(display('Old Faithful',['ADJ','PROPN'],{'old faithful':'name'}),['old','faithful']);
+assert.deepEqual(display('Old Faithful',['PROPN','PROPN'],{'old faithful':'name'}),[]);
 assert.deepEqual(display('walk the dog',['VERB','DET','NOUN'],{'walk the dog':'verb'}),['walk','the','dog']);
 const split = [{family:'idiom',pos:'verb',ranges:[[0,4],[13,19]]}];
 assert.deepEqual(display('give someone credit',['VERB','PRON','NOUN'],{},split),['someone']);
