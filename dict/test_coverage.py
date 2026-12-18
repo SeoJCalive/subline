@@ -88,6 +88,14 @@ with TemporaryDirectory() as directory:
     with sqlite3.connect(index) as db:
         display = build_meanings(db, [])
         assert display['forms']['letters|noun'] == 'letter'
+        db.execute('SAVEPOINT test_review')
+        db.execute("INSERT INTO entry VALUES ('light','name')")
+        db.execute("INSERT INTO form VALUES ('letters','noun','aunt')")
+        reviewed = build_meanings(db, [], Path(__file__).with_name('general.csv'))
+        assert 'light' in reviewed['names'] and 'blue moon' not in reviewed['names']
+        assert reviewed['forms']['letters|noun'] == 'letter'
+        db.execute('ROLLBACK TO test_review')
+        db.execute('RELEASE test_review')
         assert display['entries']['letter|noun'] == ['편지'] and 'letter|verb' not in display['entries']
         db.execute("INSERT INTO form VALUES ('letters', 'noun', 'light')")
         assert 'letters|noun' not in build_meanings(db, [])['forms']

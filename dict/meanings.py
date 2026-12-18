@@ -39,7 +39,7 @@ def noun_contexts(db):
     return contexts
 
 
-def build_meanings(db, corrections):
+def build_meanings(db, corrections, general=None):
     source = json.loads(db.execute("SELECT value FROM metadata WHERE key='source'").fetchone()[0])
     source['changes'] = 'Short Korean senses, noun ranking by multiword translations, conversational edits and unambiguous inflections.'
     source['corrections'] = {}
@@ -57,8 +57,10 @@ def build_meanings(db, corrections):
             if evidence:
                 senses.sort(key=lambda sense: -sum(sense in other for other in evidence))
         del senses[3:]
-    # A later layer can replace a reviewed entry, but duplicates inside one are errors.
-    for path in corrections:
+    # Add the general review before local corrections. A new homograph must not
+    # steal an inflection from an established entry, or change its level.
+    established = set(entries) if general else None
+    for path in ([general] if general else []) + list(corrections):
         seen = set()
         source['corrections'][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
         with path.open(encoding='utf-8', newline='') as f:
@@ -73,7 +75,17 @@ def build_meanings(db, corrections):
                     raise ValueError(f'Invalid or duplicate correction: {key}')
                 seen.add(key)
                 entries[key] = senses
-    return dict(schemaVersion=1, source=source, entries=entries, forms=lookup_forms(db, entries))
+                if general and path != general:
+                    established.add(key)
+    forms = lookup_forms(db, entries)
+    if not general:
+        return dict(schemaVersion=1, source=source, entries=entries, forms=forms)
+    forms.update(lookup_forms(db, established))
+    nouns = {key[:-5] for key in entries.keys() | forms.keys() if key.endswith('|noun')}
+    names = [lemma for lemma, in db.execute("SELECT lemma FROM entry WHERE pos='name' ORDER BY lemma")
+             if lemma in nouns]
+    source['changes'] += ' General dialogue and verb review; proper-name collisions (see DATA-LICENSE.md).'
+    return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names)
 
 
 if __name__ == '__main__':
@@ -84,7 +96,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     with closing(sqlite3.connect(args.index.resolve().as_uri() + '?mode=ro', uri=True)) as db:
         db.execute('PRAGMA mmap_size=134217728')
-        data = build_meanings(db, args.corrections)
+        data = build_meanings(db, args.corrections, ROOT / 'general.csv')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(json.dumps({key: len(data[key]) for key in ('entries', 'forms')}))
