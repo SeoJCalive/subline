@@ -22,6 +22,26 @@ assert.deepEqual(single('They damn the deal.', 'damn','VERB','root','저주하�
 assert.deepEqual(single('Your Honor, please.', 'Honor','NOUN','vocative','명예'),['재판장님']);
 assert.deepEqual(single('Well, enough.', 'Well','ADV','discourse','잘'),[]);
 
+assert.deepEqual(single('Hello, sweetheart!', 'sweetheart','NOUN','vocative','연인'),['자기야','얘야']);
+assert.deepEqual(single('My sweetheart came.', 'sweetheart','NOUN','nsubj','연인'),['연인']);
+assert.deepEqual(single('Absolutely!', 'Absolutely','ADV','root','전적으로'),['물론이지']);
+assert.deepEqual(single('Absolutely silent.', 'Absolutely','ADV','advmod','전적으로'),['전적으로']);
+
+function compound(text, store={}, ranks=new Map(), skip=false) {
+  const tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index}) => ({surface,ranges:[[index,index+surface.length]]}));
+  const words = tokens.map(({surface,ranges}) => ({word:surface.replace(/s$/,''),pos:'noun',ranges,senses:['단어']}));
+  const fixed = {'ice cream':'noun','ice cream cone':'noun'};
+  markMeanings(text,tokens,words,{'ice cream|noun':['아이스크림'],'ice cream cone|noun':['아이스크림 콘']},names,fixed);
+  if (skip) words.splice(1,1); // Already consumed by an enabled group.
+  return [...automatic(words,ranks,settings(store),store)].map(w => w.word);
+}
+assert.deepEqual(compound('ice cream cones'),['ice cream cone']);
+assert.deepEqual(compound('ice cream cones',{'rule:cream':'hide'}),['ice','cone']);
+assert.deepEqual(compound('ice cream cones',{},new Map(),true),['ice','cone']);
+assert.deepEqual(compound('ice cream cones',{},new Map([['ice',1],['cream',2],['cone',3]])),[]);
+assert.deepEqual(compound('ice, cream cones'),['ice','cream','cone']);
+assert.deepEqual(compound('ice\ncream cones'),['ice','cream','cone']);
+
 function cards(text, linked, store={}, ranks=new Map()) {
   const tokens = [{surface:'credit', modifiesNext:linked, ranges:[[0,6]]},
     {surface:'cards', ranges:[[text.length-5,text.length]]}];
