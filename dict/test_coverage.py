@@ -94,6 +94,11 @@ with TemporaryDirectory() as directory:
         reviewed = build_meanings(db, [], Path(__file__).with_name('general.csv'))
         assert 'light' in reviewed['names'] and 'blue moon' not in reviewed['names']
         assert reviewed['forms']['letters|noun'] == 'letter'
+        assert reviewed['fixed']['good grief'] == 'phrase'
+        correction = index.with_name('local.csv')
+        correction.write_text('pos,lemma,first,second,third\nnoun,charge,요금,,\n', encoding='utf-8')
+        local = build_meanings(db, [correction], Path(__file__).with_name('general.csv'))
+        assert local['entries']['charge|noun'] == ['요금', '혐의']
         db.execute('ROLLBACK TO test_review')
         db.execute('RELEASE test_review')
         assert display['entries']['letter|noun'] == ['편지'] and 'letter|verb' not in display['entries']

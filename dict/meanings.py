@@ -60,6 +60,8 @@ def build_meanings(db, corrections, general=None):
     # Add the general review before local corrections. A new homograph must not
     # steal an inflection from an established entry, or change its level.
     established = set(entries) if general else None
+    reviewed = {}
+    fixed = {}
     for path in ([general] if general else []) + list(corrections):
         seen = set()
         source['corrections'][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -74,9 +76,18 @@ def build_meanings(db, corrections, general=None):
                         or len(senses) != len(set(senses)) or (third and not second)):
                     raise ValueError(f'Invalid or duplicate correction: {key}')
                 seen.add(key)
-                entries[key] = senses
-                if general and path != general:
+                if path == general:
+                    reviewed[key] = senses
+                    if pos in ('noun', 'phrase') and ' ' in lemma:
+                        fixed[lemma] = pos
+                elif general:
                     established.add(key)
+                    # A single local reading is evidence for one use, not an exhaustive list.
+                    if len(senses) == 1 and key in reviewed:
+                        alternative = next((s for s in reviewed[key] if s != first), None)
+                        if alternative:
+                            senses.append(alternative)
+                entries[key] = senses
     forms = lookup_forms(db, entries)
     if not general:
         return dict(schemaVersion=1, source=source, entries=entries, forms=forms)
@@ -85,7 +96,7 @@ def build_meanings(db, corrections, general=None):
     names = [lemma for lemma, in db.execute("SELECT lemma FROM entry WHERE pos='name' ORDER BY lemma")
              if lemma in nouns]
     source['changes'] += ' General dialogue and verb review; proper-name collisions (see DATA-LICENSE.md).'
-    return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names)
+    return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names, fixed=fixed)
 
 
 if __name__ == '__main__':
