@@ -94,4 +94,26 @@ assert.deepEqual(cards('credit cards',true,{'rule:credit card':'hide'}),[]);
 assert.deepEqual(cards('credit cards',true,{'option:noun':false}),[]);
 assert.deepEqual(cards('credit cards',true,{},new Map([['credit',500],['card',900]])),[]);
 assert.deepEqual(cards('credit cards',true,{'option:auto':false,'rule:credit card':'show'}),[]);
+
+function display(text, tags, units={}, groups=[], store={}) {
+  const tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index},i) =>
+    ({surface,upos:tags[i],ranges:[[index,index+surface.length]]}));
+  const singles = tokens.map(({surface,ranges,upos}) => ({word:surface === 'pulled' ? 'pull' : surface.toLowerCase(),
+    pos:upos === 'VERB' ? 'verb' : 'noun',ranges,senses:['낱뜻']}));
+  markMeanings(text,tokens,singles,{"pull someone's leg|verb":['놀리다']},names,{},units,groups);
+  return [...automatic(singles,new Map(),settings(store),store)].map(w=>w.word);
+}
+const leg = {"pull someone's leg":'verb'};
+assert.deepEqual(display('pulled my leg',['VERB','DET','NOUN'],leg),["pull someone's leg"]);
+assert.deepEqual(display('pulled, my leg',['VERB','DET','NOUN'],leg),['pull','my','leg']);
+assert.deepEqual(display('shaving cream',['VERB','NOUN'],{'shaving cream':'noun'}),[]);
+assert.deepEqual(display('glue stick',['NOUN','NOUN'],{},[{family:'pair',pos:'noun',ranges:[[0,10]]}]),[]);
+const split = [{family:'idiom',pos:'verb',ranges:[[0,4],[13,19]]}];
+assert.deepEqual(display('give someone credit',['VERB','PRON','NOUN'],{},split),['someone']);
+assert.deepEqual(display('give someone credit',['VERB','PRON','NOUN'],{},split,{'rule:credit':'show'}),['someone','credit']);
+assert.deepEqual(display('ice melts',['NOUN','VERB']),['ice','melts']);
+assert.deepEqual(display('ICE arrived',['PROPN','VERB']),['arrived']);
+assert.deepEqual(display('Cherry Lane',['PROPN','NOUN']),[]);
+assert.deepEqual(display('River of Light',['PROPN','ADP','PROPN'],{'river of light':'name'}),[]);
+assert.deepEqual(display('river of light',['NOUN','ADP','NOUN'],{'river of light':'name'}),['river','of','light']);
 console.log('Meaning spans, discourse, names and manual overrides passed');

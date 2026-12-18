@@ -106,9 +106,9 @@ function reading(t, before, after) {
   if (w === 'dear' && /\boh$/i.test(before) && end) return '이런';
 }
 
-// Match only reviewed readings. The parser may split don't, God's, etc.
-// Keep original token indices so a rule on any component still wins.
-function fixedReading(text, tokens, singles, i, entries, fixed) {
+// The parser may split don't, God's, etc. Keep token indices for personal rules.
+// A dictionary boundary without a translation still owns its components.
+function fixedReading(text, tokens, singles, i, entries, fixed, units) {
   const start = singles[i].ranges[0][0];
   let prefix = '', rooted = '', match, count = 0;
   for (let j=i; j<singles.length; j++) {
@@ -120,7 +120,7 @@ function fixedReading(text, tokens, singles, i, entries, fixed) {
       prefix += part;
       rooted += part;
     } else {
-      if (++count > 5 || (j > i && !/^[ \t]+$/.test(gap))) break;
+      if (++count > 6 || (j > i && !/^[ \t]+$/.test(gap))) break;
       if (j === i) {
         prefix = part;
         rooted = t.pos === 'verb' ? t.word : part;
@@ -130,17 +130,49 @@ function fixedReading(text, tokens, singles, i, entries, fixed) {
       rooted += ' '+part;
     }
     if (count < 2) continue;
-    let word = prefix;
-    if (!fixed[word]) word = rooted;
-    if (!fixed[word] && t.pos === 'noun' && t.word !== part) word = rooted.slice(0,-part.length)+t.word;
-    if (!fixed[word]) word = rooted.replace(/ (?:my|your|his|her|our|their) /," one's ");
-    const pos = fixed[word];
-    if (pos) match = {word,pos,ranges:[[start,b]],senses:entries[word+'|'+pos],size:j-i+1};
+    const keys = [prefix];
+    if (rooted !== prefix) keys.push(rooted);
+    if (t.pos === 'noun' && t.word !== part) keys.push(rooted.slice(0,-part.length)+t.word);
+    const owned = rooted.replace(/ (?:my|your|his|her|its|our|their) /," one's ");
+    if (owned !== rooted) keys.push(owned,owned.replace(" one's "," someone's "));
+    const word = keys.find(k => fixed[k]) || keys.find(k => units?.[k]);
+    if (!word) continue;
+    const pos = fixed[word] || units[word];
+    if (pos === 'verb' && singles[i].pos !== 'verb') continue;
+    if (pos === 'noun' && !fixed[word] && t.pos !== 'noun') continue;
+    if (pos === 'name' && !(capital.test(tokens[i].surface) && capital.test(tokens[j].surface))) continue;
+    const senses = entries[word+'|'+pos] || [];
+    match = {word,pos,ranges:[[start,b]],senses,size:j-i+1};
   }
   return match;
 }
 
-export function markMeanings(text, tokens, singles, entries, names, fixed) {
+// A capitalized head may be parsed as a common noun even inside a place name.
+const institution = /^(?:academy|association|agency|avenue|bank|bureau|center|centre|church|college|company|corporation|court|department|district|foundation|hospital|hotel|institute|lane|library|museum|office|park|plaza|police|road|school|square|station|street|university|valley)$/i;
+function named(text, tokens, i) {
+  const t = tokens[i];
+  if (/^[A-Z]{2,6}$/.test(t.surface) && t.upos === 'PROPN' && /[a-z]/.test(text)) return true;
+  if (!capital.test(t.surface) || title.test(t.surface)) return false;
+  for (const j of [i-1,i+1]) {
+    const other = tokens[j];
+    if (!other || !capital.test(other.surface) || title.test(other.surface)) continue;
+    const first = i < j ? t : other, last = i < j ? other : t;
+    if (!/^[ \t]+$/.test(text.slice(first.ranges[0][1],last.ranges[0][0]))) continue;
+    if (institution.test(last.surface) || first.upos === 'PROPN' && last.upos === 'PROPN') return true;
+  }
+  return false;
+}
+
+export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[]) {
+  // Underlines can be off. Protect only the attested lexical parts, never a
+  // skipped object, ordinary verb + preposition or a compositional predicate.
+  for (const g of groups) {
+    if (g.family !== 'idiom' && !(g.family === 'pair' && g.pos === 'noun')) continue;
+    const parts = singles.filter(w => g.ranges.some(([a,b]) => a <= w.ranges[0][0] && b >= w.ranges[0][1]));
+    if (g.pos === 'verb' && !parts.some(w => w.pos === 'noun')) continue;
+    if (!['verb','noun','phrase'].includes(g.pos)) continue;
+    for (const part of parts) part.unitPart = true;
+  }
   for (const [i, t] of tokens.entries()) {
     const item = singles[i];
     const [a,b] = t.ranges[0];
@@ -149,12 +181,12 @@ export function markMeanings(text, tokens, singles, entries, names, fixed) {
       const sense = reading(t,before,after);
       const display = sense ? [sense] : dialogue(t,before,after,item.word);
       if (display) item.display = display;
-      else if (personal(t,before,after,names) ||
+      else if (personal(t,before,after,names) || named(text,tokens,i) ||
           (t.deprel === 'discourse' && /^(?:like|well|so|right|yeah|okay|man|boy)$/i.test(t.surface)))
         item.lookupOnly = true;
     }
     if (fixed) {
-      item.compound = fixedReading(text,tokens,singles,i,entries,fixed);
+      item.compound = fixedReading(text,tokens,singles,i,entries,fixed,units);
       if (item.compound) continue;
     }
     const next = singles[i+1];
@@ -176,14 +208,14 @@ export function* automatic(words, ranks, options, store) {
       const size = span.size || 2;
       const parts = words.slice(i,i+size);
       const phrase = span.pos === 'phrase';
-      if (parts.length === size && parts.at(-1).ranges[0][1] === span.ranges[0][1] &&
-          !parts.some(p => rule(p) || p.lookupOnly) && (rule(span) || (phrase || options.noun) && parts.some(eligible))) {
-        if (phrase ? options.auto && rule(span) !== 'hide' : eligible(span)) yield span;
+      if (parts.length === size && parts.at(-1).ranges[0][1] === span.ranges[0][1] && !parts.some(rule)) {
+        if (span.senses.length && !parts.some(p => p.lookupOnly) && (rule(span) || parts.some(eligible)) &&
+            (phrase ? options.auto && rule(span) !== 'hide' : eligible(span))) yield span;
         i += parts.length-1;
         continue;
       }
     }
-    if (!w.senses.length || (w.lookupOnly && !rule(w)) || !eligible(w)) continue;
+    if (!w.senses.length || ((w.lookupOnly || w.unitPart) && !rule(w)) || !eligible(w)) continue;
     yield w.display ? {...w, senses:w.display} : w;
   }
 }
