@@ -26,6 +26,41 @@ assert.deepEqual(single('Hello, sweetheart!', 'sweetheart','NOUN','vocative','�
 assert.deepEqual(single('My sweetheart came.', 'sweetheart','NOUN','nsubj','연인'),['연인']);
 assert.deepEqual(single('Absolutely!', 'Absolutely','ADV','root','전적으로'),['물론이지']);
 assert.deepEqual(single('Absolutely silent.', 'Absolutely','ADV','advmod','전적으로'),['전적으로']);
+assert.deepEqual(single('A freaking mess!', 'freaking','VERB','acl','기겁하다'),['빌어먹을']);
+assert.deepEqual(single('I am freaking out.', 'freaking','VERB','root','기겁하다'),['기겁하다']);
+
+function charge(text, object) {
+  const ranges = [[0,6]], word = 'charge', pos = 'verb';
+  const token = {surface:word,ranges,pos,object};
+  const item = {word,pos,ranges,senses:['청구하다']};
+  markMeanings(text,[token],[item],{},names);
+  return item.display?.[0];
+}
+assert.equal(charge('Charge her with fraud.', 'her'),'기소하다');
+assert.equal(charge('Charge her $10.', 'her'),'청구하다');
+assert.equal(charge('Charge the phone.', 'phone'),'충전하다');
+
+function idiom(text, parts, key, store={}) {
+  let end = 0;
+  const tokens = parts.map(surface => {
+    const start = text.indexOf(surface,end);
+    end = start+surface.length;
+    return {surface,ranges:[[start,end]]};
+  });
+  const words = tokens.map(({surface,ranges}) => ({ranges,word:surface === 'changed' ? 'change' : surface,
+    pos:surface === 'changed' ? 'verb' : 'noun', senses:['단어']}));
+  markMeanings(text,tokens,words,{[key+'|phrase']:['표현']},names,{[key]:'phrase'});
+  return [...automatic(words,new Map(),settings(store),store)].filter(w=>w.word === key).map(w=>w.ranges[0]);
+}
+const mind = [['changed','her','mind'],"change one's mind"];
+assert.deepEqual(idiom('She changed her mind.',...mind),[[4,20]]);
+assert.deepEqual(idiom('She changed her mind.',...mind,{'rule:mind':'show'}),[]);
+assert.deepEqual(idiom('She changed, her mind.',...mind),[]);
+assert.deepEqual(idiom('She changed her\nmind.',...mind),[]);
+assert.deepEqual(idiom('She changed the mind.', ['changed','the','mind'],mind[1]),[]);
+assert.deepEqual(idiom('don’t mention it', ['do','n’t','mention','it'],"don't mention it"),[[0,16]]);
+assert.deepEqual(idiom("for God's sake!", ['for','God',"'s",'sake'],"for god's sake"),[[0,14]]);
+assert.deepEqual(idiom('as a matter of fact', ['as','a','matter','of','fact'],'as a matter of fact'),[[0,19]]);
 
 function compound(text, store={}, ranks=new Map(), skip=false) {
   const tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index}) => ({surface,ranges:[[index,index+surface.length]]}));
