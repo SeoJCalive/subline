@@ -255,7 +255,27 @@ function uncertain(t, item, before, after, names) {
     capital.test(after) && names.has(after.match(/^[a-z]+/i)[0].toLowerCase()));
 }
 
+// Speaker labels and short sound directions are caption metadata, not dialogue.
+// Keep their offsets, underlines and lookup targets, including whole phrases.
+const caption = /(?:^|[-‐‑–—])[ \t]*[A-Z][A-Z0-9 .'’\-]*:(?=\s|$)|\((?:[A-Z][a-z]+ )?[a-z]+(?:[ \t]+[a-z]+){0,4}\)/gm;
+const nameRun = /(?<=[a-z] )([A-Z][a-z]+)(?:[ \t]+[A-Z][a-z]+)+\b/g;
+
 export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[], variants) {
+  for (const m of text.matchAll(caption)) {
+    const end = m.index + m[0].length;
+    for (const items of [singles, groups]) for (const w of items) {
+      if (m.index <= w.ranges[0][0] && w.ranges.at(-1)[1] <= end) w.lookupOnly = true;
+    }
+  }
+  // Even NOUN/ADJ can be part of a name. Require mid-sentence title case,
+  // spare forms of address and allow a known whole reading to win.
+  for (const m of text.matchAll(nameRun)) {
+    if (title.test(m[1])) continue;
+    const first = tokens.findIndex(t => t.ranges[0][0] === m.index);
+    if (first < 0 || tokens[first].deprel === 'nmod:desc') continue;
+    const end = m.index + m[0].length;
+    for (let i=first; i<singles.length && singles[i].ranges[0][1]<=end; i++) singles[i].uncertain = true;
+  }
   // Underlines can be off. Protect only the attested lexical parts, never a
   // skipped object, ordinary verb + preposition or a compositional predicate.
   for (const g of groups) {

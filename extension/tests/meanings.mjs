@@ -200,4 +200,19 @@ assert.deepEqual(single('Tut, tut!', 'Tut','NOUN','root','낱뜻'),[]);
 assert.deepEqual(single('Tut, tut!', 'tut','NOUN','root','낱뜻'),[]);
 assert.deepEqual(single('Professor Clay arrived.', 'Clay','NOUN','nsubj','점토'),[]);
 assert.deepEqual(single('We used Clay.', 'Clay','NOUN','obj','점토'),['점토']);
+
+// Non-speech spans must not suppress the adjacent dialogue or manual lookup.
+assert.deepEqual(display('RADIO HOST: Welcome!',[]),['welcome']);
+assert.deepEqual(display('Wait.\n– PILOT 2: Ready?',[]),['wait','ready']);
+assert.deepEqual(display('My answer: never.',[]),['my','answer','never']);
+assert.deepEqual(display('(bells ringing) Hurry!',[]),['hurry']);
+assert.deepEqual(display('(I disagree.)',[]),['i','disagree']);
+assert.deepEqual(single('(rustling) Stop.', 'rustling','NOUN','root','바스락거림',{'rule:rustling':'show'}),['바스락거림']);
+const sound = {word:'ring out',family:'phrasal',ranges:[[1,9]],pos:'verb',senses:['울리다']};
+markMeanings('(ring out)',[],[],{},names,{}, {},[sound]);
+assert.deepEqual([...automatic([sound],new Map(),settings({}),{})],[]);
+assert.deepEqual(display('Visit Silver Cloud Labs today',['VERB','ADJ','NOUN','NOUN','ADV']),['visit','today']);
+assert.deepEqual(display('Visit Silver Cloud',[],{},[],{'rule:cloud':'show'}),['visit','cloud']);
+assert.deepEqual(display('Visit Doctor Stone',[]),['visit','doctor']);
+assert.deepEqual(compound('our Ice Cream'),['our','ice cream']);
 console.log('Meaning spans, discourse, names and manual overrides passed');
