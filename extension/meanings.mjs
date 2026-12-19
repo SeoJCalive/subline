@@ -205,6 +205,8 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants)
     }
     if (pos === 'name' && !(capital.test(tokens[i].surface) && capital.test(tokens[j].surface) &&
         (institution.test(tokens[j].surface) || tokens[i].upos === 'PROPN' && tokens[j].upos === 'PROPN'))) continue;
+    // An untranslated extension is not a better reading of a translated prefix.
+    if (!senses.length && match?.senses.length) continue;
     match = {word,pos,ranges:[[start,b]],senses,size:j-i+1};
     if (keys.indexOf(word) >= contiguous) {
       const n = insert.token;
@@ -232,6 +234,22 @@ function named(text, tokens, i) {
   return false;
 }
 
+// Extra caution for dictionary homographs in addresses, labels and vocal reactions.
+// An ambiguous word in normal syntax is still a useful vocabulary target.
+function uncertain(t, item, text, before, after, names) {
+  const s = t.surface;
+  if (item.reviewed) return false;
+  const edge = !before || /[.!?,:;…—\]\-]$/.test(before);
+  const end = !after || /^[,.!?;:…]/.test(after);
+  if (edge && end && (item.interjection || /^(?:u+h+|u+m+|m+h*m*|h+m+|a+h+|o+h+|ha(?:ha)*|he(?:he)+|sh+h*|wow|whoa|oops|ow|huh|yep|nope)$/i.test(s))) return true;
+  if (/^[A-Z]{2,6}$/.test(s) && /[a-z]/.test(text)) return true;
+  if (!capital.test(s) || title.test(s) ||
+      /\b(?:the|a|an|my|our|his|her|your|their|this|that)$/i.test(before)) return false;
+  if (t.namePart && (/\b[A-Z][a-z]+$/.test(before) || capital.test(after))) return true;
+  return names.has(s.toLowerCase()) && (t.upos === 'PROPN' ||
+    item.pos === 'noun' && (t.deprel === 'vocative' || edge && end));
+}
+
 export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[], variants) {
   // Underlines can be off. Protect only the attested lexical parts, never a
   // skipped object, ordinary verb + preposition or a compositional predicate.
@@ -254,11 +272,18 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       else if (personal(t,before,after,names) || named(text,tokens,i) ||
           (t.deprel === 'discourse' && /^(?:like|well|so|right|yeah|okay|man|boy)$/i.test(t.surface)))
         item.lookupOnly = true;
+      else if (uncertain(t,item,text,before,after,names)) item.uncertain = true;
     }
     if (fixed) {
       item.compound = fixedReading(text,tokens,singles,i,entries,fixed,units,variants);
       if (item.compound) {
         const span = item.compound, end = span.ranges.at(-1)[1];
+        // Keep the boundary, but do not consume a nested reading or an enabled
+        // particle verb when there is no replacement to display.
+        if (!span.senses.length) {
+          for (let k=0; k<span.size; k++) if (k !== span.insert) singles[i+k].unitPart = true;
+          continue;
+        }
         for (const g of groups) {
           if (span.pos !== 'phrase' || g.ranges[0][0] < a || g.ranges.at(-1)[1] > end) continue;
           if (g.ranges[0][0] > a || g.ranges.at(-1)[1] < end || g.ranges.length > 1 && !span.insert)
@@ -282,24 +307,25 @@ export function* automatic(words, ranks, options, store) {
   const eligible = w => showMeaning(w,ranks.get(w.word),options,rule(w));
   for (let i=0; i<words.length; i++) {
     const w = words[i], span = w.compound;
-    if (span) {
+    if (span?.senses.length) {
       const size = span.size || 2;
       const parts = words.slice(i,i+size);
       const phrase = span.pos === 'phrase';
       if (parts.length === size && parts.at(-1).ranges[0][1] === span.ranges.at(-1)[1] && !parts.some(rule)) {
-        if (span.senses.length && !parts.some(p => p.lookupOnly) && (rule(span) || parts.some(eligible)) &&
+        if (!parts.some(p => p.lookupOnly) && (rule(span) || parts.some(eligible)) &&
             (phrase ? options.auto && rule(span) !== 'hide' : eligible(span))) {
           // A closed spelling is still one word for selection, level and lookup.
           yield size === 1 ? {...w,senses:span.senses} : span;
         }
         const extra = parts[span.insert];
-        if (extra?.senses.length && !extra.lookupOnly && eligible(extra))
+        if (extra?.senses.length && !extra.lookupOnly && !extra.uncertain && eligible(extra))
           yield extra.display ? {...extra,senses:extra.display} : extra;
         i += parts.length-1;
         continue;
       }
     }
-    if (!w.senses.length || ((w.lookupOnly || w.unitPart) && !rule(w)) || !eligible(w)) continue;
+    const literal = w.unitPart && !w.reviewed && !w.display;
+    if (!w.senses.length || ((w.lookupOnly || w.uncertain || literal) && !rule(w)) || !eligible(w)) continue;
     yield w.display ? {...w, senses:w.display} : w;
   }
 }

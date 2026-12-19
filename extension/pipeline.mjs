@@ -22,6 +22,7 @@ export async function prepare() {
   const ranks = new Map(list.map((word, i) => [word, i + 1]));
   const usable = index?.schemaVersion === 1 && index.entries && index.forms;
   const names = new Set(index?.names);
+  const reviewed = new Set(index?.reviewed), interjections = new Set(index?.interjections);
   // The dictionary owns the order. Retain all supplied senses for manual lookup.
   function entry(lemma, surface, part, ranges, group) {
     const key = surface.toLowerCase().replaceAll('’',"'");
@@ -95,7 +96,9 @@ export async function prepare() {
     for (const item of original) if (item.family !== 'phrasal') words.push(item);
     const singles = tokens.map(({surface,pos,ranges,lemma}) => {
       const hit = hits.find(h => h.ranges === ranges);
-      return {word:hit?.word || lemma || surface.toLowerCase(),pos:hit?.pos || pos,ranges,senses:hit?.meanings || []};
+      const word = hit?.word || lemma || surface.toLowerCase(), part = hit?.pos || pos;
+      return {word,pos:part,ranges,senses:hit?.meanings || [],reviewed:reviewed.has(word+'|'+part),
+        interjection:interjections.has(surface.toLowerCase())};
     });
     if (usable) markMeanings(text,tokens,singles,index.entries,names,index.fixed,index.units,words,index.variants);
     words.push(...singles);

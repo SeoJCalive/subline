@@ -158,4 +158,36 @@ assert.deepEqual(variants('cellphones',[],[],{'rule:cell phone':'hide'}),[]);
 assert.deepEqual(variants('cell phones',[],[],{'rule:cell phone':'hide'}),[]);
 assert.deepEqual(variants('drive through',['VERB','ADP']).map(w=>w[0]),['drive','through']);
 assert.deepEqual(variants('cell — phones',[]).map(w=>w[0]),['cell','phones']);
+// An empty outer entry must not consume the shorter unit, even at the same start.
+function nested(text, outer, inner, firstReviewed=false) {
+  const tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index}) =>
+    ({surface,upos:'NOUN',ranges:[[index,index+surface.length]]}));
+  const words = tokens.map(({surface,ranges},i) =>
+    ({word:surface,ranges,pos:'noun',senses:['낱뜻'],reviewed:firstReviewed && !i}));
+  markMeanings(text,tokens,words,{[inner+'|noun']:['풀이']},names,{[inner]:'noun'},{[outer]:'noun'});
+  return [...automatic(words,new Map(),settings({}),{})].map(w=>w.word);
+}
+assert.deepEqual(nested('ice cream cake','ice cream cake','ice cream'),['ice cream','cake']);
+assert.deepEqual(nested('mint ice cream','mint ice cream','ice cream',true),['mint','ice cream']);
+const particle = {family:'phrasal',pos:'verb',word:'run out',ranges:[[0,7]],senses:['떨어지다']};
+const empty = 'run out of ink';
+const ink = [...empty.matchAll(/\w+/g)].map(({0:surface,index}) => ({surface,ranges:[[index,index+surface.length]]}));
+markMeanings(empty,ink,ink.map(({surface,ranges}) => ({word:surface,pos:'noun',ranges,senses:[]})),
+  {},names,{'run out of ink':'phrase'},{},[particle]);
+assert.ok(!particle.insideUnit);
+assert.deepEqual(single('Hey, Grant!', 'Grant','NOUN','vocative','보조금'),[]);
+assert.deepEqual(single('Hey, Grant!', 'Grant','NOUN','vocative','보조금',{'rule:grant':'show'}),['보조금']);
+assert.deepEqual(single('Um!', 'Um','NOUN','root','단위'),[]);
+const cry = {surface:'Boom',upos:'NOUN',ranges:[[0,4]]};
+const noun = {word:'boom',pos:'noun',ranges:cry.ranges,senses:['호황'],interjection:true};
+function boom(text) {
+  const w = {...noun};
+  markMeanings(text,[cry],[w],{},names);
+  return [...automatic([w],new Map(),settings({}),{})].flatMap(item=>item.senses);
+}
+assert.deepEqual(boom('Boom!'),[]);
+assert.deepEqual(boom('Boom years are over.'),['호황']);
+assert.deepEqual(single('A new CAT appeared.', 'CAT','NOUN','nsubj','고양이'),[]);
+assert.deepEqual(single('A new cat appeared.', 'cat','NOUN','nsubj','고양이'),['고양이']);
+assert.deepEqual(single('A new CAT appeared.', 'CAT','NOUN','nsubj','고양이',{'rule:cat':'show'}),['고양이']);
 console.log('Meaning spans, discourse, names and manual overrides passed');
