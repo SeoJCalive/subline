@@ -208,6 +208,10 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants)
     // An untranslated extension is not a better reading of a translated prefix.
     if (!senses.length && match?.senses.length) continue;
     match = {word,pos,ranges:[[start,b]],senses,size:j-i+1};
+    // A reviewed adverbial can be harder than all its words. Require the exact
+    // spelling and a single reading, not a slot or an inflection guess.
+    if (pos === 'phrase' && word === prefix && units?.[word] === 'adv' && senses.length === 1)
+      match.adverbial = true;
     if (keys.indexOf(word) >= contiguous) {
       const n = insert.token;
       match.ranges = [[start,singles[n-1].ranges[0][1]],[singles[n+1].ranges[0][0],b]];
@@ -342,7 +346,8 @@ export function* automatic(words, ranks, options, store) {
       const phrase = span.pos === 'phrase';
       if (parts.length === size && parts.at(-1).ranges[0][1] === span.ranges.at(-1)[1] && !parts.some(rule)) {
         if (!parts.some(p => p.lookupOnly) &&
-            (rule(span) || parts.some(eligible) || span.phrasal && eligible(span.phrasal)) &&
+            (rule(span) || parts.some(eligible) ||
+              (span.phrasal ? eligible(span.phrasal) : span.adverbial && options.adv)) &&
             (phrase ? options.auto && rule(span) !== 'hide' : eligible(span))) {
           // A closed spelling is still one word for selection, level and lookup.
           yield size === 1 ? {...w,senses:span.senses} : span;

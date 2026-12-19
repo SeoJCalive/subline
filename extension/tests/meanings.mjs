@@ -183,6 +183,23 @@ assert.deepEqual(visible({}),[empty]);
 assert.deepEqual(visible({'option:phrasal':false}),[]);
 assert.deepEqual(visible({'rule:run out of ink':'hide'}),[]);
 assert.deepEqual(visible({'option:auto':false}),[]);
+
+// The whole adverbial, not its familiar components, is the learning target.
+function adverbial(text, store={}, senses=['조금씩'], units={'bit by bit':'adv'}) {
+  const tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index}) => ({surface,ranges:[[index,index+surface.length]]}));
+  const words = tokens.map(({surface,ranges}) => ({word:surface,pos:'noun',ranges,senses:['낱뜻']}));
+  markMeanings(text,tokens,words,{'bit by bit|phrase':senses},names,{'bit by bit':'phrase'},units);
+  return [...automatic(words,new Map(words.map(w=>[w.word,1])),settings(store),store)].map(w=>w.word);
+}
+assert.deepEqual(adverbial('Bit by bit.'),['bit by bit']);
+assert.deepEqual(adverbial('bit by bit',{'option:adv':false}),[]);
+assert.deepEqual(adverbial('bit by bit',{'option:auto':false}),[]);
+assert.deepEqual(adverbial('bit by bit',{'rule:bit by bit':'hide'}),[]);
+assert.deepEqual(adverbial('bit by bit',{'rule:by':'show'}),['by']);
+assert.deepEqual(adverbial('bit by bit',{},['조금씩','차츰']),[]);
+assert.deepEqual(adverbial('bit by bit',{},['조금씩'],{}),[]);
+assert.deepEqual(adverbial('bit by bits'),[]);
+assert.deepEqual(adverbial('bit by\nbit'),[]);
 assert.deepEqual(single('Hey, Grant!', 'Grant','NOUN','vocative','보조금'),[]);
 assert.deepEqual(single('Hey, Grant!', 'Grant','NOUN','vocative','보조금',{'rule:grant':'show'}),['보조금']);
 assert.deepEqual(single('Um!', 'Um','NOUN','root','단위'),[]);
