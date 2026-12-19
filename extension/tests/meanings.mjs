@@ -187,7 +187,9 @@ function boom(text) {
 }
 assert.deepEqual(boom('Boom!'),[]);
 assert.deepEqual(boom('Boom years are over.'),['호황']);
-assert.deepEqual(single('A new CAT appeared.', 'CAT','NOUN','nsubj','고양이'),[]);
-assert.deepEqual(single('A new cat appeared.', 'cat','NOUN','nsubj','고양이'),['고양이']);
-assert.deepEqual(single('A new CAT appeared.', 'CAT','NOUN','nsubj','고양이',{'rule:cat':'show'}),['고양이']);
+assert.deepEqual(single('A new CAT appeared.', 'CAT','NOUN','nsubj','고양이'),['고양이']);
+assert.deepEqual(single('Tut, tut!', 'Tut','NOUN','root','낱뜻'),[]);
+assert.deepEqual(single('Tut, tut!', 'tut','NOUN','root','낱뜻'),[]);
+assert.deepEqual(single('Professor Clay arrived.', 'Clay','NOUN','nsubj','점토'),[]);
+assert.deepEqual(single('We used Clay.', 'Clay','NOUN','obj','점토'),['점토']);
 console.log('Meaning spans, discourse, names and manual overrides passed');

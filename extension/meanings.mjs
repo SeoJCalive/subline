@@ -236,18 +236,23 @@ function named(text, tokens, i) {
 
 // Extra caution for dictionary homographs in addresses, labels and vocal reactions.
 // An ambiguous word in normal syntax is still a useful vocabulary target.
-function uncertain(t, item, text, before, after, names) {
+function uncertain(t, item, before, after, names) {
   const s = t.surface;
   if (item.reviewed) return false;
   const edge = !before || /[.!?,:;…—\]\-]$/.test(before);
   const end = !after || /^[,.!?;:…]/.test(after);
   if (edge && end && (item.interjection || /^(?:u+h+|u+m+|m+h*m*|h+m+|a+h+|o+h+|ha(?:ha)*|he(?:he)+|sh+h*|wow|whoa|oops|ow|huh|yep|nope)$/i.test(s))) return true;
-  if (/^[A-Z]{2,6}$/.test(s) && /[a-z]/.test(text)) return true;
-  if (!capital.test(s) || title.test(s) ||
-      /\b(?:the|a|an|my|our|his|her|your|their|this|that)$/i.test(before)) return false;
-  if (t.namePart && (/\b[A-Z][a-z]+$/.test(before) || capital.test(after))) return true;
-  return names.has(s.toLowerCase()) && (t.upos === 'PROPN' ||
-    item.pos === 'noun' && (t.deprel === 'vocative' || edge && end));
+  // In a repeated exclamation the literal noun is weak evidence (e.g. "Tut, tut!").
+  if (item.pos !== 'noun') return false;
+  if (edge && end && (/^!/.test(after) && before.match(/\b([a-z]+),$/i)?.[1].toLowerCase() === s.toLowerCase() ||
+      after.match(/^,\s*([a-z]+)!/i)?.[1].toLowerCase() === s.toLowerCase())) return true;
+  if (!capital.test(s) || title.test(s)) return false;
+  const prior = before.match(/\b([A-Z][a-z]+)\.?$/)?.[1];
+  if (prior && title.test(prior)) return true;
+  if (/\b(?:the|a|an|my|our|his|her|your|their|this|that)$/i.test(before)) return false;
+  if (t.namePart && (prior || capital.test(after))) return true;
+  return names.has(s.toLowerCase()) && (t.deprel === 'vocative' || !!prior && names.has(prior.toLowerCase()) ||
+    capital.test(after) && names.has(after.match(/^[a-z]+/i)[0].toLowerCase()));
 }
 
 export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[], variants) {
@@ -272,7 +277,7 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       else if (personal(t,before,after,names) || named(text,tokens,i) ||
           (t.deprel === 'discourse' && /^(?:like|well|so|right|yeah|okay|man|boy)$/i.test(t.surface)))
         item.lookupOnly = true;
-      else if (uncertain(t,item,text,before,after,names)) item.uncertain = true;
+      else if (uncertain(t,item,before,after,names)) item.uncertain = true;
     }
     if (fixed) {
       item.compound = fixedReading(text,tokens,singles,i,entries,fixed,units,variants);
