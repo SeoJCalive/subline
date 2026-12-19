@@ -175,6 +175,14 @@ const ink = [...empty.matchAll(/\w+/g)].map(({0:surface,index}) => ({surface,ran
 markMeanings(empty,ink,ink.map(({surface,ranges}) => ({word:surface,pos:'noun',ranges,senses:[]})),
   {},names,{'run out of ink':'phrase'},{},[particle]);
 assert.ok(!particle.insideUnit);
+const common = ink.map(({surface,ranges}) => ({word:surface,pos:'noun',ranges,senses:[]}));
+const easy = new Map(common.map(w => [w.word,1]));
+markMeanings(empty,ink,common,{[empty+'|phrase']:['잉크가 떨어지다']},names,{[empty]:'phrase'},{},[particle]);
+const visible = store => [...automatic(common,easy,settings(store),store)].map(w => w.word);
+assert.deepEqual(visible({}),[empty]);
+assert.deepEqual(visible({'option:phrasal':false}),[]);
+assert.deepEqual(visible({'rule:run out of ink':'hide'}),[]);
+assert.deepEqual(visible({'option:auto':false}),[]);
 assert.deepEqual(single('Hey, Grant!', 'Grant','NOUN','vocative','보조금'),[]);
 assert.deepEqual(single('Hey, Grant!', 'Grant','NOUN','vocative','보조금',{'rule:grant':'show'}),['보조금']);
 assert.deepEqual(single('Um!', 'Um','NOUN','root','단위'),[]);

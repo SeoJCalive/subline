@@ -291,8 +291,12 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
         }
         for (const g of groups) {
           if (span.pos !== 'phrase' || g.ranges[0][0] < a || g.ranges.at(-1)[1] > end) continue;
-          if (g.ranges[0][0] > a || g.ranges.at(-1)[1] < end || g.ranges.length > 1 && !span.insert)
+          if (g.ranges[0][0] > a || g.ranges.at(-1)[1] < end || g.ranges.length > 1 && !span.insert) {
             g.insideUnit = true;
+            // Common words can still form an enabled phrasal verb. Inherit its
+            // eligibility for the reviewed whole, not for any single word.
+            if (g.family === 'phrasal' && g.senses?.length) span.phrasal = g;
+          }
         }
         continue;
       }
@@ -317,7 +321,8 @@ export function* automatic(words, ranks, options, store) {
       const parts = words.slice(i,i+size);
       const phrase = span.pos === 'phrase';
       if (parts.length === size && parts.at(-1).ranges[0][1] === span.ranges.at(-1)[1] && !parts.some(rule)) {
-        if (!parts.some(p => p.lookupOnly) && (rule(span) || parts.some(eligible)) &&
+        if (!parts.some(p => p.lookupOnly) &&
+            (rule(span) || parts.some(eligible) || span.phrasal && eligible(span.phrasal)) &&
             (phrase ? options.auto && rule(span) !== 'hide' : eligible(span))) {
           // A closed spelling is still one word for selection, level and lookup.
           yield size === 1 ? {...w,senses:span.senses} : span;

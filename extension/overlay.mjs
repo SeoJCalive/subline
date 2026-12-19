@@ -117,16 +117,7 @@ export function draw(root, cue, store, maxWidth) {
   const resolve = enabled => [...enabled, ...cue.words.filter(w => !w.family && !enabled.some(g => overlaps(g,w)))];
   const words = resolve(groups);
   // Keep underlines and click targets. Only automatic glosses prefer the longer unit.
-  const replaceable = g => g.insideUnit && !store['rule:'+g.word];
-  let readings = words;
-  if (groups.some(replaceable)) {
-    // A longer phrase can fail the level or user rules. Remove a group only
-    // if its replacement actually qualifies under the current settings.
-    const trial = resolve(groups.filter(g => !replaceable(g)));
-    const phrases = [...automatic(trial,cue.ranks,o,store)].filter(w => w.pos === 'phrase' && w.size);
-    readings = resolve(groups.filter(g => !replaceable(g) || !phrases.some(p =>
-      p.ranges[0][0] <= g.ranges[0][0] && p.ranges.at(-1)[1] >= g.ranges.at(-1)[1])));
-  }
+  const readings = groups.some(g => g.insideUnit) ? resolve(groups.filter(g => !g.insideUnit || store['rule:'+g.word])) : words;
   for (const item of automatic(readings,cue.ranks,o,store)) {
     const prefix = o.posName ? (posNames[item.pos] || '기타')+' · ' : '';
     const choices = item.senses.slice(0,o.count).map((_,i) => prefix+item.senses.slice(0,i+1).join(' · ')).reverse();
