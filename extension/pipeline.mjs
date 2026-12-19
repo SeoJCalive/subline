@@ -1,7 +1,7 @@
 import {preload} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
-import {markMeanings} from './meanings.mjs';
+import {markMeanings, lexemes} from './meanings.mjs';
 
 const local = async name => {
   const response = await fetch(new URL(`./assets/${name}.json`, import.meta.url));
@@ -9,6 +9,7 @@ const local = async name => {
   return response.json();
 };
 const pos = {NOUN:'noun', PROPN:'noun', VERB:'verb', ADJ:'adj', ADV:'adv', ADP:'prep'};
+const dictionaryParts = ['noun','verb','adj','adv','prep','phrase','prep_phrase'];
 function family(frame) {
   if (frame.startsWith('particle')) return 'phrasal';
   return frame === 'fixed' || frame === 'verb' ? 'idiom' : 'pair';
@@ -74,8 +75,12 @@ export async function prepare() {
     // Keep the original token's word, rank and range; never cover a split object.
     for (const token of tokens) {
       const start = token.ranges[0][0];
-      const target = targets.find(t => !t.expression && t.pos === token.pos &&
-        t.ranges[0][0] === start && t.surface === token.surface);
+      token.lexical = false;
+      const target = targets.find(t => {
+        if (t.expression || t.ranges[0][0] !== start) return false;
+        if (t.ranges.length === 1 && t.ranges[0][1] === token.ranges[0][1]) token.lexical = true;
+        return t.pos === token.pos && t.surface === token.surface;
+      });
       token.lemma = target?.lemma;
       if (token.pos === 'verb') token.phrasal = words.find(w => w.family === 'phrasal' &&
         w.pos === 'verb' && w.ranges[0][0] === start);
@@ -102,6 +107,28 @@ export async function prepare() {
     });
     if (usable) markMeanings(text,tokens,singles,index.entries,names,index.fixed,index.units,words,index.variants);
     words.push(...singles);
+    // prepareUtterances masks captions for syntax. Resolve them separately for
+    // click/Shift+click without creating automatic candidates for metadata.
+    if (usable) for (const caption of text.matchAll(/\[([^\]\r\n]*)\]/g)) {
+      const add = (surface, start) => {
+        const ranges = [[start,start+surface.length]];
+        const key = surface.toLowerCase().replaceAll('’',"'");
+        const readings = [];
+        for (const part of dictionaryParts) {
+          const word = index.forms[key+'|'+part] || key;
+          const senses = index.entries[word+'|'+part];
+          if (senses) readings.push({word,pos:part,ranges,senses,manualOnly:true});
+        }
+        if (!readings.length) return false;
+        words.push(readings.length === 1 ? readings[0] : {
+          word:key,pos:'other',ranges,senses:[...new Set(readings.flatMap(r => r.senses))],manualOnly:true,
+        });
+        return true;
+      };
+      const label = caption[1].trim();
+      const start = caption.index + 1 + (caption[1].length - caption[1].trimStart().length);
+      if (!add(label,start)) for (const m of label.matchAll(lexemes)) add(m[0],start+m.index);
+    }
     return {text, items, words, ranks, unavailable: !usable};
   };
   await analyze('She has given up coffee.');

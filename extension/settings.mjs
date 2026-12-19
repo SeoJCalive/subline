@@ -6,7 +6,7 @@ const $ = selector => document.querySelector(selector);
 const local = chrome.storage.local;
 const store = await local.get();
 if (chrome.extension.getViews({type:'popup'}).includes(window)) document.body.style.minWidth = '650px';
-const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'I look after my brother.', 'In the end, we won.'];
+const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'I look after my brother.', 'In the end, we won.', 'They gave him another pop quiz.'];
 let cue, analyze, selection = 0;
 function el(tag, text = '', cls = '') {
   const element = document.createElement(tag);
@@ -84,6 +84,7 @@ for (const input of document.querySelectorAll('#controls [id]:is(input,select)')
     if (key === 'pair') example(3);
     if (key === 'idiom') example(4);
     if (key === 'phrasal') example(0);
+    if (key === 'extraMeanings') example(5);
   };
 }
 options($('form select'),Object.entries(rules));

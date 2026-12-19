@@ -13,7 +13,7 @@ export const groups = {
   '뜻을 볼 품사': {noun:'명사', verb:'동사', adj:'형용사', adv:'부사', prep:'전치사', other:'그 외 품사'},
 };
 export const posNames = {...groups['뜻을 볼 품사'], phrase:'표현', prep_phrase:'전치사구'};
-const defaults = {...appearance, auto:true, count:2, posName:false, pauseOnLookup:false,
+const defaults = {...appearance, auto:true, extraMeanings:false, count:2, posName:false, pauseOnLookup:false,
   ...Object.fromEntries(Object.values(groups).flatMap(g => Object.keys(g).map(k => [k, !['prep','other','pair','idiom'].includes(k)])))};
 
 export function settings(store) {

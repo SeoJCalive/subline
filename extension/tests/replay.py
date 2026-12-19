@@ -107,11 +107,26 @@ def check(ctx, url):
     expect(ui.locator('.below').filter(has_text='커피')).to_have_count(0)
     ui.locator('input[value="1"]').check()
     tab(2)
+    extra = ui.locator('#extraMeanings')
+    expect(extra).not_to_be_checked()
+    ui.locator('#sample').select_option(label='추가 뜻')
+    expect(ui.locator('.sl-row button').filter(has_text='quiz')).to_be_visible()
+    expect(ui.locator('.below').filter(has_text='대중음악')).to_have_count(0)
+    capture(ui,'19-첫설정-추가뜻-끔')
+    extra.check()
+    expect(ui.locator('.below').filter(has_text='대중음악')).to_be_visible()
+    capture(ui,'20-첫설정-추가뜻-켬')
+    ui.set_viewport_size({'width':390,'height':844})
+    capture(ui,'21-첫설정-추가뜻-좁은화면')
+    ui.set_viewport_size({'width':1366,'height':768})
+    extra.uncheck()
+    expect(ui.locator('.below').filter(has_text='대중음악')).to_have_count(0)
     ui.locator('#auto').uncheck()
     expect(ui.locator('.below')).to_have_count(0)
     capture(ui,'18-자동뜻끄기')
     expect(ui.locator('#pauseOnLookup')).to_be_enabled()
     expect(ui.locator('#count')).to_be_disabled()
+    expect(extra).to_be_disabled()
     ui.locator('#auto').check()
     tab(3)
     ui.locator('#position').select_option('up')
@@ -207,10 +222,26 @@ def check(ctx, url):
     show('Yes.')
     expect(layer.locator('.above')).to_have_count(0)
     capture(page,'12-불완전')
+    show('30,000 bees gather around the queen,')
+    expect(layer.get_by_role('button',name='벌',exact=True)).to_be_visible()
+    expect(layer.locator('.below').filter(has_text='밀봉')).to_have_count(0)
+    for caption,word,meaning in [('midwife','midwife','산파'),('stage manager','manager','무대감독')]:
+        show(f'[{caption}] Breathe, Your Grace.')
+        button = layer.get_by_role('button',name=word,exact=True)
+        expect(layer.locator('.below').filter(has_text=meaning)).to_have_count(0)
+        button.click(modifiers=['Shift'])
+        expect(page.locator('.sl-lookup p')).to_contain_text(meaning)
+        page.locator('.sl-lookup').get_by_role('button',name='단어 담기').click()
+        expect(button).to_have_attribute('aria-pressed','true')
     ui = ctx.new_page()
     ui.goto(worker.url.rsplit('/',1)[0]+'/settings.html')
     ui.set_viewport_size({'width':650,'height':600})
     expect(ui.locator('.sl-layer')).to_be_visible()
+    tab(2)
+    expect(ui.locator('#extraMeanings')).not_to_be_checked()
+    ui.locator('#sample').select_option(label='추가 뜻')
+    expect(ui.locator('.sl-row button').filter(has_text='quiz')).to_be_visible()
+    capture(ui,'22-자막설정-추가뜻')
     tab(1); capture(ui,'13-팝업')
     tab(4); capture(ui,'14-단어장')
     for fmt in ['csv','anki']:
@@ -223,6 +254,8 @@ def check(ctx, url):
             saved = {row[0]:row[1:] for row in rows}
             assert saved['give up'][1:] == ['She gave it up.','기묘한 이야기'] and saved['give up'][0]
             assert saved['zzxq'] == ['', '"Zzxq, hello.\n- Is that coffee?"','기묘한 이야기']
+            assert saved['midwife'][0].startswith('산파')
+            assert saved['stage manager'][0] == '무대감독'
     tab(1)
     ui.locator('#phrasal').uncheck()
     ui.locator('#enabled').uncheck(); original()
@@ -239,6 +272,38 @@ def check(ctx, url):
     page.evaluate('visible.style.display="none"'); original()
     page.evaluate('visible.style.display=""'); expect(layer).to_be_visible()
     page.evaluate('show("")'); original()
+    remount = page.evaluate('''async () => {
+        show('A remounted line.');
+        const start = performance.now();
+        while (!document.documentElement.dataset.remountStarts) {
+          if (performance.now()-start > 1000) throw Error('Remounted cue did not start');
+          await new Promise(r => setTimeout(r, 1));
+        }
+        const node = visible.cloneNode(true);
+        visible.replaceWith(node);
+        return await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(Error('Remounted cue was not painted')), 1000);
+          const observer = new MutationObserver(() => {
+            if (!node.hasAttribute('data-subline-covered')) return;
+            observer.disconnect();
+            const ms = performance.now()-start;
+            const next = node.cloneNode(true);
+            next.removeAttribute('data-subline-covered');
+            node.replaceWith(next);
+            const reattach = new MutationObserver(() => {
+              if (!next.hasAttribute('data-subline-covered')) return;
+              clearTimeout(timer);
+              reattach.disconnect();
+              next.replaceWith(visible);
+              resolve([Number(document.documentElement.dataset.remountStarts), ms, performance.now()-start]);
+            });
+            reattach.observe(next,{attributes:true});
+          });
+          observer.observe(node,{attributes:true});
+        });
+    }''')
+    print('same-cue remount: analysis starts, first write ms, reattach ms',remount)
+    assert remount[0] == 1
     page.evaluate('''() => {
         window.paints = [];
         const root = document.querySelector('subline-view').shadowRoot;
@@ -274,6 +339,11 @@ def run():
         source = source.replace('const next = read();', '''const next = read();
           if (next?.visibleText === 'Trigger read failure.') throw Error('Injected failure');''')
         source = source.replace('const cue = await analyze', '''if (job.visibleText === 'A delayed line.') await new Promise(resolve => setTimeout(resolve,75));
+          if (job.visibleText === 'A remounted line.') {
+            const data = document.documentElement.dataset;
+            data.remountStarts = Number(data.remountStarts || 0) + 1;
+            await new Promise(resolve => setTimeout(resolve,75));
+          }
           const cue = await analyze''')
         script.write_text(source)
         thread = Thread(target=server.serve_forever,args=(.1,))

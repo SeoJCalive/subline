@@ -1,6 +1,8 @@
 // Display evidence only: keep the parser's groups and the original word buttons intact.
 import {showMeaning} from './preferences.mjs';
 
+export const lexemes = /[\p{L}\d]+(?:['’\-][\p{L}\d]+)*/gu;
+
 const title = /^(?:mr|mrs|ms|miss|sir|madam|lady|lord|king|queen|prince|princess|duke|duchess|saint|father|mother|uncle|aunt|dr|doctor|professor|judge|officer|captain|general|president|mayor|minister|chief|detective|sergeant|colonel|major|reverend)$/i;
 const capital = /^[A-Z][a-z]/;
 
@@ -302,6 +304,12 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
           (t.deprel === 'discourse' && /^(?:like|well|so|right|yeah|okay|man|boy)$/i.test(t.surface)))
         item.lookupOnly = true;
       else if (uncertain(t,item,before,after,names)) item.uncertain = true;
+      // A lexical unit without a gloss can leave a raw token reading behind.
+      // Keep separately identified targets and contextual readings unchanged.
+      if (t.lexical === false && !item.display) item.extra = groups.some(g =>
+        g.family === 'idiom' && !g.senses?.length &&
+        (g.pos === 'noun' || g.pos === 'adj' || (g.pos === 'verb' && item.unitPart && !slot.test(g.word))) &&
+        g.ranges.some(([x,y]) => x <= a && b <= y && (x < a || b < y)));
     }
     if (fixed) {
       item.compound = fixedReading(text,tokens,singles,i,entries,fixed,units,variants);
@@ -353,14 +361,14 @@ export function* automatic(words, ranks, options, store) {
           yield size === 1 ? {...w,senses:span.senses} : span;
         }
         const extra = parts[span.insert];
-        if (extra?.senses.length && !extra.lookupOnly && !extra.uncertain && eligible(extra))
+        if (extra?.senses.length && !extra.lookupOnly && !extra.uncertain && (options.extraMeanings || rule(extra)) && eligible(extra))
           yield extra.display ? {...extra,senses:extra.display} : extra;
         i += parts.length-1;
         continue;
       }
     }
     const literal = w.unitPart && !w.reviewed && !w.display;
-    if (!w.senses.length || ((w.lookupOnly || w.uncertain || literal) && !rule(w)) || !eligible(w)) continue;
+    if (!w.senses.length || w.manualOnly || ((w.lookupOnly || w.uncertain || literal || w.extra && !options.extraMeanings) && !rule(w)) || !eligible(w)) continue;
     yield w.display ? {...w, senses:w.display} : w;
   }
 }

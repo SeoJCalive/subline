@@ -92,9 +92,16 @@
         status = analyze ? '영어 자막 대기 중' : '자막 준비 중';
         return;
       }
-      if (current && text === current.visibleText && nodes.length === current.nodes.length && nodes.every((n,i) => n === current.nodes[i])) {
+      if (current && text === current.visibleText) {
+        // Netflix can replace the subtitle DOM without advancing the cue.
+        // Keep its analysis and previous-cue context; only move the overlay.
+        const moved = nodes.length !== current.nodes.length || nodes.some((n,i) => n !== current.nodes[i]);
+        if (moved) {
+          restore();
+          current.nodes = nodes;
+        }
         current.episode = next.episode;
-        if (result && redraw) paint();
+        if (result && (redraw || moved)) paint();
         return;
       }
       restore();

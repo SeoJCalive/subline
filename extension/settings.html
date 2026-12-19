@@ -30,6 +30,7 @@
       <section hidden id="words">
         <h2>한국어 뜻</h2>
         <label><input type="checkbox" id="auto">자막 아래에 자동으로 표시</label>
+        <label><input type="checkbox" id="extraMeanings">추가 뜻 표시 <small>묶음 속 낱말 등도 표시</small></label>
         <div class="line"><label for="count">뜻 개수</label><select id="count"><option value="1">1개</option><option value="2">2개</option><option value="3">3개</option></select></div>
         <label><input type="checkbox" id="posName">뜻 앞에 품사 표시</label>
         <label id="pause"><input type="checkbox" id="pauseOnLookup">전체 뜻 창을 열 때 일시정지 <small>닫은 뒤 직접 재생</small></label>
@@ -42,7 +43,7 @@
       </section>
     </div>
     <aside>
-      <div class="bar"><h2>자막 미리보기</h2><select id="sample" aria-label="예문"><option>커피 끊기</option><option>두 줄 대화</option><option>떨어진 표현</option><option>짝꿍 표현</option><option>관용구</option></select></div>
+      <div class="bar"><h2>자막 미리보기</h2><select id="sample" aria-label="예문"><option>커피 끊기</option><option>두 줄 대화</option><option>떨어진 표현</option><option>짝꿍 표현</option><option>관용구</option><option>추가 뜻</option></select></div>
       <div id="preview"><span>예문 준비 중</span></div>
       <div class="tips"><span><kbd>클릭</kbd> 담기·취소</span><span><kbd>Shift + 클릭</kbd> 전체 뜻·예외 설정</span></div>
     </aside>

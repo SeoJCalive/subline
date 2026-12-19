@@ -1,5 +1,5 @@
 import {settings, rules, setRule, posNames, toggle} from './preferences.mjs';
-import {automatic} from './meanings.mjs';
+import {automatic, lexemes} from './meanings.mjs';
 
 const labels = {subject:'주어', object:'목적어', 'indirect-object':'간접목적어', complement:'보어',
   verb:'동사', 'prepositional-phrase':'전치사구', 'noun-phrase':'명사구', adverbial:'부사어',
@@ -134,7 +134,7 @@ export function draw(root, cue, store, maxWidth) {
     row.style.setProperty('--top', (o.topSize*1.2+2)+'px');
     row.style.setProperty('--below', (o.belowSize*1.2+3)+'px');
     let cursor = 0;
-    for (const match of line.matchAll(/[\p{L}\d]+(?:['’\-][\p{L}\d]+)*/gu)) {
+    for (const match of line.matchAll(lexemes)) {
       const a = offset+match.index, range = [a,a+match[0].length];
       row.append(line.slice(cursor,match.index));
       if (breaks.has(a) && cursor) row.append(node('span','/','sl-slash'));

@@ -150,6 +150,8 @@ const prefix = {family:'phrasal',pos:'verb',word:'run out of',ranges:[[0,10]]};
 assert.deepEqual(variants('ran out of steam',['VERB'],[prefix]),[['run out of steam',[[0,16]]]]);
 assert.equal(prefix.insideUnit,true);
 assert.deepEqual(variants('ran completely out of steam',['VERB','ADV']),
+  [['run out of steam',[[0,3],[15,27]]]]);
+assert.deepEqual(variants('ran completely out of steam',['VERB','ADV'],[],{'option:extraMeanings':true}),
   [['run out of steam',[[0,3],[15,27]]],['completely',[[4,14]]]]);
 assert.deepEqual(variants('ran, completely out of steam',['VERB','ADV']).map(w=>w[0]),['ran','completely','out','of','steam']);
 assert.deepEqual(variants('cell-phones',[]),[['cell phone',[[0,11]]]]);
