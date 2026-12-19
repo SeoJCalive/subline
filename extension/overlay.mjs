@@ -114,8 +114,11 @@ export function draw(root, cue, store, maxWidth) {
   };
   const top = grammar(cue,o), below = [];
   const groups = cue.words.filter(w => w.family && (o[w.family] || store['rule:'+w.word] === 'show'));
-  const words = [...groups, ...cue.words.filter(w => !w.family && !groups.some(g => overlaps(g,w)))];
-  for (const item of automatic(words,cue.ranks,o,store)) {
+  const resolve = enabled => [...enabled, ...cue.words.filter(w => !w.family && !enabled.some(g => overlaps(g,w)))];
+  const words = resolve(groups);
+  // Keep underlines and click targets. Only automatic glosses prefer the longer unit.
+  const readings = groups.some(g => g.insideUnit) ? resolve(groups.filter(g => !g.insideUnit || store['rule:'+g.word])) : words;
+  for (const item of automatic(readings,cue.ranks,o,store)) {
     const prefix = o.posName ? (posNames[item.pos] || '기타')+' · ' : '';
     const choices = item.senses.slice(0,o.count).map((_,i) => prefix+item.senses.slice(0,i+1).join(' · ')).reverse();
     below.push({...item,choices,color:o.belowColor});

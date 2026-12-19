@@ -97,7 +97,7 @@ export async function prepare() {
       const hit = hits.find(h => h.ranges === ranges);
       return {word:hit?.word || lemma || surface.toLowerCase(),pos:hit?.pos || pos,ranges,senses:hit?.meanings || []};
     });
-    if (usable) markMeanings(text,tokens,singles,index.entries,names,index.fixed,index.units,words);
+    if (usable) markMeanings(text,tokens,singles,index.entries,names,index.fixed,index.units,words,index.variants);
     words.push(...singles);
     return {text, items, words, ranks, unavailable: !usable};
   };

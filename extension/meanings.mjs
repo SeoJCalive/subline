@@ -110,11 +110,36 @@ function reading(t, before, after) {
 // For untranslated expressions require a lexical anchor, not just adjacency.
 const anchor = /\b(?:arms?|backs?|blood|bones?|brains?|breath|brows?|butts?|chest|ears?|elbows?|eyes?|face|feet|fingers?|fists?|foot|guts?|hair|hands?|heads?|heart|heels?|hips?|knees?|legs?|lips?|mouth|neck|nerves?|nose|shoulders?|skin|stomach|teeth|throat|thumbs?|toes?|tongue|tooth|wrist|ass|balls?|beans?|belt|boat|book|box|bridge|bucket|cards?|cat|chair|clock|corner|door|fire|floor|glass|ice|knife|line|mask|nail|needle|page|paper|plate|pot|road|rope|shoe|stick|stone|table|towel|wall|water|wheel|window|hell|heck|damn|shit|fuck)\b/;
 
-// The parser may split don't, God's, etc. Keep token indices for personal rules.
-// A dictionary boundary without a translation still owns its components.
-function fixedReading(text, tokens, singles, i, entries, fixed, units) {
-  const start = singles[i].ranges[0][0];
-  let prefix = '', rooted = '', match, count = 0;
+// Try literal readings first. Combine slots on the same path, e.g. gave her
+// a piece of my mind. Never treat an arbitrary noun phrase as a wildcard.
+const possessive = / (?:my|your|his|her|its|our|their|[a-z]+'s) /;
+const pronoun = /^(\S+) (me|you|him|her|it|us|them) /;
+const slot = /\b(?:someone|something|oneself|one's)\b/;
+const article = / (?:another|one|some|any|this|that|my|your|his|her|its|our|their|the|an?) /;
+function frameKeys(keys, phrase, verb) {
+  const owned = phrase.replace(possessive," one's ");
+  if (owned !== phrase) keys.push(owned, owned.replace(" one's "," someone's "));
+  if (!verb) return;
+  const frame = phrase.replace(pronoun, (_,v,p) => v+(p === 'it' ? ' something ' : ' someone '))
+    .replace(/ (?:myself|yourself|himself|herself|itself|ourselves|yourselves|themselves)(?= |$)/,' oneself')
+    .replace(/ the (?:fuck|heck|crap|shit)(?= (?:out|off|up|down|away|alone)\b)/,' the hell');
+  if (frame !== phrase) {
+    keys.push(frame);
+    const combined = frame.replace(possessive," one's ");
+    if (combined !== frame) keys.push(combined, combined.replace(" one's "," someone's "));
+  }
+  const det = frame.match(article)?.[0];
+  if (det) {
+    for (const d of [' a ',' an ',' the ']) if (d !== det) keys.push(frame.replace(article,d));
+  }
+}
+
+// The parser may split don't, God's or ice-cream. Retain the original UTF-16
+// offsets for lookup and manual rules, even when a spelling changes length.
+function fixedReading(text, tokens, singles, i, entries, fixed, units, variants) {
+  const first = singles[i], start = first.ranges[0][0];
+  const verb = first.pos === 'verb' || tokens[i].upos === 'VERB';
+  let prefix = '', rooted = '', match, count = 0, hyphen = false, insert;
   for (let j=i; j<singles.length; j++) {
     const t = singles[j], [a,b] = t.ranges[0];
     const gap = j === i ? '' : text.slice(singles[j-1].ranges[0][1],a);
@@ -124,12 +149,22 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units) {
       prefix += part;
       rooted += part;
     } else {
-      if (++count > 6 || (j > i && !/^[ \t]+$/.test(gap))) break;
+      if (++count > 7) break;
       if (j === i) {
         prefix = part;
-        rooted = t.pos === 'verb' ? t.word : part;
+        rooted = verb ? (first.word === part && variants?.verbs[part]) || first.word : part;
+        if (first.pos !== 'noun' || !variants) continue;
+        const word = variants.joined[part] || variants.joined[first.word] ||
+          (part.endsWith('s') && variants.joined[part.slice(0,-1)]);
+        if (word && fixed[word] === 'noun')
+          match = {word,pos:'noun',ranges:[[a,b]],senses:entries[word+'|noun'],size:1};
         continue;
       }
+      if (/^[-‐‑]$/.test(gap)) hyphen = true;
+      else if (!/^[ \t]+$/.test(gap)) break;
+      if (verb && !insert && (tokens[j].upos === 'ADV' && /ly$/.test(part) ||
+          /^(?:right|straight|way|much|damn|freaking|fucking|bloody|all)$/.test(part)))
+        insert = {at:rooted.length, length:part.length+1, token:j};
       prefix += ' '+part;
       rooted += ' '+part;
     }
@@ -137,12 +172,31 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units) {
     const keys = [prefix];
     if (rooted !== prefix) keys.push(rooted);
     if (t.pos === 'noun' && t.word !== part) keys.push(rooted.slice(0,-part.length)+t.word);
-    const owned = rooted.replace(/ (?:my|your|his|her|its|our|their) /," one's ");
-    if (owned !== rooted) keys.push(owned,owned.replace(" one's "," someone's "));
-    const word = keys.find(k => fixed[k]) || keys.find(k => units?.[k]);
+    if (t.pos === 'noun' && t.word === part && /[a-z]s$/.test(part)) {
+      keys.push(rooted.slice(0,-1));
+      if (part.endsWith('es')) keys.push(rooted.slice(0,-2));
+    }
+    const literal = keys.length;
+    if (count >= 3 || verb) {
+      for (let k=rooted === prefix ? 0 : 1; k<literal; k++) frameKeys(keys,keys[k],verb);
+    }
+    const contiguous = keys.length;
+    if (insert && insert.token < j) {
+      const {at,length} = insert;
+      const short = rooted.slice(0,at)+rooted.slice(at+length);
+      keys.push(short);
+      frameKeys(keys,short,verb);
+    }
+    // Flexible determiners and adverb gaps require a reviewed expression.
+    // A translated, shorter particle verb must not defeat a full idiom.
+    const word = keys.find(k => fixed[k]) || keys.find(k => units?.[k] &&
+      (k === prefix || k === rooted || units[k] === 'noun' || slot.test(k)));
     if (!word) continue;
     const pos = fixed[word] || units[word];
-    if (pos === 'verb' && (singles[i].pos !== 'verb' || !(anchor.test(word) || word.includes("'s ")))) continue;
+    if (pos === 'phrase' && !verb && /\b(?:someone|something|oneself)\b/.test(word)) continue;
+    if (hyphen && pos !== 'noun') continue;
+    if (pos === 'verb' && (!verb || !(anchor.test(word) || slot.test(word)))) continue;
+    if (pos === 'noun' && verb && /^(?:in|out|through|off|up|on|over|down|back)$/.test(part)) continue;
     const senses = entries[word+'|'+pos] || [];
     if (pos === 'noun' && !fixed[word]) {
       if (t.pos !== 'noun') continue;
@@ -152,6 +206,11 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units) {
     if (pos === 'name' && !(capital.test(tokens[i].surface) && capital.test(tokens[j].surface) &&
         (institution.test(tokens[j].surface) || tokens[i].upos === 'PROPN' && tokens[j].upos === 'PROPN'))) continue;
     match = {word,pos,ranges:[[start,b]],senses,size:j-i+1};
+    if (keys.indexOf(word) >= contiguous) {
+      const n = insert.token;
+      match.ranges = [[start,singles[n-1].ranges[0][1]],[singles[n+1].ranges[0][0],b]];
+      match.insert = n-i;
+    }
   }
   return match;
 }
@@ -173,7 +232,7 @@ function named(text, tokens, i) {
   return false;
 }
 
-export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[]) {
+export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[], variants) {
   // Underlines can be off. Protect only the attested lexical parts, never a
   // skipped object, ordinary verb + preposition or a compositional predicate.
   for (const g of groups) {
@@ -197,8 +256,16 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
         item.lookupOnly = true;
     }
     if (fixed) {
-      item.compound = fixedReading(text,tokens,singles,i,entries,fixed,units);
-      if (item.compound) continue;
+      item.compound = fixedReading(text,tokens,singles,i,entries,fixed,units,variants);
+      if (item.compound) {
+        const span = item.compound, end = span.ranges.at(-1)[1];
+        for (const g of groups) {
+          if (span.pos !== 'phrase' || g.ranges[0][0] < a || g.ranges.at(-1)[1] > end) continue;
+          if (g.ranges[0][0] > a || g.ranges.at(-1)[1] < end || g.ranges.length > 1 && !span.insert)
+            g.insideUnit = true;
+        }
+        continue;
+      }
     }
     const next = singles[i+1];
     if (!t.modifiesNext || !/^[ \t]+$/.test(text.slice(b,next.ranges[0][0]))) continue;
@@ -219,9 +286,15 @@ export function* automatic(words, ranks, options, store) {
       const size = span.size || 2;
       const parts = words.slice(i,i+size);
       const phrase = span.pos === 'phrase';
-      if (parts.length === size && parts.at(-1).ranges[0][1] === span.ranges[0][1] && !parts.some(rule)) {
+      if (parts.length === size && parts.at(-1).ranges[0][1] === span.ranges.at(-1)[1] && !parts.some(rule)) {
         if (span.senses.length && !parts.some(p => p.lookupOnly) && (rule(span) || parts.some(eligible)) &&
-            (phrase ? options.auto && rule(span) !== 'hide' : eligible(span))) yield span;
+            (phrase ? options.auto && rule(span) !== 'hide' : eligible(span))) {
+          // A closed spelling is still one word for selection, level and lookup.
+          yield size === 1 ? {...w,senses:span.senses} : span;
+        }
+        const extra = parts[span.insert];
+        if (extra?.senses.length && !extra.lookupOnly && eligible(extra))
+          yield extra.display ? {...extra,senses:extra.display} : extra;
         i += parts.length-1;
         continue;
       }

@@ -124,4 +124,38 @@ assert.deepEqual(display('ICE arrived',['PROPN','VERB']),['arrived']);
 assert.deepEqual(display('Cherry Lane',['PROPN','NOUN']),[]);
 assert.deepEqual(display('River of Light',['PROPN','ADP','PROPN'],{'river of light':'name'}),[]);
 assert.deepEqual(display('river of light',['NOUN','ADP','NOUN'],{'river of light':'name'}),['river','of','light']);
+
+// A slot may change at the same time as tense, number or spelling.
+const fixed = {"give someone a piece of one's mind":'phrase',"break one's heart":'phrase',
+  'take a chance':'phrase','scare the hell out of':'phrase','run out of steam':'phrase',
+  'cell phone':'noun','drive through':'noun'};
+const entries = Object.fromEntries(Object.entries(fixed).map(([word,pos])=>[word+'|'+pos,['표현']]));
+function variants(text, tags, groups=[], store={}) {
+  const tokens = [...text.matchAll(/[a-z]+|'s/g)].map(({0:surface,index},i) =>
+    ({surface,upos:tags[i],ranges:[[index,index+surface.length]]}));
+  const words = tokens.map(({ranges,upos,surface})=>({ranges,word:surface,
+    pos:upos === 'VERB' ? 'verb' : 'noun',senses:['낱뜻']}));
+  markMeanings(text,tokens,words,entries,names,fixed,{'give someone grief':'verb'},groups,
+    {verbs:{gave:'give',broke:'break',took:'take',ran:'run',scared:'scare'},joined:{cellphone:'cell phone'}});
+  return [...automatic(words,new Map(),settings(store),store)].map(w=>[w.word,w.ranges]);
+}
+assert.deepEqual(variants('gave her a piece of my mind',['VERB']),[["give someone a piece of one's mind",[[0,27]]]]);
+assert.deepEqual(variants("broke sam's heart",['VERB']),[["break one's heart",[[0,17]]]]);
+assert.deepEqual(variants('broke our hearts',['VERB']),[["break one's heart",[[0,16]]]]);
+assert.deepEqual(variants('gave him grief',['VERB']),[]);
+assert.deepEqual(variants('gave me advice',['VERB']).map(w=>w[0]),['gave','me','advice']);
+assert.deepEqual(variants('took another chance',['VERB']),[['take a chance',[[0,19]]]]);
+assert.deepEqual(variants('scared the crap out of',['VERB']),[['scare the hell out of',[[0,22]]]]);
+const prefix = {family:'phrasal',pos:'verb',word:'run out of',ranges:[[0,10]]};
+assert.deepEqual(variants('ran out of steam',['VERB'],[prefix]),[['run out of steam',[[0,16]]]]);
+assert.equal(prefix.insideUnit,true);
+assert.deepEqual(variants('ran completely out of steam',['VERB','ADV']),
+  [['run out of steam',[[0,3],[15,27]]],['completely',[[4,14]]]]);
+assert.deepEqual(variants('ran, completely out of steam',['VERB','ADV']).map(w=>w[0]),['ran','completely','out','of','steam']);
+assert.deepEqual(variants('cell-phones',[]),[['cell phone',[[0,11]]]]);
+assert.deepEqual(variants('cellphones',[]),[['cellphones',[[0,10]]]]);
+assert.deepEqual(variants('cellphones',[],[],{'rule:cell phone':'hide'}),[]);
+assert.deepEqual(variants('cell phones',[],[],{'rule:cell phone':'hide'}),[]);
+assert.deepEqual(variants('drive through',['VERB','ADP']).map(w=>w[0]),['drive','through']);
+assert.deepEqual(variants('cell — phones',[]).map(w=>w[0]),['cell','phones']);
 console.log('Meaning spans, discourse, names and manual overrides passed');
