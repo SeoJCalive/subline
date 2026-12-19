@@ -93,6 +93,10 @@ with TemporaryDirectory() as directory:
         db.execute("INSERT INTO form VALUES ('letters','noun','aunt')")
         db.executemany('INSERT INTO entry VALUES (?,?)', [
             ('spill the beans', 'verb'), ('shaving cream', 'noun'), ('wooden chair', 'noun')])
+        db.execute("INSERT INTO entry VALUES ('cut someone loose','verb')")
+        db.executemany('INSERT INTO form VALUES (?,?,?)', [
+            ('twisted', 'verb', 'twist'), ('cellphones', 'noun', 'cellphone'),
+            ('tea-cups', 'noun', 'tea-cup')])
         reviewed = build_meanings(db, [], Path(__file__).with_name('general.csv'))
         assert 'light' in reviewed['names'] and 'blue moon' not in reviewed['names']
         assert reviewed['forms']['letters|noun'] == 'letter'
@@ -100,6 +104,10 @@ with TemporaryDirectory() as directory:
         assert reviewed['units']['blue moon'] == 'name'
         assert reviewed['units']['shaving cream'] == 'noun' and 'wooden chair' not in reviewed['units']
         assert reviewed['units']['spill the beans'] == 'verb'
+        assert reviewed['units']['cut someone loose'] == 'verb'
+        assert reviewed['variants']['verbs']['twisted'] == 'twist'
+        assert reviewed['variants']['joined']['cellphone'] == 'cell phone'
+        assert reviewed['units']['tea cup'] == 'noun'
         db.execute('PRAGMA reverse_unordered_selects=ON')
         assert json.dumps(build_meanings(db, [], Path(__file__).with_name('general.csv'))) == json.dumps(reviewed)
         db.execute('PRAGMA reverse_unordered_selects=OFF')

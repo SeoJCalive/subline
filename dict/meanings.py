@@ -58,13 +58,43 @@ def unit_index(db):
         if not re.fullmatch(r"[a-z']+(?: [a-z']+){1,5}", lemma):
             continue
         parts = lemma.split()
-        if pos == 'verb' and set(parts[1:-1]).intersection({"one's", "someone's", 'the', 'a', 'an'}):
+        if pos == 'verb' and set(parts[1:-1]).intersection({
+                "one's", "someone's", 'someone', 'something', 'oneself', 'the', 'a', 'an'}):
             units[lemma] = pos
         elif pos == 'noun' and parts[-1] in PRODUCTS:
             units[lemma] = pos
         elif pos == 'name' and parts[0] not in ('a', 'the'):
             units[lemma] = pos
     return units
+
+
+def unit_variants(db, fixed, units):
+    # Some verb heads have no Korean entry of their own. Resolve their forms
+    # independently so a new idiom never changes single-word lookup or level.
+    heads = {key.split()[0] for index in (fixed, units) for key, pos in index.items()
+             if pos in ('phrase', 'verb')}
+    roots = {}
+    for surface, lemma in db.execute("SELECT surface,lemma FROM form WHERE pos='verb' ORDER BY surface,lemma"):
+        if lemma in heads and surface not in heads:
+            roots[surface] = None if surface in roots else lemma
+
+    # Only collapse reviewed compounds with evidence for the joined spelling.
+    # Conversely, retain product nouns indexed only with a hyphen or as one word.
+    nouns = {w for w, in db.execute("SELECT DISTINCT lemma FROM form WHERE pos='noun'")}
+    joined = {key.replace(' ', ''): key for key, pos in fixed.items()
+              if pos == 'noun' and key.replace(' ', '') in nouns}
+    for word in sorted(w for w in nouns if w.count('-') == 1):
+        left, right = word.split('-')
+        if left.isalpha() and right in PRODUCTS:
+            units.setdefault(left + ' ' + right, 'noun')
+    # Do not infer boundaries just from a suffix (e.g. com + pass).
+    translated = {w for w, in db.execute("SELECT DISTINCT lemma FROM gloss WHERE pos='noun' AND instr(lemma,' ')=0")}
+    heads = sorted(PRODUCTS & translated)
+    for word in sorted(translated & nouns):
+        for head in heads:
+            if word.endswith(head) and len(word) >= len(head) + 3 and word[:-len(head)] in translated:
+                units.setdefault(word[:-len(head)] + ' ' + head, 'noun')
+    return dict(verbs={s: v for s, v in roots.items() if v}, joined=joined)
 
 
 def build_meanings(db, corrections, general=None):
@@ -125,8 +155,11 @@ def build_meanings(db, corrections, general=None):
              if lemma in nouns]
     source['changes'] += ' General dialogue and verb review; proper-name collisions (see DATA-LICENSE.md).'
     source['changes'] += ' Indexed multiword names, idiomatic verb frames and product/service compounds.'
+    source['changes'] += ' Added pronoun frames, compound spelling variants and unit-only verb roots.'
+    units = unit_index(db)
+    variants = unit_variants(db, fixed, units)
     return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names, fixed=fixed,
-                units=unit_index(db))
+                units=units, variants=variants)
 
 
 if __name__ == '__main__':
