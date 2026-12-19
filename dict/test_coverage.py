@@ -97,10 +97,13 @@ with TemporaryDirectory() as directory:
         db.executemany('INSERT INTO form VALUES (?,?,?)', [
             ('twisted', 'verb', 'twist'), ('cellphones', 'noun', 'cellphone'),
             ('tea-cups', 'noun', 'tea-cup')])
+        db.execute("INSERT INTO gloss VALUES ('cheers','intj','건배')")
         reviewed = build_meanings(db, [], Path(__file__).with_name('general.csv'))
         assert 'light' in reviewed['names'] and 'blue moon' not in reviewed['names']
         assert reviewed['forms']['letters|noun'] == 'letter'
         assert reviewed['fixed']['good grief'] == 'phrase'
+        assert 'absent|adj' in reviewed['reviewed'] and 'good grief|phrase' not in reviewed['reviewed']
+        assert reviewed['interjections'] == ['cheers'] and 'cheers|intj' not in reviewed['entries']
         assert reviewed['units']['blue moon'] == 'name'
         assert reviewed['units']['shaving cream'] == 'noun' and 'wooden chair' not in reviewed['units']
         assert reviewed['units']['spill the beans'] == 'verb'

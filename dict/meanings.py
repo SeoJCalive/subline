@@ -158,8 +158,13 @@ def build_meanings(db, corrections, general=None):
     source['changes'] += ' Added pronoun frames, compound spelling variants and unit-only verb roots.'
     units = unit_index(db)
     variants = unit_variants(db, fixed, units)
+    # Display evidence only; keep sense order, level and the lookup index independent.
+    reviewed_words = [key for key in reviewed if ' ' not in key]
+    interjections = [w for w, in db.execute("""SELECT DISTINCT lemma FROM gloss
+        WHERE pos='intj' AND instr(lemma,' ')=0 ORDER BY lemma""")]
+    source['changes'] += ' Marked general word reviews and interjection homographs.'
     return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names, fixed=fixed,
-                units=units, variants=variants)
+                units=units, variants=variants, reviewed=reviewed_words, interjections=interjections)
 
 
 if __name__ == '__main__':
