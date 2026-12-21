@@ -42,10 +42,10 @@ for (const {tag,name} of Object.values(languages)) {
 picker.value = tag;
 picker.onchange = () => local.set({language:picker.value});
 function preview() {
-  if (!cue || $('#layout').hidden) return;
+  if (!cue) return;
   const area = $('#preview');
   const layer = draw(area,cue,store,area.clientWidth-10,locale);
-  if (popup && !$('#rules').offsetHeight) {
+  if (popup) {
     // Fit two-line examples without adding height to the fixed popup tabs.
     const height = parseFloat(getComputedStyle(area).minHeight);
     layer.style.zoom = Math.min(Number(layer.style.zoom),height/layer.offsetHeight);
@@ -69,8 +69,6 @@ function tab(i) {
   $('.sl-lookup')?.remove();
   tabs.forEach((button,n) => button.setAttribute('aria-pressed',n === i));
   document.querySelectorAll('#controls section').forEach((section,n) => section.hidden = n !== i);
-  $('#layout').hidden = i === 4;
-  $('article').hidden = i !== 4;
   preview();
 }
 tabs.forEach((button,i) => button.onclick = () => tab(i));
@@ -118,49 +116,104 @@ for (const input of document.querySelectorAll('#controls [id]:is(input,select)')
     if (key === 'extraMeanings') example(5);
   };
 }
-options($('form select'),Object.entries(rules));
+const ruleOptions = Object.entries(rules).filter(([key]) => key);
+options($('form select'),ruleOptions);
 $('form').onsubmit = e => {
   e.preventDefault();
   const field = $('form input');
   const word = field.value.trim().toLowerCase().replace(/\s+/g,' ').replaceAll('’',"'");
-  if (word) setRule(word,$('form select').value);
+  if (word) setRule(store,word,$('form select').value);
   field.value = '';
 };
+const dialog = $('dialog'), list = $('#list'), search = $('#search'), sort = $('#sort');
+let exceptions, saved, editingRules;
 function lists() {
-  const rows = [];
-  $('#rules').replaceChildren(); $('#list').replaceChildren();
-  for (const [key,item] of Object.entries(store)) {
-    const line = el('div','','line');
+  exceptions = []; saved = [];
+  for (const key in store) {
     if (key.startsWith('rule:')) {
       const word = key.slice(5);
-      const select = options(el('select'),Object.entries(rules));
-      select.value = item;
-      select.setAttribute('aria-label',format(copy.ruleAria,{word}));
-      select.onchange = () => setRule(word,select.value);
-      line.append(word,select);
-      $('#rules').append(line);
-    } else if (key.startsWith('saved:')) {
-      rows.push(item);
-      const details = el('div'), remove = el('button',copy.remove);
-      details.append(el('b',item.word),'  '+item.meaning,el('p',item.sentence),el('small',item.title || copy.untitled));
-      remove.onclick = () => local.remove(key);
-      line.append(details,remove);
-      $('#list').append(line);
+      exceptions.push({word,addedAt:store['ruleAdded:'+word]});
+    } else if (key.startsWith('saved:')) saved.push(store[key]);
+  }
+  for (const [id,title,rows] of [['rules',copy.rulesCount,exceptions],['saved',copy.savedCount,saved]]) {
+    const name = format(title,{count:rows.length});
+    $('#'+id).textContent = format(copy.view,{list:name});
+    if (editingRules === (id === 'rules')) $('#listTitle').textContent = name;
+  }
+  if (dialog.open) renderList();
+}
+function renderList() {
+  const rows = editingRules ? exceptions : saved;
+  $('#tools').hidden = !rows.length;
+  search.hidden = rows.length < (editingRules ? 10 : 5);
+  if (search.hidden) search.value = '';
+  const query = search.value.trim().toLowerCase().replaceAll('’',"'");
+  const visible = rows.filter(row => row.word.toLowerCase().includes(query));
+  const order = sort.value;
+  visible.sort((a,b) => {
+    if (order !== 'word') {
+      if (a.addedAt == null && b.addedAt != null) return 1;
+      if (b.addedAt == null && a.addedAt != null) return -1;
+      const diff = a.addedAt - b.addedAt;
+      if (diff) return order === 'old' ? diff : -diff;
     }
+    return a.word.localeCompare(b.word,'en');
+  });
+  const focused = document.activeElement;
+  const index = [...list.children].indexOf(focused.parentElement);
+  list.replaceChildren();
+  for (const item of visible) {
+    const {word} = item, line = el('div','','line');
+    const remove = el('button',editingRules ? copy.delete : copy.remove);
+    remove.setAttribute('aria-label',format(copy.actionAria,{word,action:remove.textContent}));
+    if (editingRules) {
+      const select = options(el('select'),ruleOptions);
+      select.value = store['rule:'+word];
+      select.setAttribute('aria-label',format(copy.ruleAria,{word}));
+      select.onchange = () => setRule(store,word,select.value);
+      remove.onclick = () => setRule(store,word,'');
+      line.append(el('b',word),select);
+    } else {
+      const details = el('div');
+      details.append(el('b',word),'  '+item.meaning,el('p',item.sentence),el('small',item.title || copy.untitled));
+      remove.onclick = () => local.remove('saved:'+word);
+      line.append(details);
+    }
+    line.append(remove);
+    list.append(line);
   }
-  $('article h2').textContent = format(copy.savedCount,{count:rows.length});
-  $('#empty').hidden = !!rows.length;
-  for (const id of ['csv','anki']) {
-    const button = $('#'+id);
-    button.disabled = !rows.length;
-    button.onclick = () => {
-      const link = el('a');
-      link.href = URL.createObjectURL(new Blob([serialize(rows,id === 'anki',preferencesText)],{type:'text/plain;charset=utf-8'}));
-      link.download = id === 'anki' ? 'SubLine-Anki.txt' : copy.csvFilename;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href),1000);
-    };
+  if (index >= 0) {
+    const row = list.children[index] || list.lastElementChild;
+    (row?.querySelector(focused.tagName) || $('#close')).focus({preventScroll:true});
   }
+  $('#empty').hidden = !!visible.length;
+  $('#empty').classList.toggle('plain',editingRules || !!query);
+  $('#empty').textContent = query ? copy.noResults : editingRules ? copy.noRules : copy.noSaved;
+  $('footer').hidden = editingRules;
+  $('#csv').disabled = $('#anki').disabled = !saved.length;
+}
+function openList(isRule) {
+  editingRules = isRule;
+  search.value = '';
+  sort.value = 'word';
+  lists();
+  renderList();
+  dialog.showModal();
+  list.scrollTop = 0;
+  if (!search.hidden) search.focus();
+}
+$('#rules').onclick = () => openList(true);
+$('#saved').onclick = () => openList(false);
+$('#close').onclick = () => dialog.close();
+search.oninput = sort.onchange = () => { renderList(); list.scrollTop = 0; };
+for (const id of ['csv','anki']) {
+  $('#'+id).onclick = () => {
+    const link = el('a');
+    link.href = URL.createObjectURL(new Blob([serialize(saved,id === 'anki',preferencesText)],{type:'text/plain;charset=utf-8'}));
+    link.download = id === 'anki' ? 'SubLine-Anki.txt' : copy.csvFilename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),1000);
+  };
 }
 async function status() {
   const [active] = await chrome.tabs.query({active:true,currentWindow:true});

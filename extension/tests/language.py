@@ -92,6 +92,7 @@ def check(context, url):
     expect(old).to_have_count(0)
     expect(layer.get_by_role('button',name='given',exact=True)).to_have_attribute('aria-pressed','true')
     ui.locator('nav button').last.click()
+    ui.locator('#saved').click()
     expect(ui.locator('#list')).to_contain_text('포기하다')
     expect(ui.locator('#list')).not_to_contain_text('[TEST MEANING]')
     with ui.expect_download() as download:
@@ -99,6 +100,8 @@ def check(context, url):
     with download.value.path().open(encoding='utf-8-sig',newline='') as stream:
         header, row = list(csv.reader(stream))
         assert header[0] == '[TEST HEADER]' and row == [saved[k] for k in ('word','meaning','sentence','title')], row
+    ui.keyboard.press('Escape')
+    expect(ui.locator('#saved')).to_be_focused()
     ui.locator('#done').click()
     ui = context.new_page()
     ui.goto(worker.url.rsplit('/',1)[0]+'/settings.html')
@@ -108,10 +111,15 @@ def check(context, url):
     ui.locator('#language').select_option('ko')
     expect(ui.locator('html')).to_have_attribute('lang','ko')
     expect(ui.locator('nav button').last).to_have_attribute('aria-pressed','true')
+    ui.locator('#saved').click()
     expect(ui.locator('#list')).to_contain_text('포기하다')
     expect(old).to_be_visible()
     assert worker.evaluate("chrome.storage.local.get('language')") == {'language':'ko'}
-    worker.evaluate("chrome.storage.local.remove('saved:give up')")
+    assert saved['addedAt'] > 0
+    ui.locator('#list button').click()
+    expect(ui.locator('#csv')).to_be_disabled()
+    ui.locator('#close').click()
+    check_lists(ui,worker,saved)
     worker.evaluate('chrome.action.openPopup()')
     ui.evaluate('''async () => {
         const popup = chrome.extension.getViews({type:'popup'})[0];
@@ -133,11 +141,74 @@ def check(context, url):
             await wait(() => doc.body.offsetHeight === popup.innerHeight &&
                 doc.documentElement.scrollHeight === popup.innerHeight && popup.innerWidth === 650);
         }
+        // The list window sits inside the fixed popup and does not resize it.
+        doc.querySelector('#saved').click();
+        await new Promise(requestAnimationFrame);
+        const box = doc.querySelector('dialog').getBoundingClientRect();
+        if (box.top < 0 || box.bottom > popup.innerHeight || doc.documentElement.scrollHeight !== popup.innerHeight) throw Error('Popup list overflow');
+        doc.querySelector('#close').click();
         popup.close();
     }''')
     base = worker.url.rsplit('/',1)[0]
     for path in ('settings.mjs', 'assets/WritingLint.LICENSE', 'assets/model/tokenizer/tokenizer_config.json'):
         assert not player.evaluate('url => fetch(url).then(r => r.ok, () => false)', f'{base}/{path}'), path
+
+
+def check_lists(ui,worker,saved):
+    legacy = {k:v for k,v in saved.items() if k != 'addedAt'}
+    data = {'saved:'+w:{**legacy,'word':w} for w in ['zoo','bee','bear','apple']}
+    data.update({'rule:'+w:'hide' for w in ['bee','bear','apple','zoo','run','walk','read','book','fish']})
+    worker.evaluate('data => chrome.storage.local.set(data)',data)
+    ui.locator('#saved').click()
+    search, sort = ui.locator('#search'), ui.locator('#sort')
+    words = ui.locator('#list b')
+    expect(search).to_be_hidden()
+    worker.evaluate('row => chrome.storage.local.set({"saved:give up":row})',saved)
+    expect(search).to_be_visible()
+    sort.select_option('new')
+    expect(words).to_have_text(['give up','apple','bear','bee','zoo'])
+    search.fill('BE')
+    expect(words).to_have_text(['bear','bee'])
+    with ui.expect_download() as download:
+        ui.locator('#anki').click()
+    with download.value.path().open(encoding='utf-8') as stream:
+        rows = list(csv.reader(stream,delimiter='\t'))[3:]
+        assert len(rows) == 5 and all(len(row) == 4 for row in rows)
+    ui.locator('#list button').first.click()
+    expect(search).to_be_hidden()
+    expect(words).to_have_count(4)
+    ui.keyboard.press('Escape')
+    ui.locator('nav button').first.click()
+    ui.locator('#rules').click()
+    expect(search).to_be_hidden()
+    ui.locator('#close').click()
+    ui.locator('form input').fill('Coffee')
+    ui.locator('form button').click()
+    ui.locator('form input').fill('draft')
+    ui.locator('#rules').click()
+    expect(search).to_be_visible()
+    worker.evaluate('() => chrome.storage.local.set({"rule:tea":"hide","ruleAdded:tea":1})')
+    sort.select_option('old')
+    expect(words.first).to_have_text('tea')
+    sort.select_option('new')
+    expect(words.first).to_have_text('coffee')
+    key = 'ruleAdded:coffee'
+    stamp = worker.evaluate('key => chrome.storage.local.get(key)',key)
+    assert stamp[key] > 1
+    search.fill('COF')
+    ui.locator('#list select').select_option('hide')
+    expect(ui.locator('#list select')).to_have_value('hide')
+    assert worker.evaluate('key => chrome.storage.local.get(key)',key) == stamp
+    ui.locator('#list button').click()
+    expect(ui.locator('#empty')).to_be_visible()
+    assert worker.evaluate('key => chrome.storage.local.get(key)',key) == {}
+    search.fill('')
+    sort.select_option('word')
+    expect(words.first).to_have_text('apple')
+    ui.keyboard.press('Escape')
+    expect(ui.locator('form input')).to_have_value('draft')
+    expect(ui.locator('#rules')).to_be_focused()
+    assert worker.evaluate('() => chrome.storage.local.get("saved:apple")')['saved:apple'] == data['saved:apple']
 
 
 def main(zip_path):

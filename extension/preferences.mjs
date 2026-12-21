@@ -32,11 +32,17 @@ export function showMeaning(item, rank, options, rule) {
   return (rank ?? Infinity) > options.threshold && options[parts.has(item.pos) ? item.pos : 'other'];
 }
 
-export const setRule = (word, rule) => rule ? chrome.storage.local.set({['rule:'+word]:rule}) : chrome.storage.local.remove('rule:'+word);
+export function setRule(store, word, rule) {
+  const key = 'rule:'+word, added = 'ruleAdded:'+word;
+  if (!rule) return chrome.storage.local.remove([key,added]);
+  const changes = {[key]:rule};
+  if (!store[key]) changes[added] = Date.now();
+  return chrome.storage.local.set(changes);
+}
 export function toggle(store, item, cue, count) {
   const key = 'saved:'+item.word;
   if (store[key]) return chrome.storage.local.remove(key);
-  const row = {word:item.word, meaning:item.senses.slice(0,count).join(' · '), sentence:cue.text, title:cue.title || ''};
+  const row = {word:item.word, meaning:item.senses.slice(0,count).join(' · '), sentence:cue.text, title:cue.title || '', addedAt:Date.now()};
   return chrome.storage.local.set({[key]:row});
 }
 

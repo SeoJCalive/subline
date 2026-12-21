@@ -114,10 +114,12 @@ def check(ctx, url):
     ui.locator('form input').fill('coffee')
     ui.locator('form button').click()
     ui.locator('input[value="3"]').check()
-    expect(ui.locator('#rules select')).to_have_value('show')
-    capture(ui,'17-예외')
     expect(ui.locator('.below').filter(has_text='커피')).to_be_visible()
-    ui.locator('#rules select').select_option('')
+    ui.locator('#rules').click()
+    expect(ui.locator('#list select')).to_have_value('show')
+    capture(ui,'17-예외')
+    ui.locator('#list button').click()
+    ui.locator('#close').click()
     expect(ui.locator('.below').filter(has_text='커피')).to_have_count(0)
     ui.locator('input[value="1"]').check()
     # Test extra single-word glosses without the pop quiz group covering them.
@@ -262,7 +264,7 @@ def check(ctx, url):
     expect(ui.locator('.sl-row button').filter(has_text='quiz')).to_be_visible()
     capture(ui,'22-자막설정-추가뜻')
     tab(1); capture(ui,'13-팝업')
-    tab(4); capture(ui,'14-단어장')
+    tab(4); ui.locator('#saved').click(); capture(ui,'14-단어장')
     for fmt in ['csv','anki']:
         with ui.expect_download() as download:
             ui.locator('#'+fmt).click()
@@ -275,6 +277,7 @@ def check(ctx, url):
             assert saved['zzxq'] == ['', '"Zzxq, hello.\n- Is that coffee?"','기묘한 이야기']
             assert saved['midwife'][0].startswith('산파')
             assert saved['stage manager'][0] == '무대감독'
+    ui.locator('#close').click()
     tab(1)
     ui.locator('#phrasal').uncheck()
     ui.locator('#enabled').uncheck(); original()

@@ -14,7 +14,6 @@
   "savedTab": "외울 단어",
   "levelHeading": "내 단어 수준",
   "levelHint": "뜻이 표시되는 단어 예시",
-  "exceptionsHeading": "내 단어 예외",
   "exceptionsHint": "단계를 바꿔도 유지됩니다.",
   "wordAria": "단어나 표현",
   "wordPlaceholder": "coffee, give up 등",
@@ -51,8 +50,13 @@
   "saveTip": "담기·취소",
   "shiftClick": "Shift + 클릭",
   "lookupTip": "전체 뜻·예외 설정",
-  "savedHeading": "외울 단어",
+  "close": "닫기",
+  "search": "단어·표현 검색",
+  "sort": "정렬",
+  "alphabetical": "단어순",
+  "newest": "최신순",
+  "oldest": "오래된순",
+  "exportLabel": "전체 내보내기",
   "csv": "CSV 저장",
-  "anki": "Anki 저장",
-  "empty": "자막에서 단어나 밑줄 친 표현을 누르면 여기에 담깁니다."
+  "anki": "Anki 저장"
 }
