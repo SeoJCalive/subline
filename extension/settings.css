@@ -180,3 +180,7 @@ article .bar { margin-bottom:22px; }
   #style .line { gap:5px; }
   #style select { padding-inline:4px; }
 }
+@media (max-width:374px) {
+  label[for=language] span { position:absolute; clip-path:inset(50%); }
+  #language { padding-inline:3px; }
+}
