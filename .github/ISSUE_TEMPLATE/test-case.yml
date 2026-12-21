@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        시험 자료와 정답은 재철님이 확인한 뒤 추가합니다. 저작권이 있는 자막이나 개인정보·비공개 자료를 게시하지 마세요.
+        시험 자료와 정답은 관리자가 확인한 뒤 추가합니다. 저작권이 있는 자막이나 개인정보·비공개 자료를 게시하지 마세요.
   - type: textarea
     id: behavior
     attributes:
