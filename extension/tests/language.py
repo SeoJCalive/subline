@@ -111,6 +111,30 @@ def check(context, url):
     expect(ui.locator('#list')).to_contain_text('포기하다')
     expect(old).to_be_visible()
     assert worker.evaluate("chrome.storage.local.get('language')") == {'language':'ko'}
+    worker.evaluate("chrome.storage.local.remove('saved:give up')")
+    worker.evaluate('chrome.action.openPopup()')
+    ui.evaluate('''async () => {
+        const popup = chrome.extension.getViews({type:'popup'})[0];
+        const doc = popup.document;
+        const wait = async predicate => {
+            for (let i = 0; i < 300; i++) {
+                if (predicate()) return;
+                await new Promise(requestAnimationFrame);
+            }
+            throw Error(`Popup did not fit: ${doc.body.offsetHeight}px in ${popup.innerHeight}px`);
+        };
+        await wait(() => doc.querySelector('.sl-layer'));
+        const sample = doc.querySelector('#sample');
+        sample.selectedIndex = 1;
+        sample.dispatchEvent(new Event('change'));
+        await wait(() => doc.querySelectorAll('.sl-row').length === 2);
+        for (const tab of doc.querySelectorAll('nav button')) {
+            tab.click();
+            await wait(() => doc.body.offsetHeight === popup.innerHeight &&
+                doc.documentElement.scrollHeight === popup.innerHeight && popup.innerWidth === 650);
+        }
+        popup.close();
+    }''')
     base = worker.url.rsplit('/',1)[0]
     for path in ('settings.mjs', 'assets/WritingLint.LICENSE', 'assets/model/tokenizer/tokenizer_config.json'):
         assert not player.evaluate('url => fetch(url).then(r => r.ok, () => false)', f'{base}/{path}'), path
@@ -129,7 +153,8 @@ def main(zip_path):
         thread.start()
         try:
             context = pw.chromium.launch_persistent_context(work / 'profile',channel='chromium',headless=True,
-                viewport={'width':1366,'height':768},args=[f'--disable-extensions-except={ext}',f'--load-extension={ext}'])
+                viewport={'width':1366,'height':768},args=['--screen-info={1920x1080}', '--window-size=1366,768',
+                    f'--disable-extensions-except={ext}',f'--load-extension={ext}'])
             try:
                 check(context,f'http://127.0.0.1:{server.server_port}/watch/2')
             finally:

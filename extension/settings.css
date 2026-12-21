@@ -164,6 +164,12 @@ article .bar { margin-bottom:22px; }
   #pause { margin-top:10px; padding-top:8px; }
   #empty { margin:110px 0; }
 }
+body.popup { min-width:650px; }
+.popup :is(h2,h3) { line-height:24px; }
+.popup #words label { min-height:28px; }
+.popup #words .checks { row-gap:0; }
+.popup #words h2:not(:first-child) { margin-top:8px; }
+.popup #style .line { padding-block:1px; }
 @media (max-width:610px) {
   body { padding-inline:14px; }
   header { flex-wrap:wrap; height:auto; gap:4px 12px; padding-block:8px; }

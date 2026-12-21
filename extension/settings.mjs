@@ -19,7 +19,8 @@ if (restored) history.replaceState(null,'');
 document.documentElement.lang = tag;
 document.title = title;
 document.body.innerHTML = markup;
-if (chrome.extension.getViews({type:'popup'}).includes(window)) document.body.style.minWidth = '650px';
+const popup = chrome.extension.getViews({type:'popup'}).includes(window);
+if (popup) document.body.classList.add('popup');
 const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'I look after my brother.', 'In the end, we won.', 'They gave him another pop quiz.'];
 let cue, analyze, selection = 0;
 function el(tag, text = '', cls = '') {
@@ -41,7 +42,14 @@ for (const {tag,name} of Object.values(languages)) {
 picker.value = tag;
 picker.onchange = () => local.set({language:picker.value});
 function preview() {
-  if (cue && !$('#layout').hidden) draw($('#preview'),cue,store,$('#preview').clientWidth-10,locale);
+  if (!cue || $('#layout').hidden) return;
+  const area = $('#preview');
+  const layer = draw(area,cue,store,area.clientWidth-10,locale);
+  if (popup && !$('#rules').offsetHeight) {
+    // Fit two-line examples without adding height to the fixed popup tabs.
+    const height = parseFloat(getComputedStyle(area).minHeight);
+    layer.style.zoom = Math.min(Number(layer.style.zoom),height/layer.offsetHeight);
+  }
 }
 async function example(index) {
   $('#sample').selectedIndex = index;
