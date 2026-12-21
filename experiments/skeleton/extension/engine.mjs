@@ -19,30 +19,32 @@ ort.env.wasm.wasmPaths = {
   wasm: asset('ort-wasm-simd-threaded.wasm'),
 };
 
-let loading;
-export function preload() {
-  return loading ??= (async () => {
-    const start = performance.now();
+let parserLoading, loading;
+export function loadParser() {
+  return parserLoading ??= (async () => {
     const options = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
-    const [manifest, tokenizer, parser, relations, dictionary] = await Promise.all([
+    const [manifest, tokenizer, parser, relations] = await Promise.all([
       json(model('manifest.json')),
       json(model('tokenizer/tokenizer.json')),
       ort.InferenceSession.create(model('parser.onnx'), options),
       ort.InferenceSession.create(model('relations.onnx'), options),
-      fullAnalysis && loadExpressions(),
     ]);
-    return {
-      parser: new OnnxParser(parser, relations, manifest, tokenizer.model.vocab, 16),
-      dictionary,
-      loadMs: performance.now() - start,
-    };
+    return new OnnxParser(parser, relations, manifest, tokenizer.model.vocab, 16);
   })();
 }
 
-async function loadExpressions() {
+export function preload() {
+  return loading ??= (async () => {
+    const start = performance.now();
+    const [parser, dictionary] = await Promise.all([loadParser(), fullAnalysis && loadExpressions()]);
+    return {parser, dictionary, loadMs: performance.now() - start};
+  })();
+}
+
+export async function loadExpressions(url = asset('expressions.json')) {
   await import('./assets/compromise.js');
   await import('./assets/analysis.js');
-  return globalThis.SubLineAnalysis.indexExpressions(await json(asset('expressions.json')));
+  return globalThis.SubLineAnalysis.indexExpressions(await json(url));
 }
 
 // Do not interleave the two WASM sessions of successive cues.
