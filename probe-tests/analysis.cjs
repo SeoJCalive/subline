@@ -1,3 +1,4 @@
+const lexical = require('../probe/locales/ko.json');
 const assert = require('node:assert/strict');
 const {analyze, indexExpressions, lookup, prepareUtterances} = require('../probe/analysis.js');
 
@@ -74,7 +75,7 @@ assert.deepEqual(lookup(analyze('We woke him up.', dictionary).targets, dictiona
   [{word: 'wake up', pos: 'verb', gloss: '깨우다'}]);
 const display = {schemaVersion: 1, entries: {'take|verb': ['가져가다', '데려가다', '걸리다'],
   'minute|noun': ['분', '잠깐'], 'wake up|verb': ['잠이 깨다', '깨우다']}, forms: {'minutes|noun': 'minute'}};
-const shown = (text, count) => lookup(analyze(text, dictionary).targets, dictionary, display, text, count).hits;
+const shown = (text, count) => lookup(analyze(text, dictionary).targets, dictionary, display, text, count, lexical).hits;
 assert.deepEqual(shown('It takes minutes.').map(hit => hit.meanings), [['걸리다', '가져가다'], ['분', '잠깐']]);
 assert.deepEqual(shown('We woke him up.', 1)[0].ranges, [[3, 7], [12, 14]]);
 assert.deepEqual(shown('We woke him up.', 1)[0].meanings, ['잠이 깨다']);
@@ -82,7 +83,7 @@ assert.deepEqual(shown('They take notes.', 3)[0].meanings, ['가져가다', '데
 assert.throws(() => shown('They take notes.', 4), RangeError);
 const local = {schemaVersion: 1, forms: {}, entries: {'get|verb': ['받다', '되다', '가지고 있다'],
   'know|verb': ['알다'], 'just|adv': ['그냥', '방금']}};
-const meaningsFor = text => lookup(analyze(text, dictionary).targets, dictionary, local, text).hits.map(h => h.meanings);
+const meaningsFor = text => lookup(analyze(text, dictionary).targets, dictionary, local, text, 2, lexical).hits.map(h => h.meanings);
 assert.deepEqual(meaningsFor("I've got an umbrella."), [['가지고 있다', '받다']]);
 assert.deepEqual(meaningsFor('You know, I know.'), [['알다']]);
 assert.deepEqual(meaningsFor("It's just a joke."), [['그냥', '방금']]);
@@ -95,7 +96,7 @@ const conversation = {schemaVersion:1, forms:{'guys|noun':'guy'}, entries:{
 function sense(text, surface, pos, extra = {}) {
   const a = text.indexOf(surface);
   const target = {surface, pos, ranges:[[a,a+surface.length]], ...extra};
-  return lookup([target], dictionary, conversation, text, 1).hits[0]?.meanings[0];
+  return lookup([target], dictionary, conversation, text, 1, lexical).hits[0]?.meanings[0];
 }
 assert.equal(sense('Right, let’s start.', 'Right', 'adj'), '자');
 assert.equal(sense('Ready, right?', 'right', 'adj'), '맞지');
@@ -133,7 +134,7 @@ assert.equal(sense('Oh my God!', 'God', 'noun', proper), '세상에');
 assert.equal(sense('I believe in God.', 'God', 'noun', proper), '신');
 assert.equal(sense('Call urgently.', 'urgently', 'adv'), '긴급하게');
 assert.equal(sense('Wait patiently.', 'patiently', 'adv'), undefined);
-assert.deepEqual(lookup([{surface:'Darling',pos:'noun',ranges:[[0,7]]}], dictionary, conversation, 'Darling!').hits[0].meanings,
+assert.deepEqual(lookup([{surface:'Darling',pos:'noun',ranges:[[0,7]]}], dictionary, conversation, 'Darling!', 2, lexical).hits[0].meanings,
   ['얘야','자기야']);
 assert.equal(sense('What the hell?', 'hell', 'noun'), '도대체');
 assert.equal(sense('Why in the hell would I?', 'hell', 'noun'), '도대체');

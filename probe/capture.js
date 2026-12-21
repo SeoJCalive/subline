@@ -6,7 +6,7 @@
   const writes = new Set();
   let state, episode, video, cue, lastVisible, lastAria, lastTrack, lastSelection, playerTitle;
   let sequence = 0, queue = [], writeError, busy = false;
-  let expressions, meanings;
+  let expressions, meanings, lexical;
 
   function watchId() {
     const id = location.pathname.match(/^\/watch\/(\d+)\/?$/)?.[1];
@@ -223,7 +223,7 @@
       const analysisStart = performance.now();
       const analysis = SubLineAnalysis.analyze(visible, expressions);
       const lookupStart = performance.now();
-      const lookup = SubLineAnalysis.lookup(analysis.targets, expressions, meanings, visible);
+      const lookup = SubLineAnalysis.lookup(analysis.targets, expressions, meanings, visible, 2, lexical);
       const finished = performance.now();
       cue = segment + ':' + (sequence + 1);
       emit('cue-start', {cueId: cue, visibleText: visible, accessibilityText: accessible, atMs, positionSec,
@@ -257,20 +257,21 @@
     persist();
   });
 
-  async function loadDictionary(file, prepare) {
+  async function loadData(file, prepare = data => data) {
     try {
-      const response = await fetch(chrome.runtime.getURL('data/' + file));
+      const response = await fetch(chrome.runtime.getURL(file));
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return prepare(await response.json());
     } catch (error) {
       console.warn(`SubLine: ${file} unavailable:`, error.message);
     }
   }
-  const initialized = Promise.all([session(), loadDictionary('expressions.json', SubLineAnalysis.indexExpressions),
-    loadDictionary('meanings.json', data => {
+  const initialized = Promise.all([session(), loadData('data/expressions.json', SubLineAnalysis.indexExpressions),
+    loadData('data/meanings.json', data => {
       if (data.schemaVersion !== 1 || !data.entries || !data.forms) throw new Error('Invalid meanings dictionary');
       return data;
-    })]).then(([current, index, display]) => {
+    }), loadData('locales/ko.json')]).then(([current, index, display, language]) => {
+    lexical = language;
     expressions = index;
     meanings = display;
     state = current;

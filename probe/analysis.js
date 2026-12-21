@@ -769,63 +769,63 @@
   const quantity = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|few|several|many|couple of)$/i;
   // Only reinterpret an attested entry. Punctuation matters: 'right here',
   // 'the right turn' and 'Right, ...' have different functions in dialogue.
-  function conversationalSense(surface, before, after, target) {
+  function conversationalSense(surface, before, after, target, gloss) {
     const edge = !before || /[.!?,:;\]"“—-]$/.test(before);
     const pause = !after || /^[.,!?:;…—-]/.test(after);
-    if (surface === 'right' && /,$/.test(before) && after.startsWith('?')) return '맞지';
-    if (surface === 'right' && /^(?:here|there|now|away|before|after|behind|next|in front)\b/i.test(after)) return '바로';
-    if (surface === 'right' && /\ball$/i.test(before)) return /^all$/i.test(before) && pause ? '좋아' : '괜찮은';
+    if (surface === 'right' && /,$/.test(before) && after.startsWith('?')) return gloss.rightTag;
+    if (surface === 'right' && /^(?:here|there|now|away|before|after|behind|next|in front)\b/i.test(after)) return gloss.rightLocation;
+    if (surface === 'right' && /\ball$/i.test(before)) return /^all$/i.test(before) && pause ? gloss.rightAllReply : gloss.rightAllModifier;
     if (/^(?:god|gosh|goodness|jesus|christ|heavens)$/.test(surface) && pause &&
-      (edge || /\b(?:oh|my|dear|good|thank|jesus)$/i.test(before))) return /\bthank$/i.test(before) ? '다행이다' : '세상에';
-    if (/^(?:damn|shit|fuck|crap|hell)$/.test(surface) && pause && (edge || /\boh$/i.test(before))) return '젠장';
-    if (/^(?:hell|heck|fuck)$/.test(surface) && /\bthe$/i.test(before) && /^(?:out|off|away|up|down)\b/i.test(after)) return '완전히';
-    if (surface === 'please' && (edge || pause) && !/^(?:me|him|her|them|us|yourself)\b/i.test(after)) return '부디';
-    if (surface === 'excuse' && /^me\b/i.test(after) && edge) return '실례합니다';
-    if (surface === 'pardon' && (pause || /^me\b/i.test(after)) && edge) return after.startsWith('?') ? '뭐라고요' : '실례합니다';
-    if (surface === 'sure' && edge && pause) return '물론';
-    if (surface === 'fine' && edge && pause) return '좋아';
-    if (surface === 'enough' && edge && pause) return '그만';
-    if (surface === 'look' && edge && after.startsWith(',')) return '있잖아';
+      (edge || /\b(?:oh|my|dear|good|thank|jesus)$/i.test(before))) return /\bthank$/i.test(before) ? gloss.godThank : gloss.godExclamation;
+    if (/^(?:damn|shit|fuck|crap|hell)$/.test(surface) && pause && (edge || /\boh$/i.test(before))) return gloss.swear;
+    if (/^(?:hell|heck|fuck)$/.test(surface) && /\bthe$/i.test(before) && /^(?:out|off|away|up|down)\b/i.test(after)) return gloss.particleIntensifier;
+    if (surface === 'please' && (edge || pause) && !/^(?:me|him|her|them|us|yourself)\b/i.test(after)) return gloss.politePlease;
+    if (surface === 'excuse' && /^me\b/i.test(after) && edge) return gloss.excuseMe;
+    if (surface === 'pardon' && (pause || /^me\b/i.test(after)) && edge) return after.startsWith('?') ? gloss.pardonQuestion : gloss.pardonMe;
+    if (surface === 'sure' && edge && pause) return gloss.sureReply;
+    if (surface === 'fine' && edge && pause) return gloss.fineReply;
+    if (surface === 'enough' && edge && pause) return gloss.enoughStop;
+    if (surface === 'look' && edge && after.startsWith(',')) return gloss.lookAttention;
     if ((surface === 'kind' || surface === 'sort') && /^of\b/i.test(after) &&
-      !/\b(?:a|the|what|which|this|that|some|any|no|same|different)$/i.test(before)) return '좀';
+      !/\b(?:a|the|what|which|this|that|some|any|no|same|different)$/i.test(before)) return gloss.kindOf;
     if (pause && (edge || target.deprel === 'vocative' || /\b(?:hey|hi|oh)$/i.test(before))) {
-      if (surface === 'so') return after.startsWith('?') ? '그래서' : '그럼';
-      if (surface === 'guys') return '얘들아';
-      if (/^(?:man|dude|buddy|pal|mate|bro)$/.test(surface)) return '이봐';
-      if (surface === 'boy' && edge && after.startsWith(',')) return '이런';
-      if (surface === 'son' || surface === 'kid') return '얘야';
-      if (surface === 'honey' || surface === 'sweetheart') return '자기야';
-      if (surface === 'morning' && !/^\?/.test(after)) return '좋은 아침';
-      if (surface === 'well') return '음';
-      if (surface === 'right') return after.startsWith(',') ? '자' : '그래';
+      if (surface === 'so') return after.startsWith('?') ? gloss.soQuestion : gloss.soTransition;
+      if (surface === 'guys') return gloss.guysAddress;
+      if (/^(?:man|dude|buddy|pal|mate|bro)$/.test(surface)) return gloss.friendAddress;
+      if (surface === 'boy' && edge && after.startsWith(',')) return gloss.boyExclamation;
+      if (surface === 'son' || surface === 'kid') return gloss.childAddress;
+      if (surface === 'honey' || surface === 'sweetheart') return gloss.dearAddress;
+      if (surface === 'morning' && !/^\?/.test(after)) return gloss.morningGreeting;
+      if (surface === 'well') return gloss.wellPause;
+      if (surface === 'right') return after.startsWith(',') ? gloss.rightTransition : gloss.rightReply;
     }
-    if (surface === 'mean' && /(?:^|[.!?,:;\]—-]\s*)i$/i.test(before) && after.startsWith(',')) return '그러니까';
-    if (surface === 'course' && (/\bof$/i.test(before) || (edge && /^not\b/i.test(after)))) return '물론';
-    if (/^(?:hell|heck|fuck)$/.test(surface) && /\b(?:what|who|where|when|why|how)\s+(?:in\s+)?the$/i.test(before)) return '도대체';
-    if (/^(?:loads|tons|heaps)$/.test(surface) && /^of\b/i.test(after) && !quantity.test(before)) return '아주 많은';
-    if (surface === 'ex' && /^-\p{L}/u.test(after)) return '이전의';
+    if (surface === 'mean' && /(?:^|[.!?,:;\]—-]\s*)i$/i.test(before) && after.startsWith(',')) return gloss.iMean;
+    if (surface === 'course' && (/\bof$/i.test(before) || (edge && /^not\b/i.test(after)))) return gloss.ofCourse;
+    if (/^(?:hell|heck|fuck)$/.test(surface) && /\b(?:what|who|where|when|why|how)\s+(?:in\s+)?the$/i.test(before)) return gloss.questionIntensifier;
+    if (/^(?:loads|tons|heaps)$/.test(surface) && /^of\b/i.test(after) && !quantity.test(before)) return gloss.loadsOf;
+    if (surface === 'ex' && /^-\p{L}/u.test(after)) return gloss.exPrefix;
     if (surface === 'better' && /\b(?:had|i|you|we|he|she|they|it|that|[a-z]+['’]d)$/i.test(before) &&
-      (target.beforeVerb || /^not\b/i.test(after))) return '하는 게 좋다';
-    if (surface === 'sake' && /\bfor\s+(?:god|christ|heaven|goodness|fuck)(?:['’]s)?$/i.test(before) && pause) return '제발';
-    if (surface === 'supposed' && /^to\b/i.test(after)) return '하기로 되어 있다';
-    if (surface === 'miss' && /^\p{Lu}\p{Ll}/u.test(after) && target.surface === 'Miss') return '양';
-    if (surface === 'prime' && /^minister\b/i.test(after)) return '수석';
-    if (surface === 'minister' && /\bprime$/i.test(before)) return '총리';
-    if (surface === 'lord' && /\bmy$/i.test(before)) return '각하';
-    if (/^honou?r$/.test(surface) && /\byour$/i.test(before) && pause) return '재판장님';
-    if (surface === 'little' && /\ba$/i.test(before) && /^bit\b/i.test(after)) return '조금';
-    if (surface === 'barely' && /^any\b/i.test(after)) return '거의 없는';
-    if (surface === 'why' && /\b(?:that|this|which|it)(?:['’]s| is| was)$/i.test(before)) return '이유';
+      (target.beforeVerb || /^not\b/i.test(after))) return gloss.hadBetter;
+    if (surface === 'sake' && /\bfor\s+(?:god|christ|heaven|goodness|fuck)(?:['’]s)?$/i.test(before) && pause) return gloss.forSake;
+    if (surface === 'supposed' && /^to\b/i.test(after)) return gloss.supposedTo;
+    if (surface === 'miss' && /^\p{Lu}\p{Ll}/u.test(after) && target.surface === 'Miss') return gloss.titleMiss;
+    if (surface === 'prime' && /^minister\b/i.test(after)) return gloss.primeMinisterModifier;
+    if (surface === 'minister' && /\bprime$/i.test(before)) return gloss.primeMinister;
+    if (surface === 'lord' && /\bmy$/i.test(before)) return gloss.titleLord;
+    if (/^honou?r$/.test(surface) && /\byour$/i.test(before) && pause) return gloss.titleJudge;
+    if (surface === 'little' && /\ba$/i.test(before) && /^bit\b/i.test(after)) return gloss.aLittleBit;
+    if (surface === 'barely' && /^any\b/i.test(after)) return gloss.barelyAny;
+    if (surface === 'why' && /\b(?:that|this|which|it)(?:['’]s| is| was)$/i.test(before)) return gloss.reasonWhy;
     if (target.beforeInfinitive && /^to\b/i.test(after)) {
-      if (have.test(surface)) return '해야 하다';
-      if (surface === 'going') return '할 예정이다';
-      if (surface === 'used' && !/(?:\b(?:am|is|are|was|were|be|been)|['’](?:m|s|re))$/i.test(before)) return '하곤 했다';
+      if (have.test(surface)) return gloss.haveTo;
+      if (surface === 'going') return gloss.goingTo;
+      if (surface === 'used' && !/(?:\b(?:am|is|are|was|were|be|been)|['’](?:m|s|re))$/i.test(before)) return gloss.usedTo;
     }
-    if (surface === 'known' && /(?:\b(?:be|is|are|was|were|been)|['’]s)$/i.test(before)) return '알려진';
-    if (surface === 'watch' && /^(?:where|out)\b/i.test(after)) return '조심하다';
+    if (surface === 'known' && /(?:\b(?:be|is|are|was|were|been)|['’]s)$/i.test(before)) return gloss.beKnown;
+    if (surface === 'watch' && /^(?:where|out)\b/i.test(after)) return gloss.watchOut;
   }
 
-  function displaySenses(target, index, text) {
+  function displaySenses(target, index, text, {context:gloss, adverbEndings, shortNounLength}) {
     const {expression, ranges} = target;
     const surface = word(target.surface);
     const before = ranges && text ? text.slice(0, ranges[0][0]).trimEnd() : '';
@@ -869,59 +869,63 @@
     const senses = index.entries[lemma + '|' + pos];
     if (target.phrasal?.senses.length) return {lemma:target.phrasal.word.split(' ')[0], pos, senses:target.phrasal.senses};
     if (!senses && !expression && pos === 'adv' && surface.endsWith('ly')) {
-      // Only derive adverbs from regular Korean adjective endings, never from a noun gloss.
+      // Derive only from attested adjective glosses, using the target language's endings.
       const adj = surface.endsWith('ily') ? surface.slice(0,-3)+'y' : surface.slice(0,-2);
-      const glosses = index.entries[adj+'|adj']?.filter(s => /(?:한|적인)$/.test(s));
-      if (glosses?.length) return {lemma:surface, pos, senses:glosses.map(s => s.replace(/한$/, '하게').replace(/적인$/, '적으로'))};
+      const derived = [];
+      for (const sense of index.entries[adj+'|adj'] || []) {
+        const ending = adverbEndings.find(([from]) => sense.endsWith(from));
+        if (ending) derived.push(sense.slice(0,-ending[0].length)+ending[1]);
+      }
+      if (derived.length) return {lemma:surface, pos, senses:derived};
     }
     if (!senses) return;
     if (!expression && ranges && text) {
-      const context = conversationalSense(surface, before, after, target);
+      const context = conversationalSense(surface, before, after, target, gloss);
       if (context) return {lemma, pos, senses:[context]};
       // A bare one-syllable noun is poor evidence for a title or a personal name.
-      if (pos === 'noun' && /^[A-Z][a-z]/.test(target.surface) && senses.length === 1 && senses[0].length === 1 &&
+      if (pos === 'noun' && /^[A-Z][a-z]/.test(target.surface) && senses.length === 1 && senses[0].length === shortNounLength &&
         (target.deprel === 'vocative' || (target.upos === 'PROPN' && target.deprel === 'flat') ||
           (/^(?:[,!?.]|$)/.test(after) && /(?:,|\bhey|\bhi)$/i.test(before)) ||
           ((!before || /[-\]]$/.test(before)) && after.startsWith(',')))) return;
       if (surface === 'little' && /\ba$/i.test(before) && /^[a-z]/i.test(after)) {
-        return {lemma, pos, senses:[senses[0], '약간의', ...senses.slice(1)]};
+        return {lemma, pos, senses:[senses[0], gloss.littleModifier, ...senses.slice(1)]};
       }
       if (surface === 'got' && /^it\s*[!.?]/i.test(after) && /\b(?:i|you|we)$/i.test(before)) {
-        return {lemma, pos, senses:['이해하다', ...senses]};
+        return {lemma, pos, senses:[gloss.gotIt, ...senses]};
       }
     }
     // Promote a reviewed sense only when the local complement supports it.
     let preferred;
     if (surface === 'afraid' && /\bi(?:['’]m| am)$/i.test(before) &&
-      /^(?:that|i|you|we|they|he|she|it|there|not|so|the|this|these|those)\b/i.test(after)) preferred = '유감이지만';
+      /^(?:that|i|you|we|they|he|she|it|there|not|so|the|this|these|those)\b/i.test(after)) preferred = gloss.afraidIntro;
     if (surface === 'cool' && (/^with\b/i.test(after) || (/^(?:[?.!,]|$)/.test(after) &&
-      /(?:\b(?:that|this|it|we|you|is|are)|['’](?:s|re))$/i.test(before)))) preferred = '괜찮은';
-    if (lemma === 'cast' && /^(?:spells?|curses?|magic|hex)$/i.test(target.object)) preferred = '주문을 걸다';
-    if (lemma === 'cast' && /^(?:me|us|him|her|them|you|actors?)$/i.test(target.object)) preferred = '배역을 맡기다';
+      /(?:\b(?:that|this|it|we|you|is|are)|['’](?:s|re))$/i.test(before)))) preferred = gloss.coolAgreement;
+    if (lemma === 'cast' && /^(?:spells?|curses?|magic|hex)$/i.test(target.object)) preferred = gloss.castMagic;
+    if (lemma === 'cast' && /^(?:me|us|him|her|them|you|actors?)$/i.test(target.object)) preferred = gloss.castActor;
     if (lemma === 'count' && !target.object) {
-      if (/^as\b/i.test(after) || /\b(?:that|it|this|those|these|doesn't|don't|didn't)$/i.test(before)) preferred = '인정되다';
-      else if (/\b(?:every|each)\s+\w+$/i.test(before)) preferred = '중요하다';
+      if (/^as\b/i.test(after) || /\b(?:that|it|this|those|these|doesn't|don't|didn't)$/i.test(before)) preferred = gloss.countQualified;
+      else if (/\b(?:every|each)\s+\w+$/i.test(before)) preferred = gloss.countImportance;
     }
-    if (lemma === 'copy' && /\b(?:do you|can you|i)$/i.test(before) && /^[.?!]/.test(after)) preferred = '수신하다';
-    if (surface === 'just' && /^(?:when|as|then|in time)\b/i.test(after)) preferred = '딱';
-    if (lemma === 'take' && /^(?:(?:a|an|one|two|three|some|\d+)\s+)?(?:time|while|minutes?|seconds?|hours?|days?|years?)\b/i.test(after)) preferred = '걸리다';
-    if (lemma === 'make' && /^(?:money|a living|a profit|\$)/i.test(after)) preferred = '벌다';
-    if (lemma === 'see' && /^(?:[.!?]|$)/.test(after) && /\bi$/i.test(before)) preferred = '이해하다';
-    if (lemma === 'get' && surface === 'got' && /(?:\b(?:have|has)(?:\s+\w+)?|['’](?:s|ve))$/i.test(before)) preferred = '가지고 있다';
-    if (lemma === 'then' && /\b(?:back|by|until|since)$/i.test(before)) preferred = '그때';
-    if (lemma === 'really' && /(?:\bnot|n't)$/i.test(before)) preferred = '그다지';
-    if (lemma === 'have' && /^(?:(?:a|some)\s+)?(?:breakfast|lunch|dinner|food|meal|snack)\b/i.test(after)) preferred = '먹다';
+    if (lemma === 'copy' && /\b(?:do you|can you|i)$/i.test(before) && /^[.?!]/.test(after)) preferred = gloss.copyRadio;
+    if (surface === 'just' && /^(?:when|as|then|in time)\b/i.test(after)) preferred = gloss.justTime;
+    if (lemma === 'take' && /^(?:(?:a|an|one|two|three|some|\d+)\s+)?(?:time|while|minutes?|seconds?|hours?|days?|years?)\b/i.test(after)) preferred = gloss.takeTime;
+    if (lemma === 'make' && /^(?:money|a living|a profit|\$)/i.test(after)) preferred = gloss.makeMoney;
+    if (lemma === 'see' && /^(?:[.!?]|$)/.test(after) && /\bi$/i.test(before)) preferred = gloss.seeUnderstood;
+    if (lemma === 'get' && surface === 'got' && /(?:\b(?:have|has)(?:\s+\w+)?|['’](?:s|ve))$/i.test(before)) preferred = gloss.gotPossession;
+    if (lemma === 'then' && /\b(?:back|by|until|since)$/i.test(before)) preferred = gloss.thenTime;
+    if (lemma === 'really' && /(?:\bnot|n't)$/i.test(before)) preferred = gloss.notReally;
+    if (lemma === 'have' && /^(?:(?:a|some)\s+)?(?:breakfast|lunch|dinner|food|meal|snack)\b/i.test(after)) preferred = gloss.haveMeal;
     if (preferred && senses.includes(preferred)) return {lemma, pos, senses: [preferred, ...senses.filter(s => s !== preferred)]};
     return {lemma, pos, senses};
   }
 
-  function lookup(targets, dictionary, index, text, count = 2) {
+  function lookup(targets, dictionary, index, text, count = 2, language) {
     if (![1, 2, 3].includes(count)) throw new RangeError('Expected 1–3 meanings');
     if (index && index.schemaVersion !== 1) throw new Error('Unsupported meanings dictionary version');
     const hits = [];
     for (const target of targets) {
       const {surface, lemma, pos, gloss: dictionaryGloss} = target;
-      const display = index && displaySenses(target, index, text);
+      const display = index && displaySenses(target, index, text, language);
       const word = display?.lemma || (lemma || surface).toLowerCase();
       const senses = display?.senses || dictionaryGloss?.split('; ');
       if (!senses) continue;
