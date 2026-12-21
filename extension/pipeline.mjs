@@ -14,14 +14,56 @@ function family(frame) {
   return frame === 'fixed' || frame === 'verb' ? 'idiom' : 'pair';
 }
 
-export async function prepare(tag, locale) {
+export async function loadMeanings(tag) {
+  const index = await json(packURL(tag,'meanings.json')).catch(() => null);
+  return index?.schemaVersion === 1 && index.entries && index.forms ? index : null;
+}
+
+// Without sentence context, keep each possible headword rather than guessing a part of speech.
+function readings(index, key) {
+  const matches = [];
+  for (const pos of dictionaryParts) {
+    const word = index.forms[key+'|'+pos] || key;
+    const senses = index.entries[word+'|'+pos];
+    if (senses) matches.push({word,pos,senses});
+  }
+  return matches;
+}
+
+export function wordSearch(index) {
+  const words = [...new Set(Object.keys(index.entries).map(key => key.split('|')[0]))].sort((a,b) => a.length-b.length);
+  return query => {
+    const matches = new Map();
+    function add({word,senses}) {
+      if (!matches.has(word)) matches.set(word,new Set());
+      for (const sense of senses) matches.get(word).add(sense);
+    }
+    const [head,...rest] = query.split(' ');
+    const root = index.forms[head+'|verb'];
+    const prefix = root && rest.length ? [root,...rest].join(' ') : query;
+    // A literal headword can also be another word's inflection (bee / be).
+    const direct = readings(index,query);
+    direct.sort((a,b) => Number(b.word === query) - Number(a.word === query));
+    direct.forEach(add);
+    if (prefix !== query) readings(index,prefix).forEach(add);
+    const exact = [...matches.keys()];
+    for (const word of words) {
+      if (matches.size >= 5) break;
+      if (!word.startsWith(query) && !word.startsWith(prefix) || matches.has(word)) continue;
+      for (const item of readings(index,word)) if (item.word === word) add(item);
+    }
+    return {exact,matches:[...matches].map(([word,senses]) => ({word,senses:[...senses]}))};
+  };
+}
+
+export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   const [parser, dictionary, ranks, index, lexical] = await Promise.all([
     loadParser(), loadExpressions(packURL(tag,'expressions.json')),
     ranksLoading ??= json(new URL('./assets/ngsl.json', import.meta.url)).then(list => new Map(list.map((word, i) => [word, i + 1]))),
-    json(packURL(tag,'meanings.json')).catch(() => null), json(packURL(tag,'lexical.json')),
+    meanings, json(packURL(tag,'lexical.json')),
   ]);
   const api = globalThis.SubLineAnalysis;
-  const usable = index?.schemaVersion === 1 && index.entries && index.forms;
+  const usable = !!index;
   const names = new Set(index?.names);
   const reviewed = new Set(index?.reviewed), interjections = new Set(index?.interjections);
   // The dictionary owns the order. Retain all supplied senses for manual lookup.
@@ -112,16 +154,12 @@ export async function prepare(tag, locale) {
       const add = (surface, start) => {
         const ranges = [[start,start+surface.length]];
         const key = surface.toLowerCase().replaceAll('’',"'");
-        const readings = [];
-        for (const part of dictionaryParts) {
-          const word = index.forms[key+'|'+part] || key;
-          const senses = index.entries[word+'|'+part];
-          if (senses) readings.push({word,pos:part,ranges,senses,manualOnly:true});
-        }
-        if (!readings.length) return false;
-        words.push(readings.length === 1 ? readings[0] : {
-          word:key,pos:'other',ranges,senses:[...new Set(readings.flatMap(r => r.senses))],manualOnly:true,
-        });
+        const matches = readings(index,key);
+        if (!matches.length) return false;
+        const item = matches.length === 1 ? matches[0] : {
+          word:key,pos:'other',senses:[...new Set(matches.flatMap(r => r.senses))],
+        };
+        words.push({...item,ranges,manualOnly:true});
         return true;
       };
       const label = caption[1].trim();

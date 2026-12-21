@@ -18,7 +18,6 @@
         <div class="bar"><h2>${levelHeading}</h2><small>${levelHint}</small></div>
         <div id="levels"></div>
         <div class="bar"><button id="rules" class="view" aria-haspopup="dialog"></button><small>${exceptionsHint}</small></div>
-        <form><input type="text" required maxlength="100" aria-label="${wordAria}" placeholder="${wordPlaceholder}"><select aria-label="${exceptionAria}"></select><button>${apply}</button></form>
       </section>
       <section hidden id="grammar"></section>
       <section hidden id="words">
@@ -50,10 +49,13 @@
 <dialog aria-labelledby="listTitle">
   <div class="bar"><h2 id="listTitle"></h2><button id="close">${close}</button></div>
   <div id="tools" class="bar">
-    <input type="text" id="search" aria-label="${search}" placeholder="${search}">
+    <input type="text" id="search" aria-label="${search}" placeholder="${search}" autocomplete="off" spellcheck="false" aria-controls="results" autofocus>
     <select id="sort" aria-label="${sort}"><option value="word">${alphabetical}</option><option value="new">${newest}</option><option value="old">${oldest}</option></select>
   </div>
-  <div id="list"></div>
-  <p id="empty" role="status"></p>
+  <div id="results">
+    <div id="suggestions"></div>
+    <div id="list"></div>
+    <p id="empty" role="status"></p>
+  </div>
   <footer class="bar">${exportLabel}<button id="csv">${csv}</button><button id="anki">${anki}</button></footer>
 </dialog>

@@ -42,8 +42,11 @@ export function setRule(store, word, rule) {
 export function toggle(store, item, cue, count) {
   const key = 'saved:'+item.word;
   if (store[key]) return chrome.storage.local.remove(key);
-  const row = {word:item.word, meaning:item.senses.slice(0,count).join(' · '), sentence:cue.text, title:cue.title || '', addedAt:Date.now()};
-  return chrome.storage.local.set({[key]:row});
+  return saveWord(item,count,cue);
+}
+export function saveWord(item, count, cue) {
+  const row = {word:item.word, meaning:item.senses.slice(0,count).join(' · '), sentence:cue?.text || '', title:cue?.title || '', addedAt:Date.now()};
+  return chrome.storage.local.set({['saved:'+item.word]:row});
 }
 
 // 'new' and 'old' put rows without a timestamp last; ties and 'word' sort alphabetically.

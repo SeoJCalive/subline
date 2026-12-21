@@ -100,7 +100,7 @@ function annotate(row, notes, spans, font, above, open) {
   }
 }
 
-export function draw(root, cue, store, maxWidth, locale) {
+export function draw(root, cue, store, maxWidth, locale, openList) {
   const {lookupText:copy, preferencesText:{fields}} = locale;
   const o = settings(store);
   root.host?.setAttribute('data-theme',o.theme);
@@ -108,6 +108,7 @@ export function draw(root, cue, store, maxWidth, locale) {
   if (o.position === 'up') layer.classList.add('sl-raised');
   if (o.background) layer.classList.add('sl-backdrop');
   const open = (el,item) => {
+    if (openList) return openList(true,item.word);
     lookup(root,el,item,cue,store,locale);
     if (o.pauseOnLookup) document.querySelector('video')?.pause();
   };
@@ -141,11 +142,17 @@ export function draw(root, cue, store, maxWidth, locale) {
         {word:match[0].toLowerCase(), senses:[], pos:'other'};
       const el = node('button',match[0],item.family && o[item.family] ? 'sl-group' : '');
       const saved = !!store['saved:'+item.word];
-      el.title = format(copy.wordHint,{word:item.word, action:saved ? copy.unsave : copy.save});
-      el.setAttribute('aria-pressed',saved);
+      if (openList) {
+        el.title = format(locale.settingsText.wordHint,{word:item.word});
+        el.setAttribute('aria-haspopup','dialog');
+      } else {
+        el.title = format(copy.wordHint,{word:item.word, action:saved ? copy.unsave : copy.save});
+        el.setAttribute('aria-pressed',saved);
+      }
       el.onclick = e => {
         e.stopPropagation();
         if (e.shiftKey) open(el,item);
+        else if (openList) openList(false,item.word);
         else toggle(store,item,cue,o.count);
       };
       spans.push({range,el});

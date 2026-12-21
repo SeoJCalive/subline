@@ -1,6 +1,6 @@
-import {appearance, groups, levels, settings, setRule, serialize, sortRows} from './preferences.mjs';
+import {appearance, groups, levels, settings, setRule, saveWord, serialize, sortRows} from './preferences.mjs';
 import {draw} from './overlay.mjs';
-import {prepare} from './pipeline.mjs';
+import {loadMeanings, prepare, wordSearch} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, packURL, readAsset, readLanguages} from './locale.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -44,7 +44,7 @@ picker.onchange = () => local.set({language:picker.value});
 function preview() {
   if (!cue) return;
   const area = $('#preview');
-  const layer = draw(area,cue,store,area.clientWidth-10,locale);
+  const layer = draw(area,cue,store,area.clientWidth-10,locale,openList);
   if (popup) {
     // Fit two-line examples without adding height to the fixed popup tabs.
     const height = parseFloat(getComputedStyle(area).minHeight);
@@ -66,7 +66,6 @@ $('#enabled').onchange = e => local.set({enabled:e.target.checked});
 $('#done').onclick = async () => { await local.set({configured:true}); window.close(); };
 const tabs = [...document.querySelectorAll('nav button')];
 function tab(i) {
-  $('.sl-lookup')?.remove();
   tabs.forEach((button,n) => button.setAttribute('aria-pressed',n === i));
   document.querySelectorAll('#controls section').forEach((section,n) => section.hidden = n !== i);
   preview();
@@ -117,15 +116,9 @@ for (const input of document.querySelectorAll('#controls [id]:is(input,select)')
   };
 }
 const ruleOptions = Object.entries(rules).filter(([key]) => key);
-options($('form select'),ruleOptions);
-$('form').onsubmit = e => {
-  e.preventDefault();
-  const field = $('form input');
-  const word = field.value.trim().toLowerCase().replace(/\s+/g,' ').replaceAll('’',"'");
-  if (word) setRule(store,word,$('form select').value);
-  field.value = '';
-};
 const dialog = $('dialog'), list = $('#list'), search = $('#search'), sort = $('#sort');
+const results = $('#results'), suggestions = $('#suggestions');
+let dictionary, lookup;
 const recentRows = 5;
 let exceptions, saved, editingRules;
 function lists() {
@@ -138,11 +131,9 @@ function lists() {
   }
   for (const [id,title,rows] of [['rules',copy.rulesCount,exceptions],['saved',copy.savedCount,saved]]) {
     const name = format(title,{count:rows.length});
-    $('#'+id).textContent = rows.length || id === 'saved' ? format(copy.view,{list:name}) : copy.rulesNone;
+    $('#'+id).textContent = format(copy.view,{list:name});
     if (editingRules === (id === 'rules')) $('#listTitle').textContent = name;
   }
-  $('#rules').disabled = !exceptions.length;
-  $('#saved').style.visibility = saved.length ? '' : 'hidden';
   renderRecent();
   if (dialog.open) renderList();
 }
@@ -153,25 +144,58 @@ function renderRecent() {
     row.append(el('b',word),el('span',meaning));
     return row;
   }));
-  if (!rows.length) $('#recent').append(el('p',copy.noSaved));
+  if (!rows.length) $('#recent').append(el('p',copy.recentHint));
+}
+function suggest(item, count) {
+  const {word,senses} = item, line = el('div','','line');
+  const details = el('div');
+  details.append(el('b',word),'  '+senses.slice(0,count).join(' · '));
+  line.append(details);
+  for (const [rule,label] of editingRules ? ruleOptions : [['',copy.save]]) {
+    const button = el('button',label);
+    button.setAttribute('aria-label',format(copy.actionAria,{word,action:label}));
+    button.onclick = () => {
+      search.value = word;
+      search.select();
+      results.scrollTop = 0;
+      if (editingRules) setRule(store,word,rule);
+      else saveWord(item,count);
+    };
+    line.append(button);
+  }
+  suggestions.append(line);
 }
 function renderList() {
   const rows = editingRules ? exceptions : saved;
-  // Short lists have nothing to search, so the sort menu moves next to Close instead of sitting alone in a row.
-  search.hidden = rows.length < (editingRules ? 10 : 5);
-  $('#tools').hidden = search.hidden;
-  sort.hidden = !rows.length;
-  const home = search.hidden ? dialog.firstElementChild : $('#tools');
-  if (sort.parentElement !== home) search.hidden ? $('#close').before(sort) : home.append(sort);
-  if (search.hidden) search.value = '';
-  const query = search.value.trim().toLowerCase().replaceAll('’',"'");
-  const visible = sortRows(rows.filter(row => row.word.toLowerCase().includes(query)),sort.value);
+  sort.disabled = !rows.length;
+  const query = search.value.trim().toLowerCase().replace(/\s+/g,' ').replaceAll('’',"'");
+  suggestions.replaceChildren();
+  if (query && dictionary) lookup ??= wordSearch(dictionary);
+  const {matches,exact} = query && lookup ? lookup(query) : {matches:[],exact:[]};
+  const count = settings(store).count;
+  for (const item of matches) {
+    if (!store[(editingRules ? 'rule:' : 'saved:')+item.word]) suggest(item,count);
+  }
+  const visible = sortRows(rows.filter(row => row.word.toLowerCase().includes(query) || exact.includes(row.word)),sort.value);
+  const found = visible.findIndex(row => row.word === query || row.word === exact[0]);
+  if (found > 0) visible.unshift(...visible.splice(found,1));
+  search.onkeydown = e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    if (!e.repeat && found < 0) suggestions.querySelector('button')?.focus();
+  };
+  if (suggestions.childElementCount) suggestions.prepend(el('small',copy.dictionary));
   const focused = document.activeElement;
   const index = [...list.children].indexOf(focused.parentElement);
+  const first = visible.length ? list : suggestions;
+  if (results.firstElementChild !== first) results.prepend(first);
   list.replaceChildren();
+  if (query && visible.length) {
+    list.append(el('small',found >= 0 ? copy.inList : format(copy.filtered,{count:visible.length})));
+  }
   for (const item of visible) {
     const {word} = item, line = el('div','','line');
-    const remove = el('button',editingRules ? copy.delete : copy.remove);
+    const remove = el('button',copy.remove);
     remove.setAttribute('aria-label',format(copy.actionAria,{word,action:remove.textContent}));
     if (editingRules) {
       const select = options(el('select'),ruleOptions);
@@ -182,7 +206,8 @@ function renderList() {
       line.append(el('b',word),select);
     } else {
       const details = el('div');
-      details.append(el('b',word),'  '+item.meaning,el('p',item.sentence),el('small',item.title || copy.untitled));
+      details.append(el('b',word),'  '+item.meaning);
+      if (item.sentence) details.append(el('p',item.sentence),el('small',item.title || copy.untitled));
       remove.onclick = () => local.remove('saved:'+word);
       line.append(details);
     }
@@ -191,27 +216,42 @@ function renderList() {
   }
   if (index >= 0) {
     const row = list.children[index] || list.lastElementChild;
-    (row?.querySelector(focused.tagName) || $('#close')).focus({preventScroll:true});
+    (row?.querySelector(focused.tagName) || search).focus({preventScroll:true});
   }
-  $('#empty').hidden = !!visible.length;
-  $('#empty').classList.toggle('plain',editingRules || !!query);
-  $('#empty').textContent = query ? copy.noResults : editingRules ? copy.noRules : copy.noSaved;
+  $('#empty').hidden = !!(visible.length || matches.length);
+  $('#empty').classList.toggle('plain',!!query);
+  const missing = dictionary === undefined ? copy.loading : dictionary ? copy.noResults : locale.lookupText.unavailable;
+  $('#empty').textContent = query ? missing : copy.empty;
   $('footer').hidden = editingRules || !saved.length;
 }
-function openList(isRule) {
+function openList(isRule, word = '') {
   editingRules = isRule;
-  search.value = '';
+  search.value = word;
   sort.value = 'word';
   lists();
   renderList();
   dialog.showModal();
-  list.scrollTop = 0;
-  (search.hidden ? $('#close') : search).focus();
+  results.scrollTop = 0;
 }
 $('#rules').onclick = () => openList(true);
 $('#saved').onclick = () => openList(false);
 $('#close').onclick = () => dialog.close();
-search.oninput = sort.onchange = () => { renderList(); list.scrollTop = 0; };
+search.oninput = sort.onchange = () => { renderList(); results.scrollTop = 0; };
+dialog.oncancel = e => {
+  if (!search.value) return;
+  e.preventDefault();
+  search.value = '';
+  search.oninput();
+  search.focus();
+};
+dialog.onkeydown = e => {
+  if (e.isComposing || e.target !== search && !suggestions.contains(e.target)) return;
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  const choices = [search,...suggestions.querySelectorAll('button')];
+  const next = choices.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
+  choices.at(next % choices.length).focus();
+};
 for (const id of ['csv','anki']) {
   $('#'+id).onclick = () => {
     const link = el('a');
@@ -265,7 +305,12 @@ if (!reloadLanguage()) {
   addEventListener('resize',preview);
   setInterval(status,1500);
   try {
-    analyze = await prepare(tag,locale);
+    const meanings = loadMeanings(tag);
+    meanings.then(index => {
+      dictionary = index;
+      if (dialog.open && search.value) renderList();
+    });
+    analyze = await prepare(tag,locale,meanings);
     await example($('#sample').selectedIndex);
   } catch (error) {
     $('#preview').textContent = copy.exampleError;
