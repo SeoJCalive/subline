@@ -140,7 +140,8 @@
   const pending = {};
   Promise.all([
     chrome.storage.local.get().then(data => { store = Object.assign(data,pending); sample(); }),
-    fetch(url('overlay.css')).then(r => { if (!r.ok) throw Error('CSS'); return r.text(); }).then(css => sheet.replace(css)),
+    Promise.all(['theme.css','overlay.css'].map(name => fetch(url(name)).then(r => { if (!r.ok) throw Error('CSS'); return r.text(); })))
+      .then(css => sheet.replace(css.join('\n'))),
     import(url('overlay.mjs')), import(url('pipeline.mjs')),
     import(url('locale.mjs')).then(async m => [m, await m.readLanguages()]),
   ]).then(([, , renderer, pipeline, [i18n,languages]]) => {

@@ -1,0 +1,55 @@
+/* 공용 색·모서리·그림자·글자 단계·스크롤바. 설정 화면과 영상 위 단어 창이 함께 쓰며, 테마는 이 변수만 바꾼다.
+   자동은 prefers-color-scheme, 라이트·다크는 data-theme 로 고른다. */
+:root,:host {
+  --scheme:light;
+  --bg:#f3f4f6; --card:#fff; --dialog:#fff; --card-edge:#dfe2e8; --hover:#f1f3f6;
+  --control:#fff; --control-edge:#cfd4dc; --control-hover:#eceef2; --control-active:#e0e3e9; --control-off:#eceef1;
+  --control-strong:#e6e9ee; --control-strong-hover:#dbdfe6;
+  --field:#fff; --field-edge:#bfc5ce;
+  --text:#1b1e24; --text-2:#353a44; --strong:#0b0d10; --muted:#5b6270; --off:#7d8491;
+  --line:#e0e3e8; --edge:#d3d7de;
+  --accent:#e09a0b; --accent-text:#8a5800; --accent-soft:#fff1d1; --accent-soft-hover:#ffe8b8; --on-accent:#1d1608;
+  --primary:#1b1e24; --primary-hover:#2e333c; --primary-active:#0d0f12; --on-primary:#fff;
+  --check-edge:#8a919e; --focus:#1b1e24; --scrim:#1b1e2466; --thumb:#b8bec9;
+  --chip-hover:#2c3139; --chip-ring:#ffffffb3;
+  --press:inset 0 2px 4px #1b1e2426; --lift:0 1px 2px #1b1e2414;
+  --float:0 16px 44px #1b1e2433,0 2px 8px #1b1e2418; --card-shadow:0 6px 18px #1b1e2426;
+  --r-s:6px; --r-m:8px; --r-l:12px; --r-xl:16px;
+  --t-s:13px; --t-m:15px; --t-l:17px; --t-xl:21px;
+}
+@media (prefers-color-scheme:dark) {
+  :root:not([data-theme=light]),:host(:not([data-theme=light])) {
+    --scheme:dark;
+    --bg:#131519; --card:#1e2127; --dialog:#191c22; --card-edge:transparent; --hover:#292c32;
+    --control:#292c32; --control-edge:transparent; --control-hover:#393d45; --control-active:#1e2025; --control-off:#202227;
+    --control-strong:#393d45; --control-strong-hover:#494e59;
+    --field:#0e1014; --field-edge:#464a52;
+    --text:#f3f4f6; --text-2:#d8dce5; --strong:#fff; --muted:#b1b5bf; --off:#90949e;
+    --line:#34363c; --edge:#464a52;
+    --accent:#ffd279; --accent-text:#ffd279; --accent-soft:#353027; --accent-soft-hover:#40392c; --on-accent:#17191d;
+    --primary:#f1f2f4; --primary-hover:#fff; --primary-active:#c8cbd1; --on-primary:#151619;
+    --check-edge:#8992a2; --focus:#d5dbe6; --scrim:#070910ad; --thumb:#777e8b;
+    --chip-hover:#565656; --chip-ring:#fff;
+    --press:inset 0 2px 4px #0006; --lift:inset 0 1px #ffffff12,0 1px 2px #0003;
+    --float:0 14px 48px #0009; --card-shadow:0 6px 18px #0004;
+  }
+}
+:root[data-theme=dark],:host([data-theme=dark]) {
+  --scheme:dark;
+  --bg:#131519; --card:#1e2127; --dialog:#191c22; --card-edge:transparent; --hover:#292c32;
+  --control:#292c32; --control-edge:transparent; --control-hover:#393d45; --control-active:#1e2025; --control-off:#202227;
+  --control-strong:#393d45; --control-strong-hover:#494e59;
+  --field:#0e1014; --field-edge:#464a52;
+  --text:#f3f4f6; --text-2:#d8dce5; --strong:#fff; --muted:#b1b5bf; --off:#90949e;
+  --line:#34363c; --edge:#464a52;
+  --accent:#ffd279; --accent-text:#ffd279; --accent-soft:#353027; --accent-soft-hover:#40392c; --on-accent:#17191d;
+  --primary:#f1f2f4; --primary-hover:#fff; --primary-active:#c8cbd1; --on-primary:#151619;
+  --check-edge:#8992a2; --focus:#d5dbe6; --scrim:#070910ad; --thumb:#777e8b;
+  --chip-hover:#565656; --chip-ring:#fff;
+  --press:inset 0 2px 4px #0006; --lift:inset 0 1px #ffffff12,0 1px 2px #0003;
+  --float:0 14px 48px #0009; --card-shadow:0 6px 18px #0004;
+}
+:root { color-scheme:var(--scheme); }
+::-webkit-scrollbar { width:8px; height:8px; }
+::-webkit-scrollbar-button { display:none; }
+::-webkit-scrollbar-thumb { background:var(--thumb); border-radius:8px; border:2px solid transparent; background-clip:content-box; }

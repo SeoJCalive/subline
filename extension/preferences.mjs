@@ -13,7 +13,7 @@ export const groups = {
   partsOfSpeech: ['noun','verb','adj','adv','prep','other'],
 };
 const parts = new Set([...groups.partsOfSpeech,'phrase','prep_phrase']);
-const defaults = {...appearance, auto:true, extraMeanings:false, count:2, posName:false, pauseOnLookup:false,
+const defaults = {...appearance, auto:true, extraMeanings:false, count:2, posName:false, pauseOnLookup:false, theme:'auto',
   ...Object.fromEntries(Object.values(groups).flat().map(k => [k, !['prep','other','pair'].includes(k)]))};
 
 export function settings(store) {

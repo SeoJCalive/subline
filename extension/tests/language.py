@@ -120,6 +120,7 @@ def check(context, url):
     expect(ui.locator('#csv')).to_be_disabled()
     ui.locator('#close').click()
     check_lists(ui,worker,saved)
+    check_theme(ui,player,worker)
     worker.evaluate('chrome.action.openPopup()')
     ui.evaluate('''async () => {
         const popup = chrome.extension.getViews({type:'popup'})[0];
@@ -152,6 +153,35 @@ def check(context, url):
     base = worker.url.rsplit('/',1)[0]
     for path in ('settings.mjs', 'assets/WritingLint.LICENSE', 'assets/model/tokenizer/tokenizer_config.json'):
         assert not player.evaluate('url => fetch(url).then(r => r.ok, () => false)', f'{base}/{path}'), path
+
+
+def check_theme(ui,player,worker):
+    ui.locator('nav button').nth(3).click()
+    background = lambda: ui.evaluate('getComputedStyle(document.body).backgroundColor')
+    expect(ui.locator('html')).to_have_attribute('data-theme','auto')
+    ui.emulate_media(color_scheme='dark')
+    assert background() == 'rgb(19, 21, 25)'
+    ui.emulate_media(color_scheme='light')
+    assert background() == 'rgb(243, 244, 246)'
+    ui.locator('#theme').select_option('dark')
+    expect(ui.locator('html')).to_have_attribute('data-theme','dark')
+    assert background() == 'rgb(19, 21, 25)'
+    assert worker.evaluate('() => chrome.storage.local.get("option:theme")') == {'option:theme':'dark'}
+    expect(player.locator('subline-view')).to_have_attribute('data-theme','dark')
+    # An explicit choice also overrides the system theme inside the player's shadow root.
+    player.bring_to_front()
+    player.locator('.sl-layer').get_by_role('button',name='given',exact=True).click(modifiers=['Shift'])
+    box = player.locator('.sl-lookup')
+    expect(box).to_be_visible()
+    assert box.evaluate('e => getComputedStyle(e).backgroundColor') == 'rgb(25, 28, 34)'
+    box.locator('.close').click()
+    ui.bring_to_front()
+    ui.locator('#reset').click()
+    expect(ui.locator('#theme')).to_have_value('dark')
+    ui.locator('#theme').select_option('auto')
+    expect(player.locator('subline-view')).to_have_attribute('data-theme','auto')
+    ui.emulate_media(color_scheme=None)
+    ui.locator('nav button').first.click()
 
 
 def check_lists(ui,worker,saved):

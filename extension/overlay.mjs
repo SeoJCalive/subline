@@ -62,10 +62,12 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   for (const [key,value] of Object.entries(rules)) select.add(new Option(value,key));
   select.value = store['rule:'+item.word] || '';
   select.onchange = () => setRule(store, item.word, select.value);
-  const save = node('button',store['saved:'+item.word] ? copy.unsave : copy.save);
+  const save = node('button',store['saved:'+item.word] ? copy.unsave : copy.save,'save');
   save.onclick = async () => { await toggle(store,item,cue,settings(store).count); box.remove(); };
   const message = cue.unavailable ? copy.unavailable : item.senses.join(' · ') || copy.missing;
-  box.append(close,node('strong',item.word), '  '+(fields[item.pos] || ''), node('p',message), select, save);
+  const actions = node('div','','actions');
+  actions.append(select,save);
+  box.append(close,node('strong',item.word),node('span',fields[item.pos] || '','pos'),node('p',message),actions);
   const rect = anchor.getBoundingClientRect();
   const bounds = root.querySelector('.sl-layer').getBoundingClientRect();
   root.append(box);
@@ -101,6 +103,7 @@ function annotate(row, notes, spans, font, above, open) {
 export function draw(root, cue, store, maxWidth, locale) {
   const {lookupText:copy, preferencesText:{fields}} = locale;
   const o = settings(store);
+  root.host?.setAttribute('data-theme',o.theme);
   const layer = node('div','','sl-layer');
   if (o.position === 'up') layer.classList.add('sl-raised');
   if (o.background) layer.classList.add('sl-backdrop');

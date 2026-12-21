@@ -222,6 +222,7 @@ async function status() {
 }
 function update() {
   const opts = settings(store);
+  document.documentElement.dataset.theme = opts.theme;
   $('#enabled').checked = store.enabled !== false;
   $('#done').hidden = Boolean(store.configured);
   $('h1').textContent = store.configured ? copy.title : copy.firstTitle;

@@ -12,6 +12,10 @@ assert.deepEqual([opts.position,opts.background,opts.pauseOnLookup],['up',true,t
 assert.deepEqual([opts.verbColor,opts.mainSize,opts.belowFont],['#123456',48,'serif']);
 for (const key of Object.keys(appearance)) delete custom['option:'+key];
 assert.deepEqual(settings(custom),{...settings({}),pauseOnLookup:true,auto:false});
+// The screen theme follows the system until chosen, and "기본 모양으로" must not reset it.
+assert.equal(preset.theme,'auto');
+assert.equal(settings({'option:theme':'dark'}).theme,'dark');
+assert.ok(!('theme' in appearance));
 for (const key of ['roles','slash','chunks','verbs','tense']) assert.ok(preset[key]);
 assert.equal(preset.phrasal,true);
 assert.equal(preset.pair,false);
