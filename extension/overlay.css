@@ -7,6 +7,7 @@
 .sl-backdrop .sl-row::before { content:''; position:absolute; inset:var(--top) 7px var(--below); z-index:-1; background:rgb(0 0 0 / 55%); border-radius:4px; }
 .sl-backdrop .sl-row:not(:has(.sl-note))::before { inset-block:3px; }
 .sl-backdrop .sl-note { background:rgb(0 0 0 / 55%); padding:0 2px; border-radius:3px; }
+.sl-row button { border-radius:7px; }
 .sl-row button:hover, .sl-row button:focus-visible { background:#565656; color:white; outline:1px solid white; }
 .sl-row [aria-pressed=true] { background:#ededed; color:#141414; text-shadow:none; box-shadow:0 0 0 1px #141414; }
 .sl-row .sl-group { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:.14em; text-decoration-skip-ink:none; }
@@ -17,6 +18,7 @@
 .sl-lookup { position:fixed; z-index:2147483647; box-sizing:border-box; width:320px; max-width:96vw; padding:14px; border:1px solid #aaa; background:#fff; color:#111; font:15px/1.5 sans-serif; pointer-events:auto; text-align:left; overflow:auto; max-height:42vh; overflow-wrap:anywhere; }
 .sl-lookup strong { font-size:20px; }
 .sl-lookup p { margin:10px 0; }
-.sl-lookup button, .sl-lookup select { cursor:pointer; background:white; border:1px solid; color:black; padding:5px 9px; font:14px sans-serif; }
-.sl-lookup .close { float:right; }
-.sl-lookup select { margin-right:10px; }
+.sl-lookup button, .sl-lookup select { cursor:pointer; background:white; border:1px solid; border-radius:7px; color:black; padding:5px 9px; font:14px sans-serif; }
+.sl-lookup button { min-height:32px; }
+.sl-lookup .close { float:right; min-height:46px; }
+.sl-lookup select { min-height:34px; margin-right:10px; color-scheme:dark; box-shadow:inset 0 1px #ffffff12,0 1px 2px #0003; }
