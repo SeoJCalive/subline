@@ -1,7 +1,7 @@
 <header>
   <b><svg viewBox="0 0 32 28" aria-hidden="true"><rect x="1" y="1" width="30" height="26" rx="7" fill="currentColor"/><path d="M13 5.5 22 11l-9 5.5zM6 19h8v2.5H6zm10 0h10v2.5H16z"/></svg>SubLine</b>
   <span id="status" role="status"></span><label><input type="checkbox" id="enabled">${enabled}</label>
-  <label for="language"><span>${languageLabel}</span><select id="language"></select></label>
+  <button id="system" aria-haspopup="dialog" aria-label="${system}" title="${system}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>${system}</span></button>
 </header>
 <main>
   <div class="bar"><h1>${heading}</h1><button id="done" hidden>${done}</button></div>
@@ -15,21 +15,20 @@
   <div id="layout">
     <div id="controls">
       <section>
-        <div class="bar"><h2>${levelHeading}</h2><small>${levelHint}</small></div>
+        <div class="bar"><h2>${levelHeading}</h2><button id="rules" class="view" aria-haspopup="dialog"></button></div>
+        <small class="hint">${levelHint}</small>
         <div id="levels"></div>
-        <div class="bar"><button id="rules" class="view" aria-haspopup="dialog"></button><small>${exceptionsHint}</small></div>
       </section>
       <section hidden id="grammar"></section>
       <section hidden id="words">
-        <h2>${meaningHeading}</h2>
+        <div class="bar"><h2>${meaningHeading}</h2><div class="line"><label for="count">${count}</label><select id="count"><option value="1">${countOne}</option><option value="2">${countTwo}</option><option value="3">${countThree}</option></select></div></div>
         <label><input type="checkbox" id="auto">${auto}</label>
         <label><input type="checkbox" id="extraMeanings">${extra} <small>${extraHint}</small></label>
-        <div class="line"><label for="count">${count}</label><select id="count"><option value="1">${countOne}</option><option value="2">${countTwo}</option><option value="3">${countThree}</option></select></div>
         <label><input type="checkbox" id="posName">${posName}</label>
         <label id="pause"><input type="checkbox" id="pauseOnLookup">${pause} <small>${pauseHint}</small></label>
       </section>
       <section hidden id="style">
-        <div class="bar"><h2>${styleHeading}</h2><label for="theme"><span>${themeLabel}</span><select id="theme"><option value="auto">${themeAuto}</option><option value="light">${themeLight}</option><option value="dark">${themeDark}</option></select></label><button id="reset">${reset}</button></div>
+        <div class="bar"><h2>${styleHeading}</h2><button id="reset">${reset}</button></div>
         <div id="rows"></div>
         <div class="line"><label for="position">${position}</label><select id="position"><option value="original">${positionOriginal}</option><option value="up">${positionUp}</option></select></div>
         <label><input type="checkbox" id="background">${background} <small>${backgroundHint}</small></label>
@@ -42,12 +41,12 @@
     <aside>
       <div class="bar"><h2>${previewHeading}</h2><select id="sample" aria-label="${sampleAria}"><option>${sampleCoffee}</option><option>${sampleDialogue}</option><option>${sampleSplit}</option><option>${samplePair}</option><option>${sampleIdiom}</option><option>${sampleExtra}</option></select></div>
       <div id="preview"><span>${previewLoading}</span></div>
-      <div class="tips"><span><kbd>${click}</kbd> ${saveTip}</span><span><kbd>${shiftClick}</kbd> ${lookupTip}</span></div>
+      <div class="tips"><span><kbd>${click}</kbd> ${saveTip}</span><span><kbd>${shiftClick}</kbd> ${or} <kbd>${meaningClick}</kbd> ${lookupTip}</span></div>
     </aside>
   </div>
 </main>
-<dialog aria-labelledby="listTitle">
-  <div class="bar"><h2 id="listTitle"></h2><button id="close">${close}</button></div>
+<dialog id="listWindow" aria-labelledby="listTitle">
+  <div class="bar"><h2 id="listTitle"></h2><button id="closeList">${close}</button></div>
   <div id="tools" class="bar">
     <input type="text" id="search" aria-label="${search}" placeholder="${search}" autocomplete="off" spellcheck="false" aria-controls="results" autofocus>
     <select id="sort" aria-label="${sort}"><option value="word">${alphabetical}</option><option value="new">${newest}</option><option value="old">${oldest}</option></select>
@@ -57,5 +56,24 @@
     <div id="list"></div>
     <p id="empty" role="status"></p>
   </div>
-  <footer class="bar">${exportLabel}<button id="csv">${csv}</button><button id="anki">${anki}</button></footer>
+</dialog>
+<dialog id="systemWindow" aria-labelledby="systemTitle">
+  <div class="bar"><h2 id="systemTitle">${system}</h2><button id="closeSystem">${close}</button></div>
+  <div id="sheet">
+    <div role="group" aria-labelledby="displayTitle">
+      <h3 id="displayTitle">${displayHeading}</h3>
+      <div class="line"><label for="language">${languageLabel}</label><select id="language"></select></div>
+      <div class="line"><label for="theme">${themeLabel}</label><select id="theme"><option value="auto">${themeAuto}</option><option value="light">${themeLight}</option><option value="dark">${themeDark}</option></select></div>
+    </div>
+    <div role="group" aria-labelledby="dataTitle">
+      <h3 id="dataTitle">${dataHeading}</h3>
+      <div class="line"><span id="exportLabel"></span><span class="actions"><button id="csv">${csv}</button><button id="anki">${anki}</button></span></div>
+    </div>
+    <div role="group" aria-labelledby="infoTitle">
+      <h3 id="infoTitle">${infoHeading}</h3>
+      <div class="line"><span>${versionLabel}</span><span id="version"></span></div>
+      <div class="line"><span>${licenseLabel}</span><span><a href="https://github.com/SeoJCalive/subline/blob/main/LICENSE" target="_blank" rel="noreferrer">${codeLicense}</a> · <a href="https://github.com/SeoJCalive/subline/blob/main/dict/DATA-LICENSE.md" target="_blank" rel="noreferrer">${dictLicense}</a></span></div>
+      <div class="line"><span>${sourceLabel}</span><a href="https://github.com/SeoJCalive/subline/blob/main/docs/licenses.md#사전표현-데이터" target="_blank" rel="noreferrer">${sourceLink}</a></div>
+    </div>
+  </div>
 </dialog>

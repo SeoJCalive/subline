@@ -41,6 +41,7 @@ for (const {tag,name} of Object.values(languages)) {
 }
 picker.value = tag;
 picker.onchange = () => local.set({language:picker.value});
+$('#version').textContent = chrome.runtime.getManifest().version;
 function preview() {
   if (!cue) return;
   const area = $('#preview');
@@ -104,7 +105,8 @@ for (const [key,name] of Object.entries(copy.rowNames)) {
   $('#rows').append(line);
 }
 $('#reset').onclick = () => local.remove(Object.keys(appearance).map(key => 'option:'+key));
-for (const input of document.querySelectorAll('#controls [id]:is(input,select)')) {
+const fields = document.querySelectorAll('#controls [id]:is(input,select), #theme');
+for (const input of fields) {
   input.onchange = () => {
     const key = input.id;
     const value = input.type === 'checkbox' ? input.checked : key.endsWith('Size') || key === 'count' ? Number(input.value) : input.value;
@@ -116,7 +118,7 @@ for (const input of document.querySelectorAll('#controls [id]:is(input,select)')
   };
 }
 const ruleOptions = Object.entries(rules).filter(([key]) => key);
-const dialog = $('dialog'), list = $('#list'), search = $('#search'), sort = $('#sort');
+const dialog = $('#listWindow'), system = $('#systemWindow'), list = $('#list'), search = $('#search'), sort = $('#sort');
 const results = $('#results'), suggestions = $('#suggestions');
 let dictionary, lookup;
 const recentRows = 5;
@@ -134,6 +136,8 @@ function lists() {
     $('#'+id).textContent = format(copy.view,{list:name});
     if (editingRules === (id === 'rules')) $('#listTitle').textContent = name;
   }
+  $('#exportLabel').textContent = format(copy.exportLabel,{count:saved.length});
+  $('#csv').disabled = $('#anki').disabled = !saved.length;
   renderRecent();
   if (dialog.open) renderList();
 }
@@ -165,6 +169,16 @@ function suggest(item, count) {
   }
   suggestions.append(line);
 }
+const glosses = new Map();
+function meaning(word) {
+  if (!dictionary) return '';
+  const count = settings(store).count, key = count+'|'+word;
+  if (!glosses.has(key)) {
+    lookup ??= wordSearch(dictionary);
+    glosses.set(key,lookup(word).matches.find(item => item.word === word)?.senses.slice(0,count).join(' · ') ?? '');
+  }
+  return glosses.get(key);
+}
 function renderList() {
   const rows = editingRules ? exceptions : saved;
   sort.disabled = !rows.length;
@@ -184,14 +198,14 @@ function renderList() {
     e.preventDefault();
     if (!e.repeat && found < 0) suggestions.querySelector('button')?.focus();
   };
-  if (suggestions.childElementCount) suggestions.prepend(el('small',copy.dictionary));
+  if (suggestions.childElementCount) suggestions.prepend(el('small',format(copy.dictionary,{count:suggestions.childElementCount})));
   const focused = document.activeElement;
   const index = [...list.children].indexOf(focused.parentElement);
   const first = visible.length ? list : suggestions;
   if (results.firstElementChild !== first) results.prepend(first);
   list.replaceChildren();
   if (query && visible.length) {
-    list.append(el('small',found >= 0 ? copy.inList : format(copy.filtered,{count:visible.length})));
+    list.append(el('small',format(copy.filtered,{count:visible.length})));
   }
   for (const item of visible) {
     const {word} = item, line = el('div','','line');
@@ -203,7 +217,10 @@ function renderList() {
       select.setAttribute('aria-label',format(copy.ruleAria,{word}));
       select.onchange = () => setRule(store,word,select.value);
       remove.onclick = () => setRule(store,word,'');
-      line.append(el('b',word),select);
+      const details = el('div'), senses = meaning(word);
+      details.append(el('b',word));
+      if (senses) details.append('  '+senses);
+      line.append(details,select);
     } else {
       const details = el('div');
       details.append(el('b',word),'  '+item.meaning);
@@ -221,8 +238,7 @@ function renderList() {
   $('#empty').hidden = !!(visible.length || matches.length);
   $('#empty').classList.toggle('plain',!!query);
   const missing = dictionary === undefined ? copy.loading : dictionary ? copy.noResults : locale.lookupText.unavailable;
-  $('#empty').textContent = query ? missing : copy.empty;
-  $('footer').hidden = editingRules || !saved.length;
+  $('#empty').textContent = query ? missing : editingRules ? copy.emptyRules : copy.empty;
 }
 function openList(isRule, word = '') {
   editingRules = isRule;
@@ -235,7 +251,9 @@ function openList(isRule, word = '') {
 }
 $('#rules').onclick = () => openList(true);
 $('#saved').onclick = () => openList(false);
-$('#close').onclick = () => dialog.close();
+$('#closeList').onclick = () => dialog.close();
+$('#system').onclick = () => system.showModal();
+$('#closeSystem').onclick = () => system.close();
 search.oninput = sort.onchange = () => { renderList(); results.scrollTop = 0; };
 dialog.oncancel = e => {
   if (!search.value) return;
@@ -253,18 +271,22 @@ dialog.onkeydown = e => {
   choices.at(next % choices.length).focus();
 };
 for (const id of ['csv','anki']) {
+  $('#'+id).setAttribute('aria-label',format(copy.exportAria,{format:$('#'+id).textContent}));
   $('#'+id).onclick = () => {
     const link = el('a');
     link.href = URL.createObjectURL(new Blob([serialize(saved,id === 'anki',preferencesText)],{type:'text/plain;charset=utf-8'}));
-    link.download = id === 'anki' ? 'SubLine-Anki.txt' : copy.csvFilename;
+    link.download = id === 'anki' ? copy.ankiFilename : copy.csvFilename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href),1000);
   };
 }
+const failures = ['readFailed','dictionaryFailed'];
 async function status() {
   const [active] = await chrome.tabs.query({active:true,currentWindow:true});
   const state = active && await chrome.tabs.sendMessage(active.id,'status').catch(() => null);
-  $('#status').textContent = store.enabled === false ? copy.disabled : statusText[state] || copy.statusFallback;
+  const off = store.enabled === false;
+  $('#status').textContent = off ? copy.disabled : statusText[state] || copy.statusFallback;
+  $('#status').classList.toggle('failed',!off && failures.includes(state));
 }
 function update() {
   const opts = settings(store);
@@ -273,23 +295,30 @@ function update() {
   $('#done').hidden = Boolean(store.configured);
   $('h1').textContent = store.configured ? copy.title : copy.firstTitle;
   $(`#levels input[value="${opts.level}"]`).checked = true;
-  for (const field of document.querySelectorAll('#controls [id]:is(input,select)')) {
+  // Turning SubLine off greys out everything that only shapes the subtitles, like turning off the meanings does.
+  const on = store.enabled !== false;
+  for (const field of fields) {
     if (field.type === 'checkbox') field.checked = opts[field.id];
     else field.value = opts[field.id];
-    if (field.closest('#words') && !['auto','pauseOnLookup'].includes(field.id)) field.disabled = !opts.auto;
+    if (field.closest('#controls')) field.disabled = !on || field.closest('#words') && !['auto','pauseOnLookup'].includes(field.id) && !opts.auto;
   }
+  for (const control of document.querySelectorAll('#levels input,#reset')) control.disabled = !on;
+  $('aside').inert = !on;
   lists(); preview(); status();
 }
 function reloadLanguage() {
   if (chooseLanguage(languages,store.language,browser).tag === tag) return false;
   history.replaceState({tab:tabs.findIndex(button => button.getAttribute('aria-pressed') === 'true'),
-    sample:$('#sample').selectedIndex, focus:document.activeElement === picker},'');
+    sample:$('#sample').selectedIndex, system:system.open, focus:document.activeElement === picker},'');
   location.reload();
   return true;
 }
 tab(restored?.tab ?? 0);
 $('#sample').selectedIndex = restored?.sample ?? 0;
-if (restored?.focus) picker.focus();
+if (restored?.system) {
+  system.showModal();
+  if (restored.focus) picker.focus();
+}
 chrome.storage.onChanged.addListener((changes,area) => {
   if (area !== 'local') return;
   for (const [key,{newValue}] of Object.entries(changes)) {
@@ -308,7 +337,7 @@ if (!reloadLanguage()) {
     const meanings = loadMeanings(tag);
     meanings.then(index => {
       dictionary = index;
-      if (dialog.open && search.value) renderList();
+      if (dialog.open) renderList();
     });
     analyze = await prepare(tag,locale,meanings);
     await example($('#sample').selectedIndex);

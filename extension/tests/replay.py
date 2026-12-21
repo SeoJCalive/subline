@@ -115,14 +115,14 @@ def check(ctx, url):
     ui.locator('#search').fill('coffee')
     ui.get_by_role('button',name='coffee 항상 뜻 보기',exact=True).click()
     expect(ui.locator('#list select')).to_have_value('show')
-    ui.locator('#close').click()
+    ui.locator('#closeList').click()
     ui.locator('input[value="3"]').check()
     expect(ui.locator('.below').filter(has_text='커피')).to_be_visible()
     ui.locator('#rules').click()
     expect(ui.locator('#list select')).to_have_value('show')
     capture(ui,'17-예외')
     ui.locator('#list button').click()
-    ui.locator('#close').click()
+    ui.locator('#closeList').click()
     expect(ui.locator('.below').filter(has_text='커피')).to_have_count(0)
     ui.locator('input[value="1"]').check()
     # Test extra single-word glosses without the pop quiz group covering them.
@@ -255,7 +255,7 @@ def check(ctx, url):
         expect(layer.locator('.below').filter(has_text=meaning)).to_have_count(0)
         button.click(modifiers=['Shift'])
         expect(page.locator('.sl-lookup p')).to_contain_text(meaning)
-        page.locator('.sl-lookup').get_by_role('button',name='단어 담기').click()
+        page.locator('.sl-lookup').get_by_role('button',name='외울 단어에 담기').click()
         expect(button).to_have_attribute('aria-pressed','true')
     ui = ctx.new_page()
     ui.goto(worker.url.rsplit('/',1)[0]+'/settings.html')
@@ -268,6 +268,8 @@ def check(ctx, url):
     capture(ui,'22-자막설정-추가뜻')
     tab(1); capture(ui,'13-팝업')
     tab(4); ui.locator('#saved').click(); capture(ui,'14-단어장')
+    ui.locator('#closeList').click()
+    ui.locator('#system').click(); capture(ui,'14-시스템설정')
     for fmt in ['csv','anki']:
         with ui.expect_download() as download:
             ui.locator('#'+fmt).click()
@@ -280,7 +282,7 @@ def check(ctx, url):
             assert saved['zzxq'] == ['', '"Zzxq, hello.\n- Is that coffee?"','기묘한 이야기']
             assert saved['midwife'][0].startswith('산파')
             assert saved['stage manager'][0] == '무대감독'
-    ui.locator('#close').click()
+    ui.locator('#closeSystem').click()
     tab(1)
     ui.locator('#phrasal').uncheck()
     ui.locator('#enabled').uncheck(); original()

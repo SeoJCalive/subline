@@ -68,8 +68,16 @@ def check(context, url):
         ui = context.wait_for_event('page', predicate=lambda page: page != player)
     ui.bring_to_front()
     expect(ui.locator('#done')).to_be_visible()
+    # Language, theme, export and about live in the system window, which is available before the first setup ends.
+    ui.locator('#system').click()
+    expect(ui.locator('#systemWindow')).to_be_visible()
     expect(ui.locator('#language')).to_have_value('ko')
     expect(ui.locator(f'#language option[value={TAG}]')).to_have_text('[TEST NAME]')
+    expect(ui.locator('#version')).to_have_text(worker.evaluate('chrome.runtime.getManifest().version'))
+    expect(ui.locator('#sheet a')).to_have_count(3)
+    expect(ui.locator('#csv')).to_be_disabled()
+    ui.locator('#closeSystem').click()
+    expect(ui.locator('#system')).to_be_focused()
     expect(ui.locator('.above').filter(has_text='현재완료')).to_be_visible()
     player.evaluate("show('She has given up coffee.')")
     layer = player.locator('.sl-layer')
@@ -82,8 +90,12 @@ def check(context, url):
     saved = worker.evaluate("chrome.storage.local.get('saved:give up').then(rows => rows['saved:give up'])")
     assert '포기하다' in saved['meaning']
     ui.bring_to_front()
+    ui.locator('#system').click()
     ui.locator('#language').select_option(TAG)
     expect(ui.locator('html')).to_have_attribute('lang',TAG)
+    # The reload that applies the language keeps the system window open.
+    expect(ui.locator('#systemWindow')).to_be_visible()
+    ui.locator('#closeSystem').click()
     expect(ui).to_have_title('[TEST TITLE]')
     expect(ui.get_by_role('button',name='[TEST TAB]',exact=True)).to_be_visible()
     expect(ui.locator('.above').filter(has_text='[TEST GRAMMAR]')).to_be_visible()
@@ -95,32 +107,40 @@ def check(context, url):
     ui.locator('#saved').click()
     expect(ui.locator('#list')).to_contain_text('포기하다')
     expect(ui.locator('#list')).not_to_contain_text('[TEST MEANING]')
+    ui.keyboard.press('Escape')
+    expect(ui.locator('#saved')).to_be_focused()
+    ui.locator('#system').click()
+    expect(ui.locator('#exportLabel')).to_have_text('외울 단어 1개 내보내기')
     with ui.expect_download() as download:
         ui.locator('#csv').click()
     with download.value.path().open(encoding='utf-8-sig',newline='') as stream:
         header, row = list(csv.reader(stream))
         assert header[0] == '[TEST HEADER]' and row == [saved[k] for k in ('word','meaning','sentence','title')], row
     ui.keyboard.press('Escape')
-    expect(ui.locator('#saved')).to_be_focused()
+    expect(ui.locator('#system')).to_be_focused()
     ui.locator('#done').click()
     ui = context.new_page()
     ui.goto(worker.url.rsplit('/',1)[0]+'/settings.html')
     expect(ui.locator('#language')).to_have_value(TAG)
     expect(ui.locator('#done')).to_be_hidden()
     ui.locator('nav button').last.click()
+    ui.locator('#system').click()
     ui.locator('#language').select_option('ko')
     expect(ui.locator('html')).to_have_attribute('lang','ko')
     expect(ui.locator('nav button').last).to_have_attribute('aria-pressed','true')
+    expect(ui.locator('#systemWindow')).to_be_visible()
+    ui.locator('#closeSystem').click()
     ui.locator('#saved').click()
     expect(ui.locator('#list')).to_contain_text('포기하다')
     expect(old).to_be_visible()
     assert worker.evaluate("chrome.storage.local.get('language')") == {'language':'ko'}
     assert saved['addedAt'] > 0
     ui.locator('#list button').click()
-    # Nothing left to export: the footer goes away and the tab explains how to save.
-    expect(ui.locator('#csv')).to_be_hidden()
+    # Nothing left to export: the buttons switch off and the tab explains how to save.
+    expect(ui.locator('#csv')).to_be_disabled()
+    expect(ui.locator('#anki')).to_be_disabled()
     expect(ui.locator('#empty')).to_be_visible()
-    ui.locator('#close').click()
+    ui.locator('#closeList').click()
     expect(ui.locator('#recent p')).to_be_visible()
     expect(ui.locator('#recent .row')).to_have_count(0)
     ui.locator('#saved').click()
@@ -149,13 +169,17 @@ def check(context, url):
     expect(ui.get_by_role('button',name='give 담기',exact=True)).to_have_count(0)
     search.press('Enter')
     expect(search).to_be_focused()
+    ui.keyboard.press('Escape')
+    expect(search).to_have_value('')
+    ui.keyboard.press('Escape')
+    ui.locator('#system').click()
     for button, sep in [('csv',','),('anki','\t')]:
         with ui.expect_download() as download:
             ui.locator('#'+button).click()
         with download.value.path().open(encoding='utf-8-sig',newline='') as stream:
             assert list(csv.reader(stream,delimiter=sep))[-1] == ['give',row['meaning'],'','']
     ui.keyboard.press('Escape')
-    expect(search).to_have_value('')
+    ui.locator('#saved').click()
     ui.locator('#list button').click()
     expect(ui.locator('#empty')).to_be_visible()
     ui.keyboard.press('Escape')
@@ -163,7 +187,7 @@ def check(context, url):
         ui.get_by_role('button',name='coffee',exact=True).click(modifiers=modifiers)
         expect(ui.locator('#listTitle')).to_have_text(title)
         expect(search).to_have_value('coffee')
-        ui.locator('#close').click()
+        ui.locator('#closeList').click()
     check_lists(ui,worker,saved)
     check_theme(ui,player,worker)
     worker.evaluate('chrome.action.openPopup()')
@@ -192,7 +216,13 @@ def check(context, url):
         await new Promise(requestAnimationFrame);
         const box = doc.querySelector('dialog').getBoundingClientRect();
         if (box.top < 0 || box.bottom > popup.innerHeight || doc.documentElement.scrollHeight !== popup.innerHeight) throw Error('Popup list overflow');
-        doc.querySelector('#close').click();
+        doc.querySelector('#closeList').click();
+        // So does the system window, which scrolls inside itself.
+        doc.querySelector('#system').click();
+        await new Promise(requestAnimationFrame);
+        const system = doc.querySelector('#systemWindow').getBoundingClientRect();
+        if (system.top < 0 || system.bottom > popup.innerHeight || doc.documentElement.scrollHeight !== popup.innerHeight) throw Error('Popup system window overflow');
+        doc.querySelector('#closeSystem').click();
         popup.close();
     }''')
     base = worker.url.rsplit('/',1)[0]
@@ -201,13 +231,13 @@ def check(context, url):
 
 
 def check_theme(ui,player,worker):
-    ui.locator('nav button').nth(3).click()
     background = lambda: ui.evaluate('getComputedStyle(document.body).backgroundColor')
     expect(ui.locator('html')).to_have_attribute('data-theme','auto')
     ui.emulate_media(color_scheme='dark')
     assert background() == 'rgb(19, 21, 25)'
     ui.emulate_media(color_scheme='light')
     assert background() == 'rgb(243, 244, 246)'
+    ui.locator('#system').click()
     ui.locator('#theme').select_option('dark')
     expect(ui.locator('html')).to_have_attribute('data-theme','dark')
     assert background() == 'rgb(19, 21, 25)'
@@ -221,12 +251,26 @@ def check_theme(ui,player,worker):
     assert box.evaluate('e => getComputedStyle(e).backgroundColor') == 'rgb(25, 28, 34)'
     box.locator('.close').click()
     ui.bring_to_front()
+    ui.locator('#closeSystem').click()
+    ui.locator('nav button').nth(3).click()
     ui.locator('#reset').click()
+    ui.locator('#system').click()
     expect(ui.locator('#theme')).to_have_value('dark')
     ui.locator('#theme').select_option('auto')
     expect(player.locator('subline-view')).to_have_attribute('data-theme','auto')
+    ui.locator('#closeSystem').click()
     ui.emulate_media(color_scheme=None)
     ui.locator('nav button').first.click()
+    # Turning SubLine off greys out the subtitle controls and the preview, like turning off the meanings does.
+    worker.evaluate('() => chrome.storage.local.set({enabled:false})')
+    expect(ui.locator('#status')).to_have_text('학습 자막 꺼짐')
+    expect(ui.locator('#levels input').first).to_be_disabled()
+    expect(ui.locator('#reset')).to_be_disabled()
+    expect(ui.locator('aside')).to_have_attribute('inert','')
+    expect(ui.locator('#rules')).to_be_enabled()
+    worker.evaluate('() => chrome.storage.local.remove("enabled")')
+    expect(ui.locator('#levels input').first).to_be_enabled()
+    expect(ui.locator('aside')).not_to_have_attribute('inert','')
 
 
 def check_lists(ui,worker,saved):
@@ -240,15 +284,19 @@ def check_lists(ui,worker,saved):
     expect(search).to_be_visible()
     worker.evaluate('row => chrome.storage.local.set({"saved:give up":row})',saved)
     expect(words).to_have_count(5)
-    sort.select_option('new')
-    expect(words).to_have_text(['give up','apple','bear','bee','zoo'])
-    search.fill('BE')
-    expect(words).to_have_text(['bear','bee'])
+    ui.keyboard.press('Escape')
+    ui.locator('#system').click()
     with ui.expect_download() as download:
         ui.locator('#anki').click()
     with download.value.path().open(encoding='utf-8') as stream:
         rows = list(csv.reader(stream,delimiter='\t'))[3:]
         assert len(rows) == 5 and all(len(row) == 4 for row in rows)
+    ui.keyboard.press('Escape')
+    ui.locator('#saved').click()
+    sort.select_option('new')
+    expect(words).to_have_text(['give up','apple','bear','bee','zoo'])
+    search.fill('BE')
+    expect(words).to_have_text(['bear','bee'])
     ui.locator('#list button').first.click()
     expect(words).to_have_text(['bee'])
     ui.keyboard.press('Escape')

@@ -16,7 +16,7 @@
 
 <img src="docs/images/phrases.svg" align="absmiddle" alt=""> &nbsp;**끊어 읽기** — 구문 경계 `/`, 묶음 표현 밑줄
 
-<img src="docs/images/bookmark.svg" align="absmiddle" alt=""> &nbsp;**단어 담기** — 단어나 밑줄 친 표현 클릭
+<img src="docs/images/bookmark.svg" align="absmiddle" alt=""> &nbsp;**외울 단어에 담기** — 단어나 밑줄 친 표현 클릭
 
 <img src="docs/images/meaning.svg" align="absmiddle" alt=""> &nbsp;**전체 뜻 보기** — `Shift + 클릭` 또는 뜻 클릭
 
