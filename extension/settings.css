@@ -112,6 +112,7 @@ label:has(input:enabled):hover { color:var(--strong); }
 input[type=text] { flex:1; min-width:0; cursor:text; background:var(--field); border-color:var(--field-edge); }
 input[type=text]:hover { border-color:var(--check-edge); }
 input[type=text]::placeholder { color:var(--off); }
+input[type=text]:focus-visible { outline:none; border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
 form button { background:var(--control-strong); font-weight:600; }
 form button:enabled:hover { background:var(--control-strong-hover); }
 .line { padding:8px 0; justify-content:space-between; overflow-wrap:anywhere; }
