@@ -1,0 +1,220 @@
+"""Build the local display dictionary independently of expression and grammar data."""
+import argparse
+from collections import defaultdict
+from contextlib import closing
+import csv
+import hashlib
+import json
+import lzma
+from pathlib import Path
+import re
+from shutil import copy2, copyfileobj
+import sqlite3
+from tempfile import TemporaryDirectory
+
+from language import DEFAULT_LANGUAGE, ROOT, load_language
+
+POSITIONS = {'noun', 'verb', 'adj', 'adv', 'prep_phrase', 'phrase', 'prep'}
+
+
+def lookup_forms(db, entries):
+    # Multiple possible roots are unsafe without a contextual lemmatizer.
+    forms = {}
+    roots = [(k,) for k in entries if ' ' not in k]
+    db.execute('CREATE TEMP TABLE lookup_root (key TEXT PRIMARY KEY) WITHOUT ROWID')
+    db.executemany('INSERT INTO lookup_root VALUES (?)', roots)
+    for surface, pos, lemma in db.execute("""
+            SELECT surface,pos,lemma FROM form JOIN lookup_root ON key = lemma || '|' || pos
+            WHERE instr(surface,' ')=0 ORDER BY surface,pos,lemma"""):
+        key = surface + '|' + pos
+        if key not in entries:
+            forms[key] = None if key in forms else lemma
+    db.execute('DROP TABLE temp.lookup_root')
+    return {k: v for k, v in forms.items() if v}
+
+
+def noun_contexts(db):
+    # Other headwords are independent evidence: a compound gloss can support the reading of its head.
+    contexts = defaultdict(set)
+    for lemma, _, gloss in db.execute("SELECT * FROM gloss WHERE instr(lemma, ' ') > 0"):
+        parts = lemma.split()
+        for word in (parts[0], parts[-1]):
+            contexts[word].add(gloss)
+    return contexts
+
+
+# Display boundaries only. Keep lexicalized product/service heads, not arbitrary
+# noun pairs. A missing translation must not turn a component into a gloss.
+PRODUCTS = set('''cream lotion gel soap spray shampoo conditioner polish remover cleaner detergent bleach
+powder oil balm mask brush paste wash perfume tissue towel paper bag case box bottle can cup glass
+juice milk tea coffee butter sauce bread cheese cake pie soup salad sandwich bar candy gum drink water
+pill medicine shot test machine dryer iron pump filter battery cable charger screen phone camera clock
+card ticket pass permit license licence plan policy insurance service care treatment surgery therapy
+support delivery rental loan account fee tax bill rate fund check transfer order report record form'''.split())
+
+
+# These heads also start ordinary complements, questions and quantity phrases.
+OPEN_HEADS = set('''about above across after against along around as at before behind below beneath beside
+between beyond by during for from in into of off on out over through to under up with within without
+if why what how when who where a any'''.split())
+
+
+def unit_index(db, fixed):
+    units = {}
+    for lemma, pos in db.execute("""SELECT lemma,pos FROM entry WHERE instr(lemma,' ')>0
+            AND pos IN ('verb','noun','name') ORDER BY lemma,pos"""):
+        if not re.fullmatch(r"[a-z']+(?: [a-z']+){1,5}", lemma):
+            continue
+        parts = lemma.split()
+        if pos == 'verb' and set(parts[1:-1]).intersection({
+                "one's", "someone's", 'someone', 'something', 'oneself', 'the', 'a', 'an'}):
+            units[lemma] = pos
+        elif pos == 'noun' and parts[-1] in PRODUCTS:
+            units[lemma] = pos
+        elif pos == 'name' and parts[0] not in ('a', 'the'):
+            units[lemma] = pos
+    # Flag an existing reviewed phrase, never introduce a new match. An adjective
+    # reading is compatible, but a competing noun or verb can change the span.
+    for lemma, in db.execute("""SELECT lemma FROM entry WHERE pos='adv' AND instr(lemma,' ')>0
+            AND NOT EXISTS (SELECT 1 FROM entry AS other WHERE other.lemma=entry.lemma
+                            AND other.pos NOT IN ('adv','adj')) ORDER BY lemma"""):
+        if fixed.get(lemma) == 'phrase' and lemma.split(' ', 1)[0] not in OPEN_HEADS:
+            units[lemma] = 'adv'
+    return units
+
+
+def unit_variants(db, fixed, units):
+    # Some verb heads have no translated entry of their own. Resolve their forms
+    # independently so a new idiom never changes single-word lookup or level.
+    heads = {key.split()[0] for index in (fixed, units) for key, pos in index.items()
+             if pos in ('phrase', 'verb')}
+    roots = {}
+    for surface, lemma in db.execute("SELECT surface,lemma FROM form WHERE pos='verb' ORDER BY surface,lemma"):
+        if lemma in heads and surface not in heads:
+            roots[surface] = None if surface in roots else lemma
+
+    # Only collapse reviewed compounds with evidence for the joined spelling.
+    # Conversely, retain product nouns indexed only with a hyphen or as one word.
+    nouns = {w for w, in db.execute("SELECT DISTINCT lemma FROM form WHERE pos='noun'")}
+    joined = {key.replace(' ', ''): key for key, pos in fixed.items()
+              if pos == 'noun' and key.replace(' ', '') in nouns}
+    for word in sorted(w for w in nouns if w.count('-') == 1):
+        left, right = word.split('-')
+        if left.isalpha() and right in PRODUCTS:
+            units.setdefault(left + ' ' + right, 'noun')
+    # Do not infer boundaries just from a suffix (e.g. com + pass).
+    translated = {w for w, in db.execute("SELECT DISTINCT lemma FROM gloss WHERE pos='noun' AND instr(lemma,' ')=0")}
+    heads = sorted(PRODUCTS & translated)
+    for word in sorted(translated & nouns):
+        for head in heads:
+            if word.endswith(head) and len(word) >= len(head) + 3 and word[:-len(head)] in translated:
+                units.setdefault(word[:-len(head)] + ' ' + head, 'noun')
+    return dict(verbs={s: v for s, v in roots.items() if v}, joined=joined)
+
+
+def build_meanings(db, corrections, general=None, language=None):
+    if language is None:
+        language = load_language()
+    strip = re.compile(language['stripPattern']) if language.get('stripPattern') else None
+    short = re.compile(language['shortGlossPattern'])
+    source = json.loads(db.execute("SELECT value FROM metadata WHERE key='source'").fetchone()[0])
+    source['changes'] = language['meaningChanges']
+    source['corrections'] = {}
+    entries = {}
+    for lemma, pos, gloss in db.execute('SELECT * FROM gloss ORDER BY 1,2,3'):
+        if strip:
+            gloss = strip.sub('', gloss)
+        if pos in POSITIONS and short.fullmatch(gloss):
+            senses = entries.setdefault(lemma + '|' + pos, [])
+            if gloss not in senses:
+                senses.append(gloss)
+    contexts = noun_contexts(db)
+    for key, senses in entries.items():
+        if len(senses) > 1 and key.endswith('|noun'):
+            evidence = contexts.get(key[:-5])
+            if evidence:
+                senses.sort(key=lambda sense: -sum(sense in other for other in evidence))
+        del senses[3:]
+    # Add the general review before local corrections. A new homograph must not
+    # steal an inflection from an established entry, or change its level.
+    established = set(entries) if general else None
+    reviewed = {}
+    fixed = {}
+    for path in ([general] if general else []) + list(corrections):
+        seen = set()
+        source['corrections'][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        with path.open(encoding='utf-8', newline='') as f:
+            rows = csv.reader(f)
+            if next(rows) != ['pos', 'lemma', 'first', 'second', 'third']:
+                raise ValueError(f'Invalid correction header: {path}')
+            for pos, lemma, first, second, third in rows:
+                key = lemma + '|' + pos
+                senses = [s for s in (first, second, third) if s]
+                if (pos not in POSITIONS or not lemma or not first or key in seen
+                        or len(senses) != len(set(senses)) or (third and not second)):
+                    raise ValueError(f'Invalid or duplicate correction: {key}')
+                seen.add(key)
+                if path == general:
+                    reviewed[key] = senses
+                    if pos in ('noun', 'phrase') and ' ' in lemma:
+                        fixed[lemma] = pos
+                elif general:
+                    established.add(key)
+                    # A single local reading is evidence for one use, not an exhaustive list.
+                    if len(senses) == 1 and key in reviewed:
+                        alternative = next((s for s in reviewed[key] if s != first), None)
+                        if alternative:
+                            senses.append(alternative)
+                entries[key] = senses
+    forms = lookup_forms(db, entries)
+    if not general:
+        return dict(schemaVersion=1, source=source, entries=entries, forms=forms)
+    forms.update(lookup_forms(db, established))
+    nouns = {key[:-5] for key in entries.keys() | forms.keys() if key.endswith('|noun')}
+    names = [lemma for lemma, in db.execute("SELECT lemma FROM entry WHERE pos='name' ORDER BY lemma")
+             if lemma in nouns]
+    source['changes'] += ' General dialogue and verb review; proper-name collisions (see DATA-LICENSE.md).'
+    source['changes'] += ' Indexed multiword names, idiomatic verb frames and product/service compounds.'
+    source['changes'] += ' Added pronoun frames, compound spelling variants and unit-only verb roots.'
+    units = unit_index(db, fixed)
+    source['changes'] += ' Flagged reviewed adverbial expressions using independent part-of-speech evidence.'
+    variants = unit_variants(db, fixed, units)
+    # Display evidence only; keep sense order, level and the lookup index independent.
+    reviewed_words = [key for key in reviewed if ' ' not in key]
+    interjections = [w for w, in db.execute("""SELECT DISTINCT lemma FROM gloss
+        WHERE pos='intj' AND instr(lemma,' ')=0 ORDER BY lemma""")]
+    source['changes'] += ' Marked general word reviews and interjection homographs.'
+    return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names, fixed=fixed,
+                units=units, variants=variants, reviewed=reviewed_words, interjections=interjections)
+
+
+def unpack(source, destination):
+    with lzma.open(source) as packed, destination.open('wb') as output:
+        copyfileobj(packed, output)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--language', default=DEFAULT_LANGUAGE)
+    parser.add_argument('--index', type=Path, help='Override the pinned release index for experiments')
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument('--output', type=Path)
+    output.add_argument('--bundle', type=Path, help='Write meanings, expressions and data license into this directory')
+    parser.add_argument('--corrections', nargs='*', type=Path)
+    args = parser.parse_args()
+    language = load_language(args.language)
+    corrections = args.corrections if args.corrections is not None else [ROOT / p for p in language['corrections']]
+    with TemporaryDirectory() as temp:
+        index = args.index or Path(temp) / 'index.sqlite'
+        if not args.index:
+            unpack(ROOT / language['releaseIndex'], index)
+        with closing(sqlite3.connect(index.resolve().as_uri() + '?mode=ro', uri=True)) as db:
+            db.execute('PRAGMA mmap_size=134217728')
+            data = build_meanings(db, corrections, ROOT / language['general'], language)
+    path = (args.bundle / 'meanings.json' if args.bundle else args.output) or (ROOT / language['index']).with_name('meanings.json')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    if args.bundle:
+        unpack(ROOT / language['releaseExpressions'], args.bundle / 'expressions.json')
+        copy2(ROOT / language['notice'], args.bundle / 'DATA-LICENSE.md')
+    print(json.dumps({key: len(data[key]) for key in ('entries', 'forms')}))

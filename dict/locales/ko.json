@@ -1,0 +1,18 @@
+{
+  "index": "data/ko.sqlite",
+  "releaseIndex": "release/ko.sqlite.xz",
+  "releaseExpressions": "release/expressions-v6.json.xz",
+  "notice": "DATA-LICENSE.md",
+  "general": "general.csv",
+  "corrections": [
+    "meanings.csv",
+    "supplement.csv"
+  ],
+  "glossColumn": "korean",
+  "stripPattern": "\\([一-鿿]+\\)",
+  "shortGlossPattern": "[가-힣][가-힣 ]{0,13}",
+  "missingGloss": "missing_korean",
+  "translatedExpressions": "with_korean",
+  "meaningChanges": "Short Korean senses, noun ranking by multiword translations, conversational edits and unambiguous inflections.",
+  "expressionChanges": "Selected sense-derived English expression frames, Korean translations, verb-head forms and noun-tail variants."
+}

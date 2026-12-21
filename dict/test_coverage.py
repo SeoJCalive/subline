@@ -1,0 +1,185 @@
+"""Exercise the CLI with deliberately different token/type denominators."""
+import bz2
+import csv
+import gzip
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+from association import build as build_association, count
+from meanings import build_meanings
+from frames import compile_frames
+
+
+def call(*args):
+    return json.loads(subprocess.check_output([sys.executable, Path(__file__).with_name('coverage.py'), *args]))
+
+
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    source, index, capture, labels = [root / name for name in ('tiny.gz', 'ko.db', 'capture.json', 'labels.csv')]
+    with sqlite3.connect(root / 'forms.db') as db:
+        db.execute('CREATE TABLE form(lemma, surface, pos)')
+        db.execute("INSERT INTO form VALUES ('rely', 'relies', 'verb')")
+    original = ['take place', 'verb', None, 'verb', 'both', False]
+    frames = compile_frames({'schemaVersion': 3, 'entries': [original], 'forms': [], 'source': {'changes': ''}},
+                            root / 'forms.db')
+    assert ['rely', 'relies'] in frames['forms']
+    assert [row for row in frames['entries'] if row[0] == 'take place'] == [original]
+    assert ['reach out to', 'verb', None, 'preposition', 'both', False] in frames['entries']
+    entries = [
+        {'word': 'letter', 'pos': 'noun', 'lang_code': 'en', 'translations': [{'code': 'ko', 'word': '편지'}]},
+        {'word': 'letters', 'pos': 'noun', 'lang_code': 'en', 'senses': [{'form_of': [{'word': 'letter'}]}]},
+        {'word': 'letter', 'pos': 'verb', 'lang_code': 'en'},
+        {'word': 'give up', 'pos': 'verb', 'lang_code': 'en', 'translations': [{'lang_code': 'ko', 'word': '포기하다'}],
+         'categories': [{'name': 'English phrasal verbs'}],
+         'senses': [{'glosses': ['To yield.'], 'tags': ['intransitive']},
+                    {'glosses': ['To abandon.'], 'tags': ['transitive']}]},
+        {'word': 'give', 'pos': 'verb', 'lang_code': 'en', 'forms': [{'form': 'gave', 'tags': ['past']}]},
+        {'word': 'sudden brake', 'pos': 'noun', 'lang_code': 'en', 'senses': [{'glosses': ['An unexpected stop.']}]},
+        {'word': 'bump into', 'pos': 'verb', 'lang_code': 'en', 'categories': ['English phrasal verbs'],
+         'senses': [{'glosses': ['To collide with.'], 'tags': ['literally']},
+                    {'glosses': ['To meet by chance.'], 'tags': ['idiomatic', 'transitive']}]},
+        {'word': 'go across', 'pos': 'verb', 'lang_code': 'en', 'categories': ['English phrasal verbs'],
+         'senses': [{'glosses': ['To move to the opposite side.'], 'tags': ['literally']}]},
+        {'word': 'spare my blushes', 'pos': 'intj', 'lang_code': 'en',
+         'senses': [{'glosses': ['An expression of embarrassment.'], 'tags': ['idiomatic']}]},
+        {'word': 'be allowed to', 'pos': 'verb', 'lang_code': 'en',
+         'senses': [{'glosses': ['To have permission.'], 'tags': ['idiomatic']}]},
+        {'word': 'fall back on somebody', 'pos': 'verb', 'lang_code': 'en',
+         'senses': [{'glosses': ['To rely on someone as a last resort.'], 'tags': ['idiomatic']}]},
+        {'word': 'shield from', 'pos': 'verb', 'lang_code': 'en', 'categories': ['English phrasal verbs'],
+         'senses': [{'glosses': ['To protect (someone or something) from harm.'], 'tags': ['transitive']}]},
+        {'word': 'wolf spider', 'pos': 'noun', 'lang_code': 'en', 'categories': ['English compound terms'],
+         'forms': [{'form': 'wolf spiders', 'tags': ['plural']}], 'senses': [{'glosses': ['A hunting spider.']}]},
+        {'word': 'brown bear', 'pos': 'noun', 'lang_code': 'en', 'categories': ['English collocations'],
+         'senses': [{'glosses': ['A large bear species.']}]},
+        {'word': 'linger for', 'pos': 'verb', 'lang_code': 'en', 'categories': ['English phrasal verbs'],
+         'senses': [{'glosses': ['To linger for a specified interval.'], 'tags': ['transitive']}]},
+        {'word': 'gather round now', 'pos': 'phrase', 'lang_code': 'en', 'categories': ['English discourse markers'],
+         'senses': [{'glosses': ['Pay attention.'], 'tags': ['idiomatic']}]},
+        {'word': 'be all like', 'pos': 'verb', 'lang_code': 'en',
+         'senses': [{'glosses': ['To say.'], 'tags': ['idiomatic'], 'raw_glosses': ['(with a clause)']}]},
+        {'word': 'pair off', 'pos': 'verb', 'lang_code': 'en', 'categories': ['English phrasal verbs'],
+         'senses': [{'glosses': ['To form a couple.'], 'examples': [{'text': 'They pair off with strangers.'}]},
+                    {'glosses': ['To form a couple with each other.'], 'tags': ['reciprocal', 'intransitive']}]},
+        {'word': 'Roman numeral', 'pos': 'noun', 'lang_code': 'en', 'categories': ['English compound terms'],
+         'senses': [{'glosses': ['A symbol in the ancient numeral system.']}]},
+        {'word': 'make sense', 'pos': 'verb', 'lang_code': 'en',
+         'forms': [{'form': 'made sense', 'tags': ['past']}],
+         'senses': [{'glosses': ['To understand.'], 'tags': ['idiomatic'], 'examples': [
+             {'text': 'We made sense of the chaos that followed.'},
+             {'text': 'Mira tried to make sense of chaos before noon.'},
+             {'text': 'They made sense of rituals.'}]}]},
+        {'word': 'in truth', 'pos': 'prep_phrase', 'lang_code': 'en',
+         'categories': ['English modal adverbs', 'English prepositional phrases'],
+         'senses': [{'glosses': ['Actually; as is the case.'], 'tags': ['modal']}]},
+        {'word': 'Blue Moon', 'pos': 'name', 'lang_code': 'en'},
+        {'word': 'light', 'pos': 'noun', 'lang_code': 'en', 'translations': [{'code': 'ko', 'word': '빛'}]},
+        {'word': 'light', 'pos': 'adj', 'lang_code': 'fr', 'translations': [{'code': 'ko', 'word': '가볍다'}]},
+    ]
+    with gzip.open(source, 'wt', encoding='utf-8') as file:
+        for entry in entries:
+            file.write(json.dumps(entry) + '\n')
+    assert call('build', '--source', source, '--index', index) == dict(entry=22, gloss=3, form=4)
+    with sqlite3.connect(index) as db:
+        display = build_meanings(db, [])
+        assert display['forms']['letters|noun'] == 'letter'
+        db.execute('SAVEPOINT test_review')
+        db.execute("INSERT INTO entry VALUES ('light','name')")
+        db.execute("INSERT INTO form VALUES ('letters','noun','aunt')")
+        db.executemany('INSERT INTO entry VALUES (?,?)', [
+            ('spill the beans', 'verb'), ('shaving cream', 'noun'), ('wooden chair', 'noun')])
+        db.execute("INSERT INTO entry VALUES ('cut someone loose','verb')")
+        db.executemany('INSERT INTO entry VALUES (?,?)', [
+            ('bit by bit', 'adv'), ('bit by bit', 'adj'), ('once more', 'adv'), ('once more', 'noun'),
+            ('as a rule', 'adv'), ('rather briskly', 'adv')])
+        db.executemany('INSERT INTO form VALUES (?,?,?)', [
+            ('twisted', 'verb', 'twist'), ('cellphones', 'noun', 'cellphone'),
+            ('tea-cups', 'noun', 'tea-cup')])
+        db.execute("INSERT INTO gloss VALUES ('cheers','intj','건배')")
+        reviewed = build_meanings(db, [], Path(__file__).with_name('general.csv'))
+        assert 'light' in reviewed['names'] and 'blue moon' not in reviewed['names']
+        assert reviewed['forms']['letters|noun'] == 'letter'
+        assert reviewed['fixed']['good grief'] == 'phrase'
+        assert 'absent|adj' in reviewed['reviewed'] and 'good grief|phrase' not in reviewed['reviewed']
+        assert reviewed['interjections'] == ['cheers'] and 'cheers|intj' not in reviewed['entries']
+        assert reviewed['units']['blue moon'] == 'name'
+        assert reviewed['units']['shaving cream'] == 'noun' and 'wooden chair' not in reviewed['units']
+        assert reviewed['units']['spill the beans'] == 'verb'
+        assert reviewed['units']['cut someone loose'] == 'verb'
+        assert reviewed['units']['bit by bit'] == 'adv'
+        assert not {'once more', 'as a rule', 'rather briskly'}.intersection(reviewed['units'])
+        assert reviewed['variants']['verbs']['twisted'] == 'twist'
+        assert reviewed['variants']['joined']['cellphone'] == 'cell phone'
+        assert reviewed['units']['tea cup'] == 'noun'
+        db.execute('PRAGMA reverse_unordered_selects=ON')
+        assert json.dumps(build_meanings(db, [], Path(__file__).with_name('general.csv'))) == json.dumps(reviewed)
+        db.execute('PRAGMA reverse_unordered_selects=OFF')
+        correction = index.with_name('local.csv')
+        correction.write_text('pos,lemma,first,second,third\nnoun,charge,요금,,\n', encoding='utf-8')
+        local = build_meanings(db, [correction], Path(__file__).with_name('general.csv'))
+        assert local['entries']['charge|noun'] == ['요금', '혐의']
+        db.execute('ROLLBACK TO test_review')
+        db.execute('RELEASE test_review')
+        assert display['entries']['letter|noun'] == ['편지'] and 'letter|verb' not in display['entries']
+        db.execute("INSERT INTO form VALUES ('letters', 'noun', 'light')")
+        assert 'letters|noun' not in build_meanings(db, [])['forms']
+        db.executemany('INSERT INTO gloss VALUES (?,?,?)', [
+            ('leg', 'noun', word) for word in ('각', '경기', '구간', '다리')])
+        db.execute("INSERT INTO gloss VALUES ('hind leg','noun','뒷다리')")
+        assert build_meanings(db, [])['entries']['leg|noun'] == ['다리', '각', '경기']
+        db.rollback()
+    expressions = root / 'expressions.json'
+    call('build-expressions', '--source', source, '--index', index, '--output', expressions)
+    data = json.loads(expressions.read_text(encoding='utf-8'))
+    assert data['entries'] == [['brown bear', 'noun', None, 'fixed', 'both', False],
+                               ['bump into', 'verb', None, 'preposition', 'object', True],
+                               ['fall back on', 'verb', None, 'preposition', 'no-object', False],
+                               ['give up', 'verb', '포기하다', 'particle', 'both', False],
+                               ['make sense', 'verb', None, 'verb', 'both', False],
+                               ['make sense of chaos', 'verb', None, 'verb', 'both', False],
+                               ['pair off', 'verb', None, 'particle', 'both', False],
+                               ['pair off with', 'verb', None, 'preposition', 'both', False],
+                               ['Roman numeral', 'noun', None, 'fixed', 'both', False],
+                               ['shield something from', 'verb', None, 'preposition-object', 'object', False],
+                               ['wolf spider', 'noun', None, 'fixed', 'both', False, ['spiders']]], data
+    assert data['forms'] == [['give', 'gave']] and data['source']['license'] == 'CC BY-SA 4.0', data
+    rows = [("letters", "noun", ""), ("letter", "noun", ""), ("letter", "noun", ""),
+            ("letter", "verb", ""), ("light", "adj", ""), ("unlisted", "noun", ""), ("gave up", "verb", "give up")]
+    cues = [{'type': 'cue-start', 'cueId': 'test:1', 'analysis': {'targets': [dict(surface=s, pos=p, lemma=l) for s,p,l in rows]}}]
+    capture.write_text(json.dumps(dict(schemaVersion=1, episode={'id': 'test'}, events=cues)), encoding='utf-8')
+    with labels.open('w', newline='', encoding='utf-8') as file:
+        writer = csv.writer(file)
+        writer.writerow(['cue_id', 'surface', 'pos', 'lemma'])
+        writer.writerows(('test:1', *row) for row in rows if row[0] != 'unlisted')
+    auto = call('measure', '--index', index, capture, capture)
+    assert auto['types'] == dict(hit=2, missing_headword=1, missing_pos=1, missing_korean=1, total=5, missing_rate=3/5), auto
+    assert auto['tokens'] == dict(hit=4, missing_headword=1, missing_pos=1, missing_korean=1, total=7, missing_rate=3/7), auto
+    human = call('measure', '--index', index, '--labels', labels, capture)
+    assert human['selection'] == 'human' and human['tokens']['total'] == 6 and human['tokens']['missing_rate'] == 2/6, human
+    labels.write_text('cue_id,surface,pos,lemma\n', encoding='utf-8')
+    empty = call('measure', '--index', index, '--labels', labels, capture)
+    assert empty['types']['missing_rate'] is None and empty['tokens']['total'] == 0, empty
+
+    # Punctuation breaks a candidate, and a lone occurrence is insufficient.
+    with sqlite3.connect(index) as db:
+        db.executemany('INSERT INTO entry VALUES (?, ?)', [
+            ('silver', 'adj'), ('bronze', 'adj'), ('lantern', 'noun'), ('silver lantern', 'noun'),
+            ('bronze lantern', 'noun'),
+        ])
+    corpus, counts, enriched = (root / name for name in ('sentences.tsv.bz2', 'counts.json', 'enriched.json'))
+    with bz2.open(corpus, 'wt', encoding='utf-8') as file:
+        sentences = ['A silver lantern shone.', 'Mira purchased a silver lantern.',
+                     'Silver, lantern, candle.', 'A bronze lantern fell.']
+        for i, sentence in enumerate(sentences + ['The boats floated past the old gate at dawn.'] * 3000):
+            file.write(f'{i}\teng\t{sentence}\n')
+    count(corpus, index, [expressions], counts)
+    build_association(index, expressions, counts, enriched)
+    association = json.loads(enriched.read_text(encoding='utf-8'))
+    assert [r[:2] for r in association['entries'] if r[3].startswith('corpus-')] == [['silver lantern', 'noun']]
+    assert association['association']['scores']['silver lantern'][0] == 2
+print('SQLite and coverage: form_of, phrase, POS filtering, coverage metrics and corpus admission passed.')
