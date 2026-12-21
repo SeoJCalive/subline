@@ -242,7 +242,6 @@ export const grammarText = {
     "noun-phrase": "명사구",
     "adverbial": "부사어",
     "conjunction": "접속사",
-    "discourse-marker": "담화 표지",
     "adjective": "형용사",
     "to-infinitive": "to부정사",
     "bare-infinitive": "원형부정사",

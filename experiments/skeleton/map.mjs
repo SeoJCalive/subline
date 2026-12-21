@@ -20,6 +20,9 @@ function emit(out, chunks, text, allChunks = true) {
   const starts = [];
   for (const [name, tokens] of chunks) {
     const spans = ranges(tokens, text);
+    starts.push(...spans);
+    // Unlabelled chunks still own tokens and contribute slash boundaries.
+    if (name === null) continue;
     const annotation = name + '@' + spans.map(span => span.join(':')).join('+');
     // Inversion splits the displayed VP, not the tense annotation (Did / you / go?).
     if (name === 'verb') {
@@ -33,7 +36,6 @@ function emit(out, chunks, text, allChunks = true) {
       if (!clustered) out.chunk.push(annotation);
     }
     if (Object.values(roles).includes(name) || name === 'complement') out.role.push(annotation);
-    starts.push(...spans);
   }
   starts.sort((a, b) => a[0] - b[0]);
   for (let i = 1; i < starts.length; i++) {
@@ -74,7 +76,7 @@ export function mapDependencies(sentences, text, {allChunks = false} = {}) {
         add('verb', [t, next, after]);
       }
       if (next && /^(?:you know|i mean)$/.test(surface(t) + ' ' + surface(next)) && text[next.end] === ',') {
-        add('discourse-marker', [t, next]);
+        add(null, [t, next]);
       }
       const name = roles[base(t)] ?? (base(t) === 'expl' && /^(it|there)$/.test(surface(t)) ? 'subject' : null);
       if (name) add(name, phrase(t));
@@ -115,11 +117,11 @@ export function mapDependencies(sentences, text, {allChunks = false} = {}) {
     for (const t of tokens) {
       if (used.has(t) || /^(?:PUNCT|SYM)$/.test(t.upos)) continue;
       if (base(t) === 'vocative' || /^(sir|ma'am|madam|miss|mom|dad|mum)$/.test(surface(t)) &&
-          /^\s*[,!?\.]/.test(text.slice(t.end))) add('discourse-marker', phrase(t));
-      else if (surface(t) === 'so' && /^\s*,/.test(text.slice(t.end))) add('discourse-marker', [t]);
+          /^\s*[,!?\.]/.test(text.slice(t.end))) add(null, phrase(t));
+      else if (surface(t) === 'so' && /^\s*,/.test(text.slice(t.end))) add(null, [t]);
       else if (surface(t) === 'when' && tokens[t.head - 1]?.deprel === 'advcl') add('conjunction', [t]);
       else if (t.deprel === 'obl:unmarked' || /^(?:today|yesterday|tomorrow|tonight)$/.test(surface(t))) add('adverbial', phrase(t));
-      else if (base(t) === 'discourse' || t.upos === 'INTJ') add('discourse-marker', subtree(t, d => base(d) === 'fixed'));
+      else if (base(t) === 'discourse' || t.upos === 'INTJ') add(null, subtree(t, d => base(d) === 'fixed'));
       else if (t.upos === 'CCONJ' || t.upos === 'SCONJ' || base(t) === 'mark') add('conjunction', subtree(t, d => base(d) === 'fixed'));
       else if (t.upos === 'ADV' || base(t) === 'advmod' || t.deprel === 'obl:tmod') add('adverbial', subtree(t, d => /^(advmod|fixed)$/.test(base(d))));
       else if (nominal.test(t.upos) || t.upos === 'ADJ') {
@@ -173,7 +175,7 @@ export function mapPos(sentences, text) {
           part.at(-1).upos === 'AUX' && /^(AUX|VERB)$/.test(next().upos) ||
           surface(part.at(-1)) === 'to' && next().upos === 'VERB')) take();
       } else if (t.upos === 'INTJ' || /^(yes|yeah|no|nope|okay|ok|oh|hey|well|uh|um|hmm|wow|hi|hello|bye)$/i.test(t.form) &&
-           (!next() || /^(?:[,!?;:.…])$/.test(next().form))) name = 'discourse-marker';
+           (!next() || /^(?:[,!?;:.…])$/.test(next().form))) name = null;
       else if (/^(CCONJ|SCONJ)$/.test(t.upos)) name = 'conjunction';
       else if (t.upos === 'ADV') {
         if (next()?.upos === 'ADJ') { name = 'adjective'; take(); noun(); }

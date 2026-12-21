@@ -24,5 +24,10 @@ for (const candidate of ['slopsift', 'wink']) {
     assert.ok((await analyze('[🔔 distant bells]')).chunk.length === 0);
     const copular = 'The atlas is near the window.';
     assert.ok((await analyze(copular)).role.includes(tag('complement', 'near the window', copular)));
+    const discourse = 'Well, I saw her.';
+    const unlabelled = await analyze(discourse);
+    assert.ok(unlabelled.role.includes(tag('subject', 'I', discourse)));
+    assert.ok(unlabelled.boundary.includes('/@6:6'));
+    assert.ok(!unlabelled.chunk.some(chunk => chunk.endsWith('@0:4')));
   });
 }
