@@ -1,4 +1,8 @@
-"""python3 extension/tests/replay.py /absolute/path/to/probe-results"""
+"""Usage: python3 extension/tests/replay.py /absolute/path/to/probe-results.
+
+Requires private development subtitles and a cue list, neither tracked here.
+See CONTRIBUTING.md for checks using only public inputs.
+"""
 import csv
 import json
 import math
