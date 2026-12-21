@@ -1,6 +1,7 @@
 import {appearance, groups, levels, rules, settings, setRule, serialize} from './preferences.mjs';
 import {draw} from './overlay.mjs';
 import {prepare} from './pipeline.mjs';
+import {preferencesText, settingsText as copy, statusText, format} from './locale.mjs';
 
 const $ = selector => document.querySelector(selector);
 const local = chrome.storage.local;
@@ -27,7 +28,7 @@ async function example(index) {
   const token = ++selection;
   const result = await analyze(examples[index]);
   if (token !== selection) return;
-  cue = {...result,title:'SubLine 예문'};
+  cue = {...result,title:copy.exampleTitle};
   $('#preview').replaceChildren();
   preview();
 }
@@ -44,33 +45,34 @@ function tab(i) {
   preview();
 }
 tabs.forEach((button,i) => button.onclick = () => tab(i));
-for (const [i,[name,,word]] of levels.entries()) {
+for (const [i,[,word]] of levels.entries()) {
   const label = el('label'), radio = el('input');
   radio.type = 'radio'; radio.name = 'level'; radio.value = i;
   radio.onchange = () => local.set({level:i});
-  label.append(radio,name,el('span',word));
+  label.append(radio,preferencesText.levelNames[i],el('span',word));
   $('#levels').append(label);
 }
-for (const [title,fields] of Object.entries(groups)) {
+for (const [group,fields] of Object.entries(groups)) {
+  const title = preferencesText.groupTitles[group];
   const grid = el('div','','checks');
-  for (const [key,name] of Object.entries(fields)) {
+  for (const key of fields) {
     const input = el('input'), label = el('label');
     input.type = 'checkbox'; input.id = key;
-    label.append(input,name);
+    label.append(input,preferencesText.fields[key]);
     grid.append(label);
   }
-  if (fields.noun) $('#pause').before(el('h2',title),grid);
+  if (group === 'partsOfSpeech') $('#pause').before(el('h2',title),grid);
   else $('#grammar').append(el('h2',title),grid);
 }
-for (const [key,name] of [['top','문법'],['main','영어 원문'],['below','한국어 뜻']]) {
+for (const [key,name] of Object.entries(copy.rowNames)) {
   const line = el('div',name,'line');
-  const font = options(el('select'),[['sans-serif','고딕'],['serif','명조'],['Arial','Arial'],['monospace','고정폭']]);
+  const font = options(el('select'),Object.entries(copy.fonts));
   const sizes = key === 'main' ? [20,24,28,32,36,40,44,48] : [11,12,13,14,15,16,18,20,22,24];
   const size = options(el('select'),sizes.map(n => [n,n+'px']));
   const color = el('input'); color.type = 'color';
-  for (const [element,id,title] of [[font,'Font','글꼴'],[size,'Size','크기'],[color,'Color','색']]) {
+  for (const [element,id] of [[font,'Font'],[size,'Size'],[color,'Color']]) {
     element.id = key+id;
-    element.setAttribute('aria-label',name+' '+title);
+    element.setAttribute('aria-label',format(copy.rowControls[id],{row:name}));
     line.append(element);
   }
   $('#rows').append(line);
@@ -104,20 +106,20 @@ function lists() {
       const word = key.slice(5);
       const select = options(el('select'),Object.entries(rules));
       select.value = item;
-      select.setAttribute('aria-label',word+' 뜻 표시');
+      select.setAttribute('aria-label',format(copy.ruleAria,{word}));
       select.onchange = () => setRule(word,select.value);
       line.append(word,select);
       $('#rules').append(line);
     } else if (key.startsWith('saved:')) {
       rows.push(item);
-      const details = el('div'), remove = el('button','빼기');
-      details.append(el('b',item.word),'  '+item.meaning,el('p',item.sentence),el('small',item.title || '작품명 없음'));
+      const details = el('div'), remove = el('button',copy.remove);
+      details.append(el('b',item.word),'  '+item.meaning,el('p',item.sentence),el('small',item.title || copy.untitled));
       remove.onclick = () => local.remove(key);
       line.append(details,remove);
       $('#list').append(line);
     }
   }
-  $('article h2').textContent = '외울 단어 '+rows.length+'개';
+  $('article h2').textContent = format(copy.savedCount,{count:rows.length});
   $('#empty').hidden = !!rows.length;
   for (const id of ['csv','anki']) {
     const button = $('#'+id);
@@ -125,7 +127,7 @@ function lists() {
     button.onclick = () => {
       const link = el('a');
       link.href = URL.createObjectURL(new Blob([serialize(rows,id === 'anki')],{type:'text/plain;charset=utf-8'}));
-      link.download = id === 'anki' ? 'SubLine-Anki.txt' : 'SubLine-외울단어.csv';
+      link.download = id === 'anki' ? 'SubLine-Anki.txt' : copy.csvFilename;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href),1000);
     };
@@ -133,14 +135,14 @@ function lists() {
 }
 async function status() {
   const [active] = await chrome.tabs.query({active:true,currentWindow:true});
-  const text = active && await chrome.tabs.sendMessage(active.id,'status').catch(() => null);
-  $('#status').textContent = store.enabled === false ? '꺼짐' : text || '넷플릭스 영어 자막에서 사용';
+  const state = active && await chrome.tabs.sendMessage(active.id,'status').catch(() => null);
+  $('#status').textContent = store.enabled === false ? copy.disabled : statusText[state] || copy.statusFallback;
 }
 function update() {
   const opts = settings(store);
   $('#enabled').checked = store.enabled !== false;
   $('#done').hidden = Boolean(store.configured);
-  $('h1').textContent = store.configured ? '자막 설정' : '내게 맞는 자막 고르기';
+  $('h1').textContent = store.configured ? copy.title : copy.firstTitle;
   $(`#levels input[value="${opts.level}"]`).checked = true;
   for (const field of document.querySelectorAll('#controls [id]:is(input,select)')) {
     if (field.type === 'checkbox') field.checked = opts[field.id];
@@ -164,6 +166,6 @@ try {
   analyze = await prepare();
   await example($('#sample').selectedIndex);
 } catch (error) {
-  $('#preview').textContent = '예문을 불러오지 못했습니다.';
+  $('#preview').textContent = copy.exampleError;
   console.error(error);
 }

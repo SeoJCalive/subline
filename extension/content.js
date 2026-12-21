@@ -1,7 +1,7 @@
 (() => {
   const {read} = SubLinePlayer;
   const url = chrome.runtime.getURL.bind(chrome.runtime);
-  let status = '자막 준비 중', store, draw, analyze, current, result, running, last = '', episodeId, paused = false;
+  let status = 'preparing', store, draw, analyze, current, result, running, last = '', episodeId, paused = false;
   const host = document.createElement('subline-view');
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483646;pointer-events:none;display:block';
   const root = host.attachShadow({mode:'closed'});
@@ -22,7 +22,7 @@
     status = message;
   }
   function failed(error) {
-    reset('자막 읽기 실패 · 원래 자막 표시 중');
+    reset('readFailed');
     console.warn('SubLine:',error.message);
   }
   function paint() {
@@ -48,7 +48,7 @@
       node.setAttribute('data-subline-covered','');
       covered.add(node);
     }
-    status = result.unavailable ? '사전 열기 실패 · 문법만 표시 중' : '영어 자막 표시 중';
+    status = result.unavailable ? 'dictionaryFailed' : 'showing';
   }
   // At most one in flight and the newest pending cue. Identity also guards A → B → A.
   async function run() {
@@ -75,21 +75,21 @@
       if (!chrome.runtime?.id) {
         observer.disconnect();
         clearInterval(timer);
-        return reset('확장 꺼짐');
+        return reset('extensionDisabled');
       }
       if (paused || !store) return;
-      if (store.enabled === false) return reset('SubLine 꺼짐');
+      if (store.enabled === false) return reset('disabled');
       const next = read();
-      if (!next) { episodeId = null; return reset('넷플릭스 재생 대기 중'); }
+      if (!next) { episodeId = null; return reset('waitingPlayback'); }
       if (episodeId !== next.episode.id) {
-        reset('영어 자막 대기 중');
+        reset('waitingEnglish');
         episodeId = next.episode.id;
       }
-      if (next.inactive) return reset('영어 자막 대기 중');
+      if (next.inactive) return reset('waitingEnglish');
       const {visibleText:text, nodes} = next;
       if (!text || !/[a-z]/i.test(text) || /[가-힣ぁ-ヿ一-鿿]/u.test(text)) {
         if (current) { current = result = null; restore(); }
-        status = analyze ? '영어 자막 대기 중' : '자막 준비 중';
+        status = analyze ? 'waitingEnglish' : 'preparing';
         return;
       }
       if (current && text === current.visibleText) {
@@ -120,9 +120,9 @@
   const timer = setInterval(sample,250);
   addEventListener('resize',() => sample(true));
   document.addEventListener('fullscreenchange',() => sample(true));
-  document.addEventListener('seeking',() => reset('탐색 중'),true);
+  document.addEventListener('seeking',() => reset('seeking'),true);
   document.addEventListener('seeked',() => sample(),true);
-  addEventListener('pagehide',() => { paused = true; reset('재생 종료'); });
+  addEventListener('pagehide',() => { paused = true; reset('playbackEnded'); });
   addEventListener('pageshow',() => { paused = false; sample(); });
   chrome.runtime.onMessage.addListener((msg,_,reply) => {
     if (msg === 'status') reply(status);

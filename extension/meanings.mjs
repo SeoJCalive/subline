@@ -1,5 +1,6 @@
 // Display evidence only: keep the parser's groups and the original word buttons intact.
 import {showMeaning} from './preferences.mjs';
+import {context, replies} from './locale.mjs';
 
 export const lexemes = /[\p{L}\d]+(?:['’\-][\p{L}\d]+)*/gu;
 
@@ -20,14 +21,10 @@ function personal(t, before, after, names) {
 }
 
 // A short reply is a speech act, not necessarily the literal adjective/adverb.
-const replies = new Map([
-  ['absolutely','물론이지'], ['certainly','물론이죠'], ['definitely','그럼'],
-  ['exactly','바로 그거야'], ['precisely','맞아'], ['indeed','그러게'],
-  ['seriously','진짜로'], ['obviously','당연하지'], ['surely','설마'],
-  ['perfect','좋아'], ['brilliant','훌륭해'], ['excellent','훌륭해'], ['lovely','좋아'],
-  ['wonderful','멋져'], ['fantastic','멋져'], ['cool','좋아'], ['awesome','끝내줘'],
-  ['unbelievable','말도 안 돼'], ['ridiculous','어이가 없네'], ['impossible','말도 안 돼'],
-  ['agreed','동의해'], ['deal','좋아'], ['done','됐어'], ['terrific','훌륭해'], ['fabulous','멋져'],
+const replyWords = new Set([
+  'absolutely', 'certainly', 'definitely', 'exactly', 'precisely', 'indeed', 'seriously', 'obviously', 'surely',
+  'perfect', 'brilliant', 'excellent', 'lovely', 'wonderful', 'fantastic', 'cool', 'awesome',
+  'unbelievable', 'ridiculous', 'impossible', 'agreed', 'deal', 'done', 'terrific', 'fabulous',
 ]);
 
 function dialogue(t, before, after, word) {
@@ -35,56 +32,56 @@ function dialogue(t, before, after, word) {
   const edge = !before || /[.!?:;—\]-]$/.test(before);
   const end = !after || /^[,.!?;:…]/.test(after);
   const address = end && (t.deprel === 'vocative' || /,$/.test(before) || edge);
-  if (address && /^(?:dear|honey|sweetheart|darling|babe|sweetie|love|sugar|angel|baby)$/.test(w)) return ['자기야','얘야'];
-  if (address && /^(?:buddy|pal|mate|dude|bro|bud|champ|kiddo|sonny)$/.test(w)) return ['친구야','이봐'];
-  if (address && /^(?:folks|guys|ladies|gentlemen)$/.test(w)) return ['여러분',w === 'folks' ? '사람들' : w === 'ladies' ? '숙녀들' : '남자들'];
-  if (address && w === 'sir') return ['선생님','상관님'];
-  if (address && /^(?:madam|ma’am|ma'am)$/.test(w)) return ['부인','여사님'];
+  if (address && /^(?:dear|honey|sweetheart|darling|babe|sweetie|love|sugar|angel|baby)$/.test(w)) return context.dearAddress;
+  if (address && /^(?:buddy|pal|mate|dude|bro|bud|champ|kiddo|sonny)$/.test(w)) return context.friendAddress;
+  if (address && /^(?:folks|guys|ladies|gentlemen)$/.test(w)) return context.groupAddress[w];
+  if (address && w === 'sir') return context.sirAddress;
+  if (address && /^(?:madam|ma’am|ma'am)$/.test(w)) return context.madamAddress;
   if (end && (edge || /\b(?:oh|my|good|dear)$/i.test(before)) && /^(?:god|gosh|jesus|christ|heavens|goodness|lord)$/.test(w))
-    return ['맙소사', /^(?:god|jesus|christ|lord)$/.test(w) ? '주님' : '세상에'];
-  if (edge && end && replies.has(w)) return [replies.get(w)];
-  if (w === 'sick' && /^of\b/i.test(after)) return ['질린'];
-  if (w === 'positive' && /^(?:that|about)\b/i.test(after)) return ['확신하는'];
-  if (w === 'straight' && /\b(?:tell|give) (?:it to )?(?:me|us)$/i.test(before)) return ['솔직히'];
-  if (w === 'clean' && /\b(?:come|came)$/i.test(before)) return ['솔직하게'];
-  if (w === 'dead' && /^(?:sure|right|wrong|serious|quiet|silent|tired|set)\b/i.test(after)) return ['완전히'];
-  if (w === 'dear' && edge && /^[A-Z]/.test(after)) return ['친애하는'];
-  if (w === 'bloody' && t.deprel === 'amod') return ['빌어먹을','피투성이의'];
-  if (w === 'positive' && /\b(?:test|tested|testing)$/i.test(before)) return ['양성인'];
-  if (w === 'late' && /\b(?:the|my|his|her|our|your|their)$/i.test(before) && /^[A-Z]/.test(after)) return ['고인이 된'];
+    return /^(?:god|jesus|christ|lord)$/.test(w) ? context.religiousExclamation : context.mildExclamation;
+  if (edge && end && replyWords.has(w)) return [replies[w]];
+  if (w === 'sick' && /^of\b/i.test(after)) return context.sickOf;
+  if (w === 'positive' && /^(?:that|about)\b/i.test(after)) return context.positiveCertain;
+  if (w === 'straight' && /\b(?:tell|give) (?:it to )?(?:me|us)$/i.test(before)) return context.tellStraight;
+  if (w === 'clean' && /\b(?:come|came)$/i.test(before)) return context.comeClean;
+  if (w === 'dead' && /^(?:sure|right|wrong|serious|quiet|silent|tired|set)\b/i.test(after)) return context.deadModifier;
+  if (w === 'dear' && edge && /^[A-Z]/.test(after)) return context.dearLetter;
+  if (w === 'bloody' && t.deprel === 'amod') return context.bloodyModifier;
+  if (w === 'positive' && /\b(?:test|tested|testing)$/i.test(before)) return context.testPositive;
+  if (w === 'late' && /\b(?:the|my|his|her|our|your|their)$/i.test(before) && /^[A-Z]/.test(after)) return context.deceased;
   if (t.pos === 'noun') {
     if (/^(?:lord|lady|sir|miss)$/.test(w) && /^[A-Z][a-z]/.test(after) && capital.test(t.surface))
-      return [{lord:'경',lady:'부인',sir:'경',miss:'양'}[w]];
-    if (w === 'father' && t.upos === 'PROPN' && /^[A-Z]/.test(after)) return ['신부님'];
-    if (w === 'crown' && /\bthe$/i.test(before)) return ['왕권','왕관'];
-    if (w === 'cabinet' && capital.test(t.surface)) return ['내각'];
-    if (w === 'party' && /\b(?:republican|democratic|labour|conservative|liberal|communist)$/i.test(before)) return ['정당'];
-    if (w === 'subject' && /\b(?:loyal|royal)$/i.test(before)) return ['신하','백성'];
-    if (w === 'charge' && /^of\b/i.test(after) && /\bin$/i.test(before)) return ['책임','담당'];
-    if (w === 'spell' && /\b(?:for|a short|a little)$/i.test(before)) return ['한동안'];
-    if (w === 'folks' && /\b(?:my|his|her|your|our|their)$/i.test(before)) return ['부모님','가족'];
+      return context.titles[w];
+    if (w === 'father' && t.upos === 'PROPN' && /^[A-Z]/.test(after)) return context.fatherTitle;
+    if (w === 'crown' && /\bthe$/i.test(before)) return context.theCrown;
+    if (w === 'cabinet' && capital.test(t.surface)) return context.cabinetOffice;
+    if (w === 'party' && /\b(?:republican|democratic|labour|conservative|liberal|communist)$/i.test(before)) return context.politicalParty;
+    if (w === 'subject' && /\b(?:loyal|royal)$/i.test(before)) return context.royalSubject;
+    if (w === 'charge' && /^of\b/i.test(after) && /\bin$/i.test(before)) return context.inCharge;
+    if (w === 'spell' && /\b(?:for|a short|a little)$/i.test(before)) return context.forASpell;
+    if (w === 'folks' && /\b(?:my|his|her|your|our|their)$/i.test(before)) return context.familyFolks;
     if (/^(?:bucks|grand|quid|dimes)$/.test(w) && /\b(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty|hundred|thousand|million|few|couple of)$/i.test(before))
-      return [{bucks:'달러',grand:'천 달러',quid:'파운드',dimes:'십 센트'}[w]];
-    if (word === 'charge' && /\b(?:drop|face|file|press|criminal|felony|murder|drug)$/i.test(before)) return ['혐의','기소'];
-    if (word === 'shot' && /^of (?:whiskey|whisky|vodka|tequila|rum)\b/i.test(after)) return ['한 잔'];
-    if (word === 'joint' && /\b(?:roll|smoke|light|pass)(?: (?:a|the|that|another))?$/i.test(before)) return ['대마초 담배'];
-    if (word === 'sentence' && /\b(?:prison|life|death|shorter|lighter|suspended)$/i.test(before)) return ['형량','형벌'];
-    if (w === 'cheers' && end) return ['건배','고마워'];
+      return context.money[w];
+    if (word === 'charge' && /\b(?:drop|face|file|press|criminal|felony|murder|drug)$/i.test(before)) return context.criminalCharges;
+    if (word === 'shot' && /^of (?:whiskey|whisky|vodka|tequila|rum)\b/i.test(after)) return context.drinkShot;
+    if (word === 'joint' && /\b(?:roll|smoke|light|pass)(?: (?:a|the|that|another))?$/i.test(before)) return context.weedJoint;
+    if (word === 'sentence' && /\b(?:prison|life|death|shorter|lighter|suspended)$/i.test(before)) return context.prisonSentence;
+    if (w === 'cheers' && end) return context.cheersReply;
   }
   if (t.pos === 'verb') {
-    if (word === 'charge' && /^(?:phone|battery|laptop)$/i.test(t.object)) return ['충전하다'];
-    if (word === 'charge' && /^(?:(?:him|her|them|us|me|you) )?with\b/i.test(after)) return ['기소하다','혐의를 씌우다'];
-    if (word === 'charge' && /^(?:\$|\d|(?:me|you|them|us|him|her) (?:\$|\d|for\b))/i.test(after)) return ['청구하다'];
-    if (word === 'hurt' && t.object) return ['다치게 하다','상처 주다'];
-    if (word === 'serve' && /^(?:time|sentence|years?|months?)$/i.test(t.object)) return ['복역하다'];
-    if (word === 'run' && /^(?:business|company|shop|store|place|show|bar|restaurant|operation)$/i.test(t.object)) return ['운영하다'];
-    if (word === 'deal' && /^(?:drugs|dope|coke|weed)$/i.test(t.object)) return ['팔다','밀매하다'];
-    if (word === 'move' && /^(?:money|cash|funds|assets)$/i.test(t.object)) return ['옮기다','이체하다'];
-    if (word === 'catch' && /^(?:bus|train|flight|plane)$/i.test(t.object)) return ['타다'];
-    if (word === 'drop' && /^(?:charges|case|lawsuit|complaint)$/i.test(t.object)) return ['취하하다'];
-    if (word === 'blow' && /^it$/i.test(t.object)) return ['망치다'];
-    if (word === 'miss' && /^(?:train|bus|flight|opportunity|chance|point)$/i.test(t.object)) return ['놓치다'];
-    if (word === 'shoot' && /^(?:scene|film|movie|video|picture|photo)$/i.test(t.object)) return ['촬영하다'];
+    if (word === 'charge' && /^(?:phone|battery|laptop)$/i.test(t.object)) return context.chargeDevice;
+    if (word === 'charge' && /^(?:(?:him|her|them|us|me|you) )?with\b/i.test(after)) return context.chargeAccuse;
+    if (word === 'charge' && /^(?:\$|\d|(?:me|you|them|us|him|her) (?:\$|\d|for\b))/i.test(after)) return context.chargeFee;
+    if (word === 'hurt' && t.object) return context.hurtObject;
+    if (word === 'serve' && /^(?:time|sentence|years?|months?)$/i.test(t.object)) return context.serveSentence;
+    if (word === 'run' && /^(?:business|company|shop|store|place|show|bar|restaurant|operation)$/i.test(t.object)) return context.runBusiness;
+    if (word === 'deal' && /^(?:drugs|dope|coke|weed)$/i.test(t.object)) return context.dealDrugs;
+    if (word === 'move' && /^(?:money|cash|funds|assets)$/i.test(t.object)) return context.moveMoney;
+    if (word === 'catch' && /^(?:bus|train|flight|plane)$/i.test(t.object)) return context.catchTransport;
+    if (word === 'drop' && /^(?:charges|case|lawsuit|complaint)$/i.test(t.object)) return context.dropCharges;
+    if (word === 'blow' && /^it$/i.test(t.object)) return context.blowIt;
+    if (word === 'miss' && /^(?:train|bus|flight|opportunity|chance|point)$/i.test(t.object)) return context.missChance;
+    if (word === 'shoot' && /^(?:scene|film|movie|video|picture|photo)$/i.test(t.object)) return context.shootFilm;
   }
 }
 
@@ -93,19 +90,19 @@ function reading(t, before, after) {
   const end = !after || /^[,.!?;:…]/.test(after);
   const edge = !before || /[.!?,:;—\]-]$/.test(before);
   if (end && (edge || /\boh$/i.test(before)) && /^(?:shit|damn|dammit|goddammit|fuck|crap|hell|bollocks|bullshit)$/.test(w))
-    return /^(?:bollocks|bullshit)$/.test(w) ? '헛소리' : '젠장';
-  if (/^(?:hell|heck|fuck)$/.test(w) && /\b(?:what|who|where|when|why|how) (?:in )?the$/i.test(before)) return '도대체';
+    return /^(?:bollocks|bullshit)$/.test(w) ? context.swearNonsense : context.swearFrustration;
+  if (/^(?:hell|heck|fuck)$/.test(w) && /\b(?:what|who|where|when|why|how) (?:in )?the$/i.test(before)) return context.questionIntensifier;
   if (/^(?:damn|damned|fucking|freaking|goddamn|bloody)$/.test(w)) {
-    if (w !== 'bloody' && !end && /\b(?:the|this|that|these|those|my|your|his|her|our|their|a)$/i.test(before) && t.deprel !== 'advmod') return '빌어먹을';
-    if (t.deprel === 'advmod' || /\b(?:so|too|pretty)$/i.test(before) && !end) return '엄청';
-    if (t.deprel === 'amod' && w !== 'bloody') return '빌어먹을';
+    if (w !== 'bloody' && !end && /\b(?:the|this|that|these|those|my|your|his|her|our|their|a)$/i.test(before) && t.deprel !== 'advmod') return context.curseModifier;
+    if (t.deprel === 'advmod' || /\b(?:so|too|pretty)$/i.test(before) && !end) return context.degreeIntensifier;
+    if (t.deprel === 'amod' && w !== 'bloody') return context.curseModifier;
   }
   if (/\b(?:your|his|her|their)$/i.test(before) && capital.test(t.surface)) {
-    if (w === 'majesty') return '폐하';
-    if (w === 'highness' || w === 'grace') return '전하';
-    if (w === 'honor' || w === 'honour') return '재판장님';
+    if (w === 'majesty') return context.titleMajesty;
+    if (w === 'highness' || w === 'grace') return context.titleGrace;
+    if (w === 'honor' || w === 'honour') return context.titleJudge;
   }
-  if (w === 'dear' && /\boh$/i.test(before) && end) return '이런';
+  if (w === 'dear' && /\boh$/i.test(before) && end) return context.ohDear;
 }
 
 // Frequency alone also admits compositional pairs (e.g. chronic disease).

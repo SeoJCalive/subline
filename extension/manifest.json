@@ -2,10 +2,9 @@
   "manifest_version": 3,
   "name": "SubLine",
   "version": "0.1.0",
-  "description": "넷플릭스 영어 자막에서 문장 구조와 시제, 표현과 단어 뜻을 함께 봅니다.",
   "minimum_chrome_version": "116",
   "permissions": ["storage"],
-  "action": {"default_popup": "settings.html", "default_title": "SubLine 설정과 외울 단어"},
+  "action": {"default_popup": "settings.html"},
   "options_page": "settings.html",
   "background": {"service_worker": "install.js"},
   "content_security_policy": {

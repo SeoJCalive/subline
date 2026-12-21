@@ -2,6 +2,8 @@ import {preload} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
 import {markMeanings, lexemes} from './meanings.mjs';
+import {transitiveSenses} from './locale.mjs';
+import lexical from './assets/lexical.mjs';
 
 const local = async name => {
   const response = await fetch(new URL(`./assets/${name}.json`, import.meta.url));
@@ -10,6 +12,7 @@ const local = async name => {
 };
 const pos = {NOUN:'noun', PROPN:'noun', VERB:'verb', ADJ:'adj', ADV:'adv', ADP:'prep'};
 const dictionaryParts = ['noun','verb','adj','adv','prep','phrase','prep_phrase'];
+const transitiveReading = new Map([['get together','gather'], ['break in','train'], ['piss off','anger']]);
 function family(frame) {
   if (frame.startsWith('particle')) return 'phrasal';
   return frame === 'fixed' || frame === 'verb' ? 'idiom' : 'pair';
@@ -85,15 +88,14 @@ export async function prepare() {
       if (token.pos === 'verb') token.phrasal = words.find(w => w.family === 'phrasal' &&
         w.pos === 'verb' && w.ranges[0][0] === start);
     }
-    const hits = usable ? api.lookup(tokens,dictionary,index,text,3).hits : [];
+    const hits = usable ? api.lookup(tokens,dictionary,index,text,3,lexical).hits : [];
     // Replace only the underline candidates, after the original verb hints have been consumed.
     const original = words;
     words = phrasals.map(({word,ranges}) => {
       const known = original.find(w => w.word === word && w.pos === 'verb');
       const item = known ? {...known, ranges, family:'phrasal'} : entry(word,word,'verb',ranges,'phrasal');
       // A direct object changes the reading, not the detected verb or its spans.
-      const transitive = word === 'get together' ? '모으다' : word === 'break in' ? '길들이다' :
-        word === 'piss off' ? '화나게 하다' : null;
+      const transitive = transitiveSenses[transitiveReading.get(word)];
       if (transitive && item.senses.includes(transitive) && tokens.find(t => t.ranges[0][0] === ranges[0][0])?.object)
         item.senses = [transitive, ...item.senses.filter(s => s !== transitive)];
       return item;

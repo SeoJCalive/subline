@@ -1,56 +1,56 @@
 <!doctype html>
-<html lang="ko">
+<html lang="${language}">
 <meta charset="utf-8">
-<title>SubLine · 자막 설정과 외울 단어</title>
+<title>${title}</title>
 <link rel="stylesheet" href="settings.css">
 <link rel="stylesheet" href="overlay.css">
 <header>
   <b><svg viewBox="0 0 32 28" aria-hidden="true"><rect x="1" y="1" width="30" height="26" rx="7" fill="currentColor"/><path fill="#151619" d="M13 5.5 22 11l-9 5.5zM6 19h8v2.5H6zm10 0h10v2.5H16z"/></svg>SubLine</b>
-  <span id="status" role="status"></span><label><input type="checkbox" id="enabled">학습 자막</label>
+  <span id="status" role="status"></span><label><input type="checkbox" id="enabled">${enabled}</label>
 </header>
 <main>
-  <div class="bar"><h1>자막 설정</h1><button id="done" hidden>설정 마치기</button></div>
+  <div class="bar"><h1>${heading}</h1><button id="done" hidden>${done}</button></div>
   <nav>
-    <button>단어 수준</button>
-    <button>문법·표현</button>
-    <button>단어 뜻</button>
-    <button>모양</button>
-    <button>외울 단어</button>
+    <button>${levelTab}</button>
+    <button>${grammarTab}</button>
+    <button>${wordsTab}</button>
+    <button>${styleTab}</button>
+    <button>${savedTab}</button>
   </nav>
   <div id="layout">
     <div id="controls">
       <section>
-        <div class="bar"><h2>내 단어 수준</h2><small>뜻이 표시되는 단어 예시</small></div>
+        <div class="bar"><h2>${levelHeading}</h2><small>${levelHint}</small></div>
         <div id="levels"></div>
-        <div class="bar"><h3>내 단어 예외</h3><small>단계를 바꿔도 유지됩니다.</small></div>
-        <form><input type="text" required maxlength="100" aria-label="단어나 표현" placeholder="coffee, give up 등"><select aria-label="예외 설정"></select><button>적용</button></form>
+        <div class="bar"><h3>${exceptionsHeading}</h3><small>${exceptionsHint}</small></div>
+        <form><input type="text" required maxlength="100" aria-label="${wordAria}" placeholder="${wordPlaceholder}"><select aria-label="${exceptionAria}"></select><button>${apply}</button></form>
         <div id="rules"></div>
       </section>
       <section hidden id="grammar"></section>
       <section hidden id="words">
-        <h2>한국어 뜻</h2>
-        <label><input type="checkbox" id="auto">자막 아래에 자동으로 표시</label>
-        <label><input type="checkbox" id="extraMeanings">추가 뜻 표시 <small>묶음 속 낱말 등도 표시</small></label>
-        <div class="line"><label for="count">뜻 개수</label><select id="count"><option value="1">1개</option><option value="2">2개</option><option value="3">3개</option></select></div>
-        <label><input type="checkbox" id="posName">뜻 앞에 품사 표시</label>
-        <label id="pause"><input type="checkbox" id="pauseOnLookup">전체 뜻 창을 열 때 일시정지 <small>닫은 뒤 직접 재생</small></label>
+        <h2>${meaningHeading}</h2>
+        <label><input type="checkbox" id="auto">${auto}</label>
+        <label><input type="checkbox" id="extraMeanings">${extra} <small>${extraHint}</small></label>
+        <div class="line"><label for="count">${count}</label><select id="count"><option value="1">${countOne}</option><option value="2">${countTwo}</option><option value="3">${countThree}</option></select></div>
+        <label><input type="checkbox" id="posName">${posName}</label>
+        <label id="pause"><input type="checkbox" id="pauseOnLookup">${pause} <small>${pauseHint}</small></label>
       </section>
       <section hidden id="style">
-        <div class="bar"><h2>글꼴·크기·색</h2><button id="reset">기본 모양으로</button></div>
+        <div class="bar"><h2>${styleHeading}</h2><button id="reset">${reset}</button></div>
         <div id="rows"></div>
-        <div class="line"><label for="position">자막 위치</label><select id="position"><option value="original">넷플릭스 원래 자리</option><option value="up">한 단계 위</option></select></div>
-        <label><input type="checkbox" id="background">자막 배경 <small>반투명 검정</small></label>
+        <div class="line"><label for="position">${position}</label><select id="position"><option value="original">${positionOriginal}</option><option value="up">${positionUp}</option></select></div>
+        <label><input type="checkbox" id="background">${background} <small>${backgroundHint}</small></label>
       </section>
     </div>
     <aside>
-      <div class="bar"><h2>자막 미리보기</h2><select id="sample" aria-label="예문"><option>커피 끊기</option><option>두 줄 대화</option><option>떨어진 표현</option><option>짝꿍 표현</option><option>관용구</option><option>추가 뜻</option></select></div>
-      <div id="preview"><span>예문 준비 중</span></div>
-      <div class="tips"><span><kbd>클릭</kbd> 담기·취소</span><span><kbd>Shift + 클릭</kbd> 전체 뜻·예외 설정</span></div>
+      <div class="bar"><h2>${previewHeading}</h2><select id="sample" aria-label="${sampleAria}"><option>${sampleCoffee}</option><option>${sampleDialogue}</option><option>${sampleSplit}</option><option>${samplePair}</option><option>${sampleIdiom}</option><option>${sampleExtra}</option></select></div>
+      <div id="preview"><span>${previewLoading}</span></div>
+      <div class="tips"><span><kbd>${click}</kbd> ${saveTip}</span><span><kbd>${shiftClick}</kbd> ${lookupTip}</span></div>
     </aside>
   </div>
   <article hidden>
-    <div class="bar"><h2>외울 단어</h2><button id="csv">CSV 저장</button><button id="anki">Anki 저장</button></div>
-    <p id="empty">자막에서 단어나 밑줄 친 표현을 누르면 여기에 담깁니다.</p>
+    <div class="bar"><h2>${savedHeading}</h2><button id="csv">${csv}</button><button id="anki">${anki}</button></div>
+    <p id="empty">${empty}</p>
     <div id="list"></div>
   </article>
 </main>
