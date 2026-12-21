@@ -17,19 +17,39 @@ PROBE = HERE.parent / 'probe'
 ENGINE = HERE.parent / 'experiments/skeleton/extension'
 
 
-def build(out, dictionary, language='ko'):
-    if not re.fullmatch(r'[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*', language):
-        raise ValueError(f'Invalid language tag: {language}')
-    for pattern in ('*.js', '*.mjs', '*.css', '*LICENSE'):
+def bundle_languages(out, dictionary):
+    locales = out / 'locales'
+    locales.mkdir()
+    html = Template((HERE / 'settings-body.html').read_text(encoding='utf-8'))
+    languages = {}
+    for source in sorted((HERE / 'locales').glob('*.page.json')):
+        tag = source.name.removesuffix('.page.json')
+        if not re.fullmatch(r'[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*', tag) or tag.lower() in languages:
+            raise ValueError(f'Invalid or duplicate language tag: {tag}')
+        page = json.loads(source.read_bytes())
+        languages[tag.lower()] = dict(tag=tag, name=page['languageName'], title=page['title'])
+        pack = locales / tag
+        pack.mkdir()
+        copy2(source.with_name(tag + '.mjs'), locales)
+        copy2(PROBE / 'locales' / f'{tag}.json', pack / 'lexical.json')
+        (pack / 'settings.html').write_text(html.substitute({
+            key: escape(value) for key, value in page.items()
+        }), encoding='utf-8')
+        subprocess.run([sys.executable, dictionary / 'meanings.py', '--language', tag, '--bundle', pack], check=True)
+        for name, version in [('expressions.json', 3), ('meanings.json', 1)]:
+            obj = json.loads((pack / name).read_bytes())
+            if obj['schemaVersion'] != version or not obj['entries'] or not obj['source']:
+                raise ValueError(f'Incompatible or unattributed dictionary: {tag}/{name}')
+    if 'ko' not in languages:
+        raise ValueError('Missing Korean fallback pack')
+    (locales / 'index.json').write_text(json.dumps(languages, ensure_ascii=False), encoding='utf-8')
+
+
+def build(out, dictionary):
+    for pattern in ('*.js', '*.mjs', '*.css', '*LICENSE', 'settings.html'):
         for source in HERE.glob(pattern):
-            if source.name != 'language.mjs':
-                copy2(source, out)
-    page = json.loads((HERE / 'locales' / f'{language}.page.json').read_bytes())
-    copy2(HERE / 'locales' / f'{language}.mjs', out / 'language.mjs')
-    html = Template((HERE / 'settings.html').read_text(encoding='utf-8'))
-    (out / 'settings.html').write_text(html.substitute(language=language, **{
-        key: escape(value) for key, value in page.items()
-    }), encoding='utf-8')
+            copy2(source, out)
+    page = json.loads((HERE / 'locales' / 'ko.page.json').read_bytes())
     manifest = json.loads((HERE / 'manifest.json').read_bytes())
     manifest['description'] = page['description']
     manifest['action']['default_title'] = page['actionTitle']
@@ -61,23 +81,16 @@ def build(out, dictionary, language='ko'):
         copy2(PROBE / 'vendor' / name, assets)
     (assets / 'mode.mjs').write_text('export const fullAnalysis = true;\n')
     copy2(HERE / 'ngsl.json', assets)
-    lexical = json.loads((PROBE / 'locales' / f'{language}.json').read_bytes())
-    (assets / 'lexical.mjs').write_text('export default '+json.dumps(lexical, ensure_ascii=False)+';\n', encoding='utf-8')
-    subprocess.run([sys.executable, dictionary / 'meanings.py', '--language', language, '--bundle', assets], check=True)
-    for name, version in [('expressions.json', 3), ('meanings.json', 1)]:
-        obj = json.loads((assets / name).read_bytes())
-        if obj['schemaVersion'] != version or not obj['entries'] or not obj['source']:
-            raise ValueError(f'Incompatible or unattributed dictionary: {name}')
+    bundle_languages(out, dictionary)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('dictionary', type=Path)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--language', default='ko', help='Meaning and interface language tag')
     args = parser.parse_args()
     with TemporaryDirectory() as temp:
-        build(Path(temp), args.dictionary, args.language)
+        build(Path(temp), args.dictionary)
         args.output.mkdir(exist_ok=True, parents=True)
         archive = args.output / 'subline-extension-0.1.0.zip'
         with ZipFile(archive, 'w') as z:

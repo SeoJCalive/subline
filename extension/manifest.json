@@ -17,7 +17,7 @@
     "run_at": "document_end"
   }],
   "web_accessible_resources": [{
-    "resources": ["*.mjs", "overlay.css", "assets/*", "assets/model/*", "assets/model/tokenizer/*"],
+    "resources": ["*.mjs", "overlay.css", "assets/*", "assets/model/*", "assets/model/tokenizer/*", "locales/index.json", "locales/*/*.json"],
     "matches": ["https://www.netflix.com/*"]
   }]
 }

@@ -2,6 +2,8 @@
   "description": "넷플릭스 영어 자막에서 문장 구조와 시제, 표현과 단어 뜻을 함께 봅니다.",
   "actionTitle": "SubLine 설정과 외울 단어",
   "title": "SubLine · 자막 설정과 외울 단어",
+  "languageName": "한국어",
+  "languageLabel": "언어",
   "enabled": "학습 자막",
   "heading": "자막 설정",
   "done": "설정 마치기",

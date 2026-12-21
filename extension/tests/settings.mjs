@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {appearance, settings, showMeaning, serialize} from '../preferences.mjs';
+import {chooseLanguage} from '../locale.mjs';
 const noun = {pos:'noun'};
 const preset = settings({level:0});
 assert.deepEqual([preset.topSize,preset.mainSize,preset.belowSize],[15,32,16]);
@@ -26,4 +27,12 @@ const rows = [{word:'give up',meaning:'포기하다',sentence:'"Yes, I\ngave it 
   {word:'zz',meaning:'',sentence:'=123',title:'A\tB'}];
 assert.ok(serialize(rows,false).includes(`"zz","","'=123","A\tB"`));
 assert.ok(serialize(rows,true).includes('"give up"\t"포기하다"\t"""Yes, I\ngave it up."""\t"한국어"'));
-console.log('settings, exceptions and multiline exports passed');
+// Reserved test tags; no additional language pack is shipped.
+const languages = {ko:{tag:'ko'}, qaa:{tag:'qaa'}, 'qaa-za':{tag:'qaa-ZA'}};
+assert.equal(chooseLanguage(languages,undefined,'qaa-ZA').tag,'qaa-ZA');
+assert.equal(chooseLanguage(languages,undefined,'qaa-XA').tag,'qaa');
+assert.equal(chooseLanguage(languages,undefined,'en-US').tag,'ko');
+assert.equal(chooseLanguage(languages,'ko','qaa-ZA').tag,'ko');
+assert.equal(chooseLanguage(languages,'QAA-za','en-US').tag,'qaa-ZA');
+assert.equal(chooseLanguage(languages,'constructor','qaa-XA').tag,'qaa');
+console.log('settings, exceptions, multiline exports and language selection passed');

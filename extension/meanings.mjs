@@ -1,6 +1,6 @@
 // Display evidence only: keep the parser's groups and the original word buttons intact.
 import {showMeaning} from './preferences.mjs';
-import {context, replies} from './locale.mjs';
+import * as korean from './locales/ko.mjs';
 
 export const lexemes = /[\p{L}\d]+(?:['’\-][\p{L}\d]+)*/gu;
 
@@ -27,7 +27,7 @@ const replyWords = new Set([
   'unbelievable', 'ridiculous', 'impossible', 'agreed', 'deal', 'done', 'terrific', 'fabulous',
 ]);
 
-function dialogue(t, before, after, word) {
+function dialogue(t, before, after, word, {context, replies}) {
   const w = t.surface.toLowerCase();
   const edge = !before || /[.!?:;—\]-]$/.test(before);
   const end = !after || /^[,.!?;:…]/.test(after);
@@ -85,7 +85,7 @@ function dialogue(t, before, after, word) {
   }
 }
 
-function reading(t, before, after) {
+function reading(t, before, after, context) {
   const w = t.surface.toLowerCase();
   const end = !after || /^[,.!?;:…]/.test(after);
   const edge = !before || /[.!?,:;—\]-]$/.test(before);
@@ -263,7 +263,7 @@ function uncertain(t, item, before, after, names) {
 const caption = /(?:^|[-‐‑–—])[ \t]*[A-Z][A-Z0-9 .'’\-]*:(?=\s|$)|\((?:[A-Z][a-z]+ )?[a-z]+(?:[ \t]+[a-z]+){0,4}\)/gm;
 const nameRun = /(?<=[a-z] )([A-Z][a-z]+)(?:[ \t]+[A-Z][a-z]+)+\b/g;
 
-export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[], variants) {
+export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[], variants, copy=korean) {
   for (const m of text.matchAll(caption)) {
     const end = m.index + m[0].length;
     for (const items of [singles, groups]) for (const w of items) {
@@ -294,8 +294,8 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
     const [a,b] = t.ranges[0];
     if (item.senses.length) {
       const before = text.slice(0,a).trimEnd(), after = text.slice(b).trimStart();
-      const sense = reading(t,before,after);
-      const display = sense ? [sense] : dialogue(t,before,after,item.word);
+      const sense = reading(t,before,after,copy.context);
+      const display = sense ? [sense] : dialogue(t,before,after,item.word,copy);
       if (display) item.display = display;
       else if (personal(t,before,after,names) || named(text,tokens,i) ||
           (t.deprel === 'discourse' && /^(?:like|well|so|right|yeah|okay|man|boy)$/i.test(t.surface)))

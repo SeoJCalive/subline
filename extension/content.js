@@ -2,6 +2,7 @@
   const {read} = SubLinePlayer;
   const url = chrome.runtime.getURL.bind(chrome.runtime);
   let status = 'preparing', store, draw, analyze, current, result, running, last = '', episodeId, paused = false;
+  let selectLanguage, activeTag, languageChange;
   const host = document.createElement('subline-view');
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483646;pointer-events:none;display:block';
   const root = host.attachShadow({mode:'closed'});
@@ -55,7 +56,7 @@
     if (running || !current || !analyze) return;
     running = true;
     try {
-      while (current && !result) {
+      while (current && !result && analyze) {
         const job = current;
         try {
           const cue = await analyze(job.visibleText,job.previous);
@@ -128,18 +129,41 @@
     if (msg === 'status') reply(status);
   });
   chrome.storage.onChanged.addListener((changes,area) => {
-    if (area !== 'local' || !store) return;
-    for (const [key,value] of Object.entries(changes)) store[key] = value.newValue;
+    if (area !== 'local') return;
+    for (const [key,value] of Object.entries(changes)) {
+      if (store) store[key] = value.newValue;
+      else pending[key] = value.newValue;
+    }
+    if (changes.language) selectLanguage?.();
     sample(true);
   });
+  const pending = {};
   Promise.all([
-    chrome.storage.local.get().then(data => { store = data; sample(); }),
+    chrome.storage.local.get().then(data => { store = Object.assign(data,pending); sample(); }),
     fetch(url('overlay.css')).then(r => { if (!r.ok) throw Error('CSS'); return r.text(); }).then(css => sheet.replace(css)),
-    import(url('overlay.mjs')), import(url('pipeline.mjs')).then(m => m.prepare()),
-  ]).then(([, , renderer, ready]) => {
-    draw = renderer.draw;
-    analyze = ready;
-    sample();
-    run();
+    import(url('overlay.mjs')), import(url('pipeline.mjs')),
+    import(url('locale.mjs')).then(async m => [m, await m.readLanguages()]),
+  ]).then(([, , renderer, pipeline, [i18n,languages]]) => {
+    const browser = chrome.i18n.getUILanguage();
+    selectLanguage = () => {
+      const {tag} = i18n.chooseLanguage(languages,store.language,browser);
+      if (tag === activeTag) return;
+      activeTag = tag;
+      analyze = result = null;
+      // Invalidate an in-flight result, without discarding this cue's previous text.
+      if (current) current = {...current};
+      restore();
+      root.querySelector('.sl-lookup')?.remove();
+      status = store.enabled === false ? 'disabled' : 'preparing';
+      const change = languageChange = i18n.loadCopy(tag).then(async locale => [locale, await pipeline.prepare(tag,locale)]);
+      change.then(([locale,ready]) => {
+        if (change !== languageChange) return;
+        draw = (root,cue,store,width) => renderer.draw(root,cue,store,width,locale);
+        analyze = ready;
+        sample();
+        run();
+      }).catch(error => { if (change === languageChange) failed(error); });
+    };
+    selectLanguage();
   }).catch(error => { observer.disconnect(); clearInterval(timer); failed(error); });
 })();

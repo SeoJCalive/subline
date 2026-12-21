@@ -1,11 +1,24 @@
-import {appearance, groups, levels, rules, settings, setRule, serialize} from './preferences.mjs';
+import {appearance, groups, levels, settings, setRule, serialize} from './preferences.mjs';
 import {draw} from './overlay.mjs';
 import {prepare} from './pipeline.mjs';
-import {preferencesText, settingsText as copy, statusText, format} from './locale.mjs';
+import {chooseLanguage, format, loadCopy, packURL, readAsset, readLanguages} from './locale.mjs';
 
 const $ = selector => document.querySelector(selector);
 const local = chrome.storage.local;
-const store = await local.get();
+const languages = await readLanguages();
+let store = await local.get();
+const browser = chrome.i18n.getUILanguage();
+const {tag, title} = chooseLanguage(languages,store.language,browser);
+const [locale, markup] = await Promise.all([
+  loadCopy(tag), readAsset(packURL(tag,'settings.html')).then(response => response.text()),
+]);
+const {preferencesText, settingsText:copy, statusText} = locale;
+const {rules} = preferencesText;
+const restored = history.state;
+if (restored) history.replaceState(null,'');
+document.documentElement.lang = tag;
+document.title = title;
+document.body.innerHTML = markup;
 if (chrome.extension.getViews({type:'popup'}).includes(window)) document.body.style.minWidth = '650px';
 const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'I look after my brother.', 'In the end, we won.', 'They gave him another pop quiz.'];
 let cue, analyze, selection = 0;
@@ -19,8 +32,16 @@ function options(select, pairs) {
   for (const [key,value] of pairs) select.add(new Option(value,key));
   return select;
 }
+const picker = $('#language');
+for (const {tag,name} of Object.values(languages)) {
+  const option = new Option(name,tag);
+  option.lang = tag;
+  picker.add(option);
+}
+picker.value = tag;
+picker.onchange = () => local.set({language:picker.value});
 function preview() {
-  if (cue && !$('#layout').hidden) draw($('#preview'),cue,store,$('#preview').clientWidth-10);
+  if (cue && !$('#layout').hidden) draw($('#preview'),cue,store,$('#preview').clientWidth-10,locale);
 }
 async function example(index) {
   $('#sample').selectedIndex = index;
@@ -126,7 +147,7 @@ function lists() {
     button.disabled = !rows.length;
     button.onclick = () => {
       const link = el('a');
-      link.href = URL.createObjectURL(new Blob([serialize(rows,id === 'anki')],{type:'text/plain;charset=utf-8'}));
+      link.href = URL.createObjectURL(new Blob([serialize(rows,id === 'anki',preferencesText)],{type:'text/plain;charset=utf-8'}));
       link.download = id === 'anki' ? 'SubLine-Anki.txt' : copy.csvFilename;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href),1000);
@@ -151,21 +172,35 @@ function update() {
   }
   lists(); preview(); status();
 }
+function reloadLanguage() {
+  if (chooseLanguage(languages,store.language,browser).tag === tag) return false;
+  history.replaceState({tab:tabs.findIndex(button => button.getAttribute('aria-pressed') === 'true'),
+    sample:$('#sample').selectedIndex, focus:document.activeElement === picker},'');
+  location.reload();
+  return true;
+}
+tab(restored?.tab ?? 0);
+$('#sample').selectedIndex = restored?.sample ?? 0;
+if (restored?.focus) picker.focus();
 chrome.storage.onChanged.addListener((changes,area) => {
   if (area !== 'local') return;
   for (const [key,{newValue}] of Object.entries(changes)) {
     if (newValue === undefined) delete store[key];
     else store[key] = newValue;
   }
-  update();
+  if (!changes.language || !reloadLanguage()) update();
 });
-tab(0); update();
-addEventListener('resize',preview);
-setInterval(status,1500);
-try {
-  analyze = await prepare();
-  await example($('#sample').selectedIndex);
-} catch (error) {
-  $('#preview').textContent = copy.exampleError;
-  console.error(error);
+// A different settings view can change the selection while the markup loads.
+store = await local.get();
+if (!reloadLanguage()) {
+  update();
+  addEventListener('resize',preview);
+  setInterval(status,1500);
+  try {
+    analyze = await prepare(tag,locale);
+    await example($('#sample').selectedIndex);
+  } catch (error) {
+    $('#preview').textContent = copy.exampleError;
+    console.error(error);
+  }
 }

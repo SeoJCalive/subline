@@ -68,13 +68,14 @@ git clone https://github.com/SeoJCalive/subline.git
 git clone https://github.com/SeoJCalive/subline-dict.git
 cd subline
 bash experiments/skeleton/fetch-extension.sh
-python3 extension/build.py ../subline-dict dist
+flock /tmp/subline-zip.lock python3 extension/build.py ../subline-dict dist
 unzip -q dist/subline-extension-0.1.0.zip -d dist/subline
 ```
 
 1. Chrome에서 `chrome://extensions`를 열고 **개발자 모드**를 켭니다.
 2. **압축해제된 확장 프로그램을 로드합니다**를 눌러 위에서 생성한 `subline/dist/subline` 디렉터리를 선택합니다.
 3. 넷플릭스 웹 플레이어에서 영어 자막을 켭니다.
+4. 첫 설정 화면 상단에서 언어를 확인합니다. 이후에도 같은 위치에서 바꿀 수 있습니다. 현재는 한국어만 지원하며, 저장한 단어의 뜻은 언어를 바꿔도 그대로 남습니다.
 
 ## 기여하기
 

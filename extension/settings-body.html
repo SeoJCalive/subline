@@ -1,0 +1,51 @@
+<header>
+  <b><svg viewBox="0 0 32 28" aria-hidden="true"><rect x="1" y="1" width="30" height="26" rx="7" fill="currentColor"/><path fill="#151619" d="M13 5.5 22 11l-9 5.5zM6 19h8v2.5H6zm10 0h10v2.5H16z"/></svg>SubLine</b>
+  <span id="status" role="status"></span><label><input type="checkbox" id="enabled">${enabled}</label>
+</header>
+<main>
+  <div class="bar"><h1>${heading}</h1><button id="done" hidden>${done}</button></div>
+  <label id="language-row" for="language">${languageLabel}<select id="language"></select></label>
+  <nav>
+    <button>${levelTab}</button>
+    <button>${grammarTab}</button>
+    <button>${wordsTab}</button>
+    <button>${styleTab}</button>
+    <button>${savedTab}</button>
+  </nav>
+  <div id="layout">
+    <div id="controls">
+      <section>
+        <div class="bar"><h2>${levelHeading}</h2><small>${levelHint}</small></div>
+        <div id="levels"></div>
+        <div class="bar"><h3>${exceptionsHeading}</h3><small>${exceptionsHint}</small></div>
+        <form><input type="text" required maxlength="100" aria-label="${wordAria}" placeholder="${wordPlaceholder}"><select aria-label="${exceptionAria}"></select><button>${apply}</button></form>
+        <div id="rules"></div>
+      </section>
+      <section hidden id="grammar"></section>
+      <section hidden id="words">
+        <h2>${meaningHeading}</h2>
+        <label><input type="checkbox" id="auto">${auto}</label>
+        <label><input type="checkbox" id="extraMeanings">${extra} <small>${extraHint}</small></label>
+        <div class="line"><label for="count">${count}</label><select id="count"><option value="1">${countOne}</option><option value="2">${countTwo}</option><option value="3">${countThree}</option></select></div>
+        <label><input type="checkbox" id="posName">${posName}</label>
+        <label id="pause"><input type="checkbox" id="pauseOnLookup">${pause} <small>${pauseHint}</small></label>
+      </section>
+      <section hidden id="style">
+        <div class="bar"><h2>${styleHeading}</h2><button id="reset">${reset}</button></div>
+        <div id="rows"></div>
+        <div class="line"><label for="position">${position}</label><select id="position"><option value="original">${positionOriginal}</option><option value="up">${positionUp}</option></select></div>
+        <label><input type="checkbox" id="background">${background} <small>${backgroundHint}</small></label>
+      </section>
+    </div>
+    <aside>
+      <div class="bar"><h2>${previewHeading}</h2><select id="sample" aria-label="${sampleAria}"><option>${sampleCoffee}</option><option>${sampleDialogue}</option><option>${sampleSplit}</option><option>${samplePair}</option><option>${sampleIdiom}</option><option>${sampleExtra}</option></select></div>
+      <div id="preview"><span>${previewLoading}</span></div>
+      <div class="tips"><span><kbd>${click}</kbd> ${saveTip}</span><span><kbd>${shiftClick}</kbd> ${lookupTip}</span></div>
+    </aside>
+  </div>
+  <article hidden>
+    <div class="bar"><h2>${savedHeading}</h2><button id="csv">${csv}</button><button id="anki">${anki}</button></div>
+    <p id="empty">${empty}</p>
+    <div id="list"></div>
+  </article>
+</main>

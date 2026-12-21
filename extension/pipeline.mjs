@@ -1,15 +1,11 @@
-import {preload} from './engine.mjs';
+import {loadParser, loadExpressions} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
 import {markMeanings, lexemes} from './meanings.mjs';
-import {transitiveSenses} from './locale.mjs';
-import lexical from './assets/lexical.mjs';
+import {packURL, readAsset} from './locale.mjs';
 
-const local = async name => {
-  const response = await fetch(new URL(`./assets/${name}.json`, import.meta.url));
-  if (!response.ok) throw Error(name);
-  return response.json();
-};
+const json = async url => (await readAsset(url)).json();
+let ranksLoading, warmup;
 const pos = {NOUN:'noun', PROPN:'noun', VERB:'verb', ADJ:'adj', ADV:'adv', ADP:'prep'};
 const dictionaryParts = ['noun','verb','adj','adv','prep','phrase','prep_phrase'];
 const transitiveReading = new Map([['get together','gather'], ['break in','train'], ['piss off','anger']]);
@@ -18,12 +14,13 @@ function family(frame) {
   return frame === 'fixed' || frame === 'verb' ? 'idiom' : 'pair';
 }
 
-export async function prepare() {
-  const [{parser,dictionary}, list, index] = await Promise.all([
-    preload(), local('ngsl'), local('meanings').catch(() => null),
+export async function prepare(tag, locale) {
+  const [parser, dictionary, ranks, index, lexical] = await Promise.all([
+    loadParser(), loadExpressions(packURL(tag,'expressions.json')),
+    ranksLoading ??= json(new URL('./assets/ngsl.json', import.meta.url)).then(list => new Map(list.map((word, i) => [word, i + 1]))),
+    json(packURL(tag,'meanings.json')).catch(() => null), json(packURL(tag,'lexical.json')),
   ]);
   const api = globalThis.SubLineAnalysis;
-  const ranks = new Map(list.map((word, i) => [word, i + 1]));
   const usable = index?.schemaVersion === 1 && index.entries && index.forms;
   const names = new Set(index?.names);
   const reviewed = new Set(index?.reviewed), interjections = new Set(index?.interjections);
@@ -95,7 +92,7 @@ export async function prepare() {
       const known = original.find(w => w.word === word && w.pos === 'verb');
       const item = known ? {...known, ranges, family:'phrasal'} : entry(word,word,'verb',ranges,'phrasal');
       // A direct object changes the reading, not the detected verb or its spans.
-      const transitive = transitiveSenses[transitiveReading.get(word)];
+      const transitive = locale.transitiveSenses[transitiveReading.get(word)];
       if (transitive && item.senses.includes(transitive) && tokens.find(t => t.ranges[0][0] === ranges[0][0])?.object)
         item.senses = [transitive, ...item.senses.filter(s => s !== transitive)];
       return item;
@@ -107,7 +104,7 @@ export async function prepare() {
       return {word,pos:part,ranges,senses:hit?.meanings || [],reviewed:reviewed.has(word+'|'+part),
         interjection:interjections.has(surface.toLowerCase())};
     });
-    if (usable) markMeanings(text,tokens,singles,index.entries,names,index.fixed,index.units,words,index.variants);
+    if (usable) markMeanings(text,tokens,singles,index.entries,names,index.fixed,index.units,words,index.variants,locale);
     words.push(...singles);
     // prepareUtterances masks captions for syntax. Resolve them separately for
     // click/Shift+click without creating automatic candidates for metadata.
@@ -133,6 +130,6 @@ export async function prepare() {
     }
     return {text, items, words, ranks, unavailable: !usable};
   };
-  await analyze('She has given up coffee.');
+  await (warmup ??= analyze('She has given up coffee.'));
   return analyze;
 }

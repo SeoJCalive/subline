@@ -1,3 +1,24 @@
-export * from './language.mjs';
+export const packURL = (tag, file) => new URL(`./locales/${tag}/${file}`, import.meta.url);
+export const loadCopy = tag => import(`./locales/${tag}.mjs`);
+
+export async function readAsset(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw Error(`${url}: HTTP ${response.status}`);
+  return response;
+}
+
+export const readLanguages = async () => (await readAsset(new URL('./locales/index.json', import.meta.url))).json();
+
+export function chooseLanguage(languages, saved, browser) {
+  if (typeof saved === 'string' && Object.hasOwn(languages, saved.toLowerCase())) return languages[saved.toLowerCase()];
+  let tag = browser.toLowerCase();
+  while (tag) {
+    if (Object.hasOwn(languages, tag)) return languages[tag];
+    const end = tag.lastIndexOf('-');
+    if (end < 0) break;
+    tag = tag.slice(0, end);
+  }
+  return languages.ko;
+}
 
 export const format = (text, fields) => text.replace(/\{(\w+)\}/g, (_, key) => fields[key]);

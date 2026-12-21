@@ -1,4 +1,4 @@
-import {preferencesText as copy} from './locale.mjs';
+import {preferencesText as korean} from './locales/ko.mjs';
 
 export const levels = [[300,'letter'], [1000,'coffee'], [2000,'shadow'], [2809,'throne']];
 export const appearance = {
@@ -12,7 +12,7 @@ export const groups = {
   underlines: ['phrasal','pair','idiom'],
   partsOfSpeech: ['noun','verb','adj','adv','prep','other'],
 };
-export const posNames = Object.fromEntries([...groups.partsOfSpeech,'phrase','prep_phrase'].map(pos => [pos,copy.fields[pos]]));
+const parts = new Set([...groups.partsOfSpeech,'phrase','prep_phrase']);
 const defaults = {...appearance, auto:true, extraMeanings:false, count:2, posName:false, pauseOnLookup:false,
   ...Object.fromEntries(Object.values(groups).flat().map(k => [k, !['prep','other','pair','idiom'].includes(k)]))};
 
@@ -29,10 +29,9 @@ export function showMeaning(item, rank, options, rule) {
   if (!options.auto) return false;
   if (rule) return rule === 'show';
   if (item.family) return options[item.family];
-  return (rank ?? Infinity) > options.threshold && options[item.pos in posNames ? item.pos : 'other'];
+  return (rank ?? Infinity) > options.threshold && options[parts.has(item.pos) ? item.pos : 'other'];
 }
 
-export const rules = copy.rules;
 export const setRule = (word, rule) => rule ? chrome.storage.local.set({['rule:'+word]:rule}) : chrome.storage.local.remove('rule:'+word);
 export function toggle(store, item, cue, count) {
   const key = 'saved:'+item.word;
@@ -41,14 +40,14 @@ export function toggle(store, item, cue, count) {
   return chrome.storage.local.set({[key]:row});
 }
 
-export function serialize(rows, anki) {
+export function serialize(rows, anki, {columns} = korean) {
   const field = value => {
     if (!anki && /^\s*(?:[=+@]|-(?!\s))/.test(value)) value = "'" + value;
     return '"' + value.replaceAll('"', '""') + '"';
   };
   // Anki's text importer accepts quoted tabs and multiline fields, with HTML disabled.
-  const header = anki ? '#separator:tab\n#html:false\n#columns:'+copy.columns.join('\t')+'\n' :
-    '\ufeff'+copy.columns.map(value => /[",\r\n]/.test(value) ? field(value) : value).join(',')+'\r\n';
+  const header = anki ? '#separator:tab\n#html:false\n#columns:'+columns.join('\t')+'\n' :
+    '\ufeff'+columns.map(value => /[",\r\n]/.test(value) ? field(value) : value).join(',')+'\r\n';
   return header + rows.map(({word, meaning, sentence, title}) =>
     [word,meaning,sentence,title].map(field).join(anki ? '\t' : ',')).join('\r\n');
 }

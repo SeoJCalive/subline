@@ -1,13 +1,12 @@
-import {settings, rules, setRule, posNames, toggle} from './preferences.mjs';
+import {settings, setRule, toggle} from './preferences.mjs';
 import {automatic, lexemes} from './meanings.mjs';
-import {grammarText, lookupText as copy, format} from './locale.mjs';
+import {format} from './locale.mjs';
 
-const {labels, formSeparator, notes:formNotes, examples} = grammarText;
-const formName = label => labels[label] || label.split('-').map(part => labels[part]).join(formSeparator);
 const intersects = ([a,b], [x,y]) => a < y && x < b;
 const overlaps = (a,b) => a.ranges.some(r => b.ranges.some(s => intersects(r,s)));
 
-function grammar(cue, o) {
+function grammar(cue, o, {labels, formSeparator, notes:formNotes, examples}) {
+  const formName = label => labels[label] || label.split('-').map(part => labels[part]).join(formSeparator);
   const {items, text} = cue;
   const notes = [], chunks = items.filter(i => i.kind === 'chunk');
   const used = new Set();
@@ -50,7 +49,7 @@ function node(tag, text, cls) {
   return el;
 }
 
-export function lookup(root, anchor, item, cue, store) {
+function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesText:{rules, fields}}) {
   root.querySelector('.sl-lookup')?.remove();
   const box = node('section', '', 'sl-lookup');
   box.setAttribute('aria-label', copy.panel);
@@ -66,7 +65,7 @@ export function lookup(root, anchor, item, cue, store) {
   const save = node('button',store['saved:'+item.word] ? copy.unsave : copy.save);
   save.onclick = async () => { await toggle(store,item,cue,settings(store).count); box.remove(); };
   const message = cue.unavailable ? copy.unavailable : item.senses.join(' · ') || copy.missing;
-  box.append(close,node('strong',item.word), '  '+(posNames[item.pos] || ''), node('p',message), select, save);
+  box.append(close,node('strong',item.word), '  '+(fields[item.pos] || ''), node('p',message), select, save);
   const rect = anchor.getBoundingClientRect();
   const bounds = root.querySelector('.sl-layer').getBoundingClientRect();
   root.append(box);
@@ -99,23 +98,24 @@ function annotate(row, notes, spans, font, above, open) {
   }
 }
 
-export function draw(root, cue, store, maxWidth) {
+export function draw(root, cue, store, maxWidth, locale) {
+  const {lookupText:copy, preferencesText:{fields}} = locale;
   const o = settings(store);
   const layer = node('div','','sl-layer');
   if (o.position === 'up') layer.classList.add('sl-raised');
   if (o.background) layer.classList.add('sl-backdrop');
   const open = (el,item) => {
-    lookup(root,el,item,cue,store);
+    lookup(root,el,item,cue,store,locale);
     if (o.pauseOnLookup) document.querySelector('video')?.pause();
   };
-  const top = grammar(cue,o), below = [];
+  const top = grammar(cue,o,locale.grammarText), below = [];
   const groups = cue.words.filter(w => w.family && (o[w.family] || store['rule:'+w.word] === 'show'));
   const resolve = enabled => [...enabled, ...cue.words.filter(w => !w.family && !enabled.some(g => overlaps(g,w)))];
   const words = resolve(groups);
   // Keep underlines and click targets. Only automatic glosses prefer the longer unit.
   const readings = groups.some(g => g.insideUnit) ? resolve(groups.filter(g => !g.insideUnit || store['rule:'+g.word])) : words;
   for (const item of automatic(readings,cue.ranks,o,store)) {
-    const prefix = o.posName ? (posNames[item.pos] || copy.other)+' · ' : '';
+    const prefix = o.posName ? (fields[item.pos] || copy.other)+' · ' : '';
     const choices = item.senses.slice(0,o.count).map((_,i) => prefix+item.senses.slice(0,i+1).join(' · ')).reverse();
     below.push({...item,choices,color:o.belowColor});
   }

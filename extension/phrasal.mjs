@@ -1,5 +1,5 @@
 // SubLine's hand-written English construction rules (MIT, see LICENSE).
-// Inflections and particle frames come from the existing assets/DATA-LICENSE.md dictionary.
+// Inflections and particle frames come from the expression dictionary in locales/<tag>/.
 const complements = new Set([
   'back out of', 'break up with', 'break out of', 'catch up with', 'check up on', 'come across as',
   'come down to', 'come up with', 'come up against', 'cut back on', 'do away with', 'drop out of',
