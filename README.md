@@ -1,15 +1,26 @@
-<h1 align="center"><img src="docs/images/subline.svg" width="38" align="absmiddle" alt=""> SubLine</h1>
+<p align="center">
+  <img src="docs/images/subline.svg" width="48" align="absmiddle" alt="">&nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/wordmark-dark.svg">
+    <img src="docs/images/wordmark.svg" align="absmiddle" alt="SubLine">
+  </picture>
+</p>
 
-<p align="center">넷플릭스 영어 자막 위에 문장 구조와 짧은 한국어 뜻을 겹쳐 보여 주는 크롬 확장 프로그램입니다.</p>
+<p align="center">넷플릭스 영어 자막 위에 <strong>문장 구조</strong>와 <strong>짧은 한국어 뜻</strong>을 겹쳐 보여 주는 크롬 확장 프로그램입니다.</p>
+
+<p align="center"><img src="docs/images/badges.svg" alt="v0.1.0 · Chrome 116+ · Code MIT"></p>
 
 ![설정 예문 She / has given up / coffee. 위에 주어·현재완료·목적어, 아래에 포기하다·그만두다와 커피가 표시된 모습](docs/images/overlay.png)
 
 ## 주요 기능
 
-- **끊어 읽기** — 구문 경계 `/`, 묶음 표현 밑줄
-- **단어 담기** — 단어나 밑줄 친 표현 클릭
-- **전체 뜻 보기** — `Shift + 클릭` 또는 뜻 클릭
-- **외울 단어 내보내기** — CSV, Anki용 텍스트
+<img src="docs/images/phrases.svg" align="absmiddle" alt=""> &nbsp;**끊어 읽기** — 구문 경계 `/`, 묶음 표현 밑줄
+
+<img src="docs/images/bookmark.svg" align="absmiddle" alt=""> &nbsp;**단어 담기** — 단어나 밑줄 친 표현 클릭
+
+<img src="docs/images/meaning.svg" align="absmiddle" alt=""> &nbsp;**전체 뜻 보기** — `Shift + 클릭` 또는 뜻 클릭
+
+<img src="docs/images/export.svg" align="absmiddle" alt=""> &nbsp;**외울 단어 내보내기** — CSV, Anki용 텍스트
 
 ## 설치와 실행
 
@@ -17,11 +28,9 @@
 2. `chrome://extensions`에서 **개발자 모드**를 켜고 `subline/dist/subline` 폴더를 불러옵니다.
 3. 넷플릭스 웹 플레이어에서 **영어 자막**을 켭니다.
 
----
-
 <p align="center">
-  <a href="docs/settings.md">자막과 설정</a> ·
-  <a href="CONTRIBUTING.md">기여하기</a> ·
-  <a href="CONTRIBUTING.md#로컬-검사-실행">로컬 검사</a> ·
+  <a href="docs/settings.md">자막과 설정</a> &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md">기여하기</a> &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md#로컬-검사-실행">로컬 검사</a> &nbsp;·&nbsp;
   <a href="docs/licenses.md">라이선스</a>
 </p>
