@@ -1,4 +1,4 @@
-"""Usage: python3 extension/tests/replay.py /absolute/path/to/probe-results.
+"""Usage: python3 extension/tests/replay.py /absolute/path/to/probe-results ZIP
 
 Requires private development subtitles and a cue list, neither tracked here.
 See CONTRIBUTING.md for checks using only public inputs.
@@ -333,7 +333,7 @@ def check(ctx, url):
 def run():
     with TemporaryDirectory() as temp, HTTPServer(('127.0.0.1',0),Player) as server, sync_playwright() as pw:
         ext = Path(temp)/'extension'
-        with ZipFile(OUT/'subline-extension-0.1.0.zip') as z:
+        with ZipFile(sys.argv[2]) as z:
             z.extractall(ext)
         manifest = (ext/'manifest.json').read_text()
         (ext/'manifest.json').write_text(manifest.replace('https://www.netflix.com','http://127.0.0.1'))

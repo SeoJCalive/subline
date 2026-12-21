@@ -1,5 +1,10 @@
 The MIT License (MIT)
 
+This MIT license covers SubLine code, including the Python scripts in dict/.
+Dictionary data and corrections in dict/, including data tables embedded in
+scripts, are licensed under CC BY-SA 4.0; see dict/DATA-LICENSE.md for attribution
+and upstream terms. Bundled third-party components retain their own licenses.
+
 Copyright (c) 2026 SeoJCalive
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

@@ -35,7 +35,8 @@ def bundle_languages(out, dictionary):
         (pack / 'settings.html').write_text(html.substitute({
             key: escape(value) for key, value in page.items()
         }), encoding='utf-8')
-        subprocess.run([sys.executable, dictionary / 'meanings.py', '--language', tag, '--bundle', pack], check=True)
+        subprocess.run([sys.executable, dictionary / 'meanings.py', '--language', tag, '--bundle', pack],
+                       check=True, stdout=sys.stderr)
         for name, version in [('expressions.json', 3), ('meanings.json', 1)]:
             obj = json.loads((pack / name).read_bytes())
             if obj['schemaVersion'] != version or not obj['entries'] or not obj['source']:
@@ -45,7 +46,7 @@ def bundle_languages(out, dictionary):
     (locales / 'index.json').write_text(json.dumps(languages, ensure_ascii=False), encoding='utf-8')
 
 
-def build(out, dictionary):
+def build(out):
     for pattern in ('*.js', '*.mjs', '*.css', '*LICENSE', 'settings.html'):
         for source in HERE.glob(pattern):
             copy2(source, out)
@@ -81,18 +82,18 @@ def build(out, dictionary):
         copy2(PROBE / 'vendor' / name, assets)
     (assets / 'mode.mjs').write_text('export const fullAnalysis = true;\n')
     copy2(HERE / 'ngsl.json', assets)
-    bundle_languages(out, dictionary)
+    bundle_languages(out, HERE.parent / 'dict')
+    return manifest['version']
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('dictionary', type=Path)
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
     with TemporaryDirectory() as temp:
-        build(Path(temp), args.dictionary)
+        version = build(Path(temp))
         args.output.mkdir(exist_ok=True, parents=True)
-        archive = args.output / 'subline-extension-0.1.0.zip'
+        archive = args.output / f'subline-extension-{version}.zip'
         with ZipFile(archive, 'w') as z:
             for path in sorted(Path(temp).rglob('*')):
                 if path.is_file():

@@ -22,7 +22,7 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 - 세 CSV는 `pos,lemma,first,second,third` 순서입니다. 품사와 영어 표제어 뒤에 짧은 뜻을 순서대로 넣고, 사용하지 않는 뜻 칸은 비웁니다. 기존 행을 참고해 주세요.
 - 사전 자료를 제안할 때 출처 링크, 작성자, 판본, 라이선스와 변경 사항을 적어 주세요. 출처나 이용 허락이 불명확한 자료는 받지 않습니다. 사전 데이터의 저작자 표시와 CC BY-SA 4.0 조건은 [DATA-LICENSE.md](DATA-LICENSE.md)를 따릅니다.
 - 로컬에서 `python3 test_coverage.py`를 실행하고, `python3 meanings.py --language ko --bundle /출력/경로`로 생성된 뜻과 표현을 확인해 주세요. 실행한 검사와 결과를 PR에 적어 주세요.
-- 검토와 시험 자료 건의 등 공통 규칙은 [SubLine 기여 안내](https://github.com/SeoJCalive/subline/blob/main/CONTRIBUTING.md)를 참고해 주세요.
+- 검토와 시험 자료 건의 등 공통 규칙은 [SubLine 기여 안내](../CONTRIBUTING.md)를 참고해 주세요.
 
 ### 뜻 언어별 빌드
 

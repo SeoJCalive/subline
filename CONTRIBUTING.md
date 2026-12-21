@@ -1,14 +1,14 @@
 # 기여하기
 
-SubLine은 코드와 사전을 별도 저장소에서 관리합니다. 제안은 이슈로, 수정은 해당 저장소의 풀 리퀘스트(PR)로 보내 주세요. 큰 변경이나 새 언어는 먼저 이슈에서 논의해 주세요. 최종 수용 여부는 관리자(SeoJCalive)가 결정합니다.
+SubLine은 코드와 사전을 이 저장소에서 함께 관리합니다. 제안은 이슈로, 수정은 풀 리퀘스트(PR)로 보내 주세요. 큰 변경이나 새 언어는 먼저 이슈에서 논의해 주세요. 최종 수용 여부는 관리자(SeoJCalive)가 결정합니다.
 
 ## 무엇을 보내고 어떻게 확인하나요?
 
-PR에는 변경 이유, 공개 가능한 재현 예문이나 단계, 기대 결과, 실행한 검사와 결과를 적어 주세요. 검사를 실행하지 못했다면 이유를 알려 주세요. 두 저장소를 함께 수정했다면 관련 PR을 서로 연결해 주세요.
+PR에는 변경 이유, 공개 가능한 재현 예문이나 단계, 기대 결과, 실행한 검사와 결과를 적어 주세요. 검사를 실행하지 못했다면 이유를 알려 주세요.
 
 | 변경 | 보내 줄 내용 | 확인할 내용 |
 |---|---|---|
-| 사전 뜻·표현 | [사전 저장소](https://github.com/SeoJCalive/subline-dict)의 보정 파일 수정, 문맥과 출처 | CSV 형식과 로컬 검사, 뜻과 주변 항목에 미치는 영향 |
+| 사전 뜻·표현 | [`dict/`의 보정 파일](dict/README.md#사전-기여하기) 수정, 문맥과 출처 | CSV 형식과 로컬 검사, 뜻과 주변 항목에 미치는 영향 |
 | 문법 구조·끊어 읽기·묶음 규칙 | 문제와 기대 결과, 적용 범위와 비슷한 사례 | 관련 검사, 전후 결과와 다른 사례의 회귀 |
 | 화면·설정 | 바뀐 화면과 사용 흐름 | 관련 검사와 실제 화면, 설정 저장·적용 |
 | 버그 | 환경, 재현 단계, 기대 결과와 실제 결과 | 재현 경로, 관련 검사와 기존 동작의 회귀 |
@@ -17,7 +17,7 @@ PR에는 변경 이유, 공개 가능한 재현 예문이나 단계, 기대 결�
 `extension/tests/replay.py`에는 저장소에 없는 비공개 개발용 자막과 큐 목록이 필요합니다. 기여자는 공개 입력만 쓰는 다음 검사를 실행할 수 있습니다.
 
 - 단위 검사: `node --test extension/tests/*.mjs`
-- 브라우저 검사: [README의 빌드](README.md#설치와-빌드)를 마치고 Python Playwright와 Chromium(`python3 -m playwright install chromium`)을 준비한 뒤 `flock /tmp/subline-zip.lock python3 extension/tests/language.py dist/subline-extension-0.1.0.zip ../subline-dict`를 실행합니다.
+- 브라우저 검사: [README의 빌드](README.md#설치와-빌드)를 마치고 Python Playwright와 Chromium(`python3 -m playwright install chromium`)을 준비한 뒤, 같은 셸에서 `flock .git/subline-zip.lock python3 extension/tests/language.py "$archive"`를 실행합니다.
 
 관리자는 비공개 개발 자료로 변경 전후를 비교하고 결과는 숫자만 보고합니다. 공개 검사 통과만으로 실제 사용 개선이 증명되는 것은 아닙니다.
 
@@ -27,7 +27,7 @@ PR에는 변경 이유, 공개 가능한 재현 예문이나 단계, 기대 결�
 
 ## 출처와 라이선스
 
-- 제공할 권리가 있는 자료만 제출해 주세요. SubLine 코드는 [MIT](LICENSE), 사전 데이터와 보정은 [CC BY-SA 4.0](https://github.com/SeoJCalive/subline-dict/blob/main/DATA-LICENSE.md)입니다.
+- 제공할 권리가 있는 자료만 제출해 주세요. SubLine 코드는 [MIT](LICENSE), 사전 데이터와 보정은 [CC BY-SA 4.0](dict/DATA-LICENSE.md)입니다.
 - 사전 자료는 출처 링크, 작성자, 판본, 라이선스와 변경 사항을 알려 주세요. 저작자 표시와 적용되는 동일조건 공유를 지켜야 합니다. 출처나 이용 허락이 불명확한 사전 자료는 받지 않습니다.
 - 외부 코드나 자료의 기존 저작권·라이선스 고지도 유지해 주세요.
 

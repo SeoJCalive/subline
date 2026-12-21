@@ -1,4 +1,4 @@
-"""flock /tmp/subline-zip.lock python3 extension/tests/language.py ZIP DICTIONARY"""
+"""flock .git/subline-zip.lock python3 extension/tests/language.py ZIP"""
 import csv
 import json
 from pathlib import Path
@@ -116,7 +116,7 @@ def check(context, url):
         assert not player.evaluate('url => fetch(url).then(r => r.ok, () => false)', f'{base}/{path}'), path
 
 
-def main(zip_path, dictionary):
+def main(zip_path):
     with TemporaryDirectory() as temp, HTTPServer(('127.0.0.1',0),Player) as server, sync_playwright() as pw:
         work = Path(temp)
         ext = work / 'extension'
@@ -124,7 +124,7 @@ def main(zip_path, dictionary):
             assert set(json.loads(archive.read('locales/index.json'))) == {'ko'}
             assert not any(TAG in name for name in archive.namelist())
             archive.extractall(ext)
-        add_fixture(ext,dictionary.resolve(),work)
+        add_fixture(ext,ROOT / 'dict',work)
         thread = Thread(target=server.serve_forever,args=(.1,))
         thread.start()
         try:

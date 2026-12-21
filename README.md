@@ -58,20 +58,18 @@ SubLine은 영상을 멈추고 문장을 통째로 번역하거나 사전을 찾
 
 ## 설치와 빌드
 
-아직 크롬 웹스토어에 등록되어 있지 않습니다. 확장 코드 저장소(`SeoJCalive/subline`)와 사전 저장소(`SeoJCalive/subline-dict`)를 내려받아 모델·런타임 자산과 확장 패키지를 로컬에서 빌드한 뒤, 크롬 `chrome://extensions`에서 개발자 모드를 켜고 압축 해제된 확장 프로그램으로 불러와 사용합니다.
+아직 크롬 웹스토어에 등록되어 있지 않습니다. SubLine 저장소를 내려받아 모델·런타임 자산과 확장 패키지를 로컬에서 빌드한 뒤, 크롬 `chrome://extensions`에서 개발자 모드를 켜고 압축 해제된 확장 프로그램으로 불러와 사용합니다.
 
-Chrome 116 이상과 Git, Node.js 및 npm, Python 3, Bash, tar, unzip, `flock`(util-linux)이 필요합니다. Apache 2.0 전문은 저장소에 포함되어 있어 `/usr/share/common-licenses/Apache-2.0` 파일이 없어도 됩니다. 빌드 중 npm 레지스트리에서 모델·토크나이저와 런타임 파일을 내려받습니다. 사전 저장소에는 빌드에 필요한 압축 데이터가 들어 있습니다.
+Chrome 116 이상과 Git, Node.js 및 npm, Python 3, Bash, tar, unzip, `flock`(util-linux)이 필요합니다. Apache 2.0 전문은 저장소에 포함되어 있어 `/usr/share/common-licenses/Apache-2.0` 파일이 없어도 됩니다. 빌드 중 npm 레지스트리에서 모델·토크나이저와 런타임 파일을 내려받습니다. 빌드에 필요한 압축 사전 데이터는 저장소의 [`dict/`](dict/)에 들어 있습니다.
 
-이 코드의 빌드에는 사전 커밋 `5f18089eb72e278fd48bd3c8ab69e70914686837`을 사용합니다. 빈 작업 디렉터리에서 실행합니다. 두 저장소에 대한 접근 권한이 필요합니다.
+저장소 접근 권한이 있는 상태에서 빈 작업 디렉터리에 다음 명령을 실행합니다.
 
 ```sh
 git clone https://github.com/SeoJCalive/subline.git
-git clone https://github.com/SeoJCalive/subline-dict.git
-git -C subline-dict checkout 5f18089eb72e278fd48bd3c8ab69e70914686837
 cd subline
 bash experiments/skeleton/fetch-extension.sh
-flock /tmp/subline-zip.lock python3 extension/build.py ../subline-dict dist
-unzip -q dist/subline-extension-0.1.0.zip -d dist/subline
+archive=$(flock .git/subline-zip.lock python3 extension/build.py dist) &&
+  unzip -q "$archive" -d dist/subline
 ```
 
 1. Chrome에서 `chrome://extensions`를 열고 **개발자 모드**를 켭니다.
@@ -87,8 +85,8 @@ unzip -q dist/subline-extension-0.1.0.zip -d dist/subline
 
 확장 코드, 사전 데이터, 번들 모델과 런타임은 각각 다른 라이선스가 적용됩니다.
 
-- **SubLine 확장 코드:** MIT ([LICENSE](LICENSE), [extension/LICENSE](extension/LICENSE))
-- **사전·표현 데이터 ([DATA-LICENSE.md](https://github.com/SeoJCalive/subline-dict/blob/main/DATA-LICENSE.md)):** 영어 위키낱말사전(Wiktionary) 기여자 원자료(Wiktextract / Kaikki 추출본)와 SubLine 기여자의 보정 데이터는 CC BY-SA 4.0입니다. 선택적 표현 연관도 집계에 쓰인 Tatoeba 영어 문장 원자료는 CC BY 2.0 FR 및 일부 CC0 1.0이며, 배포 목록에는 원문 없이 집계 빈도와 PMI만 포함합니다. Kengdic과 WordNet 데이터는 사용하지 않습니다.
+- **SubLine 코드:** 확장 코드와 `dict/`의 Python 스크립트 코드는 MIT입니다 ([LICENSE](LICENSE), [extension/LICENSE](extension/LICENSE)).
+- **사전·표현 데이터 ([dict/DATA-LICENSE.md](dict/DATA-LICENSE.md)):** 영어 위키낱말사전(Wiktionary) 기여자 원자료(Wiktextract / Kaikki 추출본)와 SubLine 기여자의 보정 데이터는 CC BY-SA 4.0입니다. 선택적 표현 연관도 집계에 쓰인 Tatoeba 영어 문장 원자료는 CC BY 2.0 FR 및 일부 CC0 1.0이며, 배포 목록에는 원문 없이 집계 빈도와 PMI만 포함합니다. Kengdic과 WordNet 데이터는 사용하지 않습니다.
 - **어휘 빈도 목록 ([extension/NGSL.LICENSE](extension/NGSL.LICENSE)):** New General Service List 1.2 (Browne, Culligan, Phillips) — CC BY-SA 4.0 (표제어 순위 목록만 추출해 사용)
 - **구문 분석 모델 ([MODEL_LICENSE.md](experiments/skeleton/extension/MODEL_LICENSE.md), `WritingLint.LICENSE`는 빌드 결과에 포함):** WritingLint 0.3.3(`compact-int8-v1`) 코드는 MIT, 학습된 ONNX 그래프(`parser.onnx`, `relations.onnx`, UD English EWT 기반)는 CC BY-SA 4.0, 토크나이저(`google/bert_uncased_L-4_H-256_A-4` 기반)는 Apache 2.0입니다.
 - **ONNX Runtime Web 1.27.0:** Microsoft Corporation의 [MIT 라이선스](experiments/skeleton/extension/ONNXRuntime.LICENSE)와 [상류 제3자 고지](https://raw.githubusercontent.com/microsoft/onnxruntime/v1.27.0/ThirdPartyNotices.txt)를 ZIP에 `ONNXRuntime.LICENSE`와 `ONNXRuntime.ThirdPartyNotices.txt`로 함께 포함합니다.
