@@ -2,6 +2,13 @@
 
 SubLine은 코드와 사전을 이 저장소에서 함께 관리합니다. 제안은 이슈로, 수정은 풀 리퀘스트(PR)로 보내 주세요. 큰 변경이나 새 언어는 먼저 이슈에서 논의해 주세요. 최종 수용 여부는 관리자(SeoJCalive)가 결정합니다.
 
+| 참여 분야 | 어디서 시작하나요? |
+|---|---|
+| **사전 뜻·표현 보정** | `dict/`의 한국어 보정 CSV(`meanings.csv`, `supplement.csv`, `general.csv`) 수정 — 자세한 형식과 검증은 [사전 안내](dict/README.md#사전-기여하기) 참고 |
+| **문법·끊어 읽기·묶음 규칙 / 화면·설정 / 버그** | 재현 예문·기대 결과·검사 결과와 함께 PR 제출 |
+| **새 뜻·화면 언어** | 언어 프로필(`dict/locales/`)과 사전 출처·이용 조건을 정리해 이슈에서 먼저 논의 |
+| **시험 장면 제보** | 분석이나 뜻이 어색한 자막 장면은 [시험 장면 건의 양식](https://github.com/SeoJCalive/subline/issues/new?template=test-case.yml)으로 제안 |
+
 ## 무엇을 보내고 어떻게 확인하나요?
 
 PR에는 변경 이유, 공개 가능한 재현 예문이나 단계, 기대 결과, 실행한 검사와 결과를 적어 주세요. 검사를 실행하지 못했다면 이유를 알려 주세요.
@@ -14,10 +21,13 @@ PR에는 변경 이유, 공개 가능한 재현 예문이나 단계, 기대 결�
 | 버그 | 환경, 재현 단계, 기대 결과와 실제 결과 | 재현 경로, 관련 검사와 기존 동작의 회귀 |
 | 새 뜻·화면 언어 | 대상 언어, 영어 학습 방식의 근거, 사전 출처·이용 조건과 관련 변경 | 영어 학습 방식이 끊어 읽기(`/`), 문법 구조, 묶음 표현을 공유하는지와 뜻·화면·기존 언어에 미치는 영향 |
 
+## 로컬 검사 실행
+
 `extension/tests/replay.py`에는 저장소에 없는 비공개 개발용 자막과 큐 목록이 필요합니다. 기여자는 공개 입력만 쓰는 다음 검사를 실행할 수 있습니다.
 
-- 단위 검사: `node --test extension/tests/*.mjs`
-- 브라우저 검사: [README의 빌드](README.md#설치와-빌드)를 마치고 Python Playwright와 Chromium(`python3 -m playwright install chromium`)을 준비한 뒤, 같은 셸에서 `flock .git/subline-zip.lock python3 extension/tests/language.py "$archive"`를 실행합니다.
+- **확장 단위 검사:** `node --test extension/tests/*.mjs`
+- **사전 검사:** `dict/` 디렉터리에서 `python3 test_coverage.py`
+- **브라우저 검사:** [빌드](docs/build.md#빌드)를 마치고 Python Playwright와 Chromium(`python3 -m playwright install chromium`)을 준비한 뒤, 같은 셸에서 `flock .git/subline-zip.lock python3 extension/tests/language.py "$archive"`를 실행합니다.
 
 관리자는 비공개 개발 자료로 변경 전후를 비교하고 결과는 숫자만 보고합니다. 공개 검사 통과만으로 실제 사용 개선이 증명되는 것은 아닙니다.
 

@@ -1,0 +1,27 @@
+# 설치와 빌드
+
+아직 크롬 웹스토어에 등록되어 있지 않아 저장소를 내려받아 로컬에서 빌드한 뒤 크롬에 불러와 사용합니다.
+
+**필요 환경:** Chrome 116 이상, Git, Node.js(npm), Python 3.9 이상, Bash, `tar`, `unzip`, `flock`(util-linux)
+
+## 빌드
+
+빌드 과정에서 npm 레지스트리로부터 모델·토크나이저·런타임 파일을 내려받습니다. 압축 사전 데이터는 저장소의 [`dict/`](../dict/)에 포함되어 있습니다.
+
+저장소 접근 권한이 있는 상태에서 빈 작업 디렉터리에 다음 명령을 실행합니다.
+
+```sh
+git clone https://github.com/SeoJCalive/subline.git
+cd subline
+bash experiments/skeleton/fetch-extension.sh
+archive=$(flock .git/subline-zip.lock python3 extension/build.py dist) &&
+  unzip -q "$archive" -d dist/subline
+```
+
+## 크롬에 불러오기
+
+1. Chrome에서 `chrome://extensions`를 열고 **개발자 모드**를 켭니다.
+2. **압축해제된 확장 프로그램을 로드합니다**를 눌러 `subline/dist/subline` 폴더를 선택합니다.
+3. 넷플릭스 웹 플레이어에서 영어 자막을 켭니다.
+
+[자막과 설정](settings.md) · [로컬 검사 실행](../CONTRIBUTING.md#로컬-검사-실행)
