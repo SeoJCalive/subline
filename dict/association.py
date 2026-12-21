@@ -31,8 +31,9 @@ def candidates(index):
         modifier = {lemma for lemma, in db.execute("SELECT lemma FROM entry WHERE pos='adj' AND instr(lemma, ' ')=0")}
         pattern = re.compile(r"[a-z]+(?:['-][a-z]+)*\Z")
         for lemma, gloss in db.execute("""
+            WITH translations(lemma, pos, meaning) AS (SELECT * FROM gloss)
             SELECT e.lemma,
-                (SELECT group_concat(korean, '; ') FROM gloss WHERE lemma=e.lemma AND pos='noun')
+                (SELECT group_concat(meaning, '; ') FROM translations WHERE lemma=e.lemma AND pos='noun')
             FROM entry e WHERE pos='noun' AND instr(lemma, ' ')>0 ORDER BY lemma
         """):
             parts = lemma.split()

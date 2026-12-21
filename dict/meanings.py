@@ -8,10 +8,12 @@ import json
 import lzma
 from pathlib import Path
 import re
+from shutil import copy2, copyfileobj
 import sqlite3
 from tempfile import TemporaryDirectory
 
-ROOT = Path(__file__).resolve().parent
+from language import DEFAULT_LANGUAGE, ROOT, load_language
+
 POSITIONS = {'noun', 'verb', 'adj', 'adv', 'prep_phrase', 'phrase', 'prep'}
 
 
@@ -32,9 +34,9 @@ def lookup_forms(db, entries):
 
 
 def noun_contexts(db):
-    # Other headwords are independent evidence: hind leg → 뒷다리 supports leg → 다리.
+    # Other headwords are independent evidence: a compound gloss can support the reading of its head.
     contexts = defaultdict(set)
-    for lemma, gloss in db.execute("SELECT lemma,korean FROM gloss WHERE instr(lemma, ' ') > 0"):
+    for lemma, _, gloss in db.execute("SELECT * FROM gloss WHERE instr(lemma, ' ') > 0"):
         parts = lemma.split()
         for word in (parts[0], parts[-1]):
             contexts[word].add(gloss)
@@ -82,7 +84,7 @@ def unit_index(db, fixed):
 
 
 def unit_variants(db, fixed, units):
-    # Some verb heads have no Korean entry of their own. Resolve their forms
+    # Some verb heads have no translated entry of their own. Resolve their forms
     # independently so a new idiom never changes single-word lookup or level.
     heads = {key.split()[0] for index in (fixed, units) for key, pos in index.items()
              if pos in ('phrase', 'verb')}
@@ -110,14 +112,19 @@ def unit_variants(db, fixed, units):
     return dict(verbs={s: v for s, v in roots.items() if v}, joined=joined)
 
 
-def build_meanings(db, corrections, general=None):
+def build_meanings(db, corrections, general=None, language=None):
+    if language is None:
+        language = load_language()
+    strip = re.compile(language['stripPattern']) if language.get('stripPattern') else None
+    short = re.compile(language['shortGlossPattern'])
     source = json.loads(db.execute("SELECT value FROM metadata WHERE key='source'").fetchone()[0])
-    source['changes'] = 'Short Korean senses, noun ranking by multiword translations, conversational edits and unambiguous inflections.'
+    source['changes'] = language['meaningChanges']
     source['corrections'] = {}
     entries = {}
-    for lemma, pos, gloss in db.execute('SELECT lemma,pos,korean FROM gloss ORDER BY lemma,pos,korean'):
-        gloss = re.sub(r'\([一-鿿]+\)', '', gloss)
-        if pos in POSITIONS and re.fullmatch(r'[가-힣][가-힣 ]{0,13}', gloss):
+    for lemma, pos, gloss in db.execute('SELECT * FROM gloss ORDER BY 1,2,3'):
+        if strip:
+            gloss = strip.sub('', gloss)
+        if pos in POSITIONS and short.fullmatch(gloss):
             senses = entries.setdefault(lemma + '|' + pos, [])
             if gloss not in senses:
                 senses.append(gloss)
@@ -181,19 +188,33 @@ def build_meanings(db, corrections, general=None):
                 units=units, variants=variants, reviewed=reviewed_words, interjections=interjections)
 
 
+def unpack(source, destination):
+    with lzma.open(source) as packed, destination.open('wb') as output:
+        copyfileobj(packed, output)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--language', default=DEFAULT_LANGUAGE)
     parser.add_argument('--index', type=Path, help='Override the pinned release index for experiments')
-    parser.add_argument('--output', type=Path, default=ROOT / 'data/meanings.json')
-    parser.add_argument('--corrections', nargs='*', type=Path, default=[ROOT / 'meanings.csv', ROOT / 'supplement.csv'])
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument('--output', type=Path)
+    output.add_argument('--bundle', type=Path, help='Write meanings, expressions and data license into this directory')
+    parser.add_argument('--corrections', nargs='*', type=Path)
     args = parser.parse_args()
+    language = load_language(args.language)
+    corrections = args.corrections if args.corrections is not None else [ROOT / p for p in language['corrections']]
     with TemporaryDirectory() as temp:
-        index = args.index or Path(temp) / 'ko.sqlite'
+        index = args.index or Path(temp) / 'index.sqlite'
         if not args.index:
-            index.write_bytes(lzma.decompress((ROOT / 'release/ko.sqlite.xz').read_bytes()))
+            unpack(ROOT / language['releaseIndex'], index)
         with closing(sqlite3.connect(index.resolve().as_uri() + '?mode=ro', uri=True)) as db:
             db.execute('PRAGMA mmap_size=134217728')
-            data = build_meanings(db, args.corrections, ROOT / 'general.csv')
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+            data = build_meanings(db, corrections, ROOT / language['general'], language)
+    path = (args.bundle / 'meanings.json' if args.bundle else args.output) or (ROOT / language['index']).with_name('meanings.json')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    if args.bundle:
+        unpack(ROOT / language['releaseExpressions'], args.bundle / 'expressions.json')
+        copy2(ROOT / language['notice'], args.bundle / 'DATA-LICENSE.md')
     print(json.dumps({key: len(data[key]) for key in ('entries', 'forms')}))

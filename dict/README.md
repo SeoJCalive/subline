@@ -16,6 +16,12 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 - `types`는 표제어·품사 쌍, `tokens`는 등장 횟수다. `missing_headword`는 표제어 없음, `missing_pos`는 표제어가 있으나 해당 품사 없음, `missing_korean`은 해당 품사에 한국어 뜻 없음이다. 세 경우를 합산해 `missing_rate`를 낸다. 분모가 0이면 `null`이다. 활용형 후보가 복수이고 문맥 기본형 단서가 없으면 표면형을 세고 해당 등장 수를 `ambiguous_occurrences`에 표시한다.
 - 출처·이용 조건: [DATA-LICENSE.md](DATA-LICENSE.md). 로컬 검증: `python3 test_coverage.py`.
 
+### 뜻 언어별 빌드
+
+영어 원본과 표현·활용형 분석 기준은 공통입니다. `locales/ko.json`에 한국어 자료 경로, 짧은 뜻을 남기는 정규식과 출처 문구가 있습니다. 다른 언어는 같은 형식의 프로필과 그 프로필이 가리키는 자료 파일을 추가합니다. `coverage.py`의 `build`, `build-expressions`, `measure`와 `meanings.py`의 기본 언어는 `ko`이며, `--language TAG`로 바꿀 수 있습니다. 언어별 생성 파일이 섞이지 않도록 프로필의 `index` 경로를 언어별로 분리합니다.
+
+`python3 meanings.py --language ko --bundle /출력/경로`는 고정 배포본으로부터 `meanings.json`, `expressions.json`, `DATA-LICENSE.md`를 한 디렉터리에 씁니다.
+
 ### 확장용 표현 목록
 
 `build-expressions`는 Kaikki 원본의 뜻별 분류와 기존 SQLite 색인의 한국어 번역·활용형을 합쳐 `data/expressions.json`을 만든다. 기본 경로는 `--source`, `--index`, `--output`으로 바꿀 수 있다. 구버전 파일은 이 명령으로 다시 생성한다.

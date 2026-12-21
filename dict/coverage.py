@@ -1,4 +1,4 @@
-"""Download Kaikki, build a local English→Korean index, and measure original-data gaps."""
+"""Download Kaikki, build a local English-to-meaning index, and measure original-data gaps."""
 import argparse
 from collections import Counter
 from contextlib import closing
@@ -13,7 +13,8 @@ from urllib.request import Request, urlopen
 import unicodedata
 import zlib
 
-ROOT = Path(__file__).resolve().parent
+from language import DEFAULT_LANGUAGE, ROOT, load_language
+
 DATA = ROOT / "data"
 SOURCE = "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz"
 CREDITS = {"author": "English Wiktionary contributors", "extractor": "Kaikki / Wiktextract",
@@ -21,7 +22,7 @@ CREDITS = {"author": "English Wiktionary contributors", "extractor": "Kaikki / W
            "notice": "DATA-LICENSE.md"}
 SCHEMA = """
 CREATE TABLE entry (lemma TEXT, pos TEXT, PRIMARY KEY (lemma, pos)) WITHOUT ROWID;
-CREATE TABLE gloss (lemma TEXT, pos TEXT, korean TEXT, PRIMARY KEY (lemma, pos, korean)) WITHOUT ROWID;
+CREATE TABLE gloss (lemma TEXT, pos TEXT, {gloss_column} TEXT, PRIMARY KEY (lemma, pos, {gloss_column})) WITHOUT ROWID;
 CREATE TABLE form (surface TEXT, pos TEXT, lemma TEXT, PRIMARY KEY (surface, pos, lemma)) WITHOUT ROWID;
 CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
 """
@@ -79,7 +80,10 @@ def records(path, partial):
             yield from lines
 
 
-def build(source, index):
+def build(source, index, language=None):
+    if language is None:
+        language = load_language()
+    tag = language["tag"]
     metadata = json.loads(sidecar(source).read_text(encoding="utf-8")) if sidecar(source).exists() else dict(
         CREDITS, partial_sample=False, input_kind="caller-supplied", bytes=source.stat().st_size)
     index.parent.mkdir(parents=True, exist_ok=True)
@@ -90,7 +94,7 @@ def build(source, index):
     rows = 0
     try:
         with closing(sqlite3.connect(temp)) as db, db:
-            db.executescript(SCHEMA)
+            db.executescript(SCHEMA.format(gloss_column=language["glossColumn"]))
             entries, glosses, forms = [], [], []
 
             def insert_batch():
@@ -115,9 +119,9 @@ def build(source, index):
                     continue
                 entries.append((word, pos))
                 for translation in item.get("translations", []):
-                    if translation.get("code") == "ko" or translation.get("lang_code") == "ko":
-                        if korean := translation.get("word", "").strip():
-                            glosses.append((word, pos, korean))
+                    if translation.get("code") == tag or translation.get("lang_code") == tag:
+                        if gloss := translation.get("word", "").strip():
+                            glosses.append((word, pos, gloss))
                 for form in item.get("forms", []):
                     if form.get("form") and set(form.get("tags", [])) & {"plural", "past", "participle", "present", "comparative", "superlative", "third-person", "gerund"}:
                         surface = normal(form["form"])
@@ -319,8 +323,10 @@ def particle_complements(item, parts, frame):
     return complements
 
 
-def build_expressions(index, output, source):
-    """Join Korean translations and inflections to sense-derived expression frames."""
+def build_expressions(index, output, source, language=None):
+    """Join translations and inflections to sense-derived expression frames."""
+    if language is None:
+        language = load_language()
     token = r"[a-z]+(?:['-][a-z]+)*"
     phrase = re.compile(rf"{token}(?: {token})+")
     word = re.compile(token)
@@ -393,9 +399,10 @@ def build_expressions(index, output, source):
     with closing(sqlite3.connect(index.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         metadata = json.loads(db.execute("SELECT value FROM metadata WHERE key='source'").fetchone()[0])
         if source_metadata.get('sha256') and metadata.get('sha256') and source_metadata['sha256'] != metadata['sha256']:
-            raise ValueError('expression source and Korean index are from different dumps')
+            raise ValueError('expression source and translation index are from different dumps')
         glosses = {(lemma, pos): gloss for lemma, pos, gloss in db.execute("""
-            SELECT lemma, pos, group_concat(korean, '; ') FROM gloss WHERE instr(lemma, ' ') > 0 GROUP BY lemma, pos
+            WITH translations(lemma, pos, meaning) AS (SELECT * FROM gloss)
+            SELECT lemma, pos, group_concat(meaning, '; ') FROM translations WHERE instr(lemma, ' ') > 0 GROUP BY lemma, pos
         """)}
         for key, (lemma, frame, display) in sorted(frames.items()):
             _, pos, _ = key
@@ -406,11 +413,12 @@ def build_expressions(index, output, source):
         for lemma, surface in db.execute("SELECT lemma, surface FROM form WHERE pos='verb' ORDER BY lemma, surface"):
             if lemma in heads and word.fullmatch(surface):
                 forms.setdefault(lemma, []).append(surface)
-    credits = dict(metadata, **CREDITS, changes="Selected sense-derived English expression frames, Korean translations, verb-head forms and noun-tail variants.")
+    credits = dict(metadata, **CREDITS, changes=language['expressionChanges'])
     data = dict(schemaVersion=3, source=credits, entries=entries, forms=[[head, *surfaces] for head, surfaces in forms.items()])
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
-    return dict(entries=len(entries), with_korean=sum(bool(row[2]) for row in entries), inflected_heads=len(forms))
+    return {'entries': len(entries), language['translatedExpressions']: sum(bool(row[2]) for row in entries),
+            'inflected_heads': len(forms)}
 
 
 def read_cues(paths):
@@ -453,7 +461,10 @@ def resolve(db, surface, pos, hint):
     return (roots[0], False) if len(roots) == 1 else (surface, len(roots) > 1)
 
 
-def measure(index, inputs, labels=None):
+def measure(index, inputs, labels=None, language=None):
+    if language is None:
+        language = load_language()
+    missing_gloss = language["missingGloss"]
     cues = read_cues(inputs)
     counts = Counter()
     ambiguous = 0
@@ -476,11 +487,11 @@ def measure(index, inputs, labels=None):
             gloss = db.execute("SELECT 1 FROM gloss WHERE lemma=? AND pos=?", (lemma, pos)).fetchone()
             entry = db.execute("SELECT 1 FROM entry WHERE lemma=? AND pos=?", (lemma, pos)).fetchone()
             any_pos = entry or db.execute("SELECT 1 FROM entry WHERE lemma=? LIMIT 1", (lemma,)).fetchone()
-            status = "hit" if gloss else "missing_headword" if not any_pos else "missing_pos" if not entry else "missing_korean"
+            status = "hit" if gloss else "missing_headword" if not any_pos else "missing_pos" if not entry else missing_gloss
             outcomes.append(dict(lemma=lemma, pos=pos, occurrences=count, status=status))
 
     def summarize(by_occurrence):
-        buckets = dict.fromkeys(("hit", "missing_headword", "missing_pos", "missing_korean"), 0)
+        buckets = dict.fromkeys(("hit", "missing_headword", "missing_pos", missing_gloss), 0)
         for row in outcomes:
             buckets[row["status"]] += row["occurrences"] if by_occurrence else 1
         total = sum(buckets.values())
@@ -498,24 +509,30 @@ def main():
     fetch.add_argument("--sample-bytes", type=int)
     make = commands.add_parser("build")
     make.add_argument("--source", type=Path, default=DATA / "kaikki.jsonl.gz")
-    make.add_argument("--index", type=Path, default=DATA / "ko.sqlite")
+    make.add_argument("--index", type=Path)
     expressions = commands.add_parser("build-expressions")
     expressions.add_argument("--source", type=Path, default=DATA / "kaikki.jsonl.gz")
-    expressions.add_argument("--index", type=Path, default=DATA / "ko.sqlite")
-    expressions.add_argument("--output", type=Path, default=DATA / "expressions.json")
+    expressions.add_argument("--index", type=Path)
+    expressions.add_argument("--output", type=Path)
     check = commands.add_parser("measure")
     check.add_argument("exports", type=Path, nargs="+")
-    check.add_argument("--index", type=Path, default=DATA / "ko.sqlite")
+    check.add_argument("--index", type=Path)
     check.add_argument("--labels", type=Path)
+    for command in (make, expressions, check):
+        command.add_argument("--language", default=DEFAULT_LANGUAGE)
     args = parser.parse_args()
+    if args.command != "download":
+        language = load_language(args.language)
+        index = args.index or ROOT / language["index"]
     if args.command == "download":
         result = download(args.output, args.sample_bytes)
     elif args.command == "build":
-        result = build(args.source, args.index)
+        result = build(args.source, index, language)
     elif args.command == "build-expressions":
-        result = build_expressions(args.index, args.output, args.source)
+        output = args.output or (ROOT / language["index"]).with_name("expressions.json")
+        result = build_expressions(index, output, args.source, language)
     else:
-        result = measure(args.index, args.exports, args.labels)
+        result = measure(index, args.exports, args.labels, language)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
