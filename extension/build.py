@@ -55,7 +55,7 @@ def build(out, dictionary):
     manifest['action']['default_title'] = page['actionTitle']
     (out / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     copy2(PROBE / 'capture.js', out)
-    for name in ('engine.mjs', 'MODEL_LICENSE.md', 'ONNXRuntime.LICENSE'):
+    for name in ('engine.mjs', 'MODEL_LICENSE.md', 'ONNXRuntime.LICENSE', 'ONNXRuntime.ThirdPartyNotices.txt'):
         copy2(ENGINE / name, out)
     # fetch-extension also serves experiments. Never ship leftover files from that cache.
     assets = out / 'assets'
@@ -63,7 +63,7 @@ def build(out, dictionary):
                'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'model/manifest.json',
                'model/parser.onnx', 'model/relations.onnx', 'model/tokenizer/tokenizer.json',
                'model/tokenizer/tokenizer_config.json']
-    license = Path('/usr/share/common-licenses/Apache-2.0')
+    license = HERE / 'Apache-2.0'
     copy2(license, out)
     digest = hashlib.sha256(license.read_bytes())
     for name in sorted(runtime):
