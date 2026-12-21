@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-<p align="center">넷플릭스 영어 자막 위에 <strong>문장 구조</strong>와 <strong>짧은 한국어 뜻</strong>을 겹쳐 보여 주는 크롬 확장 프로그램입니다.</p>
+<p align="center">넷플릭스 영어 자막에 <strong>문장 구조</strong>와 <strong>짧은 한국어 뜻</strong>을 겹쳐 보여 주는 크롬 확장 프로그램입니다.</p>
 
 <p align="center"><img src="docs/images/badges.svg" alt="v0.1.0 · Chrome 116+ · Code MIT"></p>
 
@@ -24,7 +24,7 @@
 
 ## 설치와 실행
 
-1. [빌드 안내](docs/build.md)에 따라 로컬에서 빌드합니다.
+1. [빌드 안내](docs/build.md)에 따라 확장 프로그램을 로컬에서 빌드합니다.
 2. `chrome://extensions`에서 **개발자 모드**를 켜고 `subline/dist/subline` 폴더를 불러옵니다.
 3. 넷플릭스 웹 플레이어에서 **영어 자막**을 켭니다.
 
