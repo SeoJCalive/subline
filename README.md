@@ -62,11 +62,12 @@ SubLine은 영상을 멈추고 문장을 통째로 번역하거나 사전을 찾
 
 Chrome 116 이상과 Git, Node.js 및 npm, Python 3, Bash, tar, unzip이 필요합니다. 빌드 스크립트는 Linux의 `/usr/share/common-licenses/Apache-2.0` 파일도 사용합니다. 빌드 중 npm 레지스트리에서 모델·토크나이저와 런타임 파일을 내려받습니다. 사전 저장소에는 빌드에 필요한 압축 데이터가 들어 있습니다.
 
-빈 작업 디렉터리에서 실행합니다. 두 저장소에 대한 접근 권한이 필요합니다.
+이 코드의 빌드에는 사전 커밋 `5f18089eb72e278fd48bd3c8ab69e70914686837`을 사용합니다. 빈 작업 디렉터리에서 실행합니다. 두 저장소에 대한 접근 권한이 필요합니다.
 
 ```sh
 git clone https://github.com/SeoJCalive/subline.git
 git clone https://github.com/SeoJCalive/subline-dict.git
+git -C subline-dict checkout 5f18089eb72e278fd48bd3c8ab69e70914686837
 cd subline
 bash experiments/skeleton/fetch-extension.sh
 flock /tmp/subline-zip.lock python3 extension/build.py ../subline-dict dist
@@ -80,10 +81,7 @@ unzip -q dist/subline-extension-0.1.0.zip -d dist/subline
 
 ## 기여하기
 
-코드(`SeoJCalive/subline`)와 사전 데이터(`SeoJCalive/subline-dict`)를 별도 저장소로 나누어 관리합니다.
-
-- **사전과 표현 보정:** 짧은 한국어 뜻 다듬기, 회화 표현이나 구동사 뜻 보완은 `subline-dict`의 보정 파일(`meanings.csv`, `supplement.csv`, `general.csv` 등)에서 고칠 수 있습니다. 영어 위키낱말사전 원본의 뜻 오류는 위키낱말사전에, 추출 오류는 Wiktextract에 제보하는 구조를 따릅니다.
-- **코드와 사용 환경 확인:** 구문 매핑·동사/구동사 규칙·오버레이 표시 개선, 그리고 실제 전면 창 시청 환경에서의 지연·전체화면·자막 예외 사례 제보가 도움이 됩니다.
+코드와 사전의 기여 방법, 검토 기준과 시험 장면 건의는 [기여 안내](CONTRIBUTING.md)를 참고해 주세요.
 
 ## 라이선스와 출처
 
