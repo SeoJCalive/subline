@@ -117,8 +117,15 @@ def check(context, url):
     assert worker.evaluate("chrome.storage.local.get('language')") == {'language':'ko'}
     assert saved['addedAt'] > 0
     ui.locator('#list button').click()
-    expect(ui.locator('#csv')).to_be_disabled()
+    # Nothing left to export: the footer goes away and the tab explains how to save.
+    expect(ui.locator('#csv')).to_be_hidden()
+    expect(ui.locator('#empty')).to_be_visible()
     ui.locator('#close').click()
+    expect(ui.locator('#recent p')).to_be_visible()
+    expect(ui.locator('#recent .row')).to_have_count(0)
+    expect(ui.locator('#saved')).to_be_hidden()
+    expect(ui.locator('#rules')).to_be_disabled()
+    expect(ui.locator('#rules')).to_have_text('단어 예외 없음')
     check_lists(ui,worker,saved)
     check_theme(ui,player,worker)
     worker.evaluate('chrome.action.openPopup()')
@@ -207,7 +214,16 @@ def check_lists(ui,worker,saved):
     ui.locator('#list button').first.click()
     expect(search).to_be_hidden()
     expect(words).to_have_count(4)
+    # With no search box the sort menu sits in the title row, beside Close.
+    expect(ui.locator('dialog > .bar #sort')).to_be_visible()
     ui.keyboard.press('Escape')
+    # The tab previews the five newest words, then undated rows alphabetically.
+    worker.evaluate('data => chrome.storage.local.set(data)',{'saved:'+w:{**legacy,'word':w,'addedAt':i+2} for i,w in enumerate(['cat','dog','eel'])})
+    ui.locator('nav button').last.click()
+    expect(ui.locator('#recent b')).to_have_text(['give up','eel','dog','cat','apple'])
+    expect(ui.locator('#saved')).to_have_text('외울 단어 7개 보기')
+    worker.evaluate('keys => chrome.storage.local.remove(keys)',['saved:cat','saved:dog','saved:eel'])
+    expect(ui.locator('#saved')).to_have_text('외울 단어 4개 보기')
     ui.locator('nav button').first.click()
     ui.locator('#rules').click()
     expect(search).to_be_hidden()

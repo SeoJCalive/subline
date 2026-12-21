@@ -1,4 +1,4 @@
-import {appearance, groups, levels, settings, setRule, serialize} from './preferences.mjs';
+import {appearance, groups, levels, settings, setRule, serialize, sortRows} from './preferences.mjs';
 import {draw} from './overlay.mjs';
 import {prepare} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, packURL, readAsset, readLanguages} from './locale.mjs';
@@ -126,6 +126,7 @@ $('form').onsubmit = e => {
   field.value = '';
 };
 const dialog = $('dialog'), list = $('#list'), search = $('#search'), sort = $('#sort');
+const recentRows = 5;
 let exceptions, saved, editingRules;
 function lists() {
   exceptions = []; saved = [];
@@ -137,28 +138,34 @@ function lists() {
   }
   for (const [id,title,rows] of [['rules',copy.rulesCount,exceptions],['saved',copy.savedCount,saved]]) {
     const name = format(title,{count:rows.length});
-    $('#'+id).textContent = format(copy.view,{list:name});
+    $('#'+id).textContent = rows.length || id === 'saved' ? format(copy.view,{list:name}) : copy.rulesNone;
     if (editingRules === (id === 'rules')) $('#listTitle').textContent = name;
   }
+  $('#rules').disabled = !exceptions.length;
+  $('#saved').style.visibility = saved.length ? '' : 'hidden';
+  renderRecent();
   if (dialog.open) renderList();
+}
+function renderRecent() {
+  const rows = sortRows(saved,'new').slice(0,recentRows);
+  $('#recent').replaceChildren(...rows.map(({word,meaning}) => {
+    const row = el('div','','row');
+    row.append(el('b',word),el('span',meaning));
+    return row;
+  }));
+  if (!rows.length) $('#recent').append(el('p',copy.noSaved));
 }
 function renderList() {
   const rows = editingRules ? exceptions : saved;
-  $('#tools').hidden = !rows.length;
+  // Short lists have nothing to search, so the sort menu moves next to Close instead of sitting alone in a row.
   search.hidden = rows.length < (editingRules ? 10 : 5);
+  $('#tools').hidden = search.hidden;
+  sort.hidden = !rows.length;
+  const home = search.hidden ? dialog.firstElementChild : $('#tools');
+  if (sort.parentElement !== home) search.hidden ? $('#close').before(sort) : home.append(sort);
   if (search.hidden) search.value = '';
   const query = search.value.trim().toLowerCase().replaceAll('’',"'");
-  const visible = rows.filter(row => row.word.toLowerCase().includes(query));
-  const order = sort.value;
-  visible.sort((a,b) => {
-    if (order !== 'word') {
-      if (a.addedAt == null && b.addedAt != null) return 1;
-      if (b.addedAt == null && a.addedAt != null) return -1;
-      const diff = a.addedAt - b.addedAt;
-      if (diff) return order === 'old' ? diff : -diff;
-    }
-    return a.word.localeCompare(b.word,'en');
-  });
+  const visible = sortRows(rows.filter(row => row.word.toLowerCase().includes(query)),sort.value);
   const focused = document.activeElement;
   const index = [...list.children].indexOf(focused.parentElement);
   list.replaceChildren();
@@ -189,8 +196,7 @@ function renderList() {
   $('#empty').hidden = !!visible.length;
   $('#empty').classList.toggle('plain',editingRules || !!query);
   $('#empty').textContent = query ? copy.noResults : editingRules ? copy.noRules : copy.noSaved;
-  $('footer').hidden = editingRules;
-  $('#csv').disabled = $('#anki').disabled = !saved.length;
+  $('footer').hidden = editingRules || !saved.length;
 }
 function openList(isRule) {
   editingRules = isRule;
@@ -200,7 +206,7 @@ function openList(isRule) {
   renderList();
   dialog.showModal();
   list.scrollTop = 0;
-  if (!search.hidden) search.focus();
+  (search.hidden ? $('#close') : search).focus();
 }
 $('#rules').onclick = () => openList(true);
 $('#saved').onclick = () => openList(false);

@@ -46,6 +46,18 @@ export function toggle(store, item, cue, count) {
   return chrome.storage.local.set({[key]:row});
 }
 
+// 'new' and 'old' put rows without a timestamp last; ties and 'word' sort alphabetically.
+export function sortRows(rows, order) {
+  return rows.toSorted((a,b) => {
+    if (order !== 'word') {
+      if (a.addedAt == null && b.addedAt != null) return 1;
+      if (b.addedAt == null && a.addedAt != null) return -1;
+      const diff = a.addedAt - b.addedAt;
+      if (diff) return order === 'old' ? diff : -diff;
+    }
+    return a.word.localeCompare(b.word,'en');
+  });
+}
 export function serialize(rows, anki, {columns} = korean) {
   const field = value => {
     if (!anki && /^\s*(?:[=+@]|-(?!\s))/.test(value)) value = "'" + value;

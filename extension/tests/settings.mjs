@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {appearance, settings, showMeaning, serialize} from '../preferences.mjs';
+import {appearance, settings, showMeaning, serialize, sortRows} from '../preferences.mjs';
 import {chooseLanguage} from '../locale.mjs';
 const noun = {pos:'noun'};
 const preset = settings({level:0});
@@ -34,6 +34,13 @@ const rows = [{word:'give up',meaning:'포기하다',sentence:'"Yes, I\ngave it 
   {word:'zz',meaning:'',sentence:'=123',title:'A\tB'}];
 assert.ok(serialize(rows,false).includes(`"zz","","'=123","A\tB"`));
 assert.ok(serialize(rows,true).includes('"give up"\t"포기하다"\t"""Yes, I\ngave it up."""\t"한국어"'));
+// Lists put the newest first, push undated legacy rows last, and never mutate the stored rows.
+const dated = [{word:'b',addedAt:2},{word:'old'},{word:'a',addedAt:2},{word:'c',addedAt:9},{word:'Zed'}];
+assert.deepEqual(sortRows(dated,'new').map(row => row.word),['c','a','b','old','Zed']);
+assert.deepEqual(sortRows(dated,'old').map(row => row.word),['a','b','c','old','Zed']);
+assert.deepEqual(sortRows(dated,'word').map(row => row.word),['a','b','c','old','Zed']);
+assert.deepEqual(dated.map(row => row.word),['b','old','a','c','Zed']);
+assert.deepEqual(sortRows([],'new'),[]);
 // Reserved test tags; no additional language pack is shipped.
 const languages = {ko:{tag:'ko'}, qaa:{tag:'qaa'}, 'qaa-za':{tag:'qaa-ZA'}};
 assert.equal(chooseLanguage(languages,undefined,'qaa-ZA').tag,'qaa-ZA');

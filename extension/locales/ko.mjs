@@ -345,6 +345,7 @@ export const settingsText = {
   "ruleAria": "{word} 뜻 표시",
   "savedCount": "외울 단어 {count}개",
   "rulesCount": "단어 예외 {count}개",
+  "rulesNone": "단어 예외 없음",
   "view": "{list} 보기",
   "delete": "삭제",
   "actionAria": "{word} {action}",
