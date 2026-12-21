@@ -17,7 +17,14 @@
     "run_at": "document_end"
   }],
   "web_accessible_resources": [{
-    "resources": ["*.mjs", "overlay.css", "assets/*", "assets/model/*", "assets/model/tokenizer/*", "locales/index.json", "locales/*/*.json"],
+    "resources": [
+      "engine.mjs", "locale.mjs", "meanings.mjs", "overlay.css", "overlay.mjs", "phrasal.mjs", "pipeline.mjs", "preferences.mjs",
+      "assets/analysis.js", "assets/compromise.js", "assets/decode.js", "assets/map.mjs", "assets/mask.mjs", "assets/mode.mjs",
+      "assets/ngsl.json", "assets/ort.wasm.min.mjs", "assets/ort-wasm-simd-threaded.mjs", "assets/ort-wasm-simd-threaded.wasm",
+      "assets/parser.mjs", "assets/tokenizer.js", "assets/model/manifest.json", "assets/model/parser.onnx",
+      "assets/model/relations.onnx", "assets/model/tokenizer/tokenizer.json",
+      "locales/*.mjs", "locales/index.json", "locales/*/expressions.json", "locales/*/lexical.json", "locales/*/meanings.json"
+    ],
     "matches": ["https://www.netflix.com/*"]
   }]
 }

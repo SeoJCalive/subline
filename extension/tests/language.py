@@ -73,6 +73,7 @@ def check(context, url):
     expect(ui.locator('.above').filter(has_text='현재완료')).to_be_visible()
     player.evaluate("show('She has given up coffee.')")
     layer = player.locator('.sl-layer')
+    expect(layer.locator('.above').filter(has_text='현재완료')).to_be_visible()
     old = layer.locator('.below').filter(has_text='포기하다')
     expect(old).to_be_visible()
     player.bring_to_front()
@@ -110,6 +111,9 @@ def check(context, url):
     expect(ui.locator('#list')).to_contain_text('포기하다')
     expect(old).to_be_visible()
     assert worker.evaluate("chrome.storage.local.get('language')") == {'language':'ko'}
+    base = worker.url.rsplit('/',1)[0]
+    for path in ('settings.mjs', 'assets/WritingLint.LICENSE', 'assets/model/tokenizer/tokenizer_config.json'):
+        assert not player.evaluate('url => fetch(url).then(r => r.ok, () => false)', f'{base}/{path}'), path
 
 
 def main(zip_path, dictionary):
