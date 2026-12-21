@@ -16,6 +16,14 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 - `types`는 표제어·품사 쌍, `tokens`는 등장 횟수다. `missing_headword`는 표제어 없음, `missing_pos`는 표제어가 있으나 해당 품사 없음, `missing_korean`은 해당 품사에 한국어 뜻 없음이다. 세 경우를 합산해 `missing_rate`를 낸다. 분모가 0이면 `null`이다. 활용형 후보가 복수이고 문맥 기본형 단서가 없으면 표면형을 세고 해당 등장 수를 `ambiguous_occurrences`에 표시한다.
 - 출처·이용 조건: [DATA-LICENSE.md](DATA-LICENSE.md). 로컬 검증: `python3 test_coverage.py`.
 
+## 사전 기여하기
+
+- 짧은 뜻은 한국어 보정 파일 `meanings.csv`, `supplement.csv`, `general.csv`에서 수정합니다. 영어 위키낱말사전 원본의 오류는 위키낱말사전에, 추출 오류는 Wiktextract에 제보해 주세요.
+- 세 CSV는 `pos,lemma,first,second,third` 순서입니다. 품사와 영어 표제어 뒤에 짧은 뜻을 순서대로 넣고, 사용하지 않는 뜻 칸은 비웁니다. 기존 행을 참고해 주세요.
+- 사전 자료를 제안할 때 출처 링크, 작성자, 판본, 라이선스와 변경 사항을 적어 주세요. 출처나 이용 허락이 불명확한 자료는 받지 않습니다. 사전 데이터의 저작자 표시와 CC BY-SA 4.0 조건은 [DATA-LICENSE.md](DATA-LICENSE.md)를 따릅니다.
+- 로컬에서 `python3 test_coverage.py`를 실행하고, `python3 meanings.py --language ko --bundle /출력/경로`로 생성된 뜻과 표현을 확인해 주세요. 실행한 검사와 결과를 PR에 적어 주세요.
+- 검토와 시험 자료 건의 등 공통 규칙은 [SubLine 기여 안내](https://github.com/SeoJCalive/subline/blob/main/CONTRIBUTING.md)를 참고해 주세요.
+
 ### 뜻 언어별 빌드
 
 영어 원본과 표현·활용형 분석 기준은 공통입니다. `locales/ko.json`에 한국어 자료 경로, 짧은 뜻을 남기는 정규식과 출처 문구가 있습니다. 다른 언어는 같은 형식의 프로필과 그 프로필이 가리키는 자료 파일을 추가합니다. `coverage.py`의 `build`, `build-expressions`, `measure`와 `meanings.py`의 기본 언어는 `ko`이며, `--language TAG`로 바꿀 수 있습니다. 언어별 생성 파일이 섞이지 않도록 프로필의 `index` 경로를 언어별로 분리합니다.
