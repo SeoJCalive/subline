@@ -197,6 +197,11 @@ for (const [group,fields] of Object.entries(groups)) {
     const input = el('input'), label = el('label');
     input.type = 'checkbox'; input.id = key;
     label.append(input,preferencesText.fields[key]);
+    const hint = copy.examples[key];
+    if (hint) {
+      input.setAttribute('aria-description',hint);
+      label.append(el('small',hint));
+    }
     grid.append(label);
   }
   if (group === 'partsOfSpeech') $('#pause').before(el('h2',title),grid);

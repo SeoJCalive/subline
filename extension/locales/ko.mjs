@@ -294,12 +294,12 @@ export const preferencesText = {
     "partsOfSpeech": "뜻을 볼 품사"
   },
   "fields": {
-    "verbs": "동사 덩어리",
+    "verbs": "‘동사’ 표시",
     "tense": "시제·문법 이름",
-    "feeling": "짧은 느낌",
-    "roles": "문장 뼈대",
+    "feeling": "짧은 해설",
+    "roles": "주어·목적어 등",
     "slash": "끊어 읽기 /",
-    "chunks": "구문 이름",
+    "chunks": "전치사구 등",
     "phrasal": "구동사",
     "pair": "짝꿍 표현",
     "idiom": "관용구",
@@ -326,6 +326,17 @@ export const preferencesText = {
 };
 
 export const settingsText = {
+  "examples": {
+    "verbs": "has given up 위의 ‘동사’",
+    "tense": "현재완료 · 수동 등",
+    "feeling": "지금은 안 마심",
+    "roles": "She → 주어, coffee → 목적어",
+    "slash": "She / has given up / coffee.",
+    "chunks": "against the shore → 전치사구",
+    "phrasal": "동사 + 부사 등 · give up",
+    "pair": "자주 같이 쓰는 말 · make fun of",
+    "idiom": "통째로 뜻이 달라지는 말 · spill the beans"
+  },
   "rowNames": {
     "top": "문법",
     "main": "영어 원문",

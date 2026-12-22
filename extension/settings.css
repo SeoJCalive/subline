@@ -157,6 +157,12 @@ input[type=text]:focus-visible { outline:none; border-color:var(--accent); box-s
 .line { padding:8px 0; justify-content:space-between; overflow-wrap:anywhere; }
 .line select { flex-shrink:0; }
 .checks { display:grid; grid-template-columns:1fr 1fr; gap:10px 16px; }
+#grammar .checks { position:relative; }
+#grammar small {
+  display:none; position:absolute; right:0; bottom:100%; color:var(--text); background:var(--card);
+  border-radius:var(--r-s); padding:3px 8px; box-shadow:var(--lift); pointer-events:none;
+}
+#grammar label:hover small,#grammar .checks:not(:hover) label:has(:focus-visible) small { display:block; }
 section > h2:not(:first-child) { margin:28px 0 16px; border-top:1px solid var(--line); padding-top:26px; }
 #words .checks { grid-template-columns:repeat(3,1fr); }
 #style .line select:first-of-type { margin-left:auto; }
