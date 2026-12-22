@@ -440,7 +440,7 @@ noun,appearance,외모,등장,겉모습
 noun,appendage,부속 기관,부속물,
 noun,appointment,약속,임명,예약
 noun,approval,승인,찬성,시제품
-noun,army,군대,육군,륙군
+noun,army,군대,육군,
 noun,arrangement,준비,합의,
 noun,ass,엉덩이,멍청이,당나귀
 noun,assembly,조회,집회,모임
@@ -522,13 +522,13 @@ noun,club,동아리,클럽,
 noun,clue,단서,,
 noun,cluster,무리,송이,
 noun,coach,코치,감독,객차
-noun,coalition,연합,연립정부,련립
+noun,coalition,연합,연립정부,
 noun,code,암호,규정,코드
 noun,comfort,위로,편안함,
 noun,commander,지휘관,중령,사령
 noun,commission,위원회,수수료,사명
 noun,commitment,약속,헌신,
-noun,commonwealth,연방,영연방,련방
+noun,commonwealth,연방,영연방,
 noun,companion,동반자,말벗,동행인
 noun,compensation,보상,배상,
 noun,complexity,복잡성,,
@@ -537,7 +537,7 @@ noun,condom,콘돔,,
 noun,conduct,행동,행실,
 noun,confidence,자신감,신임,비밀
 noun,congratulations,축하해,,
-noun,connection,연결,관계,련결
+noun,connection,연결,관계,
 noun,consequence,결과,대가,
 noun,consort,왕의 배우자,,
 noun,constitution,헌법,체질,구성
@@ -598,7 +598,7 @@ noun,douchebag,재수 없는 놈,,
 noun,draft,초안,외풍,
 noun,drama,드라마,소동,연극
 noun,drawing room,응접실,,
-noun,duchess,공작부인,여공작,녀공작
+noun,duchess,공작부인,여공작,
 noun,dude,친구,녀석,
 noun,dungeon,지하 감옥,,
 noun,duty,의무,임무,관세
@@ -711,7 +711,7 @@ noun,issue,문제,쟁점,
 noun,item,항목,물품,
 noun,jerk,얼간이,못된 놈,갑작스런 움직임
 noun,jesus,맙소사,예수,
-noun,joke,농담,장난,롱담
+noun,joke,농담,장난,
 noun,judgment,판단,판결,
 noun,junior,후배,손아랫사람,
 noun,kiddo,얘야,꼬마,
@@ -927,7 +927,7 @@ noun,temperature,온도,체온,
 noun,theater,극장,연극,
 noun,theatre,극장,연극,
 noun,therapist,치료사,상담사,세라피스트
-noun,therapy,치료,상담,료법
+noun,therapy,치료,상담,
 noun,thing,것,사정,
 noun,throat,목구멍,목,
 noun,throne,왕위,왕좌,옥좌
