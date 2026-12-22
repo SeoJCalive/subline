@@ -402,6 +402,24 @@ def run():
         try:
             ctx = pw.chromium.launch_persistent_context(Path(temp)/'profile',channel='chromium',headless=True,
                 viewport={'width':1366,'height':768},args=[f'--disable-extensions-except={ext}',f'--load-extension={ext}'])
+    page.evaluate('history.pushState(null,"","/watch/31"); showMetadata("")')
+    show('She polished the violin.')
+    layer.get_by_role('button',name='violin',exact=True).click(modifiers=['Shift'])
+    expect(page.locator('.sl-lookup')).to_be_visible()
+    page.evaluate('showMetadata("달빛 항구")')
+    show('We can see the ocean.')
+    page.evaluate('history.pushState(null,"","/watch/32"); showMetadata("")')
+    show('He carried a lantern.')
+    page.locator('.sl-lookup .save').click()
+    page.evaluate('showMetadata("새벽 등대")')
+    layer.get_by_role('button',name='lantern',exact=True).click()
+    expect(layer.get_by_role('button',name='lantern',exact=True)).to_have_attribute('aria-pressed','true')
+    prefs = ctx.new_page()
+    prefs.goto(worker.url.rsplit('/',1)[0]+'/settings.html')
+    stored = prefs.evaluate('chrome.storage.local.get(["saved:violin","saved:lantern"])')
+    assert (stored['saved:violin']['sentence'], stored['saved:violin']['title']) == ('She polished the violin.', '달빛 항구')
+    assert (stored['saved:lantern']['sentence'], stored['saved:lantern']['title']) == ('He carried a lantern.', '새벽 등대')
+    prefs.close()
             try:
                 check(ctx,f'http://127.0.0.1:{server.server_port}/watch/2')
             finally:

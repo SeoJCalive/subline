@@ -63,7 +63,8 @@
           if (job !== current) continue;
           sample();
           if (job !== current) continue;
-          result = {...cue, title:job.episode.title};
+          const {episode} = job;
+          result = {...cue, get title() { return episode.title; }};
           paint();
         } catch (error) {
           if (job === current) failed(error);
@@ -101,7 +102,6 @@
           restore();
           current.nodes = nodes;
         }
-        current.episode = next.episode;
         if (result && (redraw || moved)) paint();
         return;
       }

@@ -149,7 +149,10 @@
         if (!id) return null;
       }
       video = document.querySelector('video');
-      episode = metadata(id, episode);
+      const latest = metadata(id, episode);
+      // Keep the same reference for cues and open lookups from this episode only.
+      if (!episode) episode = latest;
+      else if (latest !== episode) Object.assign(episode, latest);
       const selection = selectedSubtitle();
       if (selection) lastSelection = selection;
       const language = lastSelection?.language;
