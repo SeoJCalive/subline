@@ -337,7 +337,6 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
   #style select { padding-inline:4px; }
   #rows input[type=color] { width:34px; }
   #rows .line { flex-wrap:wrap; }
-  #rows label { margin-left:0; }
 }
 @media (max-width:374px) {
   #listTitle,#systemTitle { font-size:var(--t-m); }
