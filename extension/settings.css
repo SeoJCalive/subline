@@ -4,7 +4,8 @@ body { margin:0 auto; max-width:1320px; padding:0 min(4vw,54px) 24px; font:var(-
 header,.bar,nav,.line { display:flex; align-items:center; gap:12px; }
 header { height:76px; gap:22px; }
 header b { margin-right:auto; font:700 25px Arial; letter-spacing:-1px; }
-header b svg { width:1.25em; margin-right:8px; vertical-align:-.2em; color:var(--accent); }
+header b svg { width:1.25em; height:auto; margin-right:8px; vertical-align:-.2em; }
+header b svg rect { fill:var(--accent); }
 header b svg path { fill:var(--on-accent); }
 header > span,small { font-size:var(--t-m); color:var(--muted); }
 #status.failed { color:var(--danger); font-weight:600; }

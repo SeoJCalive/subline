@@ -15,12 +15,14 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 HERE = Path(__file__).resolve().parent
 PROBE = HERE.parent / 'probe'
 ENGINE = HERE.parent / 'experiments/skeleton/extension'
+LOGO = HERE.parent / 'docs/images/subline.svg'
 
 
 def bundle_languages(out, dictionary):
     locales = out / 'locales'
     locales.mkdir()
     html = Template((HERE / 'settings-body.html').read_text(encoding='utf-8'))
+    logo = LOGO.read_text(encoding='utf-8').strip()
     languages = {}
     for source in sorted((HERE / 'locales').glob('*.page.json')):
         tag = source.name.removesuffix('.page.json')
@@ -34,7 +36,7 @@ def bundle_languages(out, dictionary):
         copy2(PROBE / 'locales' / f'{tag}.json', pack / 'lexical.json')
         (pack / 'settings.html').write_text(html.substitute({
             key: escape(value) for key, value in page.items()
-        }), encoding='utf-8')
+        }, logo=logo), encoding='utf-8')
         subprocess.run([sys.executable, dictionary / 'meanings.py', '--language', tag, '--bundle', pack],
                        check=True, stdout=sys.stderr)
         for name, version in [('expressions.json', 3), ('meanings.json', 1)]:
@@ -54,6 +56,10 @@ def build(out):
     manifest = json.loads((HERE / 'manifest.json').read_bytes())
     manifest['description'] = page['description']
     manifest['action']['default_title'] = page['actionTitle']
+    manifest['action']['default_icon'] = manifest['icons']
+    (out / 'icons').mkdir()
+    for icon in manifest['icons'].values():
+        copy2(HERE / icon, out / icon)
     (out / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     copy2(PROBE / 'capture.js', out)
     for name in ('engine.mjs', 'MODEL_LICENSE.md', 'ONNXRuntime.LICENSE', 'ONNXRuntime.ThirdPartyNotices.txt'):
