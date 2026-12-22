@@ -255,6 +255,42 @@ def check_preview(ui,worker):
         expect(ui.locator('#suggestions b').first).to_have_text('coffee')
         ui.locator('#closeList').click()
     expect(gloss).to_be_visible()
+    ui.locator('#demoSave').click()
+    expect(ui.locator('.sl-group')).to_have_text(['given up'])
+    expect(ui.locator('.sl-group')).to_have_attribute('aria-pressed','true')
+    expect(ui.locator('#demoSave')).to_contain_text('빼기')
+    ui.locator('#demoShift').click()
+    expect(box.locator('strong')).to_have_text('give up')
+    expect(box.locator('select')).to_be_focused()
+    ui.keyboard.press('Escape')
+    ui.locator('#demoMeaning').click()
+    expect(box.locator('strong')).to_have_text('give up')
+    ui.keyboard.press('Escape')
+    assert worker.evaluate('chrome.storage.local.get()') == before
+    data = {'saved:'+word:{'word':word,'meaning':word} for word in ['letter','coffee','shadow','throne','give up']}
+    data.update({'option:auto':False,'option:noun':False})
+    worker.evaluate('d => chrome.storage.local.set(d)',data)
+    expect(ui.locator('#recent b')).to_have_count(5)
+    viewport = ui.viewport_size
+    ui.set_viewport_size({'width':320,'height':700})
+    for i, sample in enumerate(['단어 수준','커피 끊기','단어 뜻','커피 끊기']):
+        ui.locator('nav button').nth(i).click()
+        expect(ui.locator('#sample option:checked')).to_have_text(sample)
+        expect(ui.locator('.sl-row [aria-pressed=true]')).to_have_count(0)
+        if i == 0:
+            expect(ui.locator('.sl-row')).to_have_count(2)
+            expect(ui.locator('.below')).to_have_count(3)
+        if i == 2:
+            expect(ui.locator('#demoMeaning')).to_be_disabled()
+    ui.locator('nav button').last.click()
+    expect(ui.locator('.sl-group')).to_have_attribute('aria-pressed','true')
+    expect(ui.locator('#demoSave')).to_contain_text('빼기')
+    ui.locator('#demoSave').click()
+    expect(ui.locator('.sl-group')).to_have_attribute('aria-pressed','false')
+    assert worker.evaluate('chrome.storage.local.get()') == {**before,**data}
+    ui.set_viewport_size(viewport)
+    worker.evaluate('keys => chrome.storage.local.remove(keys)',list(data))
+    expect(ui.locator('#recent .row')).to_have_count(0)
 
 
 def check_reset(ui,worker):

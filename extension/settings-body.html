@@ -42,8 +42,9 @@
       <div class="bar"><h2>${previewHeading} <small>${noSave}</small></h2><select id="sample" aria-label="${sampleAria}"><option>${sampleCoffee}</option><option>${sampleDialogue}</option><option>${sampleSplit}</option><option>${samplePair}</option><option>${sampleIdiom}</option><option>${sampleExtra}</option><option>${levelTab}</option><option>${wordsTab}</option><option>${sampleAdjective}</option><option>${sampleVerb}</option><option>${sampleAdverb}</option></select></div>
       <div id="preview"><span>${previewLoading}</span></div>
       <div class="tips">
-        <button id="demoSave" title="${demo}"></button>
-        <span><button id="demoShift" title="${demo}">${shiftClick}</button> / <button id="demoMeaning" title="${demo}">${meaningClick}</button> → ${lookupTip}</span>
+        <button id="demoSave" title="${demo}" disabled><span>${wordClick}</span> <b></b></button>
+        <button id="demoShift" title="${demo} · ${lookupTip}" disabled><span>${shiftClick}</span> <b>${exception}</b></button>
+        <button id="demoMeaning" title="${demo} · ${lookupTip}" disabled><span>${meaningClick}</span> <b>${fullMeaning}</b></button>
       </div>
     </aside>
   </div>

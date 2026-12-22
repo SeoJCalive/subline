@@ -46,8 +46,8 @@ for (const {tag,name} of Object.values(languages)) {
 picker.value = tag;
 picker.onchange = () => local.set({language:picker.value});
 $('#version').textContent = chrome.runtime.getManifest().version;
-// Only the sample overrides these keys. List edits still go to local storage.
 const area = $('#preview');
+const narrow = matchMedia('(max-width: 610px)');
 let practice;
 const demoActions = {
   toggle(data,item) {
@@ -63,9 +63,24 @@ const demoActions = {
 function preview() {
   if (!cue) return;
   area.querySelector('.sl-lookup')?.remove();
-  const layer = draw(area,cue,practice,area.clientWidth-10,locale,demoActions);
+  // Only the current tab supplies settings. The extra-meaning sample also depends on idioms.
+  const data = {};
+  if (activeTab === 0) {
+    data.level = store.level;
+    for (const {word} of cue.words) data['rule:'+word] = store['rule:'+word];
+  } else if (activeTab === 4) {
+    for (const {word} of cue.words) data['saved:'+word] = store['saved:'+word];
+    if (!cue.words.some(w => data['saved:'+w.word])) data['saved:coffee'] = true;
+  } else {
+    if (activeTab === 2) data['option:idiom'] = store['option:idiom'];
+    for (const field of document.querySelectorAll('#controls section:not([hidden]) :is(input,select)')) {
+      data['option:'+field.id] = store['option:'+field.id];
+    }
+  }
+  const layer = draw(area,cue,Object.assign(data,practice),area.clientWidth-10,locale,demoActions);
   $('#demoMeaning').disabled = !layer.querySelector('.below');
-  $('#demoSave').textContent = layer.querySelector('[aria-pressed=false]') ? copy.demoSave : copy.demoRemove;
+  $('#demoSave').disabled = $('#demoShift').disabled = !layer.querySelector('[aria-pressed]');
+  $('#demoSave b').textContent = demoWord()?.getAttribute('aria-pressed') === 'true' ? copy.remove : copy.save;
   if (popup) {
     // Fit two-line examples without adding height to the fixed popup tabs.
     const height = parseFloat(getComputedStyle(area).minHeight);
@@ -78,24 +93,30 @@ async function example(index) {
   const token = ++selection;
   const result = await analyze(examples[index]);
   if (token !== selection) return;
-  cue = result;
-  practice = Object.create(store);
-  if (activeTab === 4) practice['saved:coffee'] = true;
+  // Wrap long samples without changing the analysis or its character offsets.
+  cue = narrow.matches ? {...result,text:result.text.replace(/ (a shadow,|crash against|another pop|out of steam)/,'\n$1')} : result;
+  practice = {};
   area.replaceChildren();
   preview();
 }
+function demoWord() {
+  return $('.sl-row .sl-group') || $('.sl-row [aria-pressed=false]') || $('.sl-row [aria-pressed]');
+}
+narrow.onchange = () => example($('#sample').selectedIndex);
 for (const button of document.querySelectorAll('.tips button')) {
   button.onclick = async () => {
     const meaning = button.id === 'demoMeaning';
-    const target = meaning ? $('.sl-row .below') : $('.sl-row .sl-group[aria-pressed=false]') || $('.sl-row [aria-pressed=false]') || $('.sl-row [aria-pressed]');
-    if (!target) return;
+    const target = meaning ? $('.sl-row .below') : demoWord();
+    if (!target || $('.tips .playing')) return;
     area.querySelector('.sl-lookup')?.remove();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      button.classList.add('playing');
       const cursor = el('span','','pointer');
       target.append(cursor);
       await cursor.animate([{transform:'translate(28px,24px)'},{transform:'none',offset:.7},{transform:'scale(.7)'}],
         {duration:720,easing:'ease-out'}).finished;
       cursor.remove();
+      button.classList.remove('playing');
     }
     if (target.isConnected && !document.querySelector('dialog[open]')) {
       target.dispatchEvent(new MouseEvent('click',{shiftKey:button.id === 'demoShift'}));

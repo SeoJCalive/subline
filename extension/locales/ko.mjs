@@ -350,8 +350,6 @@ export const settingsText = {
   "filtered": "목록 · {count}개",
   "scope": "설정 → 기본값\n외울 단어 {saved}개 삭제\n단어 예외 {rules}개 삭제",
   "view": "{list} 보기",
-  "demoSave": "클릭 → 담기",
-  "demoRemove": "클릭 → 빼기",
   "resetError": "초기화 실패",
   "loading": "사전 준비 중",
   "actionAria": "{word} {action}",
