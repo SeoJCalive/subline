@@ -256,7 +256,7 @@ def check(context, url):
         if (box.top < 0 || box.bottom > popup.innerHeight || doc.documentElement.scrollHeight !== popup.innerHeight) throw Error('Popup list overflow');
         doc.querySelector('#choose').click();
         doc.querySelector('#chooseAll').click();
-        if (!doc.querySelector('#list input:checked') || doc.documentElement.scrollHeight !== 594) throw Error('Popup selection overflow');
+        if (!doc.querySelector('#list input:checked') || doc.documentElement.scrollHeight !== popup.innerHeight) throw Error('Popup selection overflow');
         doc.querySelector('#closeList').click();
         // So does the system window, which scrolls inside itself.
         doc.querySelector('#system').click();
