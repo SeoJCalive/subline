@@ -619,7 +619,7 @@ noun,critic,비평가,비판자,
 noun,criticism,비판,비평,비난
 noun,crown,왕관,왕실,두정
 noun,crush,짝사랑,반한 사람,호감
-noun,cum,정액,좆물,
+noun,cum,정액,,
 noun,curse,저주,욕,비어
 noun,cutlery,식사용 포크와 칼,수저류,
 noun,cycle,주기,순환,
@@ -643,7 +643,7 @@ noun,developer,개발자,부동산 개발업자,현상액
 noun,devil,악마,,
 noun,dialog,대화,,
 noun,dice,주사위,,
-noun,dick,멍청이,남성 성기,좆
+noun,dick,멍청이,남성 성기,
 noun,dignity,품위,존엄성,존엄
 noun,disappearance,실종,사라짐,소실
 noun,disgrace,망신,불명예,치욕
@@ -1502,7 +1502,7 @@ verb,freak out,기겁하다,당황하게 하다,당황하다
 verb,freak,기겁하다,당황하게 하다,
 verb,fuck off,꺼지다,,
 verb,fuck up,망치다,실수하다,
-verb,fuck,성관계를 하다,망치다,씹하다
+verb,fuck,성관계를 하다,망치다,
 verb,gather,모이다,모으다,짐작하다
 verb,gaze,응시하다,,
 verb,generate,만들어 내다,발생시키다,
