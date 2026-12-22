@@ -46,7 +46,10 @@ forms('Are they going to fold it?', ['simple-future', 'Are', 'going to fold']);
 forms('The machine is going to the depot.', ['present-progressive', 'is going']);
 forms("They could've missed the ferry.", ['modal-perfect', "could've missed"]);
 forms('The stamps will be collected.', ['passive-future', 'will be collected']);
-forms('The blue flags were being folded.', ['past-progressive-passive', 'were being folded']);
+forms('The blue flags were being folded.', ['passive-past-progressive', 'were being folded']);
+forms('It must have been sold.', ['passive-modal-perfect', 'must have been sold']);
+forms('It should be sold.', ['passive-modal', 'should be sold']);
+forms('He might have been waiting.', ['modal-perfect-progressive', 'might have been waiting']);
 forms('The artist used to draw owls.', ['habitual-past', 'used to draw']);
 forms('They tried to repair it.', ['simple-past', 'tried'], ['to-infinitive', 'to repair']);
 forms('The ranger kept walking.', ['simple-past', 'kept'], ['gerund-phrase', 'walking']);
@@ -231,6 +234,29 @@ async function integration() {
   assert.deepEqual(only('We gave it away.', [
     ['We', 'PRON', 2, 'nsubj'], ['gave', 'VERB', 0, 'root'], ['it', 'PRON', 2, 'obj'], ['away', 'ADP', 2, 'compound:prt'],
   ], 'form'), [['simple-past', [[3, 7], [11, 15]]]]);
+  // The same spelling serves present, past and participle: only syntax tells them apart.
+  const split = (subject, upos, more = []) => [[subject, upos, 2, 'nsubj'], ['split', 'VERB', 0, 'root'], ['it', 'PRON', 2, 'obj'], ...more];
+  assert.deepEqual(only('She split it.', split('She', 'PRON'), 'form'), [['simple-past', [[4, 9]]]]);
+  assert.deepEqual(only('They split it.', split('They', 'PRON'), 'form'), []);
+  assert.deepEqual(only('They split it.', split('They', 'PRON'), 'chunk').filter(([label]) => label === 'verb'), [['verb', [[5, 10]]]]);
+  assert.deepEqual(only('They split it yesterday.', split('They', 'PRON', [['yesterday', 'NOUN', 2, 'obl:unmarked']]), 'form'),
+    [['simple-past', [[5, 10]]]]);
+  assert.deepEqual(only('They took it and split it.', [
+    ['They', 'PRON', 2, 'nsubj'], ['took', 'VERB', 0, 'root'], ['it', 'PRON', 2, 'obj'],
+    ['and', 'CCONJ', 5, 'cc'], ['split', 'VERB', 2, 'conj'], ['it', 'PRON', 5, 'obj'],
+  ], 'form'), [['simple-past', [[5, 9]]], ['simple-past', [[17, 22]]]]);
+  for (const verb of ['overcome', 'split', 'outrun']) assert.deepEqual(only(`He has ${verb} them.`, [
+    ['He', 'PRON', 3, 'nsubj'], ['has', 'AUX', 3, 'aux'], [verb, 'VERB', 0, 'root'], ['them', 'PRON', 3, 'obj'],
+  ], 'form'), [['present-perfect', [[3, 7 + verb.length]]]]);
+  assert.deepEqual(only('It was split.', [
+    ['It', 'PRON', 3, 'nsubj:pass'], ['was', 'AUX', 3, 'aux:pass'], ['split', 'VERB', 0, 'root'],
+  ], 'form'), [['passive-past', [[3, 12]]]]);
+  assert.deepEqual(only("Mum's shed it.", [
+    ['Mum', 'NOUN', 3, 'nsubj'], ["'s", 'PART', 3, 'aux'], ['shed', 'VERB', 0, 'root'], ['it', 'PRON', 3, 'obj'],
+  ], 'form'), [['present-perfect', [[3, 10]]]]);
+  const drop = [['Drop', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['kids', 'NOUN', 1, 'obj'], ['off', 'ADP', 1, 'compound:prt']];
+  assert.deepEqual(only('Drop the kids off.', drop, 'form'), [['imperative', [[0, 4]]]]);
+  assert.deepEqual(only('Drop the kids off.', drop, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[0, 4]]]]);
   assert.deepEqual(only('Will?', [['Will', 'PROPN', 0, 'root']], 'form'), []);
   assert.deepEqual(only('Mira looked up the chimney.', [
     ['Mira', 'PROPN', 2, 'nsubj'], ['looked', 'VERB', 0, 'root'], ['up', 'ADP', 5, 'case'],

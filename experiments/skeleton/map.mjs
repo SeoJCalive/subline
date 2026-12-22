@@ -4,6 +4,7 @@ const modifier = /^(det|amod|nummod|compound|flat|fixed|clf)$/;
 const be = /^(?:am|is|are|was|were|be|been|being|'m|'re|'s)$/i;
 const base = token => token.deprel?.split(':')[0];
 const surface = token => token.form.replaceAll('’', "'").toLowerCase();
+const particle = token => token.deprel === 'compound:prt' || token.deprel === 'advmod' && surface(token) !== "n't";
 const labels = () => ({ role: [], boundary: [], chunk: [] });
 
 function ranges(tokens, text) {
@@ -25,8 +26,11 @@ function emit(out, chunks, text, allChunks = true) {
     if (name === null) continue;
     const annotation = name + '@' + spans.map(span => span.join(':')).join('+');
     // Inversion splits the displayed VP, not the tense annotation (Did / you / go?).
+    // A particle left behind the object is part of that verb, not another one.
     if (name === 'verb') {
-      for (const [start, end] of spans) out.chunk.push(`verb@${start}:${end}`);
+      for (const [start, end] of spans) {
+        if (tokens.some(t => t.start >= start && t.end <= end && !particle(t)) || /\b(?:and|or|but)\s+$/i.test(text.slice(0, start))) out.chunk.push(`verb@${start}:${end}`);
+      }
     } else if (allChunks) out.chunk.push(annotation);
     else if (name !== 'noun-phrase' && spans.length === 1) {
       // A residual NP has no resolved function. Keep its slash, not a guess at its name.
