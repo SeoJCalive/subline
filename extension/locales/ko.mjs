@@ -296,7 +296,7 @@ export const preferencesText = {
   "fields": {
     "verbs": "‘동사’ 표시",
     "tense": "시제·문법 이름",
-    "feeling": "짧은 해설",
+    "feeling": "짧은 느낌",
     "roles": "주어·목적어 등",
     "slash": "끊어 읽기 /",
     "chunks": "전치사구 등",
