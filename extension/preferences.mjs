@@ -2,7 +2,7 @@ import {preferencesText as korean} from './locales/ko.mjs';
 
 export const levels = [[300,'letter'], [1000,'coffee'], [2000,'shadow'], [2809,'throne']];
 export const appearance = {
-  topFont: 'sans-serif', topSize: 15, topColor: '#8ed6ff',
+  topFont: 'sans-serif', topSize: 15, topColor: '#8ed6ff', verbColor: '#ffaac1',
   mainFont: 'Arial', mainSize: 32, mainColor: '#ffffff',
   belowFont: 'sans-serif', belowSize: 16, belowColor: '#ffda80',
   position: 'original', background: false,
@@ -20,8 +20,6 @@ export function settings(store) {
   const level = store.level ?? 1;
   const options = {...defaults, threshold:levels[level][0], level};
   for (const key in defaults) options[key] = store['option:'+key] ?? defaults[key];
-  // A custom grammar colour applies to the entire top row.
-  options.verbColor = store['option:topColor'] ?? '#ffaac1';
   return options;
 }
 

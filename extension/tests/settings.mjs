@@ -9,7 +9,10 @@ const custom = {'option:position':'up','option:background':true,'option:pauseOnL
   'option:topColor':'#123456','option:mainSize':48,'option:belowFont':'serif'};
 const opts = settings(custom);
 assert.deepEqual([opts.position,opts.background,opts.pauseOnLookup],['up',true,true]);
-assert.deepEqual([opts.verbColor,opts.mainSize,opts.belowFont],['#123456',48,'serif']);
+assert.deepEqual([opts.topColor,opts.verbColor,opts.mainSize,opts.belowFont],['#123456','#ffaac1',48,'serif']);
+custom['option:verbColor'] = '#abcdef';
+assert.equal(settings(custom).verbColor,'#abcdef');
+assert.equal(settings(custom).topColor,'#123456');
 for (const key of Object.keys(appearance)) delete custom['option:'+key];
 assert.deepEqual(settings(custom),{...settings({}),pauseOnLookup:true,auto:false});
 // The screen theme follows the system until chosen, and "기본 모양으로" must not reset it.

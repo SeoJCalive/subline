@@ -138,8 +138,7 @@ let draft;
 const defaults = settings({});
 function stage(field,value) {
   const key = field === 'level' ? field : 'option:'+field;
-  // An explicit top colour also overrides the verb colour; removing that key restores two colours.
-  const fallback = field === 'topColor' ? undefined : defaults[field];
+  const fallback = defaults[field];
   if ((store[key] ?? fallback) === (value ?? fallback)) delete draft[key];
   else draft[key] = value;
 }
@@ -213,6 +212,14 @@ for (const [key,name] of Object.entries(copy.rowNames)) {
     element.id = key+id;
     element.setAttribute('aria-label',format(copy.rowControls[id],{row:name}));
     line.append(element);
+  }
+  if (key === 'top') {
+    const label = el('label',preferencesText.fields.verb);
+    const verb = el('input');
+    verb.type = 'color'; verb.id = 'verbColor';
+    verb.setAttribute('aria-label',format(copy.rowControls.Color,{row:preferencesText.fields.verb}));
+    label.append(verb);
+    line.append(label);
   }
   $('#rows').append(line);
 }
