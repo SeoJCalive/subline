@@ -9,7 +9,9 @@ const custom = {'option:position':'up','option:background':true,'option:pauseOnL
   'option:topColor':'#123456','option:mainSize':48,'option:belowFont':'serif'};
 const opts = settings(custom);
 assert.deepEqual([opts.position,opts.background,opts.pauseOnLookup],['up',true,true]);
-assert.deepEqual([opts.topColor,opts.verbColor,opts.mainSize,opts.belowFont],['#123456','#ffaac1',48,'serif']);
+assert.deepEqual([preset.topColor,preset.verbColor],['#8ed6ff','#ffaac1']);
+assert.equal(settings({'option:topColor':'#135790'}).verbColor,'#135790');
+assert.deepEqual([opts.topColor,opts.verbColor,opts.mainSize,opts.belowFont],['#123456','#123456',48,'serif']);
 custom['option:verbColor'] = '#abcdef';
 assert.equal(settings(custom).verbColor,'#abcdef');
 assert.equal(settings(custom).topColor,'#123456');

@@ -20,6 +20,8 @@ export function settings(store) {
   const level = store.level ?? 1;
   const options = {...defaults, threshold:levels[level][0], level};
   for (const key in defaults) options[key] = store['option:'+key] ?? defaults[key];
+  // Legacy profiles saved a single colour for both marks. New edits store the pair.
+  if (!('option:verbColor' in store)) options.verbColor = store['option:topColor'] ?? defaults.verbColor;
   return options;
 }
 

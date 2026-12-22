@@ -137,6 +137,16 @@ $('#enabled').onchange = e => local.set({enabled:e.target.checked});
 let draft;
 const defaults = settings({});
 function stage(field,value) {
+  if (field === 'topColor' || field === 'verbColor') {
+    const saved = settings(store), next = settings(draft);
+    next[field] = value ?? defaults[field];
+    const unchanged = next.topColor === saved.topColor && next.verbColor === saved.verbColor;
+    for (const color of ['topColor','verbColor']) {
+      if (unchanged) delete draft['option:'+color];
+      else draft['option:'+color] = next[color];
+    }
+    return;
+  }
   const key = field === 'level' ? field : 'option:'+field;
   const fallback = defaults[field];
   if ((store[key] ?? fallback) === (value ?? fallback)) delete draft[key];

@@ -578,6 +578,9 @@ def check_save(ui,player,worker):
     expect(ui.locator('.sl-backdrop')).to_be_visible()
     expect(player.locator('.sl-backdrop')).to_have_count(0)
     assert worker.evaluate('chrome.storage.local.get()') == before
+    ui.locator('#topColor').fill('#225588')
+    expect(ui.locator('#verbColor')).to_have_value('#ffaac1')
+    ui.locator('#topColor').fill('#8ed6ff')
     marked = ui.locator('nav button[aria-description]')
     expect(marked).to_have_count(4)
     ui.locator('#revert').click()
@@ -607,6 +610,18 @@ def check_save(ui,player,worker):
     save.click()
     expect(player.locator('.sl-backdrop')).to_have_count(0)
     assert worker.evaluate('chrome.storage.local.get()') == before
+    legacy = {'option:topColor':'#123456','option:mainSize':40,'option:topFont':'serif'}
+    worker.evaluate('data => chrome.storage.local.set(data)',legacy)
+    expect(ui.locator('#verbColor')).to_have_value('#123456')
+    ui.locator('#topColor').fill('#ab4321')
+    expect(ui.locator('#verbColor')).to_have_value('#123456')
+    save.click()
+    expect(save).to_be_disabled()
+    ui.locator('#verbColor').fill('#ffaac1')
+    save.click()
+    expect(save).to_be_disabled()
+    assert worker.evaluate('chrome.storage.local.get()') == {**before,**legacy,'option:topColor':'#ab4321','option:verbColor':'#ffaac1'}
+    worker.evaluate('keys => chrome.storage.local.remove(keys)',[*legacy,'option:verbColor'])
 
 
 def check_toggles(ui,worker):
