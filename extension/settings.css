@@ -40,11 +40,11 @@ button:disabled,select:disabled,label:has(:disabled),.line:has(:disabled) label 
 button:disabled,select:disabled { background:var(--control-off); box-shadow:none; }
 nav { gap:clamp(24px,3vw,48px); border-bottom:1px solid var(--line); }
 nav button { padding:12px 0; border:none; font-weight:600; background:none; color:var(--muted); border-radius:0; }
-nav button[aria-description] { position:relative; }
-nav button[aria-description]::after,#revert::before {
+nav button[title] { position:relative; }
+nav button[title]::after,#revert::before {
   content:''; display:inline-block; width:6px; height:6px; background:var(--accent); border-radius:50%;
 }
-nav button[aria-description]::after { position:absolute; top:6px; left:100%; }
+nav button[title]::after { position:absolute; top:6px; left:100%; }
 #revert::before { margin-right:6px; vertical-align:middle; }
 nav button:last-child { margin-left:auto; }
 nav button:enabled:hover { color:var(--strong); background:none; }

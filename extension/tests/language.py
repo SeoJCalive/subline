@@ -582,7 +582,7 @@ def check_save(ui,player,worker):
     ui.locator('#topColor').fill('#225588')
     expect(ui.locator('#verbColor')).to_have_value('#ffaac1')
     ui.locator('#topColor').fill('#8ed6ff')
-    marked = ui.locator('nav button[aria-description]')
+    marked = ui.locator('nav button[title]')
     expect(marked).to_have_count(4)
     ui.locator('#revert').click()
     expect(marked).to_have_count(0)

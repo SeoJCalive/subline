@@ -570,8 +570,8 @@ function updateControls() {
   const changed = new Set(Object.keys(draft).map(key =>
     (key === 'level' ? $('#levels') : document.getElementById(key.slice(7))).closest('section')));
   tabs.forEach((button,i) => {
-    if (changed.has(sections[i])) button.setAttribute('aria-description',copy.unsaved);
-    else button.removeAttribute('aria-description');
+    if (changed.has(sections[i])) button.title = copy.unsaved;
+    else button.removeAttribute('title');
   });
   const dirty = changed.size > 0;
   $('#save').disabled = $('#revert').hidden = !dirty;
