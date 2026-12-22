@@ -577,7 +577,10 @@ def check_save(ui,player,worker):
     expect(ui.locator('.sl-backdrop')).to_be_visible()
     expect(player.locator('.sl-backdrop')).to_have_count(0)
     assert worker.evaluate('chrome.storage.local.get()') == before
+    marked = ui.locator('nav button[aria-description]')
+    expect(marked).to_have_count(4)
     ui.locator('#revert').click()
+    expect(marked).to_have_count(0)
     expect(save).to_be_disabled()
     expect(ui.locator('#levels input[value="1"]')).to_be_checked()
     expect(ui.locator('#roles')).to_be_checked()

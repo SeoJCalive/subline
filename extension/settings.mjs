@@ -170,11 +170,12 @@ $('#done').onclick = $('#save').onclick = async e => {
   }
 };
 const tabs = [...document.querySelectorAll('nav button')];
+const sections = document.querySelectorAll('#controls section');
 function tab(i) {
   if (i === activeTab) return;
   activeTab = i;
   tabs.forEach((button,n) => button.setAttribute('aria-pressed',n === i));
-  document.querySelectorAll('#controls section').forEach((section,n) => section.hidden = n !== i);
+  sections.forEach((section,n) => section.hidden = n !== i);
   const opts = settings(draft);
   example(i === 2 && opts.extraMeanings ? (opts.idiom ? 10 : 5) : samples[i]);
 }
@@ -541,7 +542,13 @@ async function status() {
 }
 function updateControls() {
   const opts = settings(draft);
-  const dirty = Object.keys(draft).length > 0;
+  const changed = new Set(Object.keys(draft).map(key =>
+    (key === 'level' ? $('#levels') : document.getElementById(key.slice(7))).closest('section')));
+  tabs.forEach((button,i) => {
+    if (changed.has(sections[i])) button.setAttribute('aria-description',copy.unsaved);
+    else button.removeAttribute('aria-description');
+  });
+  const dirty = changed.size > 0;
   $('#save').disabled = $('#revert').hidden = !dirty;
   if (dirty) $('#applied').textContent = '';
   $('#enabled').checked = store.enabled !== false;
