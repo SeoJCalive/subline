@@ -118,7 +118,7 @@
     if (!item && !track) return null;
     const label = item?.textContent.trim() || track?.label || null;
     const language = item?.getAttribute('lang') || track?.language || null;
-    return {label, language, off: /^(off|끄기|꺼짐|자막 없음)$/iu.test(label || '')};
+    return {label, language, off: item?.getAttribute('data-uia') === 'subtitle-item-off' || /^(off|끄기|꺼짐|자막 없음|자막 끄기)$/iu.test(label || '')};
   }
 
   function blocks(nodes, text) {
@@ -156,9 +156,9 @@
       const selection = selectedSubtitle();
       if (selection) lastSelection = selection;
       const language = lastSelection?.language;
-      if (video?.seeking || video?.ended || lastSelection?.off || (language && !/^en(?:-|$)/i.test(language))) {
-        return {episode, inactive: true};
-      }
+      const status = video?.ended ? 'playbackEnded' : video?.seeking ? 'seeking'
+        : lastSelection?.off ? 'subtitlesOff' : language && !/^en(?:-|$)/i.test(language) ? 'nonEnglish' : null;
+      if (status) return {episode, status};
       return {...read(), episode};
     };
     return;

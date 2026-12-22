@@ -22,6 +22,6 @@ archive=$(flock .git/subline-zip.lock python3 extension/build.py dist) &&
 
 1. Chrome에서 `chrome://extensions`를 열고 **개발자 모드**를 켭니다.
 2. **압축해제된 확장 프로그램을 로드합니다**를 눌러 `subline/dist/subline` 폴더를 선택합니다.
-3. 넷플릭스 웹 플레이어에서 영어 자막을 켭니다.
+3. 넷플릭스 웹 플레이어에서 영어 자막을 켭니다. 확장을 설치하거나 다시 켜기 전에 이미 열어 둔 영상 탭은 새로고침합니다.
 
 [자막과 설정](settings.md) · [로컬 검사 실행](../CONTRIBUTING.md#로컬-검사-실행)

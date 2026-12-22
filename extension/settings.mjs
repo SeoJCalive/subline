@@ -517,12 +517,24 @@ for (const id of ['csv','anki']) {
     setTimeout(() => URL.revokeObjectURL(link.href),1000);
   };
 }
-const failures = ['readFailed','dictionaryFailed'];
+const failures = ['startupFailed','readFailed','dictionaryFailed'];
+const ownTab = chrome.tabs.getCurrent();
+let statusRequest = 0;
 async function status() {
-  const [active] = await chrome.tabs.query({active:true,currentWindow:true});
-  const state = active && await chrome.tabs.sendMessage(active.id,'status').catch(() => null);
+  const request = ++statusRequest;
+  const own = await ownTab;
+  let [target] = await chrome.tabs.query({active:true,currentWindow:true});
+  if (own && target?.id === own.id) {
+    const previous = await chrome.runtime.sendMessage('previousStatusTab');
+    target = previous == null ? null : await chrome.tabs.get(previous).catch(() => null);
+  }
+  const state = target && await chrome.tabs.sendMessage(target.id,'status').catch(() => null);
+  if (request !== statusRequest) return;
   const off = store.enabled === false;
-  $('#status').textContent = off ? copy.disabled : statusText[state] || copy.statusFallback;
+  const lost = !state && target && await chrome.runtime.sendMessage({isNetflixTab:target.id});
+  if (request !== statusRequest) return;
+  const fallback = lost ? copy.statusReload : copy.statusFallback;
+  $('#status').textContent = off ? copy.disabled : statusText[state] || fallback;
   $('#status').classList.toggle('failed',!off && failures.includes(state));
   $('#status').classList.toggle('active',!off && state === 'showing');
   $('#status').classList.toggle('off',off);

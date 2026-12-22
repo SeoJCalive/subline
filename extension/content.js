@@ -2,7 +2,7 @@
   const {read} = SubLinePlayer;
   const url = chrome.runtime.getURL.bind(chrome.runtime);
   let status = 'preparing', store, draw, analyze, current, result, running, last = '', episodeId, paused = false;
-  let selectLanguage, activeTag, languageChange;
+  let selectLanguage, activeTag, languageChange, initializationFailed = false;
   const host = document.createElement('subline-view');
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483646;pointer-events:none;display:block';
   const root = host.attachShadow({mode:'closed'});
@@ -14,16 +14,20 @@
     covered.clear();
     root.querySelector('.sl-layer')?.remove();
   }
-  function reset(message) {
+  function clearCue(message) {
     current = result = null;
     last = '';
     restore();
-    root.replaceChildren();
-    host.remove();
     status = message;
   }
-  function failed(error) {
-    reset('readFailed');
+  function reset(message) {
+    clearCue(message);
+    root.replaceChildren();
+    host.remove();
+  }
+  function failed(error, initializing = false) {
+    if (initializing) initializationFailed = true;
+    reset(initializing ? 'startupFailed' : 'readFailed');
     console.warn('SubLine:',error.message);
   }
   function paint() {
@@ -81,17 +85,19 @@
       }
       if (paused || !store) return;
       if (store.enabled === false) return reset('disabled');
+      if (initializationFailed) return reset('startupFailed');
       const next = read();
       if (!next) { episodeId = null; return reset('waitingPlayback'); }
       if (episodeId !== next.episode.id) {
-        reset('waitingEnglish');
+        clearCue(analyze ? 'waitingEnglish' : 'preparing');
         episodeId = next.episode.id;
       }
-      if (next.inactive) return reset('waitingEnglish');
+      if (next.status === 'seeking') return clearCue(next.status);
+      if (next.status) return reset(next.status);
       const {visibleText:text, nodes} = next;
-      if (!text || !/[a-z]/i.test(text) || /[가-힣ぁ-ヿ一-鿿]/u.test(text)) {
+      if (!/[a-z]/i.test(text)) {
         if (current) { current = result = null; restore(); }
-        status = analyze ? 'waitingEnglish' : 'preparing';
+        status = /\p{L}/u.test(text) ? 'nonEnglish' : analyze ? 'waitingEnglish' : 'preparing';
         return;
       }
       if (current && text === current.visibleText) {
@@ -121,10 +127,11 @@
   const timer = setInterval(sample,250);
   addEventListener('resize',() => sample(true));
   document.addEventListener('fullscreenchange',() => sample(true));
-  document.addEventListener('seeking',() => reset('seeking'),true);
-  document.addEventListener('seeked',() => sample(),true);
-  addEventListener('pagehide',() => { paused = true; reset('playbackEnded'); });
-  addEventListener('pageshow',() => { paused = false; sample(); });
+  for (const event of ['seeking','seeked','ended']) document.addEventListener(event,() => sample(),true);
+  const announce = netflixTab => chrome.runtime.id && chrome.runtime.sendMessage({netflixTab});
+  announce(true);
+  addEventListener('pagehide',() => { paused = true; reset('waitingPlayback'); announce(false); });
+  addEventListener('pageshow',() => { paused = false; sample(); announce(true); });
   chrome.runtime.onMessage.addListener((msg,_,reply) => {
     if (msg === 'status') reply(status);
   });
@@ -150,6 +157,7 @@
       const {tag} = i18n.chooseLanguage(languages,store.language,browser);
       if (tag === activeTag) return;
       activeTag = tag;
+      initializationFailed = false;
       analyze = result = null;
       // Invalidate an in-flight result, without discarding this cue's previous text.
       if (current) current = {...current};
@@ -163,8 +171,8 @@
         analyze = ready;
         sample();
         run();
-      }).catch(error => { if (change === languageChange) failed(error); });
+      }).catch(error => { if (change === languageChange) failed(error,true); });
     };
     selectLanguage();
-  }).catch(error => { observer.disconnect(); clearInterval(timer); failed(error); });
+  }).catch(error => { observer.disconnect(); clearInterval(timer); failed(error,true); });
 })();

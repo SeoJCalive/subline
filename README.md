@@ -30,7 +30,7 @@
 
 1. [빌드 안내](docs/build.md)에 따라 확장 프로그램을 로컬에서 빌드합니다.
 2. `chrome://extensions`에서 **개발자 모드**를 켜고 `subline/dist/subline` 폴더를 불러옵니다.
-3. 넷플릭스 웹 플레이어에서 **영어 자막**을 켭니다.
+3. 넷플릭스 웹 플레이어에서 **영어 자막**을 켭니다. 확장을 설치하거나 다시 켜기 전에 이미 열어 둔 영상 탭은 새로고침합니다.
 
 <p align="center">
   <a href="docs/settings.md">자막과 설정</a> &nbsp;·&nbsp;
