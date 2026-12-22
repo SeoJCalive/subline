@@ -24,6 +24,11 @@ button,select,input { font:inherit; border:1px solid var(--control-edge); border
 button:enabled:hover,select:enabled:hover,input[type=color]:hover { background:var(--control-hover); }
 :is(.bar,.line) button:enabled:active,select:enabled:active { background:var(--control-active); box-shadow:var(--press); }
 :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+#applied { display:flex; align-items:center; gap:6px; margin-right:6px; font-size:var(--t-m); color:var(--accent-text); opacity:0; transition:opacity .5s ease-in; }
+#applied.on { opacity:1; transition:none; }
+#applied:not(:empty)::before { content:''; width:1em; height:1em; background:currentColor;
+  mask:center / contain no-repeat url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='m3 8 3.5 3.5L13 4.5' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.3'/></svg>"); }
+@media (prefers-reduced-motion:reduce) { #applied { transition:none; } }
 #done { background:var(--primary); border-color:transparent; color:var(--on-primary); padding-inline:22px; font-weight:700; }
 #done:enabled:hover { background:var(--primary-hover); }
 #done:enabled:active { background:var(--primary-active); }

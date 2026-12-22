@@ -413,8 +413,21 @@ if (restored?.system) {
   system.showModal();
   if (restored.focus) picker.focus();
 }
+let appliedTimer;
+// Settings take effect the moment they change. Show it where a save button would be looked for.
+function flashApplied() {
+  const note = $('#applied');
+  note.textContent = copy.applied;
+  note.classList.add('on');
+  clearTimeout(appliedTimer);
+  appliedTimer = setTimeout(() => {
+    note.classList.remove('on');
+    appliedTimer = setTimeout(() => { note.textContent = ''; }, 600);
+  }, 1600);
+}
 chrome.storage.onChanged.addListener((changes,area) => {
   if (area !== 'local') return;
+  if (Object.keys(changes).some(key => /^(option:|level$|enabled$)/.test(key))) flashApplied();
   for (const [key,{newValue}] of Object.entries(changes)) {
     if (newValue === undefined) delete store[key];
     else store[key] = newValue;

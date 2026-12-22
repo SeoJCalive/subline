@@ -367,6 +367,7 @@ export const settingsText = {
   "statusFallback": "넷플릭스 영어 자막에서 사용",
   "title": "자막 설정",
   "firstTitle": "내게 맞는 자막 고르기",
+  "applied": "적용됨",
   "exampleError": "예문을 불러오지 못했습니다."
 };
 

@@ -471,6 +471,7 @@ def check_lists(ui,worker,saved):
 
 def check_toggles(ui,worker):
     sample = ui.locator('#sample option:checked')
+    applied = ui.locator('#applied')
     # Every display toggle jumps to an example in which it changes something, whichever example was open.
     ui.locator('nav button').nth(1).click()
     ui.locator('#sample').select_option(label='커피 끊기')
@@ -481,9 +482,12 @@ def check_toggles(ui,worker):
     expect(sample).to_have_text('짝꿍 표현')
     expect(ui.locator('.sl-group')).to_have_text(['made','fun of'])
     expect(ui.locator('#preview .below')).to_have_text(['놀리다 · 비웃다'])
+    expect(applied).to_have_text('적용됨')
     pair.uncheck()
     expect(ui.locator('.sl-group')).to_have_count(0)
     expect(ui.locator('#preview .below')).to_have_count(0)
+    # Without a change, the note is gone again after a moment.
+    expect(applied).to_have_text('',timeout=8000)
     ui.locator('#sample').select_option(label='두 줄 대화')
     ui.locator('#feeling').uncheck()
     expect(sample).to_have_text('커피 끊기')
@@ -502,6 +506,8 @@ def check_toggles(ui,worker):
     expect(ui.locator('#preview .below')).to_have_text(['잘 지내세요'])
     ui.locator('#other').uncheck()
     expect(ui.locator('#preview .below')).to_have_count(0)
+    # The practice note says what the preview does not do. It never mentions saving settings.
+    expect(ui.locator('aside h2 small')).to_have_text('연습용 · 목록에 안 담김')
     worker.evaluate('keys => chrome.storage.local.remove(keys)',['option:pair','option:feeling','option:prep','option:other'])
     ui.locator('nav button').first.click()
 

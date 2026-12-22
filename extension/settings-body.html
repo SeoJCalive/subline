@@ -4,7 +4,7 @@
   <button id="system" aria-haspopup="dialog" aria-label="${system}" title="${system}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>${system}</span></button>
 </header>
 <main>
-  <div class="bar"><h1>${heading}</h1><button id="done" hidden>${done}</button></div>
+  <div class="bar"><h1>${heading}</h1><span id="applied" role="status"></span><button id="done" hidden>${done}</button></div>
   <nav>
     <button>${levelTab}</button>
     <button>${grammarTab}</button>
@@ -39,7 +39,7 @@
       </section>
     </div>
     <aside>
-      <div class="bar"><h2>${previewHeading} <small>${noSave}</small></h2><select id="sample" aria-label="${sampleAria}"><option>${sampleCoffee}</option><option>${sampleDialogue}</option><option>${sampleSplit}</option><option>${samplePair}</option><option>${sampleIdiom}</option><option>${sampleExtra}</option><option>${levelTab}</option><option>${wordsTab}</option><option>${sampleAdjective}</option><option>${sampleVerb}</option><option>${sampleAdverb}</option><option>${samplePrep}</option><option>${sampleOther}</option></select></div>
+      <div class="bar"><h2>${previewHeading} <small>${practice}</small></h2><select id="sample" aria-label="${sampleAria}"><option>${sampleCoffee}</option><option>${sampleDialogue}</option><option>${sampleSplit}</option><option>${samplePair}</option><option>${sampleIdiom}</option><option>${sampleExtra}</option><option>${levelTab}</option><option>${wordsTab}</option><option>${sampleAdjective}</option><option>${sampleVerb}</option><option>${sampleAdverb}</option><option>${samplePrep}</option><option>${sampleOther}</option></select></div>
       <div id="preview"><span>${previewLoading}</span></div>
       <div class="tips">
         <button id="demoSave" title="${demo}" disabled><b></b> <span>${wordClick}</span></button>
