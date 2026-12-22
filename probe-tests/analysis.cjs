@@ -177,6 +177,53 @@ async function integration() {
   function only(text, tree, kind) {
     return labels(analyze(text, dictionary, {parse: [parse(text, tree)], mapDependencies}), kind);
   }
+  assert.deepEqual(only('Are there seats?', [
+    ['Are', 'VERB', 0, 'root'], ['there', 'PRON', 1, 'expl'], ['seats', 'NOUN', 1, 'nsubj'],
+  ], 'role'), [['subject', [[4, 9]]]]);
+  assert.deepEqual(only('There she was.', [
+    ['There', 'PRON', 3, 'expl'], ['she', 'PRON', 3, 'nsubj'], ['was', 'VERB', 0, 'root'],
+  ], 'role'), [['subject', [[6, 9]]]]);
+  assert.deepEqual(only('Who is there?', [
+    ['Who', 'PRON', 2, 'nsubj'], ['is', 'VERB', 0, 'root'], ['there', 'PRON', 2, 'expl'],
+  ], 'role'), [['subject', [[0, 3]]]]);
+  assert.deepEqual(only("Who's she?", [
+    ['Who', 'PRON', 2, 'nsubj'], ["'s", 'VERB', 0, 'root'], ['she', 'PRON', 2, 'nsubj'],
+  ], 'role'), [['complement', [[0, 3]]], ['subject', [[6, 9]]]]);
+  assert.deepEqual(only('Who the heck is she?', [
+    ['Who', 'PRON', 0, 'root'], ['the', 'DET', 3, 'det'], ['heck', 'NOUN', 1, 'nsubj'],
+    ['is', 'AUX', 1, 'cop'], ['she', 'PRON', 1, 'nsubj'],
+  ], 'role'), [['complement', [[0, 3]]], ['subject', [[16, 19]]]]);
+  assert.deepEqual(only('You are who you are.', [
+    ['You', 'PRON', 3, 'nsubj:outer'], ['are', 'AUX', 3, 'cop'], ['who', 'PRON', 0, 'root'],
+    ['you', 'PRON', 3, 'nsubj'], ['are', 'AUX', 3, 'cop'],
+  ], 'role').filter(([name]) => name === 'subject'), [['subject', [[0, 3]]], ['subject', [[12, 15]]]]);
+  assert.deepEqual(only('Where the heck is he?', [
+    ['Where', 'ADV', 0, 'root'], ['the', 'DET', 3, 'det'], ['heck', 'NOUN', 1, 'nsubj'],
+    ['is', 'AUX', 1, 'cop'], ['he', 'PRON', 1, 'nsubj'],
+  ], 'role'), [['complement', [[0, 5]]], ['subject', [[18, 20]]]]);
+  assert.deepEqual(only('There seems to be a leak.', [
+    ['There', 'PRON', 2, 'expl'], ['seems', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'],
+    ['be', 'VERB', 2, 'xcomp'], ['a', 'DET', 6, 'det'], ['leak', 'NOUN', 4, 'nsubj'],
+  ], 'role'), [['subject', [[0, 5]]]]);
+  assert.deepEqual(only('There goes the ferry.', [
+    ['There', 'PRON', 2, 'expl'], ['goes', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['ferry', 'NOUN', 2, 'nsubj'],
+  ], 'role'), [['subject', [[11, 20]]]]);
+  const guests = parse('I invited Nora, Omar.', [
+    ['I', 'PRON', 2, 'nsubj'], ['invited', 'VERB', 0, 'root'], ['Nora', 'PROPN', 2, 'obj'],
+    [',', 'PUNCT', 4, 'punct'], ['Omar', 'PROPN', 3, 'conj'],
+  ]);
+  assert.deepEqual(labels(analyze('Nora, Omar.', dictionary, {previousCue: 'I invited', parse: [guests], mapDependencies}), 'role'),
+    [['object', [[0, 4]]]]);
+  const address = parse('I said Coach, we won.', [
+    ['I', 'PRON', 2, 'nsubj'], ['said', 'VERB', 0, 'root'], ['Coach', 'NOUN', 2, 'obj'],
+    [',', 'PUNCT', 3, 'punct'], ['we', 'PRON', 6, 'nsubj'], ['won', 'VERB', 2, 'parataxis'],
+  ]);
+  assert.deepEqual(labels(analyze('Coach, we won.', dictionary, {previousCue: 'I said', parse: [address], mapDependencies}), 'role'),
+    [['subject', [[7, 9]]]]);
+  assert.deepEqual(only('I called Dad.', [
+    ['I', 'PRON', 2, 'nsubj'], ['called', 'VERB', 0, 'root'], ['Dad', 'NOUN', 2, 'obj'],
+  ], 'role'), [['subject', [[0, 1]]], ['object', [[9, 12]]]]);
+  assert.equal(prepareUtterances('(door closes) We won.')[0].text, '              We won.');
   const question = [['Can', 'AUX', 3, 'aux'], ['we', 'PRON', 3, 'nsubj'], ['swim', 'VERB', 0, 'root']];
   assert.deepEqual(only('Can we swim?', question, 'chunk').filter(([label]) => label === 'verb'),
     [['verb', [[0, 3]]], ['verb', [[7, 11]]]]);

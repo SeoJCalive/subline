@@ -47,7 +47,7 @@ function emit(out, chunks, text, allChunks = true) {
   }
 }
 
-export function mapDependencies(sentences, text, {allChunks = false} = {}) {
+export function mapDependencies(sentences, text, {allChunks = false, prefix = 0} = {}) {
   const out = labels();
   for (const { tokens } of sentences) {
     const children = new Map();
@@ -70,7 +70,34 @@ export function mapDependencies(sentences, text, {allChunks = false} = {}) {
       chunks.push([name, available]);
       for (const t of available) used.add(t);
     };
+    // Reserve addresses before a mistaken object or subject can claim them.
+    // A carried-over clause need not have a comma before the new cue's address.
     for (const t of tokens) {
+      if (base(t) === 'vocative') add(null, phrase(t));
+      else if (roles[base(t)] && /^(NOUN|PROPN|INTJ)$/.test(t.upos)) {
+        const parts = phrase(t), start = Math.min(...parts.map(p => p.start));
+        const carried = prefix && start >= prefix && !text.slice(prefix, start).trim() && /^[A-Z]/.test(t.form);
+        const duplicate = t.deprel === 'nsubj' && kids(tokens[t.head - 1]).some(d => d !== t && d.deprel === 'nsubj');
+        const listed = kids(t).some(d => /^(?:conj|appos)$/.test(base(d)));
+        const initial = (carried || duplicate && start === tokens[0].start) && !listed && /^\s*,/.test(text.slice(t.end));
+        const final = duplicate && text.slice(0, start).trimEnd().endsWith(',') && /^\s*(?:[,.!?]|$)/.test(text.slice(t.end));
+        if (initial || final) add(null, parts);
+      }
+    }
+    // Where the hell is he: the intensifier stands between the question word and its verb.
+    for (const t of tokens) {
+      const [question, the, verb, subject] = [t.id - 3, t.id - 2, t.id, t.id + 1].map(i => tokens[i]);
+      if (question && /^(?:who|what|which|where|when|why|how)$/.test(surface(question)) && surface(the) === 'the' && the.head === t.id &&
+          verb?.upos === 'AUX' && subject && (subject.deprel === 'nsubj' || tokens[subject.head - 1]?.deprel === 'nsubj')) add(null, [the, t]);
+    }
+    // There seems to be a mistake: the subject hangs on the last verb.
+    const postponed = head => {
+      const subject = kids(head).find(d => d.deprel === 'nsubj' && surface(d) !== "n't");
+      const next = !subject && kids(head).find(d => d.deprel === 'xcomp' || surface(d) === 'going');
+      return next ? postponed(next) : [head, subject];
+    };
+    for (const t of tokens) {
+      if (used.has(t) || surface(t) === "n't") continue;
       const next = tokens[t.id], after = tokens[t.id + 1];
       if (surface(t) === 'let' && next && surface(next) === "'s" && after?.upos === 'VERB') {
         add('verb', [t, next, after]);
@@ -78,7 +105,29 @@ export function mapDependencies(sentences, text, {allChunks = false} = {}) {
       if (next && /^(?:you know|i mean)$/.test(surface(t) + ' ' + surface(next)) && text[next.end] === ',') {
         add(null, [t, next]);
       }
-      const name = roles[base(t)] ?? (base(t) === 'expl' && /^(it|there)$/.test(surface(t)) ? 'subject' : null);
+      if (base(t) === 'expl' && surface(t) === 'there') {
+        const [head, nsubj] = postponed(tokens[t.head - 1]);
+        const existential = be.test(surface(head));
+        const subject = nsubj ?? (existential ? null : kids(head).find(d => d.deprel === 'obj'));
+        // Existential be keeps its grammatical subject, even in inversion. In
+        // "there she stood" and "there goes the bus", there denotes a place.
+        if (subject && (!existential || subject.start < head.start)) {
+          add('adverbial', [t]);
+          add('subject', phrase(subject));
+        } else {
+          add('subject', [t]);
+          if (subject) add(null, phrase(subject));
+        }
+      }
+      if (t.deprel === 'nsubj') {
+        const head = tokens[t.head - 1];
+        const cop = be.test(surface(head)) ? head : kids(head).find(d => base(d) === 'cop');
+        if (cop && t.start < cop.start && kids(head).some(d => d.deprel === 'nsubj' && d.start > cop.end)) {
+          // A fronted question word is predicative.
+          if (/^(who|what|which)$/.test(surface(t))) add('complement', phrase(t));
+        }
+      }
+      const name = roles[base(t)] ?? (base(t) === 'expl' && surface(t) === 'it' ? 'subject' : null);
       if (name) add(name, phrase(t));
     }
     for (const t of tokens) {
@@ -116,7 +165,7 @@ export function mapDependencies(sentences, text, {allChunks = false} = {}) {
     }
     for (const t of tokens) {
       if (used.has(t) || /^(?:PUNCT|SYM)$/.test(t.upos)) continue;
-      if (base(t) === 'vocative' || /^(sir|ma'am|madam|miss|mom|dad|mum)$/.test(surface(t)) &&
+      if (/^(?:sir|ma'am|madam)$/.test(surface(t)) || /^(?:miss|mom|dad|mum)$/.test(surface(t)) &&
           /^\s*[,!?\.]/.test(text.slice(t.end))) add(null, phrase(t));
       else if (surface(t) === 'so' && /^\s*,/.test(text.slice(t.end))) add(null, [t]);
       else if (surface(t) === 'when' && tokens[t.head - 1]?.deprel === 'advcl') add('conjunction', [t]);

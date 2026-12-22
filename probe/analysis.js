@@ -480,8 +480,9 @@
   const speaker = /^[ \t]*[-–—](?=[ \t]|\p{L})/u;
   const singing = /[♩♪♫♬]/;
   const terminal = /[.!?…]+["”’')\]]*(?=\s|$)/g;
+  const captions = /\[[^\]\r\n]*\]|\((?:[A-Z][a-z]+ )?[a-z]+(?:[ \t]+[a-z]+){0,4}\)/g;
   const mask = text => text.replace(speaker, match => ' '.repeat(match.length))
-    .replace(/\[[^\]\r\n]*\]|[♩♪♫♬]/g, match => ' '.repeat(match.length));
+    .replace(captions, match => ' '.repeat(match.length)).replace(/[♩♪♫♬]/g, ' ');
 
   function* speakerTurns(text) {
     let start = 0;
@@ -614,7 +615,7 @@
         }
       }
       if (parsed && sentences.some(sentence => !sentence.reason)) {
-        for (const [kind, annotations] of Object.entries(mapDependencies(parsed, source))) {
+        for (const [kind, annotations] of Object.entries(mapDependencies(parsed, source, {prefix}))) {
           for (const annotation of annotations) {
             const [label, spans] = annotation.split('@');
             collect(kind, label, spans.split('+').map(span => span.split(':').map(Number)));
@@ -941,7 +942,7 @@
       queried: targets.length, hits};
   }
 
-  const api = {analyze, prepareUtterances, indexExpressions, lookup, categories};
+  const api = {analyze, prepareUtterances, indexExpressions, lookup, categories, captions};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();

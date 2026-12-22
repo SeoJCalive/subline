@@ -178,7 +178,8 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     words.push(...singles);
     // prepareUtterances masks captions for syntax. Resolve them separately for
     // click/Shift+click without creating automatic candidates for metadata.
-    if (usable) for (const caption of text.matchAll(/\[([^\]\r\n]*)\]/g)) {
+    // A sound in round brackets still follows its word's own rule.
+    if (usable) for (const caption of text.matchAll(api.captions)) {
       const add = (surface, start) => {
         const ranges = [[start,start+surface.length]];
         const key = surface.toLowerCase().replaceAll('’',"'");
@@ -187,11 +188,12 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         const item = matches.length === 1 ? matches[0] : {
           word:key,pos:'other',senses:[...new Set(matches.flatMap(r => r.senses))],
         };
-        words.push({...item,ranges,manualOnly:true});
+        words.push({...item,ranges,[text[caption.index] === '[' ? 'manualOnly' : 'lookupOnly']:true});
         return true;
       };
-      const label = caption[1].trim();
-      const start = caption.index + 1 + (caption[1].length - caption[1].trimStart().length);
+      const inner = caption[0].slice(1,-1);
+      const label = inner.trim();
+      const start = caption.index + 1 + (inner.length - inner.trimStart().length);
       if (!add(label,start)) for (const m of label.matchAll(lexemes)) add(m[0],start+m.index);
     }
     return {text, items, words, ranks, unavailable: !usable};
