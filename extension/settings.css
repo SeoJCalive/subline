@@ -19,6 +19,8 @@ h1 { font-size:34px; letter-spacing:-1px; color:var(--strong); }
 h2 { font-size:var(--t-xl); }
 label:has(input:enabled:not(:checked)):not(:hover),.line:not(:has(:disabled)) { color:var(--text-2); }
 main > .bar { margin:36px 0 24px; }
+.heading { margin-right:auto; }
+main:has(#done[hidden]) .heading small,.popup .heading small { display:none; }
 button,select,input { font:inherit; border:1px solid var(--control-edge); border-radius:var(--r-m); background:var(--control); color:inherit; padding:8px 14px; cursor:pointer; }
 .bar button,.line button,select,input[type=color] { box-shadow:var(--lift); }
 button:enabled:hover,select:enabled:hover,input[type=color]:hover { background:var(--control-hover); }
@@ -298,7 +300,7 @@ body.popup { min-width:650px; min-height:594px; }
   #bulk #selected { text-align:right; flex:1 0 45%; }
   #bulk:has(#changeRule:not([hidden])) #selected { flex-basis:54%; }
   main > .bar { gap:6px; }
-  main > .bar:has(#done:not([hidden])) h1 { flex-basis:100%; }
+  main > .bar:has(#done:not([hidden])) .heading { flex-basis:100%; }
   main > .bar:has(#done:not([hidden])) { justify-content:flex-end; }
   #systemWindow .primary { padding-inline:8px; }
   dialog :is(button,select,input) { padding-inline:6px; }
