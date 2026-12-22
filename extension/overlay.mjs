@@ -64,7 +64,10 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   for (const [key,value] of Object.entries(rules)) select.add(new Option(value,key));
   select.value = store['rule:'+item.word] || '';
   select.onchange = async () => { await actions.setRule(store,item.word,select.value); box.remove(); };
-  const save = node('button',store['saved:'+item.word] ? copy.unsave : copy.save,'save');
+  const saved = store['saved:'+item.word];
+  const save = node('button',saved ? '−' : '+','save');
+  save.title = saved ? copy.unsave : copy.save;
+  save.setAttribute('aria-label',save.title);
   save.onclick = async () => { await actions.toggle(store,item,cue,settings(store).count); box.remove(); };
   const message = cue.unavailable ? copy.unavailable : item.senses.join(' · ') || copy.missing;
   const controls = node('div','','actions');

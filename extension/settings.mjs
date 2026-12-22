@@ -45,8 +45,7 @@ for (const {tag,name} of Object.values(languages)) {
   option.lang = tag;
   picker.add(option);
 }
-picker.value = tag;
-picker.onchange = () => local.set({language:picker.value});
+const theme = $('#theme');
 $('#version').textContent = chrome.runtime.getManifest().version;
 const area = $('#preview');
 $('#lookupLabel').textContent = locale.lookupText.panel;
@@ -69,21 +68,22 @@ function preview() {
   // Only the current tab supplies settings. The extra-meaning sample also depends on idioms.
   const data = {};
   if (activeTab === 0) {
-    data.level = store.level;
+    data.level = draft.level;
     for (const {word} of cue.words) data['rule:'+word] = store['rule:'+word];
   } else if (activeTab === 4) {
     for (const {word} of cue.words) data['saved:'+word] = store['saved:'+word];
     if (!cue.words.some(w => data['saved:'+w.word])) data['saved:coffee'] = true;
   } else {
-    if (activeTab === 2) data['option:idiom'] = store['option:idiom'];
+    if (activeTab === 2) data['option:idiom'] = draft['option:idiom'];
     for (const field of document.querySelectorAll('#controls section:not([hidden]) :is(input,select)')) {
-      data['option:'+field.id] = store['option:'+field.id];
+      data['option:'+field.id] = draft['option:'+field.id];
     }
   }
   const layer = draw(area,cue,Object.assign(data,practice),area.clientWidth-10,locale,demoActions);
   $('#demoMeaning').disabled = !layer.querySelector('.below');
   $('#demoSave').disabled = $('#demoShift').disabled = !layer.querySelector('[aria-pressed]');
-  $('#demoSave b').textContent = demoWord()?.getAttribute('aria-pressed') === 'true' ? copy.remove : copy.save;
+  const remove = demoWord()?.getAttribute('aria-pressed') === 'true';
+  $('#demoSave b').textContent = remove ? '− '+copy.remove : '+ '+copy.save;
   if (popup) {
     // Fit two-line examples without adding height to the fixed popup tabs.
     const height = parseFloat(getComputedStyle(area).minHeight);
@@ -133,21 +133,58 @@ for (const button of document.querySelectorAll('.tips button')) {
 }
 $('#sample').onchange = e => example(e.target.selectedIndex);
 $('#enabled').onchange = e => local.set({enabled:e.target.checked});
-$('#done').onclick = async () => { await local.set({configured:true}); window.close(); };
+// Only edited keys shadow the live store. A word action or another view can still update everything else.
+let draft;
+const defaults = settings({});
+function stage(field,value) {
+  const key = field === 'level' ? field : 'option:'+field;
+  // An explicit top colour also overrides the verb colour; removing that key restores two colours.
+  const fallback = field === 'topColor' ? undefined : defaults[field];
+  if ((store[key] ?? fallback) === (value ?? fallback)) delete draft[key];
+  else draft[key] = value;
+}
+$('#revert').onclick = () => {
+  draft = Object.create(store);
+  updateControls();
+};
+$('#done').onclick = $('#save').onclick = async e => {
+  const finish = e.currentTarget.id === 'done';
+  const changes = finish ? {configured:true} : {}, remove = [];
+  for (const [key,value] of Object.entries(draft)) {
+    if (value === undefined) remove.push(key);
+    else changes[key] = value;
+  }
+  $('main').inert = true;
+  try {
+    if (remove.length) await local.remove(remove);
+    if (Object.keys(changes).length) await local.set(changes);
+    if (finish) return window.close();
+    draft = Object.create(store);
+    updateControls();
+    flashApplied($('#applied'));
+  } catch {
+    $('#applied').className = '';
+    $('#applied').textContent = copy.saveError;
+  } finally {
+    $('main').inert = false;
+  }
+};
 const tabs = [...document.querySelectorAll('nav button')];
 function tab(i) {
   if (i === activeTab) return;
   activeTab = i;
   tabs.forEach((button,n) => button.setAttribute('aria-pressed',n === i));
   document.querySelectorAll('#controls section').forEach((section,n) => section.hidden = n !== i);
-  example(i === 2 && settings(store).extraMeanings ? (settings(store).idiom ? 10 : 5) : samples[i]);
+  const opts = settings(draft);
+  example(i === 2 && opts.extraMeanings ? (opts.idiom ? 10 : 5) : samples[i]);
 }
 tabs.forEach((button,i) => button.onclick = () => tab(i));
 for (const [i,[,word]] of levels.entries()) {
   const label = el('label'), radio = el('input');
   radio.type = 'radio'; radio.name = 'level'; radio.value = i;
   radio.onchange = () => {
-    local.set({level:i});
+    stage('level',i);
+    updateControls();
     if ($('#sample').selectedIndex !== samples[0]) example(samples[0]);
   };
   label.append(radio,preferencesText.levelNames[i],el('span',word));
@@ -178,15 +215,19 @@ for (const [key,name] of Object.entries(copy.rowNames)) {
   }
   $('#rows').append(line);
 }
-$('#reset').onclick = () => local.remove(Object.keys(appearance).map(key => 'option:'+key));
-const fields = document.querySelectorAll('#controls [id]:is(input,select), #theme');
+$('#reset').onclick = () => {
+  for (const key in appearance) stage(key,undefined);
+  updateControls();
+};
+const fields = document.querySelectorAll('#controls [id]:is(input,select)');
 for (const input of fields) {
   input.onchange = () => {
     const key = input.id;
     const value = input.type === 'checkbox' ? input.checked : key.endsWith('Size') || key === 'count' ? Number(input.value) : input.value;
-    local.set({['option:'+key]:value});
+    stage(key,value);
+    updateControls();
     // The idiom covers the individual reading of “pop” when enabled.
-    const sample = key === 'extraMeanings' ? (settings(store).idiom ? 10 : 5) : fieldSamples[key];
+    const sample = key === 'extraMeanings' ? (settings(draft).idiom ? 10 : 5) : fieldSamples[key];
     if (sample != null && $('#sample').selectedIndex !== sample) example(sample);
   };
 }
@@ -214,11 +255,18 @@ function lists() {
   renderRecent();
   if (dialog.open) renderList();
 }
+function wordAction(word,remove,run) {
+  const button = el('button',remove ? '−' : '+',remove ? 'remove' : 'add');
+  button.title = format(copy.actionAria,{word,action:remove ? copy.remove : copy.save});
+  button.setAttribute('aria-label',button.title);
+  button.onclick = run;
+  return button;
+}
 function renderRecent() {
   const rows = sortRows(saved,'new').slice(0,recentRows);
   $('#recent').replaceChildren(...rows.map(({word,meaning}) => {
     const row = el('div','','row');
-    row.append(el('b',word),el('span',meaning));
+    row.append(el('b',word),el('span',meaning),wordAction(word,true,() => local.remove('saved:'+word)));
     return row;
   }));
   if (!rows.length) $('#recent').append(el('p',copy.recentHint));
@@ -234,7 +282,46 @@ function meaning(word) {
   return glosses.get(key);
 }
 const resultLimit = 40;
-const control = line => line?.querySelector('select,.add,.remove');
+const control = line => line?.querySelector('input,select,.add,.remove');
+const bulk = $('#bulk'), all = $('#chooseAll'), changeRule = options($('#changeRule'),ruleOptions);
+const selected = new Set();
+function selectionState() {
+  const total = list.querySelectorAll('input').length;
+  all.disabled = !total;
+  all.checked = total > 0 && selected.size === total;
+  all.indeterminate = selected.size > 0 && !all.checked;
+  $('#selected').textContent = format(copy.selected,{count:selected.size});
+  $('#removeSelected').disabled = changeRule.disabled = !selected.size;
+}
+function choose(active) {
+  selected.clear();
+  bulk.hidden = $('#stopChoosing').hidden = !active;
+  $('#choose').hidden = active;
+  changeRule.hidden = !editingRules;
+  renderList();
+  results.scrollTop = 0;
+  (active ? $('#stopChoosing') : $('#choose')).focus();
+}
+$('#choose').onclick = () => choose(true);
+$('#stopChoosing').onclick = () => choose(false);
+all.onchange = () => {
+  selected.clear();
+  for (const box of list.querySelectorAll('input')) {
+    box.checked = all.checked;
+    if (all.checked) selected.add(box.value);
+  }
+  selectionState();
+};
+changeRule.onchange = async () => {
+  const changes = Object.fromEntries([...selected].map(word => ['rule:'+word,changeRule.value]));
+  changeRule.value = '';
+  try {
+    await local.set(changes);
+    choose(false);
+  } catch {
+    $('#selected').textContent = copy.saveError;
+  }
+};
 // One row shape for the whole dictionary: words already in the list and new ones differ only in their state.
 function renderList() {
   const rows = editingRules ? exceptions : saved;
@@ -257,6 +344,13 @@ function renderList() {
     }
     shown.sort((a,b) => a.tier-b.tier || a.word.length-b.word.length || a.word.localeCompare(b.word,'en'));
   } else shown = sortRows(rows,sort.value).map(row => ({word:row.word,row}));
+  $('#choose').disabled = !rows.length;
+  if (!bulk.hidden) {
+    shown = shown.filter(entry => entry.row);
+    more = false;
+    const visible = new Set(shown.map(entry => entry.word));
+    for (const word of selected) if (!visible.has(word)) selected.delete(word);
+  }
   search.onkeydown = e => {
     if (e.key !== 'Enter' || e.isComposing) return;
     e.preventDefault();
@@ -276,33 +370,33 @@ function renderList() {
     if (gloss) details.append('  '+gloss);
     if (!editingRules && row?.sentence) details.append(el('p',row.sentence),el('small',row.title || copy.untitled));
     line.append(details);
-    const action = (kind, label, run) => {
-      const button = el('button',label,kind);
-      button.title = format(copy.actionAria,{word,action:label});
-      button.setAttribute('aria-label',button.title);
-      button.onclick = run;
-      return button;
-    };
-    if (editingRules) {
+    if (!bulk.hidden) {
+      const box = el('input');
+      box.type = 'checkbox';
+      box.value = word;
+      box.checked = selected.has(word);
+      box.setAttribute('aria-label',format(copy.chooseWord,{word}));
+      box.onchange = () => {
+        if (box.checked) selected.add(word);
+        else selected.delete(word);
+        selectionState();
+      };
+      line.prepend(box);
+      line.onclick = e => { if (e.target !== box) box.click(); };
+      if (editingRules) line.append(el('span',rules[store['rule:'+word]]));
+    } else if (editingRules) {
       // A word with no exception reads as "follows the level" and registers as soon as a rule is picked.
       const select = options(el('select'),row ? ruleOptions : Object.entries(rules));
       select.value = row ? store['rule:'+word] : '';
       select.setAttribute('aria-label',format(copy.ruleAria,{word}));
       select.onchange = () => setRule(store,word,select.value);
       line.append(select);
-      if (row) line.append(action('remove',copy.remove,() => setRule(store,word,'')));
-      else {
-        const spacer = action('remove',copy.remove);
-        spacer.classList.add('spacer');
-        spacer.disabled = true;
-        spacer.removeAttribute('aria-label');
-        spacer.setAttribute('aria-hidden','true');
-        line.append(spacer);
-      }
-    } else if (row) line.append(action('remove',copy.remove,() => local.remove('saved:'+word)));
-    else line.append(action('add',copy.save,() => saveWord(item,count)));
+      if (row) line.append(wordAction(word,true,() => setRule(store,word,'')));
+    } else if (row) line.append(wordAction(word,true,() => local.remove('saved:'+word)));
+    else line.append(wordAction(word,false,() => saveWord(item,count)));
     list.append(line);
   }
+  if (!bulk.hidden) selectionState();
   if (index >= 0) {
     const row = list.children[index] || list.lastElementChild;
     (row?.querySelector(focused.tagName) || search).focus({preventScroll:true});
@@ -310,41 +404,92 @@ function renderList() {
   $('#empty').hidden = !!shown.length;
   $('#empty').classList.toggle('plain',!!query);
   const missing = dictionary === undefined ? copy.loading : dictionary ? copy.noResults : locale.lookupText.unavailable;
-  $('#empty').textContent = query ? missing : editingRules ? copy.emptyRules : copy.empty;
+  $('#empty').textContent = query ? (bulk.hidden ? missing : copy.noMatches) : editingRules ? copy.emptyRules : copy.empty;
 }
 function openList(isRule) {
   editingRules = isRule;
   search.value = '';
   sort.value = 'word';
   lists();
-  renderList();
+  choose(false);
   dialog.showModal();
   results.scrollTop = 0;
 }
 $('#rules').onclick = () => openList(true);
 $('#saved').onclick = () => openList(false);
 $('#closeList').onclick = () => dialog.close();
+function displaySettings() {
+  const dirty = picker.value !== tag || theme.value !== settings(store).theme;
+  document.documentElement.dataset.theme = theme.value;
+  $('#saveSystem').disabled = $('#revertSystem').hidden = !dirty;
+  $('#systemStatus').textContent = '';
+}
+function resetDisplay() {
+  picker.value = tag;
+  theme.value = settings(store).theme;
+  displaySettings();
+}
+picker.onchange = theme.onchange = displaySettings;
+$('#revertSystem').onclick = resetDisplay;
+$('#saveSystem').onclick = async () => {
+  const changes = {};
+  if (picker.value !== tag) changes.language = picker.value;
+  if (theme.value !== settings(store).theme) changes['option:theme'] = theme.value;
+  $('#saveSystem').disabled = true;
+  try {
+    await local.set(changes);
+    $('#revertSystem').hidden = true;
+    flashApplied($('#systemStatus'));
+  } catch {
+    $('#systemStatus').className = '';
+    $('#systemStatus').textContent = copy.saveError;
+    $('#saveSystem').disabled = false;
+  }
+};
 $('#system').onclick = () => system.showModal();
 $('#closeSystem').onclick = () => system.close();
+system.onclose = resetDisplay;
 const confirmation = $('#confirmation');
-$('#resetAll').onclick = () => {
-  $('#scope').textContent = format(copy.scope,{saved:saved.length,rules:exceptions.length});
+const resetLabel = $('#confirm').textContent;
+function ask(label,scope) {
+  $('#confirmTitle').textContent = $('#confirm').textContent = label;
+  $('#scope').textContent = scope;
   confirmation.showModal();
 };
+$('#resetAll').onclick = () => ask(resetLabel,format(copy.scope,{saved:saved.length,rules:exceptions.length}));
+$('#removeSelected').onclick = () => ask(copy.remove,format(editingRules ? copy.rulesCount : copy.savedCount,{count:selected.size}));
 $('#cancel').onclick = () => confirmation.close();
 $('#confirm').onclick = async () => {
+  const removing = dialog.open;
   $('#confirm').disabled = true;
   try {
+    if (removing) {
+      const keys = [...selected].flatMap(word => editingRules ? ['rule:'+word,'ruleAdded:'+word] : ['saved:'+word]);
+      await local.remove(keys);
+      confirmation.close();
+      choose(false);
+      return;
+    }
     const keys = Object.keys(store).filter(key => /^(enabled|configured|language|level)$|^(option|saved|rule|ruleAdded):/.test(key));
     await local.remove(keys);
     location.reload();
   } catch {
-    $('#scope').append(el('p',copy.resetError));
+    $('#scope').append(el('p',removing ? copy.removeError : copy.resetError));
+  } finally {
     $('#confirm').disabled = false;
   }
 };
-search.oninput = sort.onchange = () => { renderList(); results.scrollTop = 0; };
+search.oninput = sort.onchange = e => {
+  if (!e || e.target === search) selected.clear();
+  renderList();
+  results.scrollTop = 0;
+};
 dialog.oncancel = e => {
+  if (!bulk.hidden) {
+    e.preventDefault();
+    choose(false);
+    return;
+  }
   if (!search.value) return;
   e.preventDefault();
   search.value = '';
@@ -353,7 +498,7 @@ dialog.oncancel = e => {
 };
 dialog.onkeydown = e => {
   // A focused select keeps the arrow keys for its own options.
-  if (e.isComposing || e.target !== search && (e.target.tagName !== 'BUTTON' || !list.contains(e.target))) return;
+  if (e.isComposing || e.target !== search && (!list.contains(e.target) || e.target.tagName === 'SELECT')) return;
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
   e.preventDefault();
   const choices = [search,...[...list.querySelectorAll('.line')].map(control)];
@@ -382,10 +527,13 @@ async function status() {
   $('#status').classList.toggle('active',!off && state === 'showing');
   $('#status').classList.toggle('off',off);
 }
-function update() {
-  const opts = settings(store);
-  document.documentElement.dataset.theme = opts.theme;
+function updateControls() {
+  const opts = settings(draft);
+  const dirty = Object.keys(draft).length > 0;
+  $('#save').disabled = $('#revert').hidden = !dirty;
+  if (dirty) $('#applied').textContent = '';
   $('#enabled').checked = store.enabled !== false;
+  $('#save').hidden = !store.configured;
   $('#done').hidden = Boolean(store.configured);
   $('h1').textContent = store.configured ? copy.title : copy.firstTitle;
   $(`#levels input[value="${opts.level}"]`).checked = true;
@@ -394,40 +542,41 @@ function update() {
   for (const field of fields) {
     if (field.type === 'checkbox') field.checked = opts[field.id];
     else field.value = opts[field.id];
-    if (field.closest('#controls')) field.disabled = !on || field.closest('#words') && !['auto','pauseOnLookup'].includes(field.id) && !opts.auto;
+    field.disabled = !on || field.closest('#words') && !['auto','pauseOnLookup'].includes(field.id) && !opts.auto;
   }
   for (const control of document.querySelectorAll('#levels input,#reset')) control.disabled = !on;
   $('aside').inert = !on;
-  lists(); preview(); status();
+  preview();
+}
+function update() {
+  if (!system.open) resetDisplay();
+  updateControls(); lists(); status();
 }
 function reloadLanguage() {
   if (chooseLanguage(languages,store.language,browser).tag === tag) return false;
   history.replaceState({tab:tabs.findIndex(button => button.getAttribute('aria-pressed') === 'true'),
-    sample:$('#sample').selectedIndex, system:system.open, focus:document.activeElement === picker},'');
+    sample:$('#sample').selectedIndex, system:system.open, focus:document.activeElement === picker, draft:{...draft}},'');
   location.reload();
   return true;
 }
+// A different settings view can change the selection while the markup loads.
+store = await local.get();
+draft = Object.assign(Object.create(store),restored?.draft);
 tab(restored?.tab ?? 0);
 if (restored) $('#sample').selectedIndex = restored.sample;
 if (restored?.system) {
+  resetDisplay();
   system.showModal();
   if (restored.focus) picker.focus();
 }
-let appliedTimer;
-// Settings take effect the moment they change. Show it where a save button would be looked for.
-function flashApplied() {
-  const note = $('#applied');
+function flashApplied(note) {
+  note.className = 'applied';
   note.textContent = copy.applied;
-  note.classList.add('on');
-  clearTimeout(appliedTimer);
-  appliedTimer = setTimeout(() => {
-    note.classList.remove('on');
-    appliedTimer = setTimeout(() => { note.textContent = ''; }, 600);
-  }, 1600);
+  clearTimeout(note.timer);
+  note.timer = setTimeout(() => { note.textContent = ''; },1600);
 }
 chrome.storage.onChanged.addListener((changes,area) => {
   if (area !== 'local') return;
-  if (Object.keys(changes).some(key => /^(option:|level$|enabled$)/.test(key))) flashApplied();
   for (const [key,{newValue}] of Object.entries(changes)) {
     if (newValue === undefined) delete store[key];
     else store[key] = newValue;
@@ -435,8 +584,6 @@ chrome.storage.onChanged.addListener((changes,area) => {
   if (confirmation.open) confirmation.close();
   if (!changes.language || !reloadLanguage()) update();
 });
-// A different settings view can change the selection while the markup loads.
-store = await local.get();
 if (!reloadLanguage()) {
   update();
   addEventListener('resize',preview);

@@ -214,10 +214,14 @@ def check(ctx, url):
     prefs.locator('#pauseOnLookup').check()
     prefs.locator('nav button').nth(3).click()
     prefs.locator('#position').select_option('up')
+    expect(page.locator('.sl-raised')).to_have_count(0)
+    prefs.locator('#save').click()
     expect(page.locator('.sl-raised')).to_be_visible()
     lift = page.viewport_size['height'] * .1
     assert abs(center(source.bounding_box()) - center(layer.bounding_box()) - lift) < 2
     prefs.locator('#reset').click()
+    expect(page.locator('.sl-raised')).to_be_visible()
+    prefs.locator('#save').click()
     expect(page.locator('.sl-raised')).to_have_count(0)
     prefs.close(); page.bring_to_front()
     coffee.click()
@@ -304,6 +308,7 @@ def check(ctx, url):
     ui.locator('#closeSystem').click()
     tab(1)
     ui.locator('#phrasal').uncheck()
+    ui.locator('#save').click()
     ui.locator('#enabled').uncheck(); original()
     page.evaluate('s => show(s)',sample)
     capture(page,'15-원문')

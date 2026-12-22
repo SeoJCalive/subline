@@ -94,6 +94,9 @@ def check(context, url):
     ui.bring_to_front()
     ui.locator('#system').click()
     ui.locator('#language').select_option(TAG)
+    expect(ui.locator('html')).to_have_attribute('lang','ko')
+    assert worker.evaluate("chrome.storage.local.get('language')") == {}
+    ui.locator('#saveSystem').click()
     expect(ui.locator('html')).to_have_attribute('lang',TAG)
     # The reload that applies the language keeps the system window open.
     expect(ui.locator('#systemWindow')).to_be_visible()
@@ -120,18 +123,30 @@ def check(context, url):
         assert header[0] == '[TEST HEADER]' and row == [saved[k] for k in ('word','meaning','sentence','title')], row
     ui.keyboard.press('Escape')
     expect(ui.locator('#system')).to_be_focused()
+    ui.locator('nav button').nth(3).click()
+    ui.locator('#background').check()
+    expect(ui.locator('.sl-backdrop')).to_be_visible()
+    expect(player.locator('.sl-backdrop')).to_have_count(0)
     ui.locator('#done').click()
+    expect(player.locator('.sl-backdrop')).to_be_visible()
     ui = context.new_page()
     ui.goto(worker.url.rsplit('/',1)[0]+'/settings.html')
     expect(ui.locator('#language')).to_have_value(TAG)
     expect(ui.locator('#done')).to_be_hidden()
+    ui.locator('nav button').nth(3).click()
+    ui.locator('#reset').click()
     ui.locator('nav button').last.click()
     ui.locator('#system').click()
     ui.locator('#language').select_option('ko')
+    ui.locator('#saveSystem').click()
     expect(ui.locator('html')).to_have_attribute('lang','ko')
     expect(ui.locator('nav button').last).to_have_attribute('aria-pressed','true')
     expect(ui.locator('#systemWindow')).to_be_visible()
     ui.locator('#closeSystem').click()
+    expect(ui.locator('#save')).to_be_enabled()
+    expect(player.locator('.sl-backdrop')).to_be_visible()
+    ui.locator('#save').click()
+    expect(player.locator('.sl-backdrop')).to_have_count(0)
     ui.locator('#saved').click()
     expect(ui.locator('#list')).to_contain_text('포기하다')
     expect(old).to_be_visible()
@@ -172,7 +187,10 @@ def check(context, url):
     expect(ui.get_by_role('button',name='give 담기',exact=True)).to_be_focused()
     ui.keyboard.press('Enter')
     # The same row stays in place and now offers to take the word out.
-    expect(ui.get_by_role('button',name='give 빼기',exact=True)).to_be_focused()
+    remove = ui.locator('#list').get_by_role('button',name='give 빼기',exact=True)
+    expect(remove).to_be_focused()
+    expect(remove).to_have_text('−')
+    expect(remove).to_have_attribute('title','give 빼기')
     expect(ui.locator('#list b').first).to_have_text('give')
     row = worker.evaluate("chrome.storage.local.get('saved:give').then(d => d['saved:give'])")
     assert row['addedAt'] > 0 and row['meaning'] and row['sentence'] == row['title'] == ''
@@ -182,11 +200,11 @@ def check(context, url):
     expect(ui.get_by_role('button',name='give 담기',exact=True)).to_have_count(0)
     search.press('Enter')
     expect(search).to_be_focused()
-    ui.get_by_role('button',name='give 빼기',exact=True).click()
+    remove.click()
     expect(ui.get_by_role('button',name='give 담기',exact=True)).to_be_visible()
     assert worker.evaluate("chrome.storage.local.get('saved:give')") == {}
     ui.get_by_role('button',name='give 담기',exact=True).click()
-    expect(ui.get_by_role('button',name='give 빼기',exact=True)).to_be_visible()
+    expect(remove).to_be_visible()
     ui.keyboard.press('Escape')
     expect(search).to_have_value('')
     ui.keyboard.press('Escape')
@@ -203,6 +221,8 @@ def check(context, url):
     ui.keyboard.press('Escape')
     check_preview(ui,worker)
     check_lists(ui,worker,saved)
+    check_bulk(ui,worker)
+    check_save(ui,player,worker)
     check_toggles(ui,worker)
     check_theme(ui,player,worker)
     worker.evaluate('chrome.action.openPopup()')
@@ -221,6 +241,8 @@ def check(context, url):
         sample.selectedIndex = 1;
         sample.dispatchEvent(new Event('change'));
         await wait(() => doc.querySelectorAll('.sl-row').length === 2);
+        doc.querySelector('#levels input[value="2"]').click();
+        await wait(() => !doc.querySelector('#save').disabled);
         for (const tab of doc.querySelectorAll('nav button')) {
             tab.click();
             await wait(() => doc.body.offsetHeight === popup.innerHeight &&
@@ -231,6 +253,9 @@ def check(context, url):
         await new Promise(requestAnimationFrame);
         const box = doc.querySelector('dialog').getBoundingClientRect();
         if (box.top < 0 || box.bottom > popup.innerHeight || doc.documentElement.scrollHeight !== popup.innerHeight) throw Error('Popup list overflow');
+        doc.querySelector('#choose').click();
+        doc.querySelector('#chooseAll').click();
+        if (!doc.querySelector('#list input:checked') || doc.documentElement.scrollHeight !== 594) throw Error('Popup selection overflow');
         doc.querySelector('#closeList').click();
         // So does the system window, which scrolls inside itself.
         doc.querySelector('#system').click();
@@ -240,6 +265,7 @@ def check(context, url):
         doc.querySelector('#closeSystem').click();
         popup.close();
     }''')
+    assert 'level' not in worker.evaluate('chrome.storage.local.get()')
     base = worker.url.rsplit('/',1)[0]
     for path in ('settings.mjs', 'assets/WritingLint.LICENSE', 'assets/model/tokenizer/tokenizer_config.json'):
         assert not player.evaluate('url => fetch(url).then(r => r.ok, () => false)', f'{base}/{path}'), path
@@ -355,6 +381,12 @@ def check_theme(ui,player,worker):
     ui.locator('#theme').select_option('dark')
     expect(ui.locator('html')).to_have_attribute('data-theme','dark')
     assert background() == 'rgb(19, 21, 25)'
+    expect(player.locator('subline-view')).to_have_attribute('data-theme','auto')
+    assert worker.evaluate('chrome.storage.local.get("option:theme")') == {}
+    ui.locator('#revertSystem').click()
+    expect(ui.locator('#theme')).to_have_value('auto')
+    ui.locator('#theme').select_option('dark')
+    ui.locator('#saveSystem').click()
     assert worker.evaluate('() => chrome.storage.local.get("option:theme")') == {'option:theme':'dark'}
     expect(player.locator('subline-view')).to_have_attribute('data-theme','dark')
     # An explicit choice also overrides the system theme inside the player's shadow root.
@@ -363,6 +395,8 @@ def check_theme(ui,player,worker):
     box = player.locator('.sl-lookup')
     expect(box).to_be_visible()
     expect(box).to_have_accessible_name('단어 창')
+    expect(box.locator('.save')).to_have_text('−')
+    expect(box.locator('.save')).to_have_accessible_name('외울 단어에서 빼기')
     expect(player.locator('.sl-group').first).to_have_attribute('title',re.compile(r'Shift \+ 클릭 또는 뜻 클릭: 단어 창 열기'))
     assert box.evaluate('e => getComputedStyle(e).backgroundColor') == 'rgb(25, 28, 34)'
     box.locator('.close').click()
@@ -373,6 +407,7 @@ def check_theme(ui,player,worker):
     ui.locator('#system').click()
     expect(ui.locator('#theme')).to_have_value('dark')
     ui.locator('#theme').select_option('auto')
+    ui.locator('#saveSystem').click()
     expect(player.locator('subline-view')).to_have_attribute('data-theme','auto')
     ui.locator('#closeSystem').click()
     ui.emulate_media(color_scheme=None)
@@ -416,7 +451,7 @@ def check_lists(ui,worker,saved):
     expect(mine).to_have_text(['bee','bear'])
     expect(ui.locator('#list .new b').first).to_be_visible()
     assert sort.is_disabled()
-    ui.get_by_role('button',name='bear 빼기',exact=True).click()
+    ui.locator('#list').get_by_role('button',name='bear 빼기',exact=True).click()
     expect(mine).to_have_text(['bee'])
     expect(ui.get_by_role('button',name='bear 담기',exact=True)).to_be_visible()
     ui.keyboard.press('Escape')
@@ -469,6 +504,107 @@ def check_lists(ui,worker,saved):
     assert worker.evaluate('() => chrome.storage.local.get("saved:apple")')['saved:apple'] == data['saved:apple']
 
 
+def check_bulk(ui,worker):
+    before = worker.evaluate('chrome.storage.local.get()')
+    for rules in (True, False):
+        ui.locator('nav button').nth(0 if rules else 4).click()
+        ui.locator('#rules' if rules else '#saved').click()
+        ui.locator('#choose').click()
+        ui.locator('#chooseAll').check()
+        boxes = ui.locator('#list input')
+        assert boxes.count() == len([key for key in before if key.startswith('rule:' if rules else 'saved:')])
+        expect(ui.locator('#list input:not(:checked)')).to_have_count(0)
+        ui.locator('#search').fill('e')
+        expect(ui.locator('#removeSelected')).to_be_disabled()
+        expect(ui.locator('#list .new')).to_have_count(0)
+        boxes.first.check()
+        assert ui.locator('#chooseAll').evaluate('e => e.indeterminate')
+        boxes.nth(1).check()
+        expect(ui.locator('#selected')).to_have_text('2개 선택')
+        ui.locator('#chooseAll').check()
+        words = ui.locator('#list b').all_text_contents()
+        assert len(words) >= 2 and 'zoo' not in words
+        if rules:
+            assert 'tea' in words and 'ruleAdded:tea' in before
+            expect(ui.locator('#changeRule')).to_have_value('')
+            ui.locator('#changeRule').select_option('show')
+            expect(ui.locator('#bulk')).to_be_hidden()
+            assert worker.evaluate('chrome.storage.local.get()') == {**before,**{'rule:'+w:'show' for w in words}}
+            ui.locator('#choose').click()
+            ui.locator('#chooseAll').check()
+        else:
+            expect(ui.locator('#changeRule')).to_be_hidden()
+        state = worker.evaluate('chrome.storage.local.get()')
+        ui.locator('#removeSelected').click()
+        expect(ui.locator('#scope')).to_have_text(('단어 예외 ' if rules else '외울 단어 ')+str(len(words))+'개')
+        expect(ui.locator('#cancel')).to_be_focused()
+        ui.locator('#cancel').click()
+        assert worker.evaluate('chrome.storage.local.get()') == state
+        ui.locator('#removeSelected').click()
+        ui.locator('#confirm').click()
+        expect(ui.locator('#bulk')).to_be_hidden()
+        prefixes = ['rule:', 'ruleAdded:'] if rules else ['saved:']
+        removed = {p+w for p in prefixes for w in words}
+        assert worker.evaluate('chrome.storage.local.get()') == {k:v for k,v in before.items() if k not in removed}
+        ui.locator('#closeList').click()
+        worker.evaluate('data => chrome.storage.local.set(data)',before)
+    ui.locator('#recent').get_by_role('button',name='give up 빼기',exact=True).click()
+    expect(ui.locator('#recent b')).not_to_contain_text(['give up'])
+    assert worker.evaluate('chrome.storage.local.get("saved:give up")') == {}
+    worker.evaluate('data => chrome.storage.local.set(data)',before)
+
+
+def check_save(ui,player,worker):
+    before = worker.evaluate('chrome.storage.local.get()')
+    tab = ui.context.new_page()
+    tab.goto(ui.url)
+    tab.locator('nav button').nth(3).click()
+    tab.locator('#background').check()
+    expect(tab.locator('.sl-backdrop')).to_be_visible()
+    tab.close()
+    assert worker.evaluate('chrome.storage.local.get()') == before
+    expect(player.locator('.sl-backdrop')).to_have_count(0)
+    save = ui.locator('#save')
+    expect(save).to_be_disabled()
+    ui.locator('nav button').first.click()
+    ui.locator('#levels input[value="2"]').check()
+    ui.locator('nav button').nth(1).click()
+    ui.locator('#roles').uncheck()
+    ui.locator('nav button').nth(2).click()
+    ui.locator('#count').select_option('1')
+    ui.locator('nav button').nth(3).click()
+    ui.locator('#background').check()
+    expect(ui.locator('.sl-backdrop')).to_be_visible()
+    expect(player.locator('.sl-backdrop')).to_have_count(0)
+    assert worker.evaluate('chrome.storage.local.get()') == before
+    ui.locator('#revert').click()
+    expect(save).to_be_disabled()
+    expect(ui.locator('#levels input[value="1"]')).to_be_checked()
+    expect(ui.locator('#roles')).to_be_checked()
+    expect(ui.locator('#count')).to_have_value('2')
+    expect(ui.locator('.sl-backdrop')).to_have_count(0)
+    ui.locator('#background').check()
+    ui.locator('nav button').first.click()
+    ui.locator('#rules').click()
+    ui.locator('#search').fill('coffee')
+    ui.locator('#list select').first.select_option('hide')
+    expect(player.locator('.below').filter(has_text='커피')).to_have_count(0)
+    assert worker.evaluate('chrome.storage.local.get("rule:coffee")') == {'rule:coffee':'hide'}
+    ui.locator('#list .remove').first.click()
+    ui.locator('#closeList').click()
+    expect(player.locator('.below').filter(has_text='커피')).to_be_visible()
+    assert worker.evaluate('chrome.storage.local.get()') == before
+    save.click()
+    expect(player.locator('.sl-backdrop')).to_be_visible()
+    assert worker.evaluate('chrome.storage.local.get()') == {**before,'option:background':True}
+    ui.locator('nav button').nth(3).click()
+    ui.locator('#reset').click()
+    expect(player.locator('.sl-backdrop')).to_be_visible()
+    save.click()
+    expect(player.locator('.sl-backdrop')).to_have_count(0)
+    assert worker.evaluate('chrome.storage.local.get()') == before
+
+
 def check_toggles(ui,worker):
     sample = ui.locator('#sample option:checked')
     applied = ui.locator('#applied')
@@ -482,8 +618,12 @@ def check_toggles(ui,worker):
     expect(sample).to_have_text('짝꿍 표현')
     expect(ui.locator('.sl-group')).to_have_text(['made','fun of'])
     expect(ui.locator('#preview .below')).to_have_text(['놀리다 · 비웃다'])
+    expect(applied).to_have_text('')
+    ui.locator('#save').click()
     expect(applied).to_have_text('적용됨')
     pair.uncheck()
+    ui.locator('#save').click()
+    expect(applied).to_have_text('적용됨')
     expect(ui.locator('.sl-group')).to_have_count(0)
     expect(ui.locator('#preview .below')).to_have_count(0)
     # Without a change, the note is gone again after a moment.

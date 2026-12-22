@@ -4,7 +4,13 @@
   <button id="system" aria-haspopup="dialog" aria-label="${system}" title="${system}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>${system}</span></button>
 </header>
 <main>
-  <div class="bar"><h1>${heading}</h1><span id="applied" role="status"></span><button id="done" hidden>${done}</button></div>
+  <div class="bar">
+    <h1>${heading}</h1>
+    <span id="applied" role="status"></span>
+    <button id="revert" hidden>${revert}</button>
+    <button class="primary" id="save" disabled>${saveSettings}</button>
+    <button class="primary" id="done" hidden>${done}</button>
+  </div>
   <nav>
     <button>${levelTab}</button>
     <button>${grammarTab}</button>
@@ -53,10 +59,20 @@
   </div>
 </main>
 <dialog id="listWindow" aria-labelledby="listTitle">
-  <div class="bar"><h2 id="listTitle"></h2><button id="closeList" class="close" aria-label="${close}" title="${close}">×</button></div>
+  <div class="bar">
+    <h2 id="listTitle"></h2>
+    <button id="choose">${choose}</button><button id="stopChoosing" hidden>${cancel}</button>
+    <button id="closeList" class="close" aria-label="${close}" title="${close}">×</button>
+  </div>
   <div id="tools" class="bar">
     <input type="text" id="search" aria-label="${search}" placeholder="${search}" autocomplete="off" spellcheck="false" aria-controls="results" autofocus>
     <select id="sort" aria-label="${sort}"><option value="word">${alphabetical}</option><option value="new">${newest}</option><option value="old">${oldest}</option></select>
+  </div>
+  <div id="bulk" class="bar" hidden>
+    <label><input type="checkbox" id="chooseAll">${chooseAll}</label>
+    <span id="selected" role="status"></span>
+    <select id="changeRule" aria-label="${changeRule}"><option disabled selected value="">${changeRule}</option></select>
+    <button id="removeSelected" aria-haspopup="dialog"><span aria-hidden="true">−</span> ${removeSelected}</button>
   </div>
   <div id="results">
     <div id="list"></div>
@@ -64,7 +80,13 @@
   </div>
 </dialog>
 <dialog id="systemWindow" aria-labelledby="systemTitle">
-  <div class="bar"><h2 id="systemTitle">${system}</h2><button id="closeSystem" class="close" aria-label="${close}" title="${close}">×</button></div>
+  <div class="bar">
+    <h2 id="systemTitle">${system}</h2>
+    <span id="systemStatus" role="status"></span>
+    <button id="revertSystem" hidden>${revert}</button>
+    <button class="primary" id="saveSystem" disabled>${saveSettings}</button>
+    <button id="closeSystem" class="close" aria-label="${close}" title="${close}">×</button>
+  </div>
   <div id="sheet">
     <div role="group" aria-labelledby="displayTitle">
       <h3 id="displayTitle">${displayHeading}</h3>

@@ -24,7 +24,7 @@
 .sl-lookup button:hover, .sl-lookup select:hover { background:var(--control-hover); }
 .sl-lookup button:active, .sl-lookup select:active { background:var(--control-active); box-shadow:var(--press); }
 .sl-lookup :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
-.sl-lookup .save { background:var(--primary); border-color:transparent; color:var(--on-primary); font-weight:700; }
+.sl-lookup .save { background:var(--primary); border-color:transparent; color:var(--on-primary); width:34px; height:34px; padding:0; font:22px/1 Arial; }
 .sl-lookup .save:hover { background:var(--primary-hover); }
 .sl-lookup .save:active { background:var(--primary-active); }
 .sl-lookup .close { float:right; margin:-6px -8px 0 12px; width:34px; height:34px; padding:0; border:0; background:none; box-shadow:none; font:24px/1 Arial; color:var(--muted); }
