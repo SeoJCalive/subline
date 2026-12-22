@@ -162,6 +162,15 @@ with TemporaryDirectory() as directory:
         correction.write_text('pos,lemma,first,second,third\nnoun,charge,요금,,\n', encoding='utf-8')
         local = build_meanings(db, [correction], Path(__file__).with_name('general.csv'))
         assert local['entries']['charge|noun'] == ['요금', '혐의']
+        # The release corrections must override source order for an inflected
+        # verb without changing the lookup of its noun homograph.
+        add_glosses(db, [('boil', 'verb', '비등하다'), ('boil', 'noun', '종기')])
+        db.execute("INSERT INTO form VALUES ('boiled', 'verb', 'boil')")
+        local = build_meanings(db, [Path(__file__).with_name('supplement.csv')],
+                               Path(__file__).with_name('general.csv'))
+        root_word = local['forms']['boiled|verb']
+        assert local['entries'][root_word + '|verb'][:2] == ['끓다', '끓이다']
+        assert local['entries']['boil|noun'] == ['종기']
         db.execute('ROLLBACK TO test_review')
         db.execute('RELEASE test_review')
         assert display['entries']['letter|noun'] == ['편지'] and 'letter|verb' not in display['entries']
