@@ -38,6 +38,8 @@ assert.ok(!showMeaning(idiom,0,settings({configured:true,'option:idiom':false}))
 const rows = [{word:'give up',meaning:'포기하다',sentence:'"Yes, I\ngave it up."',title:'한국어'},
   {word:'zz',meaning:'',sentence:'=123',title:'A\tB'}];
 assert.ok(serialize(rows,false).includes(`"zz","","'=123","A\tB"`));
+// Anki matches `#columns:` names to the note's fields and sends the unmatched column to the tags.
+assert.ok(serialize(rows,true).startsWith('#separator:tab\n#html:false\n"give up"'));
 assert.ok(serialize(rows,true).endsWith('"give up"\t"포기하다\n""Yes, I\ngave it up.""\n한국어"\r\n"zz"\t"=123\nA\tB"'));
 // Lists put the newest first, push undated legacy rows last, and never mutate the stored rows.
 const dated = [{word:'b',addedAt:2},{word:'old'},{word:'a',addedAt:2},{word:'c',addedAt:9},{word:'Zed'}];

@@ -441,7 +441,7 @@ def check_lists(ui,worker,saved):
     with ui.expect_download() as download:
         ui.locator('#anki').click()
     with download.value.path().open(encoding='utf-8') as stream:
-        rows = list(csv.reader(stream,delimiter='\t'))[3:]
+        rows = list(csv.reader(stream,delimiter='\t'))[2:]
         assert len(rows) == 5 and all(len(row) == 2 for row in rows)
     ui.keyboard.press('Escape')
     ui.locator('#saved').click()

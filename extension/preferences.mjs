@@ -66,8 +66,9 @@ export function serialize(rows, anki, {columns} = korean) {
     if (!anki && /^\s*(?:[=+@]|-(?!\s))/.test(value)) value = "'" + value;
     return '"' + value.replaceAll('"', '""') + '"';
   };
-  // Anki's text importer accepts quoted tabs and multiline fields, with HTML disabled.
-  const header = anki ? '#separator:tab\n#html:false\n#columns:'+columns.slice(0,2).join('\t')+'\n' :
+  // Anki's text importer accepts quoted tabs and multiline fields, with HTML disabled. A `#columns:` line would
+  // make it match those names against the note's fields and send the unmatched column to the tags.
+  const header = anki ? '#separator:tab\n#html:false\n' :
     '\ufeff'+columns.map(value => /[",\r\n]/.test(value) ? field(value) : value).join(',')+'\r\n';
   return header + rows.map(({word, meaning, sentence, title}) => {
     if (anki) return field(word)+'\t'+field([meaning,sentence,title].filter(Boolean).join('\n'));

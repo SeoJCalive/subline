@@ -298,7 +298,7 @@ def check(ctx, url):
         with ui.expect_download() as download:
             ui.locator('#'+fmt).click()
         with download.value.path().open(encoding='utf-8-sig',newline='') as f:
-            for _ in range(1 if fmt == 'csv' else 3): next(f)
+            for _ in range(1 if fmt == 'csv' else 2): next(f)
             rows = list(csv.reader(f,delimiter=',' if fmt == 'csv' else '\t'))
             if fmt == 'anki':
                 assert dict(rows) == {word:'\n'.join(filter(None,fields)) for word,fields in saved.items()}
