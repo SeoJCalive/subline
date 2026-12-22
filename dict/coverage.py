@@ -1,19 +1,22 @@
 """Download Kaikki, build a local English-to-meaning index, and measure original-data gaps."""
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import closing
 import csv
 import gzip
 import hashlib
 import json
+import lzma
 from pathlib import Path
 import re
+from shutil import copy2, copyfileobj
 import sqlite3
+from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 import unicodedata
 import zlib
 
-from language import DEFAULT_LANGUAGE, ROOT, load_language
+from language import DEFAULT_LANGUAGE, ROOT, load_language, translations
 
 DATA = ROOT / "data"
 SOURCE = "https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz"
@@ -22,7 +25,8 @@ CREDITS = {"author": "English Wiktionary contributors", "extractor": "Kaikki / W
            "notice": "DATA-LICENSE.md"}
 SCHEMA = """
 CREATE TABLE entry (lemma TEXT, pos TEXT, PRIMARY KEY (lemma, pos)) WITHOUT ROWID;
-CREATE TABLE gloss (lemma TEXT, pos TEXT, {gloss_column} TEXT, PRIMARY KEY (lemma, pos, {gloss_column})) WITHOUT ROWID;
+CREATE TABLE gloss (lemma TEXT, pos TEXT, position INTEGER, {gloss_column} TEXT, sense INTEGER, tags TEXT,
+                    PRIMARY KEY (lemma, pos, position)) WITHOUT ROWID;
 CREATE TABLE form (surface TEXT, pos TEXT, lemma TEXT, PRIMARY KEY (surface, pos, lemma)) WITHOUT ROWID;
 CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
 """
@@ -30,6 +34,18 @@ CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
 
 def normal(text):
     return " ".join(unicodedata.normalize("NFC", text).replace("’", "'").casefold().split())
+
+
+# Translation tables write a sense's register in parentheses or before a colon.
+SENSE_LABELS = {'archaic', 'auxiliary', 'dated', 'derogatory', 'historical', 'obsolete', 'offensive',
+                'pejorative', 'rare', 'slang', 'slur', 'vulgar'}
+
+
+def sense_labels(sense):
+    labels = {'slur'} if re.search(r'\bslur\b', sense) else set()
+    for match in re.finditer(r'\(([^)]*)\)|^([^:]{1,40}):', sense):
+        labels |= SENSE_LABELS.intersection(re.findall('[a-z]+', (match[1] or match[2]).lower()))
+    return labels
 
 
 def sidecar(path):
@@ -95,14 +111,12 @@ def build(source, index, language=None):
     try:
         with closing(sqlite3.connect(temp)) as db, db:
             db.executescript(SCHEMA.format(gloss_column=language["glossColumn"]))
-            entries, glosses, forms = [], [], []
+            entries, forms, glosses = [], [], defaultdict(list)
 
             def insert_batch():
                 db.executemany("INSERT OR IGNORE INTO entry VALUES (?, ?)", entries)
-                db.executemany("INSERT OR IGNORE INTO gloss VALUES (?, ?, ?)", glosses)
                 db.executemany("INSERT OR IGNORE INTO form VALUES (?, ?, ?)", forms)
                 entries.clear()
-                glosses.clear()
                 forms.clear()
 
             for line in records(source, metadata["partial_sample"]):
@@ -118,10 +132,14 @@ def build(source, index, language=None):
                 if roots and all(sense.get("form_of") for sense in senses):
                     continue
                 entries.append((word, pos))
+                # Common-word pages precede capitalized homographs (ram / RAM).
+                capital = item["word"].casefold() != item["word"]
                 for translation in item.get("translations", []):
                     if translation.get("code") == tag or translation.get("lang_code") == tag:
                         if gloss := translation.get("word", "").strip():
-                            glosses.append((word, pos, gloss))
+                            sense = translation.get("sense", "")
+                            glosses[word, pos].append((capital, gloss, (rows, sense),
+                                                       {*translation.get("tags", []), *sense_labels(sense)}))
                 for form in item.get("forms", []):
                     if form.get("form") and set(form.get("tags", [])) & {"plural", "past", "participle", "present", "comparative", "superlative", "third-person", "gerund"}:
                         surface = normal(form["form"])
@@ -133,12 +151,34 @@ def build(source, index, language=None):
             insert_batch()
             if not rows:
                 raise ValueError("no English headword entries in input")
+            for (word, pos), found in glosses.items():
+                senses = {}
+                db.executemany("INSERT INTO gloss VALUES (?, ?, ?, ?, ?, ?)", [
+                    (word, pos, i, gloss, senses.setdefault(sense, len(senses)), " ".join(sorted(tags)))
+                    for i, (_, gloss, sense, tags) in enumerate(sorted(found, key=lambda row: row[0]))])
             db.execute("INSERT INTO metadata VALUES ('source', ?)", (json.dumps(metadata, ensure_ascii=False),))
             totals = {table: db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in ("entry", "gloss", "form")}
         temp.replace(index)
         return totals
     finally:
         temp.unlink(missing_ok=True)
+
+
+def release(index, output):
+    """Pack the part of the index that the display build reads."""
+    with TemporaryDirectory() as directory:
+        subset = Path(directory) / index.name
+        copy2(index, subset)
+        with closing(sqlite3.connect(subset)) as db:
+            db.execute("DELETE FROM form WHERE instr(surface, ' ') > 0 OR instr(lemma, ' ') > 0")
+            db.execute("""DELETE FROM entry WHERE pos <> 'name' AND (instr(lemma, ' ') = 0
+                OR pos NOT IN ('noun', 'verb', 'adj', 'adv', 'phrase', 'prep_phrase'))""")
+            db.commit()
+            db.execute("VACUUM")
+            totals = {table: db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in ("entry", "gloss", "form")}
+        with subset.open("rb") as source, lzma.open(output, "wb", preset=9 | lzma.PRESET_EXTREME) as packed:
+            copyfileobj(source, packed)
+    return totals
 
 
 # These can introduce an oblique. Directional particles such as 'up' and 'off'
@@ -400,10 +440,7 @@ def build_expressions(index, output, source, language=None):
         metadata = json.loads(db.execute("SELECT value FROM metadata WHERE key='source'").fetchone()[0])
         if source_metadata.get('sha256') and metadata.get('sha256') and source_metadata['sha256'] != metadata['sha256']:
             raise ValueError('expression source and translation index are from different dumps')
-        glosses = {(lemma, pos): gloss for lemma, pos, gloss in db.execute("""
-            WITH translations(lemma, pos, meaning) AS (SELECT * FROM gloss)
-            SELECT lemma, pos, group_concat(meaning, '; ') FROM translations WHERE instr(lemma, ' ') > 0 GROUP BY lemma, pos
-        """)}
+        glosses = {key: '; '.join(gloss for gloss, _ in senses) for key, senses in translations(db, language).items()}
         for key, (lemma, frame, display) in sorted(frames.items()):
             _, pos, _ = key
             row = [display, pos, glosses.get((lemma, pos)), *frame]
@@ -514,11 +551,14 @@ def main():
     expressions.add_argument("--source", type=Path, default=DATA / "kaikki.jsonl.gz")
     expressions.add_argument("--index", type=Path)
     expressions.add_argument("--output", type=Path)
+    pack = commands.add_parser("release")
+    pack.add_argument("--index", type=Path)
+    pack.add_argument("--output", type=Path)
     check = commands.add_parser("measure")
     check.add_argument("exports", type=Path, nargs="+")
     check.add_argument("--index", type=Path)
     check.add_argument("--labels", type=Path)
-    for command in (make, expressions, check):
+    for command in (make, expressions, pack, check):
         command.add_argument("--language", default=DEFAULT_LANGUAGE)
     args = parser.parse_args()
     if args.command != "download":
@@ -531,6 +571,8 @@ def main():
     elif args.command == "build-expressions":
         output = args.output or (ROOT / language["index"]).with_name("expressions.json")
         result = build_expressions(index, output, args.source, language)
+    elif args.command == "release":
+        result = release(index, args.output or ROOT / language["releaseIndex"])
     else:
         result = measure(index, args.exports, args.labels, language)
     print(json.dumps(result, ensure_ascii=False, indent=2))

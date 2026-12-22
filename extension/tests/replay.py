@@ -307,7 +307,7 @@ def check(ctx, url):
             saved = {row[0]:row[1:] for row in rows}
             assert saved['give up'][1:] == ['She gave it up.','기묘한 이야기'] and saved['give up'][0]
             assert saved['zzxq'] == ['', '"Zzxq, hello.\n- Is that coffee?"','기묘한 이야기']
-            assert saved['midwife'][0].startswith('산파')
+            assert '산파' in saved['midwife'][0]
             assert saved['stage manager'][0] == '무대감독'
     ui.locator('#closeSystem').click()
     tab(1)

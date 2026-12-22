@@ -11,6 +11,8 @@ import re
 import sqlite3
 import sys
 
+from language import load_language, translations
+
 
 def write(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
@@ -30,12 +32,9 @@ def candidates(index):
         nominal = {lemma for lemma, in db.execute("SELECT lemma FROM entry WHERE pos='noun' AND instr(lemma, ' ')=0")}
         modifier = {lemma for lemma, in db.execute("SELECT lemma FROM entry WHERE pos='adj' AND instr(lemma, ' ')=0")}
         pattern = re.compile(r"[a-z]+(?:['-][a-z]+)*\Z")
-        for lemma, gloss in db.execute("""
-            WITH translations(lemma, pos, meaning) AS (SELECT * FROM gloss)
-            SELECT e.lemma,
-                (SELECT group_concat(meaning, '; ') FROM translations WHERE lemma=e.lemma AND pos='noun')
-            FROM entry e WHERE pos='noun' AND instr(lemma, ' ')>0 ORDER BY lemma
-        """):
+        glosses = translations(db, load_language())
+        for lemma, in db.execute("SELECT lemma FROM entry WHERE pos='noun' AND instr(lemma, ' ')>0 ORDER BY lemma"):
+            gloss = '; '.join(sense for sense, _ in glosses.get((lemma, 'noun'), ())) or None
             parts = lemma.split()
             if len(parts) == 2 and parts[-1] in nominal and (parts[0] in nominal or parts[0] in modifier):
                 frame = 'corpus-compound'

@@ -1,8 +1,10 @@
 """Build the local display dictionary independently of expression and grammar data."""
 import argparse
+from bisect import bisect_left
 from collections import defaultdict
 from contextlib import closing
 import csv
+from functools import lru_cache
 import hashlib
 import json
 import lzma
@@ -12,7 +14,7 @@ from shutil import copy2, copyfileobj
 import sqlite3
 from tempfile import TemporaryDirectory
 
-from language import DEFAULT_LANGUAGE, ROOT, load_language
+from language import DEFAULT_LANGUAGE, ROOT, load_language, translations
 
 POSITIONS = {'noun', 'verb', 'adj', 'adv', 'prep_phrase', 'phrase', 'prep'}
 
@@ -33,14 +35,50 @@ def lookup_forms(db, entries):
     return {k: v for k, v in forms.items() if v}
 
 
-def noun_contexts(db):
+def noun_contexts(glosses):
     # Other headwords are independent evidence: a compound gloss can support the reading of its head.
     contexts = defaultdict(set)
-    for lemma, _, gloss in db.execute("SELECT * FROM gloss WHERE instr(lemma, ' ') > 0"):
-        parts = lemma.split()
-        for word in (parts[0], parts[-1]):
-            contexts[word].add(gloss)
+    for (lemma, _), senses in glosses.items():
+        if ' ' in lemma:
+            parts = lemma.split()
+            for word in (parts[0], parts[-1]):
+                contexts[word].update(gloss for gloss, _ in senses)
     return contexts
+
+
+def votes(gloss, siblings, evidence):
+    # A short gloss inside a longer sibling (텔레비 / 텔레비전) does not count that sibling's compounds.
+    longer = [other for other in siblings if gloss in other and gloss != other]
+    return sum(gloss in text and not any(other in text for other in longer) for text in evidence)
+
+
+def synonym_preference(glosses, familiar, language):
+    """Prefer a verb or modifier whose stem recurs in derived headwords (kidnap / kidnapper), then a
+    rendering that a reviewer already chose. Short nouns have too many Korean homographs for either."""
+    stem = re.compile(language['stemPattern'])
+    derived = defaultdict(set)
+    for (lemma, pos), senses in glosses.items():
+        if ' ' not in lemma and pos != 'name':
+            derived[lemma].update(gloss for gloss, _ in senses)
+    words = sorted(derived)
+
+    @lru_cache(maxsize=None)
+    def family(lemma):
+        root = lemma[:-1] if lemma[-1] in 'ey' else lemma
+        found = []
+        for word in words[bisect_left(words, root):] if len(lemma) > 3 else ():
+            if not word.startswith(root):
+                break
+            if word != lemma and len(word) <= len(lemma) + 5:
+                found += derived[word]
+        return found
+
+    def preference(lemma, pos, gloss):
+        if pos not in ('verb', 'adj', 'adv'):
+            return 0
+        match = stem.fullmatch(gloss)
+        return (-sum(match[1] in text for text in family(lemma)) if match else 0, (pos, gloss) not in familiar)
+    return preference
 
 
 # Display boundaries only. Keep lexicalized product/service heads, not arbitrary
@@ -115,32 +153,34 @@ def unit_variants(db, fixed, units):
 def build_meanings(db, corrections, general=None, language=None):
     if language is None:
         language = load_language()
-    strip = re.compile(language['stripPattern']) if language.get('stripPattern') else None
     short = re.compile(language['shortGlossPattern'])
     source = json.loads(db.execute("SELECT value FROM metadata WHERE key='source'").fetchone()[0])
     source['changes'] = language['meaningChanges']
     source['corrections'] = {}
     entries = {}
-    for lemma, pos, gloss in db.execute('SELECT * FROM gloss ORDER BY 1,2,3'):
-        if strip:
-            gloss = strip.sub('', gloss)
-        if pos in POSITIONS and short.fullmatch(gloss):
-            senses = entries.setdefault(lemma + '|' + pos, [])
-            if gloss not in senses:
-                senses.append(gloss)
-    contexts = noun_contexts(db)
-    for key, senses in entries.items():
-        if len(senses) > 1 and key.endswith('|noun'):
-            evidence = contexts.get(key[:-5])
-            if evidence:
-                senses.sort(key=lambda sense: -sum(sense in other for other in evidence))
-        del senses[3:]
+    tables = ([general] if general else []) + list(corrections)
+    familiar = set()
+    for path in tables:
+        with path.open(encoding='utf-8', newline='') as f:
+            familiar.update((row[0], sense) for row in csv.reader(f) for sense in row[2:])
+    glosses = translations(db, language)
+    contexts = noun_contexts(glosses)
+    glosses = translations(db, language, synonym_preference(glosses, familiar, language))
+    for (lemma, pos), senses in glosses.items():
+        senses = [sense for sense in senses if short.fullmatch(sense[0])]
+        if pos not in POSITIONS or not senses:
+            continue
+        if pos == 'noun' and len(senses) > 1:
+            evidence, siblings = contexts.get(lemma, ()), [gloss for gloss, _ in senses]
+            # Marked uses stay last however often their spelling occurs.
+            senses.sort(key=lambda sense: (sense[1], -votes(sense[0], siblings, evidence)))
+        entries[lemma + '|' + pos] = [gloss for gloss, _ in senses[:3]]
     # Add the general review before local corrections. A new homograph must not
     # steal an inflection from an established entry, or change its level.
     established = set(entries) if general else None
     reviewed = {}
     fixed = {}
-    for path in ([general] if general else []) + list(corrections):
+    for path in tables:
         seen = set()
         source['corrections'][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
         with path.open(encoding='utf-8', newline='') as f:

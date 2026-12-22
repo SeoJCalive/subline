@@ -18,6 +18,15 @@ def call(*args):
     return json.loads(subprocess.check_output([sys.executable, Path(__file__).with_name('coverage.py'), *args]))
 
 
+def add_glosses(db, rows):
+    for i, (lemma, pos, gloss) in enumerate(rows):
+        db.execute("INSERT INTO gloss VALUES (?,?,?,?,?,'')", (lemma, pos, 100 + i, gloss, i))
+
+
+def korean(*senses):
+    return [dict(code='ko', sense=sense, word=word, tags=tags) for sense, word, *tags in senses]
+
+
 with TemporaryDirectory() as directory:
     root = Path(directory)
     source, index, capture, labels = [root / name for name in ('tiny.gz', 'ko.db', 'capture.json', 'labels.csv')]
@@ -81,13 +90,28 @@ with TemporaryDirectory() as directory:
         {'word': 'light', 'pos': 'noun', 'lang_code': 'en', 'translations': [{'code': 'ko', 'word': '빛'}]},
         {'word': 'light', 'pos': 'adj', 'lang_code': 'fr', 'translations': [{'code': 'ko', 'word': '가볍다'}]},
     ]
+    # Source order, marks and notation decide the short list, never the Korean alphabet.
+    entries += [{'word': word, 'pos': pos, 'lang_code': 'en', 'translations': korean(*senses)} for word, pos, *senses in [
+        ('blaze', 'noun', ('fire', '화염'), ('fire', '불길'), ('fire', '불'), ('fire', '련기', 'North-Korea'), ('mark', '표지')),
+        ('spade', 'noun', ('tool', '삽'), ('ethnic slur for a person', '가짜욕')),
+        ('gay', 'adj', ('(dated) happy', '명랑한'), ('homosexual', '동성애의')),
+        ('courser', 'noun', ('horse', '준마', 'obsolete')),
+        ('PIN', 'noun', ('number', '비밀번호')), ('pin', 'noun', ('needle', '핀')),
+        ('snatch', 'verb', ('take', '채가다'), ('take', '납치하다')), ('snatcher', 'noun', ('person', '납치범')),
+        ('telly', 'noun', ('set', '티브이'), ('set', '텔레비'), ('set', '텔레비전')), ('telly show', 'noun', ('show', '텔레비전 쇼')),
+    ]]
     with gzip.open(source, 'wt', encoding='utf-8') as file:
         for entry in entries:
             file.write(json.dumps(entry) + '\n')
-    assert call('build', '--source', source, '--index', index) == dict(entry=22, gloss=3, form=4)
+    assert call('build', '--source', source, '--index', index) == dict(entry=31, gloss=22, form=4)
     with sqlite3.connect(index) as db:
         display = build_meanings(db, [])
         assert display['forms']['letters|noun'] == 'letter'
+        for key, senses in {
+                'blaze|noun': ['화염', '불길', '표지'], 'spade|noun': ['삽'], 'gay|adj': ['동성애의', '명랑한'],
+                'courser|noun': ['준마'], 'pin|noun': ['핀', '비밀번호'],
+                'snatch|verb': ['납치하다', '채가다'], 'telly|noun': ['텔레비전', '티브이', '텔레비']}.items():
+            assert display['entries'][key] == senses, (key, display['entries'][key])
         db.execute('SAVEPOINT test_review')
         db.execute("INSERT INTO entry VALUES ('light','name')")
         db.execute("INSERT INTO form VALUES ('letters','noun','aunt')")
@@ -100,7 +124,7 @@ with TemporaryDirectory() as directory:
         db.executemany('INSERT INTO form VALUES (?,?,?)', [
             ('twisted', 'verb', 'twist'), ('cellphones', 'noun', 'cellphone'),
             ('tea-cups', 'noun', 'tea-cup')])
-        db.execute("INSERT INTO gloss VALUES ('cheers','intj','건배')")
+        add_glosses(db, [('cheers', 'intj', '건배')])
         reviewed = build_meanings(db, [], Path(__file__).with_name('general.csv'))
         assert 'light' in reviewed['names'] and 'blue moon' not in reviewed['names']
         assert reviewed['forms']['letters|noun'] == 'letter'
@@ -128,10 +152,8 @@ with TemporaryDirectory() as directory:
         assert display['entries']['letter|noun'] == ['편지'] and 'letter|verb' not in display['entries']
         db.execute("INSERT INTO form VALUES ('letters', 'noun', 'light')")
         assert 'letters|noun' not in build_meanings(db, [])['forms']
-        db.executemany('INSERT INTO gloss VALUES (?,?,?)', [
-            ('leg', 'noun', word) for word in ('각', '경기', '구간', '다리')])
-        db.execute("INSERT INTO gloss VALUES ('hind leg','noun','뒷다리')")
-        assert build_meanings(db, [])['entries']['leg|noun'] == ['다리', '각', '경기']
+        add_glosses(db, [('leg', 'noun', word) for word in ('구간', '각', '경기', '다리')] + [('hind leg', 'noun', '뒷다리')])
+        assert build_meanings(db, [])['entries']['leg|noun'] == ['다리', '구간', '각']
         db.rollback()
     expressions = root / 'expressions.json'
     call('build-expressions', '--source', source, '--index', index, '--output', expressions)

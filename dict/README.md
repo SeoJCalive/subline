@@ -28,6 +28,15 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 
 영어 원본과 표현·활용형 분석 기준은 공통입니다. `locales/ko.json`에 한국어 자료 경로, 짧은 뜻을 남기는 정규식과 출처 문구가 있습니다. 다른 언어는 같은 형식의 프로필과 그 프로필이 가리키는 자료 파일을 추가합니다. `coverage.py`의 `build`, `build-expressions`, `measure`와 `meanings.py`의 기본 언어는 `ko`이며, `--language TAG`로 바꿀 수 있습니다. 언어별 생성 파일이 섞이지 않도록 프로필의 `index` 경로를 언어별로 분리합니다.
 
+`meanings.py`는 원본 번역표의 순서를 지키면서 다음 규칙으로 뜻을 최대 세 개 고릅니다. 보정 CSV가 있는 단어는 CSV가 우선합니다.
+
+- `omitTags`: 북한·연변 표기, 방언, 옛말, 비하 표시가 있는 뜻은 표시 없는 뜻이 하나도 없을 때만 씁니다.
+- `laterTags`: 드문 말, 속어, 조동사 쓰임 같은 뜻은 뒤로 보냅니다.
+- 한 뜻의 셋째 동의어는 다른 뜻보다 뒤에 둡니다.
+- 명사는 그 단어가 든 복합어의 번역, 동사·형용사·부사는 같은 뿌리의 다른 표제어 번역(`kidnapper` 납치범 → `kidnap` 납치하다)과 보정 CSV에 쓰인 말을 근거로 앞에 둡니다.
+
+배포본 `release/ko.sqlite.xz`는 전체 원본을 받은 뒤 `python3 coverage.py build`와 `python3 coverage.py release`로 다시 만듭니다.
+
 `python3 meanings.py --language ko --bundle /출력/경로`는 고정 배포본으로부터 `meanings.json`, `expressions.json`, `DATA-LICENSE.md`를 한 디렉터리에 씁니다.
 
 ### 확장용 표현 목록
