@@ -58,6 +58,8 @@
   "sampleAdjective": "형용사·부사",
   "sampleVerb": "동사",
   "sampleAdverb": "추가 뜻 · 부사",
+  "samplePrep": "전치사",
+  "sampleOther": "그 외 품사",
   "previewLoading": "예문 준비 중",
   "wordClick": "단어 클릭",
   "shiftClick": "Shift + 클릭",

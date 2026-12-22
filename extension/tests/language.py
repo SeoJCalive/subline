@@ -203,6 +203,7 @@ def check(context, url):
     ui.keyboard.press('Escape')
     check_preview(ui,worker)
     check_lists(ui,worker,saved)
+    check_toggles(ui,worker)
     check_theme(ui,player,worker)
     worker.evaluate('chrome.action.openPopup()')
     ui.evaluate('''async () => {
@@ -466,6 +467,43 @@ def check_lists(ui,worker,saved):
     ui.keyboard.press('Escape')
     expect(ui.locator('#rules')).to_be_focused()
     assert worker.evaluate('() => chrome.storage.local.get("saved:apple")')['saved:apple'] == data['saved:apple']
+
+
+def check_toggles(ui,worker):
+    sample = ui.locator('#sample option:checked')
+    # Every display toggle jumps to an example in which it changes something, whichever example was open.
+    ui.locator('nav button').nth(1).click()
+    ui.locator('#sample').select_option(label='커피 끊기')
+    pair = ui.locator('#pair')
+    expect(pair).not_to_be_checked()
+    expect(ui.locator('.sl-group')).to_have_text(['given up'])
+    pair.check()
+    expect(sample).to_have_text('짝꿍 표현')
+    expect(ui.locator('.sl-group')).to_have_text(['made','fun of'])
+    expect(ui.locator('#preview .below')).to_have_text(['놀리다 · 비웃다'])
+    pair.uncheck()
+    expect(ui.locator('.sl-group')).to_have_count(0)
+    expect(ui.locator('#preview .below')).to_have_count(0)
+    ui.locator('#sample').select_option(label='두 줄 대화')
+    ui.locator('#feeling').uncheck()
+    expect(sample).to_have_text('커피 끊기')
+    expect(ui.locator('.above').filter(has_text='현재완료')).to_be_visible()
+    expect(ui.locator('.above').filter(has_text='지금은 안 마심')).to_have_count(0)
+    ui.locator('#feeling').check()
+    expect(ui.locator('.above').filter(has_text='지금은 안 마심')).to_be_visible()
+    ui.locator('nav button').nth(2).click()
+    ui.locator('#prep').check()
+    expect(sample).to_have_text('전치사')
+    expect(ui.locator('#preview .below')).to_have_text(['옆에'])
+    ui.locator('#prep').uncheck()
+    expect(ui.locator('#preview .below')).to_have_count(0)
+    ui.locator('#other').check()
+    expect(sample).to_have_text('그 외 품사')
+    expect(ui.locator('#preview .below')).to_have_text(['잘 지내세요'])
+    ui.locator('#other').uncheck()
+    expect(ui.locator('#preview .below')).to_have_count(0)
+    worker.evaluate('keys => chrome.storage.local.remove(keys)',['option:pair','option:feeling','option:prep','option:other'])
+    ui.locator('nav button').first.click()
 
 
 def main(zip_path):

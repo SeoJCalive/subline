@@ -21,11 +21,13 @@ document.title = title;
 document.body.innerHTML = markup;
 const popup = chrome.extension.getViews({type:'popup'}).includes(window);
 if (popup) document.body.classList.add('popup');
-const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'I look after my brother.', 'In the end, we won.', 'They gave him another pop quiz.',
+// Each toggle jumps to an example in which it changes something (see fieldSamples).
+const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'They made fun of him.', 'In the end, we won.', 'They gave him another pop quiz.',
   'A letter, coffee, a shadow, a throne.', 'I watched the waves crash against the shore.',
-  'Her sharp voice echoed softly.', 'They abandoned the castle.', 'We ran eventually out of steam.'];
+  'Her sharp voice echoed softly.', 'They abandoned the castle.', 'We ran eventually out of steam.',
+  'She stood beside him.', 'Hello, how are you?'];
 const samples = [6,0,7,0,0];
-const fieldSamples = {phrasal:0,pair:3,idiom:4,chunks:7,count:7,posName:7,noun:7,adj:8,adv:8,verb:9};
+const fieldSamples = {feeling:0,phrasal:0,pair:3,idiom:4,chunks:7,count:7,posName:7,noun:7,adj:8,adv:8,verb:9,prep:11,other:12};
 let cue, analyze, selection = 0, activeTab;
 function el(tag, text = '', cls = '') {
   const element = document.createElement(tag);
