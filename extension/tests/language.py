@@ -537,6 +537,7 @@ def check_bulk(ui,worker):
         state = worker.evaluate('chrome.storage.local.get()')
         ui.locator('#removeSelected').click()
         expect(ui.locator('#scope')).to_have_text(('단어 예외 ' if rules else '외울 단어 ')+str(len(words))+'개')
+        expect(ui.locator('#removals li')).to_have_text(words)
         expect(ui.locator('#cancel')).to_be_focused()
         ui.locator('#cancel').click()
         assert worker.evaluate('chrome.storage.local.get()') == state

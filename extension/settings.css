@@ -213,6 +213,9 @@ dialog .bar { flex:none; justify-content:flex-end; }
 #confirmation .bar { margin-top:24px; }
 #warning,#resetAll { color:var(--danger); }
 #scope { white-space:pre-line; line-height:1.9; }
+#removals:empty { display:none; }
+#removals { margin:0 0 16px; padding:0; max-height:36vh; overflow:auto; overflow-wrap:anywhere; list-style:none; }
+#removals li { padding:4px 8px; border-top:1px solid var(--line); }
 #confirm { background:var(--danger); color:var(--bg); font-weight:bold; }
 #confirm:hover { filter:brightness(1.1); }
 #system,.bar .view,.bar .close,.bar #reset,.line button,.line select,#sample,#sort,#cancel {

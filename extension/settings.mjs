@@ -469,6 +469,7 @@ const resetLabel = $('#confirm').textContent;
 function ask(label,scope) {
   $('#confirmTitle').textContent = $('#confirm').textContent = label;
   $('#scope').textContent = scope;
+  $('#removals').replaceChildren(...(dialog.open ? Array.from(selected,word => el('li',word)) : []));
   confirmation.showModal();
 };
 $('#resetAll').onclick = () => ask(resetLabel,format(copy.scope,{saved:saved.length,rules:exceptions.length}));
