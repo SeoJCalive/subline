@@ -138,10 +138,19 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
     let cursor = 0;
     for (const match of line.matchAll(lexemes)) {
       const a = offset+match.index, range = [a,a+match[0].length];
-      row.append(line.slice(cursor,match.index));
-      if (breaks.has(a) && cursor) row.append(node('span','/','sl-slash'));
+      const gap = line.slice(cursor,match.index);
+      cursor = match.index+match[0].length;
       const item = words.find(w => w.ranges.some(r => intersects(r,range))) ||
         {word:match[0].toLowerCase(), senses:[], pos:'other'};
+      // A contiguous expression is one target. Never include an intervening object or slash.
+      const previous = spans.at(-1);
+      if (item.family && previous?.item === item && !breaks.has(a) && !gap.trim()) {
+        previous.el.append(gap,match[0]);
+        previous.range[1] = range[1];
+        continue;
+      }
+      row.append(gap);
+      if (breaks.has(a) && spans.length) row.append(node('span','/','sl-slash'));
       const el = node('button',match[0],item.family && o[item.family] ? 'sl-group' : '');
       const saved = !!store['saved:'+item.word];
       el.title = format(copy.wordHint,{word:item.word, action:saved ? copy.unsave : copy.save});
@@ -151,9 +160,8 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
         if (e.shiftKey) open(el,item);
         else actions.toggle(store,item,cue,o.count);
       };
-      spans.push({range,el});
+      spans.push({range,el,item});
       row.append(el);
-      cursor = match.index+match[0].length;
     }
     row.append(line.slice(cursor));
     layer.append(row);

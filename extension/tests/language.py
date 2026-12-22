@@ -86,8 +86,8 @@ def check(context, url):
     old = layer.locator('.below').filter(has_text='포기하다')
     expect(old).to_be_visible()
     player.bring_to_front()
-    layer.get_by_role('button',name='given',exact=True).click()
-    expect(layer.get_by_role('button',name='given',exact=True)).to_have_attribute('aria-pressed','true')
+    layer.get_by_role('button',name='given up',exact=True).click()
+    expect(layer.get_by_role('button',name='given up',exact=True)).to_have_attribute('aria-pressed','true')
     saved = worker.evaluate("chrome.storage.local.get('saved:give up').then(rows => rows['saved:give up'])")
     assert '포기하다' in saved['meaning']
     ui.bring_to_front()
@@ -103,7 +103,7 @@ def check(context, url):
     expect(layer.locator('.above').filter(has_text='[TEST GRAMMAR]')).to_be_visible()
     expect(layer.locator('.below').filter(has_text='[TEST MEANING]')).to_be_visible()
     expect(old).to_have_count(0)
-    expect(layer.get_by_role('button',name='given',exact=True)).to_have_attribute('aria-pressed','true')
+    expect(layer.get_by_role('button',name='given up',exact=True)).to_have_attribute('aria-pressed','true')
     ui.locator('nav button').last.click()
     ui.locator('#saved').click()
     expect(ui.locator('#list')).to_contain_text('포기하다')
@@ -296,7 +296,7 @@ def check_theme(ui,player,worker):
     expect(player.locator('subline-view')).to_have_attribute('data-theme','dark')
     # An explicit choice also overrides the system theme inside the player's shadow root.
     player.bring_to_front()
-    player.locator('.sl-layer').get_by_role('button',name='given',exact=True).click(modifiers=['Shift'])
+    player.locator('.sl-layer').get_by_role('button',name='given up',exact=True).click(modifiers=['Shift'])
     box = player.locator('.sl-lookup')
     expect(box).to_be_visible()
     assert box.evaluate('e => getComputedStyle(e).backgroundColor') == 'rgb(25, 28, 34)'
