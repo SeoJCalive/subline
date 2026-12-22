@@ -18,7 +18,7 @@
 
 <img src="docs/images/bookmark.svg" align="absmiddle" alt=""> &nbsp;**외울 단어에 담기** — 단어나 밑줄 친 표현 클릭
 
-<img src="docs/images/meaning.svg" align="absmiddle" alt=""> &nbsp;**전체 뜻 보기** — `Shift + 클릭` 또는 뜻 클릭
+<img src="docs/images/meaning.svg" align="absmiddle" alt=""> &nbsp;**단어 창 열기** — `Shift + 클릭` 또는 뜻 클릭. 전체 뜻을 보고 단어 예외를 설정할 수 있습니다.
 
 <img src="docs/images/export.svg" align="absmiddle" alt=""> &nbsp;**외울 단어 내보내기** — CSV, Anki용 텍스트
 
