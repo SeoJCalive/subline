@@ -16,11 +16,15 @@
 
 <img src="docs/images/phrases.svg" align="absmiddle" alt=""> &nbsp;**끊어 읽기** — 구문 경계 `/`, 묶음 표현 밑줄
 
-<img src="docs/images/bookmark.svg" align="absmiddle" alt=""> &nbsp;**외울 단어에 담기** — 단어나 밑줄 친 표현 클릭
+<img src="docs/images/bookmark.svg" align="absmiddle" alt=""> &nbsp;**외울 단어** — 단어나 밑줄 친 표현 클릭 · `+` 담기 / `−` 빼기 (바로 적용)
 
 <img src="docs/images/meaning.svg" align="absmiddle" alt=""> &nbsp;**단어 창 열기** — `Shift + 클릭` 또는 뜻 클릭. 전체 뜻을 보고 단어 예외를 설정할 수 있습니다.
 
 <img src="docs/images/export.svg" align="absmiddle" alt=""> &nbsp;**외울 단어 내보내기** — CSV, Anki용 텍스트
+
+**[자막 설정](docs/settings.md#예문-미리보기와-세부-설정)** — 미리보기 → `저장` (첫 설정: `저장하고 마치기`) · `되돌리기`
+
+**[외울 단어 · 단어 예외](docs/settings.md#외울-단어-목록과-내보내기)** — `여러 개 고르기` → `선택 빼기` 또는 `규칙 변경`(단어 예외)
 
 ## 설치와 실행
 
