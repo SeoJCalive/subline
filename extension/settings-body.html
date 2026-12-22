@@ -39,14 +39,17 @@
       </section>
     </div>
     <aside>
-      <div class="bar"><h2>${previewHeading}</h2><select id="sample" aria-label="${sampleAria}"><option>${sampleCoffee}</option><option>${sampleDialogue}</option><option>${sampleSplit}</option><option>${samplePair}</option><option>${sampleIdiom}</option><option>${sampleExtra}</option></select></div>
+      <div class="bar"><h2>${previewHeading} <small>${noSave}</small></h2><select id="sample" aria-label="${sampleAria}"><option>${sampleCoffee}</option><option>${sampleDialogue}</option><option>${sampleSplit}</option><option>${samplePair}</option><option>${sampleIdiom}</option><option>${sampleExtra}</option><option>${levelTab}</option><option>${wordsTab}</option><option>${sampleAdjective}</option><option>${sampleVerb}</option><option>${sampleAdverb}</option></select></div>
       <div id="preview"><span>${previewLoading}</span></div>
-      <div class="tips"><span><kbd>${click}</kbd> ${saveTip}</span><span><kbd>${shiftClick}</kbd> ${or} <kbd>${meaningClick}</kbd> ${lookupTip}</span></div>
+      <div class="tips">
+        <button id="demoSave" title="${demo}"></button>
+        <span><button id="demoShift" title="${demo}">${shiftClick}</button> / <button id="demoMeaning" title="${demo}">${meaningClick}</button> → ${lookupTip}</span>
+      </div>
     </aside>
   </div>
 </main>
 <dialog id="listWindow" aria-labelledby="listTitle">
-  <div class="bar"><h2 id="listTitle"></h2><button id="closeList">${close}</button></div>
+  <div class="bar"><h2 id="listTitle"></h2><button id="closeList" class="close" aria-label="${close}" title="${close}">×</button></div>
   <div id="tools" class="bar">
     <input type="text" id="search" aria-label="${search}" placeholder="${search}" autocomplete="off" spellcheck="false" aria-controls="results" autofocus>
     <select id="sort" aria-label="${sort}"><option value="word">${alphabetical}</option><option value="new">${newest}</option><option value="old">${oldest}</option></select>
@@ -58,7 +61,7 @@
   </div>
 </dialog>
 <dialog id="systemWindow" aria-labelledby="systemTitle">
-  <div class="bar"><h2 id="systemTitle">${system}</h2><button id="closeSystem">${close}</button></div>
+  <div class="bar"><h2 id="systemTitle">${system}</h2><button id="closeSystem" class="close" aria-label="${close}" title="${close}">×</button></div>
   <div id="sheet">
     <div role="group" aria-labelledby="displayTitle">
       <h3 id="displayTitle">${displayHeading}</h3>
@@ -68,6 +71,7 @@
     <div role="group" aria-labelledby="dataTitle">
       <h3 id="dataTitle">${dataHeading}</h3>
       <div class="line"><span id="exportLabel"></span><span class="actions"><button id="csv">${csv}</button><button id="anki">${anki}</button></span></div>
+      <div class="line"><span>${resetScope}</span><button id="resetAll" aria-haspopup="dialog">${resetAll}…</button></div>
     </div>
     <div role="group" aria-labelledby="infoTitle">
       <h3 id="infoTitle">${infoHeading}</h3>
@@ -76,4 +80,10 @@
       <div class="line"><span>${sourceLabel}</span><a href="https://github.com/SeoJCalive/subline/blob/main/docs/licenses.md#사전표현-데이터" target="_blank" rel="noreferrer">${sourceLink}</a></div>
     </div>
   </div>
+</dialog>
+<dialog id="confirmation" aria-labelledby="confirmTitle" aria-describedby="scope warning">
+  <h2 id="confirmTitle">${resetAll}</h2>
+  <p id="scope"></p>
+  <strong id="warning">${warning}</strong>
+  <div class="bar"><button id="cancel" autofocus>${cancel}</button><button id="confirm">${resetAll}</button></div>
 </dialog>

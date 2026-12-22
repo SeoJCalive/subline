@@ -78,6 +78,7 @@ def check(context, url):
     expect(ui.locator('#csv')).to_be_disabled()
     ui.locator('#closeSystem').click()
     expect(ui.locator('#system')).to_be_focused()
+    ui.locator('#sample').select_option(label='커피 끊기')
     expect(ui.locator('.above').filter(has_text='현재완료')).to_be_visible()
     player.evaluate("show('She has given up coffee.')")
     layer = player.locator('.sl-layer')
@@ -183,11 +184,7 @@ def check(context, url):
     ui.locator('#list button').click()
     expect(ui.locator('#empty')).to_be_visible()
     ui.keyboard.press('Escape')
-    for modifiers, title in [([], '외울 단어 0개'), (['Shift'], '단어 예외 0개')]:
-        ui.get_by_role('button',name='coffee',exact=True).click(modifiers=modifiers)
-        expect(ui.locator('#listTitle')).to_have_text(title)
-        expect(search).to_have_value('coffee')
-        ui.locator('#closeList').click()
+    check_preview(ui,worker)
     check_lists(ui,worker,saved)
     check_theme(ui,player,worker)
     worker.evaluate('chrome.action.openPopup()')
@@ -228,6 +225,60 @@ def check(context, url):
     base = worker.url.rsplit('/',1)[0]
     for path in ('settings.mjs', 'assets/WritingLint.LICENSE', 'assets/model/tokenizer/tokenizer_config.json'):
         assert not player.evaluate('url => fetch(url).then(r => r.ok, () => false)', f'{base}/{path}'), path
+    check_reset(ui,worker)
+
+
+def check_preview(ui,worker):
+    before = worker.evaluate('chrome.storage.local.get()')
+    coffee = ui.get_by_role('button',name='coffee',exact=True)
+    box = ui.locator('#preview .sl-lookup')
+    expect(coffee).to_have_attribute('aria-pressed','true')
+    coffee.click()
+    expect(coffee).to_have_attribute('aria-pressed','false')
+    coffee.click(modifiers=['Shift'])
+    expect(box.locator('strong')).to_have_text('coffee')
+    box.locator('.save').click()
+    expect(coffee).to_have_attribute('aria-pressed','true')
+    assert worker.evaluate('chrome.storage.local.get()') == before
+    gloss = ui.locator('#preview .below').filter(has_text='커피')
+    gloss.click()
+    expect(box.locator('strong')).to_have_text('coffee')
+    box.locator('select').select_option('hide')
+    expect(gloss).to_have_count(0)
+    expect(ui.locator('#listWindow')).not_to_be_visible()
+    assert worker.evaluate('chrome.storage.local.get()') == before
+    for tab, opener, title in [(0,'#rules','단어 예외 0개'),(4,'#saved','외울 단어 0개')]:
+        ui.locator('nav button').nth(tab).click()
+        ui.locator(opener).click()
+        expect(ui.locator('#listTitle')).to_have_text(title)
+        ui.locator('#search').fill('coffee')
+        expect(ui.locator('#suggestions b').first).to_have_text('coffee')
+        ui.locator('#closeList').click()
+    expect(gloss).to_be_visible()
+
+
+def check_reset(ui,worker):
+    worker.evaluate('chrome.storage.local.set({configured:true,level:3,"option:count":1,enabled:false,unrelated:1})')
+    expect(ui.locator('#done')).to_be_hidden()
+    before = worker.evaluate('chrome.storage.local.get()')
+    ui.locator('#system').click()
+    ui.locator('#resetAll').click()
+    expect(ui.locator('#cancel')).to_be_focused()
+    for prefix, label in [('saved:', '외울 단어'), ('rule:', '단어 예외')]:
+        count = sum(key.startswith(prefix) for key in before)
+        assert count > 0
+        expect(ui.locator('#scope')).to_contain_text(f'{label} {count}개')
+    ui.locator('#cancel').click()
+    expect(ui.locator('#confirmation')).to_be_hidden()
+    assert worker.evaluate('chrome.storage.local.get()') == before
+    ui.locator('#resetAll').click()
+    ui.locator('#confirm').click()
+    expect(ui.locator('#done')).to_be_visible()
+    expect(ui.locator('#enabled')).to_be_checked()
+    expect(ui.locator('#count')).to_have_value('2')
+    expect(ui.locator('#levels input[value="1"]')).to_be_checked()
+    expect(ui.locator('#csv')).to_be_disabled()
+    assert worker.evaluate('chrome.storage.local.get()') == {'unrelated':1}
 
 
 def check_theme(ui,player,worker):

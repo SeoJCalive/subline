@@ -49,25 +49,27 @@ function node(tag, text, cls) {
   return el;
 }
 
-function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesText:{rules, fields}}) {
+function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesText:{rules, fields}}, actions) {
   root.querySelector('.sl-lookup')?.remove();
   const box = node('section', '', 'sl-lookup');
   box.setAttribute('aria-label', copy.panel);
-  const close = node('button',copy.close,'close');
-  close.onclick = () => box.remove();
-  box.onkeydown = e => { if (e.key === 'Escape') box.remove(); e.stopPropagation(); };
+  const close = node('button','×','close');
+  close.title = copy.close;
+  close.setAttribute('aria-label',copy.close);
+  close.onclick = () => { box.remove(); anchor.focus({preventScroll:true}); };
+  box.onkeydown = e => { if (e.key === 'Escape') close.click(); e.stopPropagation(); };
   box.onclick = e => e.stopPropagation();
   const select = node('select');
   select.setAttribute('aria-label',copy.rule);
   for (const [key,value] of Object.entries(rules)) select.add(new Option(value,key));
   select.value = store['rule:'+item.word] || '';
-  select.onchange = async () => { await setRule(store, item.word, select.value); box.remove(); };
+  select.onchange = async () => { await actions.setRule(store,item.word,select.value); box.remove(); };
   const save = node('button',store['saved:'+item.word] ? copy.unsave : copy.save,'save');
-  save.onclick = async () => { await toggle(store,item,cue,settings(store).count); box.remove(); };
+  save.onclick = async () => { await actions.toggle(store,item,cue,settings(store).count); box.remove(); };
   const message = cue.unavailable ? copy.unavailable : item.senses.join(' · ') || copy.missing;
-  const actions = node('div','','actions');
-  actions.append(select,save);
-  box.append(close,node('strong',item.word),node('span',fields[item.pos] || '','pos'),node('p',message),actions);
+  const controls = node('div','','actions');
+  controls.append(select,save);
+  box.append(close,node('strong',item.word),node('span',fields[item.pos] || '','pos'),node('p',message),controls);
   const rect = anchor.getBoundingClientRect();
   const bounds = root.querySelector('.sl-layer').getBoundingClientRect();
   root.append(box);
@@ -100,7 +102,8 @@ function annotate(row, notes, spans, font, above, open) {
   }
 }
 
-export function draw(root, cue, store, maxWidth, locale, openList) {
+const liveActions = {setRule,toggle};
+export function draw(root, cue, store, maxWidth, locale, actions = liveActions) {
   const {lookupText:copy, preferencesText:{fields}} = locale;
   const o = settings(store);
   root.host?.setAttribute('data-theme',o.theme);
@@ -108,9 +111,8 @@ export function draw(root, cue, store, maxWidth, locale, openList) {
   if (o.position === 'up') layer.classList.add('sl-raised');
   if (o.background) layer.classList.add('sl-backdrop');
   const open = (el,item) => {
-    if (openList) return openList(true,item.word);
-    lookup(root,el,item,cue,store,locale);
-    if (o.pauseOnLookup) document.querySelector('video')?.pause();
+    lookup(root,el,item,cue,store,locale,actions);
+    if (actions === liveActions && o.pauseOnLookup) document.querySelector('video')?.pause();
   };
   const top = grammar(cue,o,locale.grammarText), below = [];
   const groups = cue.words.filter(w => w.family && (o[w.family] || store['rule:'+w.word] === 'show'));
@@ -142,18 +144,12 @@ export function draw(root, cue, store, maxWidth, locale, openList) {
         {word:match[0].toLowerCase(), senses:[], pos:'other'};
       const el = node('button',match[0],item.family && o[item.family] ? 'sl-group' : '');
       const saved = !!store['saved:'+item.word];
-      if (openList) {
-        el.title = format(locale.settingsText.wordHint,{word:item.word});
-        el.setAttribute('aria-haspopup','dialog');
-      } else {
-        el.title = format(copy.wordHint,{word:item.word, action:saved ? copy.unsave : copy.save});
-        el.setAttribute('aria-pressed',saved);
-      }
+      el.title = format(copy.wordHint,{word:item.word, action:saved ? copy.unsave : copy.save});
+      el.setAttribute('aria-pressed',saved);
       el.onclick = e => {
         e.stopPropagation();
         if (e.shiftKey) open(el,item);
-        else if (openList) openList(false,item.word);
-        else toggle(store,item,cue,o.count);
+        else actions.toggle(store,item,cue,o.count);
       };
       spans.push({range,el});
       row.append(el);

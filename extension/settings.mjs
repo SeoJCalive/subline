@@ -21,8 +21,12 @@ document.title = title;
 document.body.innerHTML = markup;
 const popup = chrome.extension.getViews({type:'popup'}).includes(window);
 if (popup) document.body.classList.add('popup');
-const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'I look after my brother.', 'In the end, we won.', 'They gave him another pop quiz.'];
-let cue, analyze, selection = 0;
+const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'I look after my brother.', 'In the end, we won.', 'They gave him another pop quiz.',
+  'A letter, coffee, a shadow, a throne.', 'I watched the waves crash against the shore.',
+  'Her sharp voice echoed softly.', 'They abandoned the castle.', 'We ran eventually out of steam.'];
+const samples = [6,0,7,0,0];
+const fieldSamples = {phrasal:0,pair:3,idiom:4,chunks:7,count:7,posName:7,noun:7,adj:8,adv:8,verb:9};
+let cue, analyze, selection = 0, activeTab;
 function el(tag, text = '', cls = '') {
   const element = document.createElement(tag);
   element.textContent = text;
@@ -42,10 +46,26 @@ for (const {tag,name} of Object.values(languages)) {
 picker.value = tag;
 picker.onchange = () => local.set({language:picker.value});
 $('#version').textContent = chrome.runtime.getManifest().version;
+// Only the sample overrides these keys. List edits still go to local storage.
+const area = $('#preview');
+let practice;
+const demoActions = {
+  toggle(data,item) {
+    const key = 'saved:'+item.word;
+    practice[key] = !data[key];
+    preview();
+  },
+  setRule(data,word,rule) {
+    practice['rule:'+word] = rule;
+    preview();
+  },
+};
 function preview() {
   if (!cue) return;
-  const area = $('#preview');
-  const layer = draw(area,cue,store,area.clientWidth-10,locale,openList);
+  area.querySelector('.sl-lookup')?.remove();
+  const layer = draw(area,cue,practice,area.clientWidth-10,locale,demoActions);
+  $('#demoMeaning').disabled = !layer.querySelector('.below');
+  $('#demoSave').textContent = layer.querySelector('[aria-pressed=false]') ? copy.demoSave : copy.demoRemove;
   if (popup) {
     // Fit two-line examples without adding height to the fixed popup tabs.
     const height = parseFloat(getComputedStyle(area).minHeight);
@@ -58,24 +78,50 @@ async function example(index) {
   const token = ++selection;
   const result = await analyze(examples[index]);
   if (token !== selection) return;
-  cue = {...result,title:copy.exampleTitle};
-  $('#preview').replaceChildren();
+  cue = result;
+  practice = Object.create(store);
+  if (activeTab === 4) practice['saved:coffee'] = true;
+  area.replaceChildren();
   preview();
+}
+for (const button of document.querySelectorAll('.tips button')) {
+  button.onclick = async () => {
+    const meaning = button.id === 'demoMeaning';
+    const target = meaning ? $('.sl-row .below') : $('.sl-row .sl-group[aria-pressed=false]') || $('.sl-row [aria-pressed=false]') || $('.sl-row [aria-pressed]');
+    if (!target) return;
+    area.querySelector('.sl-lookup')?.remove();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const cursor = el('span','','pointer');
+      target.append(cursor);
+      await cursor.animate([{transform:'translate(28px,24px)'},{transform:'none',offset:.7},{transform:'scale(.7)'}],
+        {duration:720,easing:'ease-out'}).finished;
+      cursor.remove();
+    }
+    if (target.isConnected && !document.querySelector('dialog[open]')) {
+      target.dispatchEvent(new MouseEvent('click',{shiftKey:button.id === 'demoShift'}));
+      if (button.id === 'demoShift') $('.sl-lookup select').focus({preventScroll:true});
+    }
+  };
 }
 $('#sample').onchange = e => example(e.target.selectedIndex);
 $('#enabled').onchange = e => local.set({enabled:e.target.checked});
 $('#done').onclick = async () => { await local.set({configured:true}); window.close(); };
 const tabs = [...document.querySelectorAll('nav button')];
 function tab(i) {
+  if (i === activeTab) return;
+  activeTab = i;
   tabs.forEach((button,n) => button.setAttribute('aria-pressed',n === i));
   document.querySelectorAll('#controls section').forEach((section,n) => section.hidden = n !== i);
-  preview();
+  example(i === 2 && settings(store).extraMeanings ? (settings(store).idiom ? 10 : 5) : samples[i]);
 }
 tabs.forEach((button,i) => button.onclick = () => tab(i));
 for (const [i,[,word]] of levels.entries()) {
   const label = el('label'), radio = el('input');
   radio.type = 'radio'; radio.name = 'level'; radio.value = i;
-  radio.onchange = () => local.set({level:i});
+  radio.onchange = () => {
+    local.set({level:i});
+    if ($('#sample').selectedIndex !== samples[0]) example(samples[0]);
+  };
   label.append(radio,preferencesText.levelNames[i],el('span',word));
   $('#levels').append(label);
 }
@@ -111,10 +157,9 @@ for (const input of fields) {
     const key = input.id;
     const value = input.type === 'checkbox' ? input.checked : key.endsWith('Size') || key === 'count' ? Number(input.value) : input.value;
     local.set({['option:'+key]:value});
-    if (key === 'pair') example(3);
-    if (key === 'idiom') example(4);
-    if (key === 'phrasal') example(0);
-    if (key === 'extraMeanings') example(5);
+    // The idiom covers the individual reading of “pop” when enabled.
+    const sample = key === 'extraMeanings' ? (settings(store).idiom ? 10 : 5) : fieldSamples[key];
+    if (sample != null && $('#sample').selectedIndex !== sample) example(sample);
   };
 }
 const ruleOptions = Object.entries(rules).filter(([key]) => key);
@@ -209,8 +254,9 @@ function renderList() {
   }
   for (const item of visible) {
     const {word} = item, line = el('div','','line');
-    const remove = el('button',copy.remove);
-    remove.setAttribute('aria-label',format(copy.actionAria,{word,action:remove.textContent}));
+    const remove = el('button',copy.remove,'remove');
+    remove.title = format(copy.actionAria,{word,action:copy.remove});
+    remove.setAttribute('aria-label',remove.title);
     if (editingRules) {
       const select = options(el('select'),ruleOptions);
       select.value = store['rule:'+word];
@@ -240,9 +286,9 @@ function renderList() {
   const missing = dictionary === undefined ? copy.loading : dictionary ? copy.noResults : locale.lookupText.unavailable;
   $('#empty').textContent = query ? missing : editingRules ? copy.emptyRules : copy.empty;
 }
-function openList(isRule, word = '') {
+function openList(isRule) {
   editingRules = isRule;
-  search.value = word;
+  search.value = '';
   sort.value = 'word';
   lists();
   renderList();
@@ -254,6 +300,23 @@ $('#saved').onclick = () => openList(false);
 $('#closeList').onclick = () => dialog.close();
 $('#system').onclick = () => system.showModal();
 $('#closeSystem').onclick = () => system.close();
+const confirmation = $('#confirmation');
+$('#resetAll').onclick = () => {
+  $('#scope').textContent = format(copy.scope,{saved:saved.length,rules:exceptions.length});
+  confirmation.showModal();
+};
+$('#cancel').onclick = () => confirmation.close();
+$('#confirm').onclick = async () => {
+  $('#confirm').disabled = true;
+  try {
+    const keys = Object.keys(store).filter(key => /^(enabled|configured|language|level)$|^(option|saved|rule|ruleAdded):/.test(key));
+    await local.remove(keys);
+    location.reload();
+  } catch {
+    $('#scope').append(el('p',copy.resetError));
+    $('#confirm').disabled = false;
+  }
+};
 search.oninput = sort.onchange = () => { renderList(); results.scrollTop = 0; };
 dialog.oncancel = e => {
   if (!search.value) return;
@@ -271,7 +334,9 @@ dialog.onkeydown = e => {
   choices.at(next % choices.length).focus();
 };
 for (const id of ['csv','anki']) {
-  $('#'+id).setAttribute('aria-label',format(copy.exportAria,{format:$('#'+id).textContent}));
+  const button = $('#'+id);
+  button.title = format(copy.exportAria,{format:button.textContent});
+  button.setAttribute('aria-label',button.title);
   $('#'+id).onclick = () => {
     const link = el('a');
     link.href = URL.createObjectURL(new Blob([serialize(saved,id === 'anki',preferencesText)],{type:'text/plain;charset=utf-8'}));
@@ -287,6 +352,8 @@ async function status() {
   const off = store.enabled === false;
   $('#status').textContent = off ? copy.disabled : statusText[state] || copy.statusFallback;
   $('#status').classList.toggle('failed',!off && failures.includes(state));
+  $('#status').classList.toggle('active',!off && state === 'showing');
+  $('#status').classList.toggle('off',off);
 }
 function update() {
   const opts = settings(store);
@@ -314,7 +381,7 @@ function reloadLanguage() {
   return true;
 }
 tab(restored?.tab ?? 0);
-$('#sample').selectedIndex = restored?.sample ?? 0;
+if (restored) $('#sample').selectedIndex = restored.sample;
 if (restored?.system) {
   system.showModal();
   if (restored.focus) picker.focus();
@@ -325,6 +392,7 @@ chrome.storage.onChanged.addListener((changes,area) => {
     if (newValue === undefined) delete store[key];
     else store[key] = newValue;
   }
+  if (confirmation.open) confirmation.close();
   if (!changes.language || !reloadLanguage()) update();
 });
 // A different settings view can change the selection while the markup loads.
