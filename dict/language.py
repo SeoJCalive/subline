@@ -44,7 +44,8 @@ def translations(db, language, preference=None):
         ranked.sort(key=lambda row: row[:2])
         found = {}
         for tier, _, gloss in ranked:
+            # "~에서" and "에서" are one particle; keep the first notation.
             if tier < 2 or ranked[0][0] == 2:
-                found.setdefault(gloss, (gloss, tier > 0))
+                found.setdefault(gloss.lstrip('~'), (gloss, tier > 0))
         result[key] = list(found.values())
     return result

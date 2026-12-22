@@ -7,7 +7,9 @@ import {packURL, readAsset} from './locale.mjs';
 const json = async url => (await readAsset(url)).json();
 let ranksLoading, warmup;
 const pos = {NOUN:'noun', PROPN:'noun', VERB:'verb', ADJ:'adj', ADV:'adv', ADP:'prep'};
-const dictionaryParts = ['noun','verb','adj','adv','prep','phrase','prep_phrase'];
+// The display keeps one opt-in group for these, but each has its own dictionary entry.
+const otherParts = {PRON:'pron', CCONJ:'conj', SCONJ:'conj', INTJ:'intj', NUM:'num', DET:'det', PART:'particle', AUX:'verb'};
+const dictionaryParts = [...new Set([...Object.values(pos), 'phrase','prep_phrase', ...Object.values(otherParts)])];
 const transitiveReading = new Map([['get together','gather'], ['break in','train'], ['piss off','anger']]);
 function family(frame) {
   if (frame.startsWith('particle')) return 'phrasal';
@@ -20,9 +22,9 @@ export async function loadMeanings(tag) {
 }
 
 // Without sentence context, keep each possible headword rather than guessing a part of speech.
-function readings(index, key) {
+function readings(index, key, parts = dictionaryParts) {
   const matches = [];
-  for (const pos of dictionaryParts) {
+  for (const pos of parts) {
     const word = index.forms[key+'|'+pos] || key;
     const senses = index.entries[word+'|'+pos];
     if (senses) matches.push({word,pos,senses});
@@ -175,6 +177,26 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         interjection:interjections.has(surface.toLowerCase())};
     });
     if (usable) markMeanings(text,tokens,singles,index.entries,names,index.fixed,index.units,words,index.variants,locale);
+    // Fill the remaining entries last, so that they cannot displace a reading chosen above.
+    if (usable) for (const [i,item] of singles.entries()) {
+      const {surface,upos,deprel} = tokens[i], key = surface.toLowerCase().replaceAll('’',"'");
+      // The rest of a contraction ('s, 'll) shares the button of the word before it.
+      if (item.senses.length || key.startsWith("'")) continue;
+      const slot = upos === 'PRON' && deprel === 'nmod:poss' ? 'det' : otherParts[upos];
+      const [own] = readings(index,key,upos === 'INTJ' ? ['intj','particle'] : [slot]);
+      if (own && upos !== 'AUX') {
+        Object.assign(item,{word:own.word,senses:own.senses});
+        continue;
+      }
+      // Any other reading helps on click, but is no evidence for automatic display.
+      // An article has none: its other entries are about the letter A.
+      const all = own ? [own] : readings(index,key,upos === 'DET' ? ['pron'] : undefined);
+      if (!all.length) continue;
+      const word = (all.find(r => r.word === key) || all[0]).word;
+      const matches = all.filter(r => r.word === word);
+      Object.assign(item,{word,uncertain:true,mixed:matches.length > 1,senses:[...new Set(matches.flatMap(r => r.senses))]});
+      if (matches.length === 1 && Object.values(pos).includes(matches[0].pos)) item.pos = matches[0].pos;
+    }
     words.push(...singles);
     // prepareUtterances masks captions for syntax. Resolve them separately for
     // click/Shift+click without creating automatic candidates for metadata.

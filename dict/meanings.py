@@ -16,13 +16,19 @@ from tempfile import TemporaryDirectory
 
 from language import DEFAULT_LANGUAGE, ROOT, load_language, translations
 
-POSITIONS = {'noun', 'verb', 'adj', 'adv', 'prep_phrase', 'phrase', 'prep'}
+POSITIONS = {'noun', 'verb', 'adj', 'adv', 'prep_phrase', 'phrase', 'prep',
+             'pron', 'conj', 'intj', 'num', 'det', 'particle'}
+# "~행" or "~씨" attaches to another word, so it does not explain a content word on its own.
+CONTENT = {'noun', 'adj', 'adv'}
 
 
 def lookup_forms(db, entries):
     # Multiple possible roots are unsafe without a contextual lemmatizer.
     forms = {}
-    roots = [(k,) for k in entries if ' ' not in k]
+    # An ending such as "~을 것이다" belongs to the auxiliary, not to "willed" or "canned".
+    # The plural of a pronoun is another word: "them" is listed under "it".
+    roots = [(k,) for k, senses in entries.items() if ' ' not in k and not k.endswith('|pron')
+             and not all(s.startswith('~') for s in senses)]
     db.execute('CREATE TEMP TABLE lookup_root (key TEXT PRIMARY KEY) WITHOUT ROWID')
     db.executemany('INSERT INTO lookup_root VALUES (?)', roots)
     for surface, pos, lemma in db.execute("""
@@ -167,7 +173,8 @@ def build_meanings(db, corrections, general=None, language=None):
     contexts = noun_contexts(glosses)
     glosses = translations(db, language, synonym_preference(glosses, familiar, language))
     for (lemma, pos), senses in glosses.items():
-        senses = [sense for sense in senses if short.fullmatch(sense[0])]
+        senses = [sense for sense in senses if short.fullmatch(sense[0])
+                  and not (pos in CONTENT and sense[0].startswith('~'))]
         if pos not in POSITIONS or not senses:
             continue
         if pos == 'noun' and len(senses) > 1:
@@ -209,7 +216,7 @@ def build_meanings(db, corrections, general=None, language=None):
     forms = lookup_forms(db, entries)
     if not general:
         return dict(schemaVersion=1, source=source, entries=entries, forms=forms)
-    forms.update(lookup_forms(db, established))
+    forms.update(lookup_forms(db, {key: entries[key] for key in established}))
     nouns = {key[:-5] for key in entries.keys() | forms.keys() if key.endswith('|noun')}
     names = [lemma for lemma, in db.execute("SELECT lemma FROM entry WHERE pos='name' ORDER BY lemma")
              if lemma in nouns]

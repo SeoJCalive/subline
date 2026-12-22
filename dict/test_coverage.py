@@ -97,24 +97,32 @@ with TemporaryDirectory() as directory:
         ('gay', 'adj', ('(dated) happy', '명랑한'), ('homosexual', '동성애의')),
         ('courser', 'noun', ('horse', '준마', 'obsolete')),
         ('PIN', 'noun', ('number', '비밀번호')), ('pin', 'noun', ('needle', '핀')),
+        ('from', 'prep', ('source', '-에서'), ('origin', '에서'), ('origin', '부터')),
+        ('neither', 'conj', ('not one', '...도 ...도 아니다')),
+        ('hurrah', 'intj', ('cheer', '(기쁨의) 만세!')),
         ('snatch', 'verb', ('take', '채가다'), ('take', '납치하다')), ('snatcher', 'noun', ('person', '납치범')),
         ('telly', 'noun', ('set', '티브이'), ('set', '텔레비'), ('set', '텔레비전')), ('telly show', 'noun', ('show', '텔레비전 쇼')),
+        ('hand', 'adj', ('part', '손으로 하는'), ('part', '-손')), ('eleventh', 'adj', ('ordinal', '11번째')), ('oled', 'noun', ('display', 'OLED (olledeu)')),
     ]]
     with gzip.open(source, 'wt', encoding='utf-8') as file:
         for entry in entries:
             file.write(json.dumps(entry) + '\n')
-    assert call('build', '--source', source, '--index', index) == dict(entry=31, gloss=22, form=4)
+    assert call('build', '--source', source, '--index', index) == dict(entry=37, gloss=31, form=4)
     with sqlite3.connect(index) as db:
         display = build_meanings(db, [])
         assert display['forms']['letters|noun'] == 'letter'
         for key, senses in {
                 'blaze|noun': ['화염', '불길', '표지'], 'spade|noun': ['삽'], 'gay|adj': ['동성애의', '명랑한'],
-                'courser|noun': ['준마'], 'pin|noun': ['핀', '비밀번호'],
-                'snatch|verb': ['납치하다', '채가다'], 'telly|noun': ['텔레비전', '티브이', '텔레비']}.items():
+                'courser|noun': ['준마'], 'pin|noun': ['핀', '비밀번호'], 'from|prep': ['~에서', '부터'],
+                'neither|conj': ['~도 ~도 아니다'], 'hurrah|intj': ['만세'], 'eleventh|adj': ['11번째'],
+                'snatch|verb': ['납치하다', '채가다'], 'telly|noun': ['텔레비전', '티브이', '텔레비'],
+                'hand|adj': ['손으로 하는']}.items():
             assert display['entries'][key] == senses, (key, display['entries'][key])
+        assert 'oled|noun' not in display['entries']
         db.execute('SAVEPOINT test_review')
         db.execute("INSERT INTO entry VALUES ('light','name')")
         db.execute("INSERT INTO form VALUES ('letters','noun','aunt')")
+        db.executemany('INSERT INTO form VALUES (?,?,?)', [('them', 'pron', 'it'), ('willed', 'verb', 'will')])
         db.executemany('INSERT INTO entry VALUES (?,?)', [
             ('spill the beans', 'verb'), ('shaving cream', 'noun'), ('wooden chair', 'noun')])
         db.execute("INSERT INTO entry VALUES ('cut someone loose','verb')")
@@ -124,13 +132,20 @@ with TemporaryDirectory() as directory:
         db.executemany('INSERT INTO form VALUES (?,?,?)', [
             ('twisted', 'verb', 'twist'), ('cellphones', 'noun', 'cellphone'),
             ('tea-cups', 'noun', 'tea-cup')])
-        add_glosses(db, [('cheers', 'intj', '건배')])
+        add_glosses(db, [('cheers', 'intj', '건배'), ('we', 'pron', '우리'), ('it', 'pron', '그것'), ('will', 'verb', '-을 것이다'),
+                         ('three', 'num', '셋'),
+                         ('my', 'det', '나의'), ('yes', 'particle', '네'), ('for', 'prep', '를/을 위해서'),
+                         ('of', 'prep', '...의'), ('of', 'prep', '...')])
         reviewed = build_meanings(db, [], Path(__file__).with_name('general.csv'))
         assert 'light' in reviewed['names'] and 'blue moon' not in reviewed['names']
         assert reviewed['forms']['letters|noun'] == 'letter'
+        assert not {'them|pron', 'willed|verb'} & reviewed['forms'].keys()
         assert reviewed['fixed']['good grief'] == 'phrase'
         assert 'absent|adj' in reviewed['reviewed'] and 'good grief|phrase' not in reviewed['reviewed']
-        assert reviewed['interjections'] == ['cheers'] and 'cheers|intj' not in reviewed['entries']
+        assert reviewed['interjections'] == ['cheers', 'hurrah']
+        for key, sense in [('cheers|intj', '건배'), ('we|pron', '우리'), ('three|num', '셋'), ('my|det', '나의'),
+                           ('yes|particle', '네'), ('for|prep', '를/을 위해서'), ('of|prep', '~의')]:
+            assert reviewed['entries'][key] == [sense]
         assert reviewed['units']['blue moon'] == 'name'
         assert reviewed['units']['shaving cream'] == 'noun' and 'wooden chair' not in reviewed['units']
         assert reviewed['units']['spill the beans'] == 'verb'

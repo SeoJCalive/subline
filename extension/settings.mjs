@@ -25,7 +25,7 @@ if (popup) document.body.classList.add('popup');
 const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'They made fun of him.', 'In the end, we won.', 'They gave him another pop quiz.',
   'A letter, coffee, a shadow, a throne.', 'I watched the waves crash against the shore.',
   'Her sharp voice echoed softly.', 'They abandoned the castle.', 'We ran eventually out of steam.',
-  'She stood beside him.', 'Hello, how are you?'];
+  'She stood beside him.', 'She knows everyone.'];
 const samples = [6,0,7,0,0];
 const fieldSamples = {feeling:0,phrasal:0,pair:3,idiom:4,chunks:7,count:7,posName:7,noun:7,adj:8,adv:8,verb:9,prep:11,other:12};
 let cue, analyze, selection = 0, activeTab;
@@ -266,7 +266,10 @@ function lists() {
     if (key.startsWith('rule:')) {
       const word = key.slice(5);
       exceptions.push({word,addedAt:store['ruleAdded:'+word]});
-    } else if (key.startsWith('saved:')) saved.push(store[key]);
+    } else if (key.startsWith('saved:')) {
+      const row = store[key];
+      saved.push(row.meaning ? row : {...row,meaning:meaning(row.word)});
+    }
   }
   for (const [id,title,rows] of [['rules',copy.rulesCount,exceptions],['saved',copy.savedCount,saved]]) {
     const name = format(title,{count:rows.length});
@@ -636,7 +639,7 @@ if (!reloadLanguage()) {
     const meanings = loadMeanings(tag);
     meanings.then(index => {
       dictionary = index;
-      if (dialog.open) renderList();
+      lists();
     });
     analyze = await prepare(tag,locale,meanings);
     await example($('#sample').selectedIndex);

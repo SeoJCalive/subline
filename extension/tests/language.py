@@ -225,6 +225,7 @@ def check(context, url):
     check_bulk(ui,worker)
     check_save(ui,player,worker)
     check_toggles(ui,worker)
+    check_readings(ui)
     check_theme(ui,player,worker)
     worker.evaluate('chrome.action.openPopup()')
     ui.evaluate('''async () => {
@@ -428,6 +429,7 @@ def check_theme(ui,player,worker):
 def check_lists(ui,worker,saved):
     legacy = {k:v for k,v in saved.items() if k != 'addedAt'}
     data = {'saved:'+w:{**legacy,'word':w} for w in ['zoo','bee','bear','apple']}
+    data['saved:zoo']['meaning'] = ''
     data.update({'rule:'+w:'hide' for w in ['bee','bear','apple','zoo','run','walk','read','book','fish']})
     worker.evaluate('data => chrome.storage.local.set(data)',data)
     ui.locator('#saved').click()
@@ -436,6 +438,8 @@ def check_lists(ui,worker,saved):
     expect(search).to_be_visible()
     worker.evaluate('row => chrome.storage.local.set({"saved:give up":row})',saved)
     expect(words).to_have_count(5)
+    expect(ui.locator('#list .line').filter(has_text='zoo')).to_contain_text('동물원')
+    assert worker.evaluate('chrome.storage.local.get("saved:zoo")')['saved:zoo'] == data['saved:zoo']
     ui.keyboard.press('Escape')
     ui.locator('#system').click()
     with ui.expect_download() as download:
@@ -663,13 +667,34 @@ def check_toggles(ui,worker):
     expect(ui.locator('#preview .below')).to_have_count(0)
     ui.locator('#other').check()
     expect(sample).to_have_text('그 외 품사')
-    expect(ui.locator('#preview .below')).to_have_text(['잘 지내세요'])
+    expect(ui.locator('#preview .below')).to_have_count(2)
+    ui.get_by_role('button', name='She', exact=True).click(modifiers=['Shift'])
+    expect(ui.locator('#preview .sl-lookup p')).to_contain_text('그녀')
     ui.locator('#other').uncheck()
     expect(ui.locator('#preview .below')).to_have_count(0)
     # The practice note says what the preview does not do. It never mentions saving settings.
     expect(ui.locator('aside h2 small')).to_have_text('연습용 · 목록에 안 담김')
     worker.evaluate('keys => chrome.storage.local.remove(keys)',['option:pair','option:feeling','option:prep','option:other'])
     ui.locator('nav button').first.click()
+
+
+def check_readings(ui):
+    # A word the parser reads as another part of speech, or as none of the main ones, still opens its entry.
+    words = ui.evaluate("""async lines => {
+      const {prepare} = await import('./pipeline.mjs');
+      const analyze = await prepare('ko', await import('./locales/ko.mjs'));
+      const out = {};
+      for (const line of lines) for (const w of (await analyze(line)).words) if (!w.family) out[line+'|'+w.word] = w;
+      return out;
+    }""",['Honey, wait!','Although it rained, she left with him.','Wow!','It is a glass.','Three owls flew over my house.',"That's right.",'You are welcome.'])
+    for key in ['Honey, wait!|honey','Although it rained, she left with him.|although','Although it rained, she left with him.|she',
+                'Although it rained, she left with him.|with','Wow!|wow','It is a glass.|be','Three owls flew over my house.|three',
+                'Three owls flew over my house.|my']:
+        assert words[key]['senses'], key
+    assert words['It is a glass.|be']['uncertain']
+    # Readings of several parts of speech carry no single label.
+    assert words["You are welcome.|welcome"]['mixed'] and words['Honey, wait!|honey']['pos'] == 'noun'
+    assert not words['It is a glass.|a']['senses'] and not words["That's right.|'s"]['senses']
 
 
 def main(zip_path):

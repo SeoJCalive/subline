@@ -72,7 +72,7 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   const message = cue.unavailable ? copy.unavailable : item.senses.join(' · ') || copy.missing;
   const controls = node('div','','actions');
   controls.append(select,save);
-  box.append(close,node('strong',item.word),node('span',fields[item.pos] || '','pos'),node('p',message),controls);
+  box.append(close,node('strong',item.word),node('span',!item.mixed && fields[item.pos] || '','pos'),node('p',message),controls);
   const rect = anchor.getBoundingClientRect();
   const bounds = root.querySelector('.sl-layer').getBoundingClientRect();
   root.append(box);
@@ -128,7 +128,7 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
   // Keep underlines and click targets. Only automatic glosses prefer the longer unit.
   const readings = groups.some(g => g.insideUnit) ? resolve(groups.filter(g => !g.insideUnit || store['rule:'+g.word])) : words;
   for (const item of automatic(readings,cue.ranks,o,store)) {
-    const prefix = o.posName ? (fields[item.pos] || copy.other)+' · ' : '';
+    const prefix = o.posName && !item.mixed ? (fields[item.pos] || copy.other)+' · ' : '';
     const choices = item.senses.slice(0,o.count).map((_,i) => prefix+item.senses.slice(0,i+1).join(' · ')).reverse();
     below.push({...item,choices,color:o.belowColor});
   }
