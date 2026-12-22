@@ -30,13 +30,16 @@ function readings(index, key) {
   return matches;
 }
 
+// Tiers: 0 the word itself, 1 a word it inflects (bee / be), 2 begins with the query,
+// 3 has a word that begins with it (give up / up), 4 contains it.
 export function wordSearch(index) {
-  const words = [...new Set(Object.keys(index.entries).map(key => key.split('|')[0]))].sort((a,b) => a.length-b.length);
-  return query => {
+  const words = [...new Set(Object.keys(index.entries).map(key => key.split('|')[0]))]
+    .sort((a,b) => a.length-b.length || (a < b ? -1 : Number(a > b)));
+  return (query, limit = 0) => {
     const matches = new Map();
-    function add({word,senses}) {
-      if (!matches.has(word)) matches.set(word,new Set());
-      for (const sense of senses) matches.get(word).add(sense);
+    function add({word,senses}, tier) {
+      if (!matches.has(word)) matches.set(word,{senses:new Set(),tier});
+      for (const sense of senses) matches.get(word).senses.add(sense);
     }
     const [head,...rest] = query.split(' ');
     const root = index.forms[head+'|verb'];
@@ -44,15 +47,40 @@ export function wordSearch(index) {
     // A literal headword can also be another word's inflection (bee / be).
     const direct = readings(index,query);
     direct.sort((a,b) => Number(b.word === query) - Number(a.word === query));
-    direct.forEach(add);
-    if (prefix !== query) readings(index,prefix).forEach(add);
+    direct.forEach(item => add(item,item.word === query ? 0 : 1));
+    if (prefix !== query) readings(index,prefix).forEach(item => add(item,item.word === prefix ? 0 : 1));
     const exact = [...matches.keys()];
-    for (const word of words) {
-      if (matches.size >= 5) break;
-      if (!word.startsWith(query) && !word.startsWith(prefix) || matches.has(word)) continue;
-      for (const item of readings(index,word)) if (item.word === word) add(item);
+    const slots = limit - matches.size;
+    let more = false;
+    if (slots > 0) {
+      const tiers = [[],[],[]], cap = slots+1;
+      const bounded = [' '+query,' '+prefix];
+      for (const word of words) {
+        if (matches.has(word)) continue;
+        const tier = word.startsWith(query) || word.startsWith(prefix) ? 0
+          : bounded.some(part => word.includes(part)) ? 1
+          : query.length > 1 && (word.includes(query) || word.includes(prefix)) ? 2 : -1;
+        if (tier >= 0 && tiers[tier].length < cap) tiers[tier].push(word);
+        if (tiers.every(list => list.length >= cap)) break;
+      }
+      // Each kind of match keeps a share of the slots, so a short word cannot crowd out the expressions that contain it.
+      let room = slots;
+      const taken = tiers.map((list,i) => {
+        const n = Math.min(list.length,Math.ceil(slots*[.6,.3,.1][i]),room);
+        room -= n;
+        return list.slice(0,n);
+      });
+      for (const [i,list] of tiers.entries()) {
+        const extra = list.slice(taken[i].length,taken[i].length+room);
+        taken[i].push(...extra);
+        room -= extra.length;
+      }
+      more = tiers.some((list,i) => list.length > taken[i].length);
+      for (const [i,list] of taken.entries()) for (const word of list) {
+        for (const item of readings(index,word)) if (item.word === word) add(item,i+2);
+      }
     }
-    return {exact,matches:[...matches].map(([word,senses]) => ({word,senses:[...senses]}))};
+    return {exact,more,matches:[...matches].map(([word,{senses,tier}]) => ({word,tier,senses:[...senses]}))};
   };
 }
 

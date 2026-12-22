@@ -170,10 +170,10 @@ dialog .bar { flex:none; justify-content:flex-end; }
 #results .line > div { text-wrap:pretty; }
 #results > div > small { display:block; padding:12px 6px 0; font-weight:600; }
 #results button { flex-shrink:0; }
-#suggestions .line > div { margin-right:auto; }
-#suggestions button { font-weight:600; color:var(--accent-text); }
-#suggestions button + button { color:var(--text-2); }
+#list .line > div { margin-right:auto; }
 #list select { margin-left:auto; }
+#list .new b { color:var(--text); }
+#list .new select { color:var(--muted); }
 #list p { margin:4px 0; white-space:pre-line; color:var(--text-2); }
 #systemWindow[open],#confirmation[open] { height:fit-content; }
 #confirmation { width:min(420px,94vw); overflow:auto; word-break:keep-all; }
@@ -189,8 +189,10 @@ dialog .bar { flex:none; justify-content:flex-end; }
 #sheet .actions button::before { content:''; display:inline-block; width:1em; height:1em; background:currentColor; margin-right:5px; vertical-align:-.12em;
   mask:center / contain no-repeat url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path d='M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4' stroke='black' stroke-width='2' fill='none'/></svg>"); }
 .bar .close { padding:0; width:34px; height:34px; font:24px/1 Arial; color:var(--muted); }
-.line .remove { padding-inline:8px; color:var(--muted); text-decoration:underline; text-underline-offset:.22em; }
+.line :is(.add,.remove) { padding-inline:8px; color:var(--muted); text-decoration:underline; text-underline-offset:.22em; }
+.line .add:enabled { color:var(--accent-text); font-weight:600; }
 .line .remove:hover { color:var(--danger); }
+.line .spacer { visibility:hidden; }
 #sheet { overflow:auto; overscroll-behavior:contain; margin-top:8px; }
 #sheet h3 { margin:0; padding:22px 6px 8px; font-size:var(--t-l); line-height:1.4; }
 #sheet .line { flex-wrap:wrap; padding:12px 6px; border-top:1px solid var(--line); word-break:keep-all; }
@@ -274,8 +276,8 @@ body.popup { min-width:650px; min-height:594px; }
   dialog { padding:12px; }
   dialog .bar,#results .line { gap:6px; }
   dialog :is(button,select,input) { padding-inline:6px; }
-  #suggestions .line,#list .line:has(select) { flex-wrap:wrap; justify-content:flex-end; }
-  #suggestions .line > div,#list .line:has(select) > div { flex-basis:100%; }
+  #list .line:has(select) { flex-wrap:wrap; justify-content:flex-end; }
+  #list .line:has(select) > div { flex-basis:100%; }
   #style .line { gap:5px; }
   #style select { padding-inline:4px; }
 }

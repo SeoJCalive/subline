@@ -190,7 +190,7 @@ for (const input of fields) {
 }
 const ruleOptions = Object.entries(rules).filter(([key]) => key);
 const dialog = $('#listWindow'), system = $('#systemWindow'), list = $('#list'), search = $('#search'), sort = $('#sort');
-const results = $('#results'), suggestions = $('#suggestions');
+const results = $('#results');
 let dictionary, lookup;
 const recentRows = 5;
 let exceptions, saved, editingRules;
@@ -221,25 +221,6 @@ function renderRecent() {
   }));
   if (!rows.length) $('#recent').append(el('p',copy.recentHint));
 }
-function suggest(item, count) {
-  const {word,senses} = item, line = el('div','','line');
-  const details = el('div');
-  details.append(el('b',word),'  '+senses.slice(0,count).join(' · '));
-  line.append(details);
-  for (const [rule,label] of editingRules ? ruleOptions : [['',copy.save]]) {
-    const button = el('button',label);
-    button.setAttribute('aria-label',format(copy.actionAria,{word,action:label}));
-    button.onclick = () => {
-      search.value = word;
-      search.select();
-      results.scrollTop = 0;
-      if (editingRules) setRule(store,word,rule);
-      else saveWord(item,count);
-    };
-    line.append(button);
-  }
-  suggestions.append(line);
-}
 const glosses = new Map();
 function meaning(word) {
   if (!dictionary) return '';
@@ -250,64 +231,81 @@ function meaning(word) {
   }
   return glosses.get(key);
 }
+const resultLimit = 40;
+const control = line => line?.querySelector('select,.add,.remove');
+// One row shape for the whole dictionary: words already in the list and new ones differ only in their state.
 function renderList() {
   const rows = editingRules ? exceptions : saved;
-  sort.disabled = !rows.length;
   const query = search.value.trim().toLowerCase().replace(/\s+/g,' ').replaceAll('’',"'");
-  suggestions.replaceChildren();
-  if (query && dictionary) lookup ??= wordSearch(dictionary);
-  const {matches,exact} = query && lookup ? lookup(query) : {matches:[],exact:[]};
+  sort.disabled = !rows.length || !!query;
   const count = settings(store).count;
-  for (const item of matches) {
-    if (!store[(editingRules ? 'rule:' : 'saved:')+item.word]) suggest(item,count);
-  }
-  const visible = sortRows(rows.filter(row => row.word.toLowerCase().includes(query) || exact.includes(row.word)),sort.value);
-  const found = visible.findIndex(row => row.word === query || row.word === exact[0]);
-  if (found > 0) visible.unshift(...visible.splice(found,1));
+  let shown = [], more = false;
+  if (query) {
+    if (dictionary) lookup ??= wordSearch(dictionary);
+    const found = dictionary ? lookup(query,resultLimit) : {matches:[],more:false};
+    const mine = new Map(rows.map(row => [row.word,row]));
+    more = found.more;
+    shown = found.matches.map(item => ({word:item.word,tier:item.tier,item,row:mine.get(item.word)}));
+    const known = new Set(found.matches.map(item => item.word));
+    // Never hide a word that is already in the list, even when the dictionary has no entry for it.
+    for (const row of rows) {
+      const word = row.word, lower = word.toLowerCase();
+      if (known.has(word) || !lower.includes(query)) continue;
+      shown.push({word,row,tier:lower.startsWith(query) ? 2 : (' '+lower).includes(' '+query) ? 3 : 4});
+    }
+    shown.sort((a,b) => a.tier-b.tier || a.word.length-b.word.length || a.word.localeCompare(b.word,'en'));
+  } else shown = sortRows(rows,sort.value).map(row => ({word:row.word,row}));
   search.onkeydown = e => {
     if (e.key !== 'Enter' || e.isComposing) return;
     e.preventDefault();
-    if (!e.repeat && found < 0) suggestions.querySelector('button')?.focus();
+    const first = control(list.querySelector('.line'));
+    // Enter on a word that is already in the list must not land on its remove button.
+    if (!e.repeat && first && !first.classList.contains('remove')) first.focus();
   };
-  if (suggestions.childElementCount) suggestions.prepend(el('small',format(copy.dictionary,{count:suggestions.childElementCount})));
   const focused = document.activeElement;
   const index = [...list.children].indexOf(focused.parentElement);
-  const first = visible.length ? list : suggestions;
-  if (results.firstElementChild !== first) results.prepend(first);
   list.replaceChildren();
-  if (query && visible.length) {
-    list.append(el('small',format(copy.filtered,{count:visible.length})));
-  }
-  for (const item of visible) {
-    const {word} = item, line = el('div','','line');
-    const remove = el('button',copy.remove,'remove');
-    remove.title = format(copy.actionAria,{word,action:copy.remove});
-    remove.setAttribute('aria-label',remove.title);
+  if (query && shown.length) list.append(el('small',format(more ? copy.filteredMore : copy.filtered,{count:shown.length})));
+  for (const {word,item,row} of shown) {
+    const line = el('div','',row ? 'line' : 'line new'), details = el('div');
+    const senses = item ? item.senses.slice(0,count).join(' · ') : editingRules ? meaning(word) : '';
+    details.append(el('b',word));
+    const gloss = !editingRules && row ? row.meaning : senses;
+    if (gloss) details.append('  '+gloss);
+    if (!editingRules && row?.sentence) details.append(el('p',row.sentence),el('small',row.title || copy.untitled));
+    line.append(details);
+    const action = (kind, label, run) => {
+      const button = el('button',label,kind);
+      button.title = format(copy.actionAria,{word,action:label});
+      button.setAttribute('aria-label',button.title);
+      button.onclick = run;
+      return button;
+    };
     if (editingRules) {
-      const select = options(el('select'),ruleOptions);
-      select.value = store['rule:'+word];
+      // A word with no exception reads as "follows the level" and registers as soon as a rule is picked.
+      const select = options(el('select'),row ? ruleOptions : Object.entries(rules));
+      select.value = row ? store['rule:'+word] : '';
       select.setAttribute('aria-label',format(copy.ruleAria,{word}));
       select.onchange = () => setRule(store,word,select.value);
-      remove.onclick = () => setRule(store,word,'');
-      const details = el('div'), senses = meaning(word);
-      details.append(el('b',word));
-      if (senses) details.append('  '+senses);
-      line.append(details,select);
-    } else {
-      const details = el('div');
-      details.append(el('b',word),'  '+item.meaning);
-      if (item.sentence) details.append(el('p',item.sentence),el('small',item.title || copy.untitled));
-      remove.onclick = () => local.remove('saved:'+word);
-      line.append(details);
-    }
-    line.append(remove);
+      line.append(select);
+      if (row) line.append(action('remove',copy.remove,() => setRule(store,word,'')));
+      else {
+        const spacer = action('remove',copy.remove);
+        spacer.classList.add('spacer');
+        spacer.disabled = true;
+        spacer.removeAttribute('aria-label');
+        spacer.setAttribute('aria-hidden','true');
+        line.append(spacer);
+      }
+    } else if (row) line.append(action('remove',copy.remove,() => local.remove('saved:'+word)));
+    else line.append(action('add',copy.save,() => saveWord(item,count)));
     list.append(line);
   }
   if (index >= 0) {
     const row = list.children[index] || list.lastElementChild;
     (row?.querySelector(focused.tagName) || search).focus({preventScroll:true});
   }
-  $('#empty').hidden = !!(visible.length || matches.length);
+  $('#empty').hidden = !!shown.length;
   $('#empty').classList.toggle('plain',!!query);
   const missing = dictionary === undefined ? copy.loading : dictionary ? copy.noResults : locale.lookupText.unavailable;
   $('#empty').textContent = query ? missing : editingRules ? copy.emptyRules : copy.empty;
@@ -352,10 +350,11 @@ dialog.oncancel = e => {
   search.focus();
 };
 dialog.onkeydown = e => {
-  if (e.isComposing || e.target !== search && !suggestions.contains(e.target)) return;
+  // A focused select keeps the arrow keys for its own options.
+  if (e.isComposing || e.target !== search && (e.target.tagName !== 'BUTTON' || !list.contains(e.target))) return;
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
   e.preventDefault();
-  const choices = [search,...suggestions.querySelectorAll('button')];
+  const choices = [search,...[...list.querySelectorAll('.line')].map(control)];
   const next = choices.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
   choices.at(next % choices.length).focus();
 };
