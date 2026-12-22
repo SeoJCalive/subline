@@ -85,9 +85,9 @@ function preview() {
   const remove = demoWord()?.getAttribute('aria-pressed') === 'true';
   $('#demoSave b').textContent = remove ? '− '+copy.remove : '+ '+copy.save;
   if (popup) {
-    // Fit two-line examples without adding height to the fixed popup tabs.
+    // Leave space for both positions even when two rows fill the preview.
     const height = parseFloat(getComputedStyle(area).minHeight);
-    layer.style.zoom = Math.min(Number(layer.style.zoom),height/layer.offsetHeight);
+    layer.style.zoom = Math.min(Number(layer.style.zoom),(height-24)/layer.offsetHeight);
   }
 }
 async function example(index) {

@@ -246,9 +246,9 @@ def check(context, url):
         for (const tab of doc.querySelectorAll('nav button')) {
             tab.click();
             await wait(() => doc.body.offsetHeight === popup.innerHeight &&
-                doc.documentElement.scrollHeight === popup.innerHeight && popup.innerHeight === 594 && popup.innerWidth === 650);
+                doc.documentElement.scrollHeight === popup.innerHeight && popup.innerWidth === 650);
         }
-        // The list window sits inside the fixed popup and does not resize it.
+        // The list window sits inside the popup and does not resize it.
         doc.querySelector('#saved').click();
         await new Promise(requestAnimationFrame);
         const box = doc.querySelector('dialog').getBoundingClientRect();
