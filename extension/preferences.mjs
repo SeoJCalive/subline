@@ -67,8 +67,10 @@ export function serialize(rows, anki, {columns} = korean) {
     return '"' + value.replaceAll('"', '""') + '"';
   };
   // Anki's text importer accepts quoted tabs and multiline fields, with HTML disabled.
-  const header = anki ? '#separator:tab\n#html:false\n#columns:'+columns.join('\t')+'\n' :
+  const header = anki ? '#separator:tab\n#html:false\n#columns:'+columns.slice(0,2).join('\t')+'\n' :
     '\ufeff'+columns.map(value => /[",\r\n]/.test(value) ? field(value) : value).join(',')+'\r\n';
-  return header + rows.map(({word, meaning, sentence, title}) =>
-    [word,meaning,sentence,title].map(field).join(anki ? '\t' : ',')).join('\r\n');
+  return header + rows.map(({word, meaning, sentence, title}) => {
+    if (anki) return field(word)+'\t'+field([meaning,sentence,title].filter(Boolean).join('\n'));
+    return [word,meaning,sentence,title].map(field).join(',');
+  }).join('\r\n');
 }

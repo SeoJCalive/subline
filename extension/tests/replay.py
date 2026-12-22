@@ -300,6 +300,9 @@ def check(ctx, url):
         with download.value.path().open(encoding='utf-8-sig',newline='') as f:
             for _ in range(1 if fmt == 'csv' else 3): next(f)
             rows = list(csv.reader(f,delimiter=',' if fmt == 'csv' else '\t'))
+            if fmt == 'anki':
+                assert dict(rows) == {word:'\n'.join(filter(None,fields)) for word,fields in saved.items()}
+                continue
             assert all(len(row)==4 for row in rows)
             saved = {row[0]:row[1:] for row in rows}
             assert saved['give up'][1:] == ['She gave it up.','기묘한 이야기'] and saved['give up'][0]

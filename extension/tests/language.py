@@ -213,7 +213,8 @@ def check(context, url):
         with ui.expect_download() as download:
             ui.locator('#'+button).click()
         with download.value.path().open(encoding='utf-8-sig',newline='') as stream:
-            assert list(csv.reader(stream,delimiter=sep))[-1] == ['give',row['meaning'],'','']
+            expected = ['give',row['meaning']]
+            assert list(csv.reader(stream,delimiter=sep))[-1] == (expected if button == 'anki' else expected+['',''])
     ui.keyboard.press('Escape')
     ui.locator('#saved').click()
     ui.locator('#list button').click()
@@ -441,7 +442,7 @@ def check_lists(ui,worker,saved):
         ui.locator('#anki').click()
     with download.value.path().open(encoding='utf-8') as stream:
         rows = list(csv.reader(stream,delimiter='\t'))[3:]
-        assert len(rows) == 5 and all(len(row) == 4 for row in rows)
+        assert len(rows) == 5 and all(len(row) == 2 for row in rows)
     ui.keyboard.press('Escape')
     ui.locator('#saved').click()
     sort.select_option('new')
