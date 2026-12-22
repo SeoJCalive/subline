@@ -94,7 +94,11 @@ function annotate(row, notes, spans, font, above, open) {
       if (taken.some(r => intersects(r,[left,left+w]))) continue;
       const el = node(above ? 'span' : 'button',label,'sl-note '+(above ? 'above' : 'below'));
       Object.assign(el.style,{font,color:item.color,left:(left+w/2)+'px'});
-      if (!above) el.onclick = e => { e.stopPropagation(); open(el,item); };
+      if (!above) {
+        // A phrase gloss can cover several independently clickable words.
+        if (parts[0].item.word === item.word) el.wordButton = parts[0].el;
+        el.onclick = e => { e.stopPropagation(); open(el,item); };
+      }
       row.append(el);
       taken.push([left,left+w]);
       break;
@@ -153,7 +157,7 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
       if (breaks.has(a) && spans.length) row.append(node('span','/','sl-slash'));
       const el = node('button',match[0],item.family && o[item.family] ? 'sl-group' : '');
       const saved = !!store['saved:'+item.word];
-      el.title = format(copy.wordHint,{word:item.word, action:saved ? copy.unsave : copy.save});
+      el.title = format(copy.wordHint,{word:item.word, action:saved ? copy.unsave : copy.save, panel:copy.panel});
       el.setAttribute('aria-pressed',saved);
       el.onclick = e => {
         e.stopPropagation();

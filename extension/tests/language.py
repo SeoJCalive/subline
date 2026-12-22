@@ -2,6 +2,7 @@
 import csv
 import json
 from pathlib import Path
+import re
 from shutil import copy2, copytree, rmtree
 import sys
 from tempfile import TemporaryDirectory
@@ -206,7 +207,7 @@ def check(context, url):
         for (const tab of doc.querySelectorAll('nav button')) {
             tab.click();
             await wait(() => doc.body.offsetHeight === popup.innerHeight &&
-                doc.documentElement.scrollHeight === popup.innerHeight && popup.innerWidth === 650);
+                doc.documentElement.scrollHeight === popup.innerHeight && popup.innerHeight === 594 && popup.innerWidth === 650);
         }
         // The list window sits inside the fixed popup and does not resize it.
         doc.querySelector('#saved').click();
@@ -259,13 +260,22 @@ def check_preview(ui,worker):
     expect(ui.locator('.sl-group')).to_have_text(['given up'])
     expect(ui.locator('.sl-group')).to_have_attribute('aria-pressed','true')
     expect(ui.locator('#demoSave')).to_contain_text('빼기')
-    ui.locator('#demoShift').click()
-    expect(box.locator('strong')).to_have_text('give up')
-    expect(box.locator('select')).to_be_focused()
-    ui.keyboard.press('Escape')
-    ui.locator('#demoMeaning').click()
-    expect(box.locator('strong')).to_have_text('give up')
-    ui.keyboard.press('Escape')
+    for method in ['Shift + 클릭','뜻 클릭']:
+        ui.get_by_role('button',name='단어 창 '+method,exact=True).click()
+        expect(box).to_have_accessible_name('단어 창')
+        expect(box.locator('strong')).to_have_text('give up')
+        expect(box.locator('.close')).to_be_focused()
+        ui.keyboard.press('Tab')
+        expect(box.locator('select')).to_be_focused()
+        ui.keyboard.press('Escape')
+        expect(box).not_to_be_visible()
+    # The first English word has no gloss. Both demos should still open coffee.
+    ui.locator('nav button').first.click()
+    expect(ui.locator('#preview .sl-row')).to_contain_text('letter')
+    for demo in ['#demoShift','#demoMeaning']:
+        ui.locator(demo).click()
+        expect(box.locator('strong')).to_have_text('coffee')
+        ui.keyboard.press('Escape')
     assert worker.evaluate('chrome.storage.local.get()') == before
     data = {'saved:'+word:{'word':word,'meaning':word} for word in ['letter','coffee','shadow','throne','give up']}
     data.update({'option:auto':False,'option:noun':False})
@@ -335,6 +345,8 @@ def check_theme(ui,player,worker):
     player.locator('.sl-layer').get_by_role('button',name='given up',exact=True).click(modifiers=['Shift'])
     box = player.locator('.sl-lookup')
     expect(box).to_be_visible()
+    expect(box).to_have_accessible_name('단어 창')
+    expect(player.locator('.sl-group').first).to_have_attribute('title',re.compile(r'Shift \+ 클릭 또는 뜻 클릭: 단어 창 열기'))
     assert box.evaluate('e => getComputedStyle(e).backgroundColor') == 'rgb(25, 28, 34)'
     box.locator('.close').click()
     ui.bring_to_front()

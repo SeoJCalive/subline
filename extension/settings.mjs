@@ -47,6 +47,7 @@ picker.value = tag;
 picker.onchange = () => local.set({language:picker.value});
 $('#version').textContent = chrome.runtime.getManifest().version;
 const area = $('#preview');
+$('#lookupLabel').textContent = locale.lookupText.panel;
 const narrow = matchMedia('(max-width: 610px)');
 let practice;
 const demoActions = {
@@ -105,8 +106,13 @@ function demoWord() {
 narrow.onchange = () => example($('#sample').selectedIndex);
 for (const button of document.querySelectorAll('.tips button')) {
   button.onclick = async () => {
-    const meaning = button.id === 'demoMeaning';
-    const target = meaning ? $('.sl-row .below') : demoWord();
+    const shiftKey = button.id === 'demoShift';
+    let target = demoWord();
+    if (button.id !== 'demoSave') {
+      const meanings = [...area.querySelectorAll('.below')];
+      const gloss = meanings.find(el => el.wordButton) || meanings[0];
+      target = shiftKey ? gloss?.wordButton || target : gloss;
+    }
     if (!target || $('.tips .playing')) return;
     area.querySelector('.sl-lookup')?.remove();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -119,8 +125,7 @@ for (const button of document.querySelectorAll('.tips button')) {
       button.classList.remove('playing');
     }
     if (target.isConnected && !document.querySelector('dialog[open]')) {
-      target.dispatchEvent(new MouseEvent('click',{shiftKey:button.id === 'demoShift'}));
-      if (button.id === 'demoShift') $('.sl-lookup select').focus({preventScroll:true});
+      target.dispatchEvent(new MouseEvent('click',{shiftKey}));
     }
   };
 }

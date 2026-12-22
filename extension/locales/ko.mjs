@@ -270,7 +270,7 @@ export const grammarText = {
 };
 
 export const lookupText = {
-  "panel": "전체 뜻",
+  "panel": "단어 창",
   "close": "닫기",
   "rule": "단어 예외",
   "unsave": "외울 단어에서 빼기",
@@ -278,7 +278,7 @@ export const lookupText = {
   "unavailable": "사전을 열지 못했습니다.",
   "missing": "등록된 한국어 뜻이 없습니다.",
   "other": "기타",
-  "wordHint": "{word} · 클릭: {action} / Shift + 클릭, 뜻 클릭: 전체 뜻 열기"
+  "wordHint": "{word} · 클릭: {action} / Shift + 클릭 또는 뜻 클릭: {panel} 열기"
 };
 
 export const preferencesText = {
