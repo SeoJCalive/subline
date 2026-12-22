@@ -332,8 +332,8 @@ def check_preview(ui,worker):
         expect(ui.locator('.sl-row [aria-pressed=true]')).to_have_count(0)
         if i == 0:
             expect(ui.locator('.sl-row')).to_have_count(2)
-            expect(ui.locator('.below')).to_have_count(3)
-        if i == 2:
+        if i < 3:
+            expect(ui.locator('.below')).to_have_count(0)
             expect(ui.locator('#demoMeaning')).to_be_disabled()
     ui.locator('nav button').last.click()
     expect(ui.locator('.sl-group')).to_have_attribute('aria-pressed','true')

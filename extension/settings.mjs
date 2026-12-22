@@ -65,19 +65,19 @@ const demoActions = {
 function preview() {
   if (!cue) return;
   area.querySelector('.sl-lookup')?.remove();
-  // Only the current tab supplies settings. The extra-meaning sample also depends on idioms.
+  // The reading tabs share one draft. Style and saved words use independent examples.
   const data = {};
-  if (activeTab === 0) {
+  if (activeTab < 3) {
+    for (const field of fields) {
+      if (!(field.id in appearance)) data['option:'+field.id] = draft['option:'+field.id];
+    }
     data.level = draft.level;
     for (const {word} of cue.words) data['rule:'+word] = store['rule:'+word];
   } else if (activeTab === 4) {
     for (const {word} of cue.words) data['saved:'+word] = store['saved:'+word];
     if (!cue.words.some(w => data['saved:'+w.word])) data['saved:coffee'] = true;
   } else {
-    if (activeTab === 2) data['option:idiom'] = draft['option:idiom'];
-    for (const field of document.querySelectorAll('#controls section:not([hidden]) :is(input,select)')) {
-      data['option:'+field.id] = draft['option:'+field.id];
-    }
+    for (const key in appearance) data['option:'+key] = draft['option:'+key];
   }
   const layer = draw(area,cue,Object.assign(data,practice),area.clientWidth-10,locale,demoActions);
   $('#demoMeaning').disabled = !layer.querySelector('.below');
