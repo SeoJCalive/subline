@@ -417,7 +417,9 @@ function renderList() {
   $('#empty').hidden = !!shown.length;
   $('#empty').classList.toggle('plain',!!query);
   const missing = dictionary === undefined ? copy.loading : dictionary ? copy.noResults : locale.lookupText.unavailable;
-  $('#empty').textContent = query ? (bulk.hidden ? missing : copy.noMatches) : editingRules ? copy.emptyRules : copy.empty;
+  if (!query) $('#empty').textContent = editingRules ? copy.emptyRules : copy.empty;
+  else if (/\p{Script=Hangul}/u.test(query)) $('#empty').textContent = copy.searchEnglish;
+  else $('#empty').textContent = bulk.hidden ? missing : copy.noMatches;
 }
 function openList(isRule) {
   editingRules = isRule;
