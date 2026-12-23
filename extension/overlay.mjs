@@ -165,7 +165,6 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   close.focus({preventScroll:true});
 }
 
-const measure = document.createElement('canvas').getContext('2d');
 // Pack in reading order. Average the two sweeps so a collision moves both
 // neighbours, including subject and verb sharing a single contraction button.
 function pack(slots, room) {
@@ -186,21 +185,26 @@ function pack(slots, room) {
   }
 }
 
-function annotate(row, notes, spans, font, above, open, width, compact) {
-  const slots = [];
-  measure.font = font;
+function annotate(row, notes, spans, font, above, open, width) {
+  const slots = [], tag = above ? 'span' : 'button', cls = 'sl-note '+(above ? 'above' : 'below');
   const margin = (width-row.offsetWidth)/2;
-  const size = label => Math.ceil(measure.measureText(label).width)+10;
+  // Canvas text can be narrower than the same label in the page.
+  const ruler = node(tag,'',cls);
+  ruler.style.font = font;
+  row.append(ruler);
+  const size = label => {
+    ruler.textContent = label;
+    return Math.ceil(ruler.getBoundingClientRect().width)+8;
+  };
   let room = width;
   for (const item of notes) {
     const parts = spans.filter(s => item.ranges.some(r => intersects(r,s.range)));
-    if (!parts.length || item.ranges[0][0] < spans[0].range[0]) continue;
+    if (!parts.length || item.ranges[0][0] < spans[0].range[0] && !above) continue;
     const first = parts[0], label = item.choices.at(-1), w = size(label);
     const center = margin+(first.left+parts.at(-1).right)/2;
     slots.push({item,first,center,label,width:w,reach:(parts.at(-1).right-first.left)/2});
     room -= w;
   }
-  if (!slots.length) return 0;
   slots.sort((a,b) => a.center-b.center || a.item.ranges[0][0]-b.item.ranges[0][0]);
   // Reserve a reading for every target before spending space on longer forms.
   // Only a row too dense even for those can lose a note.
@@ -209,7 +213,7 @@ function annotate(row, notes, spans, font, above, open, width, compact) {
     if (drop < 0) drop = slots.length-1;
     room += slots.splice(drop,1)[0].width;
   }
-  if (!compact) for (const s of slots) {
+  for (const s of slots) {
     const min = s.width;
     for (const label of s.item.choices) {
       if (label === s.label) break;
@@ -225,10 +229,11 @@ function annotate(row, notes, spans, font, above, open, width, compact) {
       s.width = min;
     }
   }
+  ruler.remove();
   pack(slots,room);
   let extent = 0;
   for (const {item,first,label,x,width:w} of slots) {
-    const el = node(above ? 'span' : 'button',label,'sl-note '+(above ? 'above' : 'below'));
+    const el = node(tag,label,cls);
     Object.assign(el.style,{font,color:item.color,left:(x-margin)+'px'});
     if (!above) {
       // A phrase gloss can cover several independently clickable words.
@@ -247,7 +252,6 @@ function fitRows(rows, maxWidth) {
   for (let i=rows.length-1; i>=0; i--) {
     const {row,spans} = rows[i];
     if (row.offsetWidth <= maxWidth) continue;
-    rows[i].compact = true;
     for (const slash of row.querySelectorAll('.sl-slash')) slash.remove();
     const middle = row.offsetWidth/2;
     if (middle*2 <= maxWidth) continue;
@@ -264,7 +268,7 @@ function fitRows(rows, maxWidth) {
     gap.textContent = gap.textContent.trimEnd();
     while (gap.nextSibling) next.append(gap.nextSibling);
     row.after(next);
-    rows.splice(i+1,0,{row:next,spans:tail,compact:true});
+    rows.splice(i+1,0,{row:next,spans:tail});
   }
 }
 
@@ -350,10 +354,10 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
   }
   const natural = layer.offsetWidth, width = Math.max(natural,maxWidth);
   let extent = natural;
-  for (const {row,spans,compact} of rows) {
+  for (const {row,spans} of rows) {
     extent = Math.max(extent,
-      annotate(row,top,spans,`500 ${o.topSize}px/1.2 ${o.topFont}`,true,open,width,compact),
-      annotate(row,below,spans,`500 ${o.belowSize}px/1.2 ${o.belowFont}`,false,open,width,compact));
+      annotate(row,top,spans,`500 ${o.topSize}px/1.2 ${o.topFont}`,true,open,width),
+      annotate(row,below,spans,`500 ${o.belowSize}px/1.2 ${o.belowFont}`,false,open,width));
     if (!row.querySelector('.sl-note')) row.style.paddingBlock = '3px';
   }
   if (extent > natural) layer.style.minWidth = extent+'px';

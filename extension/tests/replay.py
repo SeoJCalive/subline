@@ -286,6 +286,13 @@ def check(ctx, url):
     expect(layer.locator('.below')).to_be_visible()
     show('The lazy guard ignored the loud alarm.')
     expect(layer.locator('.below').filter(has_text='경보')).to_be_visible()
+    dense = {'option:other':True, 'option:posName':True, 'option:background':True, 'option:count':3}
+    worker.evaluate('options => chrome.storage.local.set(options)',dense)
+    show('We both are.')
+    expect(layer.locator('.below').filter(has_text='품사')).to_have_count(2)
+    left,right = sorted((note.bounding_box() for note in layer.locator('.below').all()),key=lambda box:box['x'])
+    assert left['x']+left['width'] <= right['x']
+    worker.evaluate('options => chrome.storage.local.remove(options)',list(dense))
     show('I watched the waves crash against the shore.')
     for width in [500,380]:
         page.set_viewport_size({'width':width,'height':720})
