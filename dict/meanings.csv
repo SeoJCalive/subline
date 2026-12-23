@@ -37,7 +37,7 @@ adj,expensive,비싼,,
 adj,final,마지막의,,
 adj,fine,괜찮은,좋은,
 adj,first,첫 번째의,처음의,
-adj,free,자유로운,한가한,무료인
+adj,free,자유로운,한가한,무료인,없는
 adj,full,가득 찬,배부른,
 adj,funny,웃긴,이상한,
 adj,glad,기쁜,,
@@ -601,7 +601,7 @@ verb,prove,증명하다,판명되다,
 verb,pull,당기다,끌다,
 verb,push,밀다,몰아붙이다,
 verb,put down,내려놓다,깎아내리다,
-verb,put on,입다,착용하다,켜다
+verb,put on,입다,착용하다,켜다,설정하다
 verb,put,놓다,두다,
 verb,quit,그만두다,,
 verb,raise,올리다,키우다,
@@ -618,7 +618,7 @@ verb,return,돌아오다,돌려주다,
 verb,ride,타다,타고 가다,
 verb,run away,도망치다,,
 verb,run out,다 떨어지다,바닥나다,
-verb,run,달리다,운영하다,돌아가다
+verb,run,달리다,운영하다,돌아가다,실행하다
 verb,save,구하다,아끼다,저장하다
 verb,say,말하다,쓰여 있다,
 verb,scare,겁주다,놀라게 하다,

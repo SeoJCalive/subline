@@ -28,7 +28,7 @@ const particles = new Set([
   'go ahead', 'go off', 'go on', 'grow up', 'hand in', 'hand over', 'hang on', 'hang out', 'hang up',
   'hold on', 'hold up', 'keep up', 'leave out', 'let down', 'look up', 'move on', 'pass away',
   'pass out', 'pick out', 'pick up', 'point out', 'pull off', 'put off', 'put on', 'put together',
-  'run out', 'set up', 'stand for', 'step up', 'stick around', 'take back', 'take off', 'take on',
+  'run out', 'set up', 'stand for', 'stand up', 'step up', 'stick around', 'take back', 'take off', 'take on',
   'take over', 'take up', 'throw away', 'throw up', 'turn down', 'turn off', 'turn on', 'turn out',
   'turn up',
 ]);

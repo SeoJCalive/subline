@@ -15,7 +15,7 @@ const tagOf = {conj:'SCONJ', prep:'ADP', pron:'PRON', adv:'ADV', adj:'ADJ', det:
 // Where a word has no meaning for its part of speech, these mean the most like it: back in give it back is the adverb.
 const closest = {ADP:['adv'], SCONJ:['prep','adv'], CCONJ:['prep','adv'], ADJ:['det','adv'], ADV:['conj','prep','adj'], DET:['adj','pron'],
   PRON:['det'], PART:['adv'], AUX:['adv'], INTJ:['conj','prep'], NOUN:['noun'], PROPN:['noun']};
-const transitiveReading = new Map([['get together','gather'], ['break in','train'], ['piss off','anger']]);
+const transitiveReading = new Map([['get together','gather'], ['break in','train'], ['piss off','anger'], ['stand up','standUp']]);
 
 // Everything the dictionary lists for a word, in the order of the lists.
 export function wordSenses(index) {
@@ -185,7 +185,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
             api.isKind(t.form,index,...index.kinds.family)),
           actor:capital.test(t.form) && globalThis.nlp('the '+t.form.toLowerCase()).has('#Actor'),
           modifiesNext:/^(?:NOUN|PROPN)$/.test(next?.upos) && head === next && /^(?:compound|amod)$/.test(t.deprel),
-          subject:upos === 'VERB' ? kids.find(child => /^(?:nsubj|expl)/.test(child.deprel))?.form : undefined,
+          subject:kids.find(child => /^(?:nsubj|expl)/.test(child.deprel))?.form,
           determined:kids.some(child => /^(?:det|nmod:poss)$/.test(child.deprel)),passive:kids.some(child => /^(?:aux|cop)/.test(child.deprel) && /^(?:['’](?:m|re|s)|am|is|are|was|were|be|been|being|get|gets|got|getting)$/i.test(child.form)),named:kids.some(child => child.id < t.id && /^(?:compound|flat)$/.test(child.deprel)),
           root:upos === 'VERB' ? homograph(t,kids,sentence.tokens) : undefined,
           verb:t.deprel === 'obj' ? head?.form : undefined,
@@ -253,6 +253,11 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       if (usable && token.pos === 'adv') addAdverb(index,token.surface.toLowerCase());
     }
     const hits = usable ? api.lookup(tokens,dictionary,index,text,3,lexical).hits : [];
+    const context = (word, ranges, verb) => usable && verb && api.beside({...verb,pos:'verb',ranges},word,index,text);
+    for (const item of groups) if (item.family === 'phrasal' && !phrasals.some(p => p.word === item.word && p.ranges[0][0] === item.ranges[0][0])) {
+      const chosen = context(item.word,item.ranges,tokens.find(t => t.ranges[0][0] === item.ranges[0][0]));
+      if (chosen) item.senses = chosen.senses;
+    }
     for (const {word,ranges,registeredOnly,loose,maybe} of phrasals) {
       const known = groups.find(w => w.word === word && w.ranges[0][0] === ranges[0][0]);
       const verb = tokens.find(t => t.ranges[0][0] === ranges[0][0]);
@@ -272,7 +277,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       // A direct object changes the reading, not the detected verb or its spans.
       const transitive = locale.transitiveSenses[transitiveReading.get(word)];
       // The words around it choose the sense of a verb with its particle as they do for a word alone.
-      const beside = usable && !cry && verb && api.beside({...verb,pos:'verb',ranges},word,index,text);
+      const beside = !cry && context(word,ranges,verb);
       if (beside) item.senses = beside.senses;
       else if (transitive && item.senses.includes(transitive) && verb?.object)
         item.senses = [transitive, ...item.senses.filter(s => s !== transitive)];

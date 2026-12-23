@@ -70,6 +70,7 @@ lil little adj
 li'l little adj
 jus' just adv
 thru through prep
+fridge refrigerator noun
 tho though adv conj
 gon' gonna verb
 coulda could've verb
@@ -266,11 +267,13 @@ def build_meanings(db, corrections, general=None, language=None):
             rows = csv.reader(f)
             if next(rows) != ['pos', 'lemma', 'first', 'second', 'third']:
                 raise ValueError(f'Invalid correction header: {path}')
-            for pos, lemma, first, second, third in rows:
+            for pos, lemma, first, second, third, *more in rows:
                 key = lemma + '|' + pos
-                senses = [s for s in (first, second, third) if s]
-                if (pos not in POSITIONS or not lemma or (senses and not first) or key in seen
-                        or len(senses) != len(set(senses)) or (third and not second)):
+                # Reviewed entries can keep more senses than the source fallback's first three.
+                columns = [first, second, third, *more]
+                senses = [s for s in columns if s]
+                if (pos not in POSITIONS or not lemma or key in seen or len(senses) != len(set(senses))
+                        or columns[:len(senses)] != senses or more and not columns[-1]):
                     raise ValueError(f'Invalid or duplicate correction: {key}')
                 seen.add(key)
                 if not senses:
@@ -401,8 +404,9 @@ def read_choices(path, entries, forms, kinds):
             key, parts = lemma + '|' + pos, beside.split(' ')
             if key not in entries:
                 reject(f'the dictionary has no {pos} {lemma}')
-            if meaning not in entries[key]:
-                reject(f'not a sense of {lemma}; the dictionary has {", ".join(entries[key])}')
+            senses = meaning.split('|')
+            if len(senses) != len(set(senses)) or any(sense not in entries[key] for sense in senses):
+                reject(f'not distinct senses of {lemma}; the dictionary has {", ".join(entries[key])}')
             if parts.count('~') != 1 or len(parts) < 2:
                 reject('write ~ once, where the word stands, with other words beside it')
             if '.' in parts[1:-1]:
@@ -411,8 +415,8 @@ def read_choices(path, entries, forms, kinds):
                 if part.startswith('['):
                     if part[1:-1] not in {'person', 'thing', 'number', *kinds} or part[-1] != ']':
                         reject(f'unknown kind {part}')
-                    if part == '[thing]' and (pos != 'verb' or beside != '~ [thing]'):
-                        reject('[thing] is only the object of a verb: ~ [thing]')
+                    if part == '[thing]' and (pos != 'verb' or parts[:2] != ['~', '[thing]']):
+                        reject('[thing] is only the object immediately after the verb')
                 elif part not in ('~', '$', '.', "one's") and part not in headwords:
                     root = next((forms[k] for k in (part + '|noun', part + '|verb') if k in forms), None)
                     reject(f'write {root}, not {part}' if root else f'unknown word {part}')

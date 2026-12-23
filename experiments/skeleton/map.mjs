@@ -308,7 +308,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       Object.assign(t, { head: question.id, deprel: 'flat' });
       // What the hell is this place? asks what the place is, as What is this place? does.
       const asked = tokens[question.head - 1];
-      if (swears && /^(?:nsubj|det)/.test(question.deprel) && be.test(surface(verb ?? t)) && nominal.test(asked?.upos) && asked.id > verb.id) {
+      if (swears && /^(?:nsubj|det)/.test(question.deprel) && be.test(surface(verb ?? t)) && nominal.test(asked?.upos) && asked.id > verb.id &&
+          !tokens.some(d => d.head === asked.id && d.deprel === 'case' && d.upos === 'ADP' && d.id < asked.id)) {
         Object.assign(question, { head: asked.head, deprel: asked.deprel });
         Object.assign(asked, { head: question.id, deprel: 'nsubj' });
         Object.assign(verb, { head: question.id, deprel: 'cop' });
@@ -508,7 +509,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       // Remind me why I'm here: an adverb with a subject of its own is a clause.
       if (/^g[ia]v/.test(surface(verb)) || kids(verb).some(d => other(d) && (/^i?obj$/.test(base(d)) || d.id > t.id && (base(d) === 'ccomp' || base(d) === 'advmod' && kids(d).some(c => c.deprel === 'nsubj') ||
           (base(d) === 'parataxis' || /^(?:yes|no)$/.test(surface(d))) && !comma(d) ||
-          base(d) === 'advcl' && told && /^\s+(?:if|whether)\b/i.test(text.slice(t.end)))))) return true;
+          base(d) === 'advcl' && told && /^\s+(?:if|whether|why)\b/i.test(text.slice(t.end)))))) return true;
       for (let up = verb; told && up; up = base(up) === 'xcomp' ? tokens[up.head - 1] : null) {
         if (kids(up).some(d => d.id > t.id && /^(?:ccomp|parataxis)$/.test(base(d)))) return true;
       }
@@ -558,7 +559,9 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         continue;
       }
       const name = roles[base(t)] ?? (base(t) === 'expl' && surface(t) === 'it' ? 'subject' : null);
-      if (name) add(name === 'indirect-object' && !receives(t) ? 'object' : name, phrase(t));
+      if (name) add(name === 'indirect-object' && !receives(t) ? 'object' :
+        name === 'object' && tells.test(surface(tokens[t.head - 1])) && kids(tokens[t.head - 1]).some(d =>
+          d.id > t.id && base(d) === 'ccomp' && /^\s+(?:why|how|where|when|what|who|which|whether)\b/i.test(text.slice(t.end))) ? 'indirect-object' : name, phrase(t));
     }
     for (const t of tokens) {
       const dependents = kids(t);

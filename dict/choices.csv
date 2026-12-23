@@ -1,5 +1,11 @@
 pos,lemma,with,meaning
+adj,broke,[machine] be ~,고장 난
+adj,broke,[vehicle] be ~,고장 난
+adj,broke,car be ~,고장 난
 adj,clear,[place] be ~ .,비어 있는
+adj,clear,[place] be ~ now .,비어 있는
+adj,clear,[place] be ~ again .,비어 있는
+adj,clear,[place] be ~ already .,비어 있는
 adj,clear,[place] be ~ of,비어 있는
 adj,clear,area be ~,비어 있는
 adj,clear,coast be ~,비어 있는
@@ -10,6 +16,10 @@ adj,cool,~ with this,괜찮은
 adj,fair,~ complexion,밝은
 adj,fair,~ hair,밝은
 adj,fair,~ skin,밝은
+adj,free,[ingredient] ~,없는
+adj,free,[ingredient] ~ [drink],없는
+adj,free,[ingredient] ~ [meal],없는
+adj,free,[ingredient] ~ food,없는
 adj,free,~ [drink],무료인
 adj,free,~ [meal],무료인
 adj,free,~ food,무료인
@@ -74,6 +84,7 @@ noun,cell,call one's ~,휴대폰
 noun,cell,jail ~,감방
 noun,cell,prison ~,감방
 noun,cell,~ number,휴대폰
+noun,cell,~ number [number],감방
 noun,cover,~ band,커버
 noun,cover,~ song,커버
 noun,crust,pizza ~,크러스트
@@ -86,10 +97,11 @@ noun,domain,web ~,도메인
 noun,domain,~ name,도메인
 noun,dwarf,brown ~,왜성
 noun,element,table of ~,원소
-noun,figure,[number] ~,숫자
+noun,figure,[number] ~,숫자|인물
 noun,figure,authority ~,인물
 noun,figure,father ~,인물
 noun,figure,mother ~,인물
+noun,figure,sale ~,숫자
 noun,final,fail ~,기말고사
 noun,final,study for one's ~,기말고사
 noun,final,study for ~,기말고사
@@ -134,7 +146,7 @@ noun,minute,give [person] a ~,잠깐
 noun,nail,hammer ~,못
 noun,nail,hammer and ~,못
 noun,papers,afternoon ~,신문
-noun,papers,in the ~ .,신문
+noun,papers,in the ~,신문
 noun,papers,morning ~,신문
 noun,papers,the ~ say,신문
 noun,plant,chemical ~,공장
@@ -157,7 +169,10 @@ noun,scout,eagle ~,스카우트
 noun,scout,talent ~,스카우트
 noun,scout,~ leader,스카우트
 noun,shades,close the ~,블라인드
+noun,shades,close one's ~,블라인드
 noun,shades,draw the ~,블라인드
+noun,shades,draw the ~ dark,색조
+noun,shades,draw the ~ light,색조
 noun,shades,pull down the ~,블라인드
 noun,shades,pull the ~,블라인드
 noun,shot,~ of [drink],한 잔
@@ -205,6 +220,9 @@ verb,charge,[battery] need to ~,충전하다
 verb,charge,[battery] ~,충전하다
 verb,charge,need ~,충전하다
 verb,charge,~ $,청구하다
+verb,charge,~ at,돌진하다
+verb,charge,~ into,돌진하다
+verb,charge,~ straight at,돌진하다
 verb,charge,~ [money],청구하다
 verb,charge,~ [payer],청구하다
 verb,charge,~ [payer] with,기소하다
@@ -216,12 +234,15 @@ verb,charge,~ [thing],충전하다
 verb,charge,~ with [crime],기소하다
 verb,count,~ as a,인정되다
 verb,count,~ as an,인정되다
+verb,crash,[computer] ~,고장 나다
+verb,crash,[person] ~ here,자고 가다
 verb,crash,~ at one's place,자고 가다
 verb,crash,~ on one's couch,자고 가다
 verb,crash,~ on the couch,자고 가다
 verb,deal,~ [drug],거래하다
 verb,deal,~ card,나눠 주다
 verb,drop,~ [lawsuit],취하하다
+verb,drop,~ case,취하하다
 verb,drop,~ [topic],그만두다
 verb,drop,~ the case against,취하하다
 verb,drop off,~ [thing],갖다주다
@@ -230,6 +251,10 @@ verb,have,~ [meal] ready,가지고 있다
 verb,hurt,~ [body],다치다
 verb,hurt,~ [person],상처를 주다
 verb,hurt,~ feeling,상처를 주다
+verb,kick around,~ [person],함부로 대하다
+verb,kick around,~ [thing],이리저리 차다
+verb,lay out,~ in the [place],누워 있다
+verb,lay out,~ in the sun,누워 있다
 verb,lie,~ awake,누워 있다
 verb,lie,~ in bed,누워 있다
 verb,lie,~ on the bed,누워 있다
@@ -251,6 +276,8 @@ verb,pass,~ audition,통과하다
 verb,pass,~ exam,통과하다
 verb,pass,~ inspection,통과하다
 verb,pass,~ test,통과하다
+verb,pass,~ [thing] to [person],건네다
+verb,pass,~ [thing] to the front,건네다
 verb,pass out,~ [thing],나눠 주다
 verb,pick up,~ [family],데리러 가다
 verb,pick up,~ [thing],집어 들다
@@ -266,9 +293,17 @@ verb,play,~ song,연주하다
 verb,pop,~ hood,열다
 verb,pop,~ trunk,열다
 verb,put on,~ [machine],켜다
+verb,put on,~ silent,설정하다
 verb,run,~ [business],운영하다
 verb,run,~ [race],달리다
+verb,run,~ place,운영하다
+verb,run,~ world,운영하다
+verb,run,~ program,실행하다
 verb,serve,[person] ~ in,복무하다
+verb,serve,~ in one's [business],제공하다
+verb,serve,~ in the [business],제공하다
+verb,serve,~ in jail,복역하다
+verb,serve,~ in prison,복역하다
 verb,serve,~ [time] in jail,복역하다
 verb,serve,~ [time] in prison,복역하다
 verb,serve,~ [time] in the [military],복무하다
@@ -290,10 +325,13 @@ verb,suppose,~ to,하기로 되어 있다
 verb,take,it ~ [time],걸리다
 verb,take,this ~ [time],걸리다
 verb,take,~ a while,걸리다
-verb,take back,~ [person],데려다주다
-verb,take back,~ it,취소하다
-verb,take back,~ that,취소하다
-verb,take back,~ what,취소하다
+verb,take back,~ [person],데려다주다|받아 주다
+verb,take back,[memoryCue] ~ [person],추억을 떠올리게 하다
+verb,take back,~ to the store,반품하다
+verb,take back,~ to the shop,반품하다
+verb,take back,~ to [place],데려다주다
+verb,take back,~ it to the store,반품하다
+verb,take back,~ it to the shop,반품하다
 verb,take off,flight ~,이륙하다
 verb,take off,helicopter ~,이륙하다
 verb,take off,plane ~,이륙하다
@@ -304,9 +342,10 @@ verb,turn up,~ it,높이다
 verb,watch,. ~ where you,조심하다
 verb,watch,~ where you go,조심하다
 verb,work out,~ [thing],해결하다
+verb,work out,~ [body],운동하다
 verb,work out,~ at the gym,운동하다
 verb,work out,~ every day,운동하다
 verb,work out,~ every morning,운동하다
 verb,work out,~ it,해결하다
-verb,work out,~ that,해결하다
 verb,work out,~ this,해결하다
+verb,work out,~ that,해결하다

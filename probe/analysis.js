@@ -12,11 +12,11 @@
   const sameParticiple = /^(?:be|over|out|re)?(?:come|run)$/;
   // Participles of verbs that take no passive, or hardly any. With no object to tell, only the verb
   // says that he's quit has and that he's hurt is.
-  const intransitive = /^(?:gone|fallen|risen|arisen|happened|occurred|arrived|slept|died|disappeared|quit|burst)$/;
+  const intransitive = /^(?:gone|fallen|risen|arisen|happened|occurred|arrived|slept|died|disappeared|quit|burst|lasted)$/;
   // Behind a bare 's with nothing more to tell, somebody has mostly done something, He's eaten, and something has
   // mostly been done, The bill's paid. These are what others do to somebody, and what happens to a thing by itself.
   const undergone = /^(?:accused|appointed|arrested|assigned|attacked|banished|betrayed|captured|charged|convicted|cursed|dressed|drugged|elected|expelled|fired|forced|hired|invited|kidnapped|killed|murdered|ordered|poisoned|possessed|promoted|robbed|scheduled|sentenced|shot|shown|surrounded|suspended|taken|told|trapped|warned|wounded)$/;
-  const happens = /^(?:been|begun|changed|crashed|ended|escaped|expanded|failed|got|gotten|grown|had|improved|landed|left|moved|passed|returned|started|stopped|survived|vanished|worked|(?:over|be)?come)$/;
+  const happens = /^(?:been|begun|changed|crashed|ended|escaped|expanded|exploded|failed|got|gotten|grown|had|improved|landed|leaked|left|moved|passed|returned|started|stopped|survived|vanished|won|worked|(?:over|be)?come)$/;
   const particle = /^(?:up|down|out|off|on|over|away|back|around|through|along|apart|aside|in|by|together)$/;
   // I'm here begging you: these belong to be and not to the verb behind them, and so does the like of It's like flying.
   // Else is said of the word before it: Who else knows?
@@ -157,6 +157,10 @@
         // With a simple verb, an animate recipient is evidence for a literal dative,
         // not for a lexicalized sense. Explicit literal readings of non-spatial pairs
         // cannot be separated from the idiom by this parse alone.
+        if (frame === 'preposition-object' && entry.words[1] === 'something' && word(last.form) === 'from') {
+          const hidden = allTokens.find(t => above(t) === first && t.deprel === 'obj');
+          if (!hidden || isAnimate(hidden) || !isAnimate(oblique)) return false;
+        }
         if (entry.words.length > 2) return true;
         if (literal && !spatialPreposition.test(last.form)) return false;
         // An ordinary place adjunct is not evidence for a second, prepositional sense.
@@ -822,6 +826,9 @@
   const personal = /^(?:i|you|he|she|we|they|who)$/;
   const isPerson = t => personal.test(word(t.form)) || t.upos === 'PROPN' || t.upos === 'NOUN' && nlp('the ' + t.form).has('(#Person|#Actor)');
   const isThing = t => t.upos === 'PRON' ? /^(?:it|this|that|these|those|what|which|(?:some|any|every|no)thing)$/.test(word(t.form)) : !isPerson(t);
+  const animal = /^(?:(?:cat|kitten|dog|horse|pony|rabbit|hamster|cow|pig|goat|bird|duck|lion|tiger|bear|monkey|ape|wolf|elephant|animal|pet)s?|pupp(?:y|ies)|ponies|wolves|sheep|geese|goose|fish)$/;
+  const isAnimate = t => isPerson(t) || /^(?:me|him|her|us|them|(?:some|any|every|no)(?:one|body))$/.test(word(t.form)) ||
+    t.upos === 'NOUN' && animal.test(word(t.form));
   // It's relaxing describes, although nothing but the verb tells it from It's raining: what it does to people is
   // left without an object. Either Compromise or the parser takes these for verbs. Somebody who is missing misses nothing.
   const describing = /^(?:alarm|appall|concern|convinc|damn|daunt|degrad|demoraliz|disconcert|discourag|distress|enlighten|entertain|exasperat|exhaust|fascinat|fulfill|harrow|haunt|heartbreak|humbl|infuriat|invigorat|miss|mortify|nauseat|patroniz|perplex|pleas|puzzl|reward|sicken|traumatiz|unsettl|upsett)ing$/;
@@ -871,9 +878,11 @@
       if (/ing$/.test(form)) {
         const described = own.some(v => v.id < t.id && (/^(?:det|amod|compound|nummod|case|nmod)/.test(v.deprel) || v.deprel === 'advmod' && degree.test(word(v.form))));
         // He's annoying me: with an object it is something he does, and so is the train he's missing.
-        const taken = own.some(v => /^(?:obj|compound:prt)$/.test(v.deprel)) || t.deprel === 'acl:relcl' && !!subject && !/^(?:who|that|which)$/.test(word(subject.form));
-        const describes = describing.test(form) || describingThings.test(form) && !!subject && isThing(subject);
-        const verb = t.upos === 'VERB' && (taken || aux.deprel !== 'cop' && !describes) || t.upos === 'ADJ' && own.some(v => v.deprel === 'obj') || !described && !describes && doing(form)
+        const object = own.some(v => /^(?:obj|iobj)$/.test(v.deprel)) ||
+          next?.head === t.id && next.upos === 'PRON' && /^(?:me|him|her|us|them)$/.test(word(next.form));
+        const taken = object || own.some(v => v.deprel === 'compound:prt') || t.deprel === 'acl:relcl' && !!subject && !/^(?:who|that|which)$/.test(word(subject.form));
+        const describes = describing.test(form) || describingThings.test(form) && !!subject && isThing(subject) && !isAnimate(subject);
+        const verb = t.upos === 'VERB' && (taken || aux.deprel !== 'cop' && !describes) || t.upos === 'ADJ' && object || !described && !describes && doing(form)
           && (/^(?:ADJ|VERB)$/.test(t.upos) || /^(?:NOUN|PRON)$/.test(t.upos) && (aux.deprel === 'aux' || !!subject && isPerson(subject)));
         if (verb) {
           t.upos = 'VERB';
@@ -1315,7 +1324,8 @@
   function personObject(t, index) {
     const noun = word(t.object || '');
     // My Kindle is a thing; only a bare name is a person.
-    return t.objectPos === 'PROPN' && !t.objectDet || /^(?:me|you|him|her|us|them|(?:some|every|any|no)(?:one|body))$/i.test(t.object) ||
+    return !t.objectDet && (t.objectPos === 'PROPN' || t.objectPos === 'NOUN' && /^\p{Lu}/u.test(t.object) &&
+      !index.entries[noun+'|noun'] && !index.forms[noun+'|noun']) || /^(?:me|you|him|her|us|them|(?:some|every|any|no)(?:one|body))$/i.test(t.object) ||
       nlp('the ' + (index.forms[noun + '|noun'] || noun)).has('(#Person|#Actor)');
   }
   // General Webb and Yes, Major! are officers, a General Election is not.
@@ -1352,7 +1362,7 @@
         /^\p{Lu}/u.test(form) && !index.entries[noun+'|noun'] && !index.forms[noun+'|noun'];
       if (name === '[person]') return person || /^(?:i|he|she|we|they)$/.test(w);
       if (name[0] === '[') return !(object && person) && ofKind(name.slice(1,-1),noun);
-      return [w,noun,singular(w),index.forms[w+'|noun'],index.forms[w+'|verb']].includes(name) || name === 'not' && /n['’]t$/.test(w);
+      return [w,noun,singular(w),index.forms[w+'|noun'],index.forms[w+'|verb'],index.forms[w+'|adj']].includes(name) || name === 'not' && /n['’]t$/.test(w);
     };
     const stands = (names, words, related) => {
       let at = 0;
@@ -1371,7 +1381,7 @@
     const left = unitsOf(before.split(clauseEnd).at(-1)).reverse(), right = unitsOf(after.split(clauseEnd)[0]);
     // A comma ends a clause, but no sentence begins behind it.
     const begins = !/[,;:][^.!?…]*$/.test(before);
-    const near = t.pos === 'verb' ? t.subject : t.verb, begun = new Map();
+    const near = t.pos === 'noun' ? t.verb : t.subject, begun = new Map();
     // Lunch plans are no lunch, and who serves the king some wine doesn't serve the king: a noun by itself behind a verb is its object.
     // The computer charged me twice: whoever stands right behind the verb is an object too.
     const elsewhere = tail => t.pos === 'verb' && (!tail.length && /^(?:me|you|him|her|us|them)$/i.test(right[0]) || right.includes(t.object)) && (!tail.length || tail.length === 1 && (tail[0][0] === '[' || !!index.entries[tail[0]+'|noun']) && ![true,false].some(related => fits(tail[0],t.object,related)));
@@ -1380,10 +1390,17 @@
       const [head,tail] = beside.split('~').map(side => side.split(' ').filter(Boolean));
       // The longer row is the closer one, a word is closer than a kind, and [thing] is only what is left.
       const weight = [...head,...tail].reduce((n,name) => n+(name === '[thing]' ? 1 : name[0] === '[' ? 3 : 4),0);
-      if (weight > most && !elsewhere(tail) && stands(head.reverse(),left,near) && stands(tail,right,t.object)) {
+      const demonstrativeObject = t.pos === 'verb' && tail.length === 1 && /^(?:this|that)$/.test(tail[0]);
+      if (weight > most && (!demonstrativeObject || t.object && fits(tail[0],t.object,true)) &&
+          !elsewhere(tail) && stands(head.reverse(),left,near) && stands(tail,right,t.object)) {
         most = weight;
-        best = {senses:[sense],focus:1};
-      } else if (!head.length && tail.length > 1 && tail[0][0] === '[') begun.set(tail[0],(begun.get(tail[0]) || new Set()).add(sense));
+        const senses = sense.split('|');
+        best = {senses,focus:senses.length};
+      } else if (!head.length && tail.length > 1 && tail[0][0] === '[') {
+        const senses = begun.get(tail[0]) || new Set();
+        for (const option of sense.split('|')) senses.add(option);
+        begun.set(tail[0],senses);
+      }
     }
     // He served ten years leaves open what the longer rows tell apart, in prison or in the army: it is one of those.
     if (!best) for (const [name,senses] of begun) if (senses.size > 1 && stands([name],right,t.object)) return {senses:[...senses],focus:senses.size};
@@ -1405,6 +1422,7 @@
   function conversationalSense(w, before, after, t, context, lemma, senses, index) {
     const edge = !before || /[.!?,:;\]"“—-]$/.test(before);
     const end = !after || /^[.,!?:;…—-]/.test(after);
+    if (w === 'free' && /[-‐‑]$/.test(before) && senses.includes('없는')) return '없는';
     if (end && (edge || /\boh$/i.test(before)) && /^(?:shit|damn|dammit|goddammit|fuck|crap|hell|bollocks|bullshit)$/.test(w))
       return /^(?:bollocks|bullshit)$/.test(w) ? context.swearNonsense : context.swearFrustration;
     if (/^(?:hell|heck|fuck)$/.test(w) && /\b(?:what|who|where|when|why|how) (?:in )?the$/i.test(before)) return context.questionIntensifier;
@@ -1516,7 +1534,7 @@
         target.determined && /^(?:i?obj|obl|nmod|nsubj)/.test(target.deprel))) pos = 'noun';
       // Our elected leaders: in front of a noun the participle describes, if the dictionary knows it as an adjective.
       if (pos === 'verb' && target.deprel === 'amod' && !target.object && index.entries[surface+'|adj']) pos = 'adj';
-      // Whoever is hurt is so, whether it hurts or somebody hurts him, and whoever is broke has no money.
+      // In dialogue broke can describe a person's finances or a nonworking device.
       if (/^(?:hurt|broke)$/.test(surface) && pos === 'verb' && target.passive && !target.object && index.entries[surface+'|adj']) pos = 'adj';
       // A patient man is none of the patients: what is somebody itself describes a person, if the word can.
       if (pos === 'noun' && target.deprel === 'compound' && index.entries[surface+'|adj'] && index.kinds?.human &&

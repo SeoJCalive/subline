@@ -127,6 +127,26 @@ for (const [text,passed] of [['I miss our gala.',false],["I'll miss our gala.",t
 const play = ['놀다','연주하다'], have = ['가지고 있다','먹다'], service = ['제공하다','복무하다'];
 assert.deepEqual(beside('She plays an old cello.','plays','verb','play',play,{object:'cello',objectPos:'NOUN'}),['연주하다']);
 assert.deepEqual(beside('He served in the navy.','served','verb','serve',service),['복무하다']);
+assert.deepEqual(beside('He served in prison.','served','verb','serve',[...service,'복역하다'],{subject:'He'}),['복역하다']);
+assert.deepEqual(beside('She served in Canada.','served','verb','serve',service,{subject:'She'}),['복무하다']);
+{
+  const entries = {'work out|verb':['운동하다','잘 풀리다','해결하다'],
+    'take back|verb':['취소하다','돌려받다','반품하다','받아 주다','데려다주다']};
+  const index = {entries,kinds,choices,forms:{}};
+  const workout = {pos:'verb',ranges:[[5,15]]};
+  assert.equal(analysis.beside(workout,'work out',index,'They worked out this afternoon.'),undefined);
+  const take = {pos:'verb',ranges:[[0,4],[8,12]],object:'it',objectPos:'PRON'};
+  assert.equal(analysis.beside(take,'take back',index,'Take it back to the store.').senses[0],'반품하다');
+  const person = analysis.beside({...take,ranges:[[0,4],[9,13]],object:'him'},'take back',index,'Take him back.');
+  assert.deepEqual(person.senses.slice(0,person.focus),['데려다주다','받아 주다']);
+  entries['pass|verb'] = ['지나가다','건네다','통과하다'];
+  assert.equal(analysis.beside({pos:'verb',ranges:[[0,4]],object:'envelopes',objectPos:'NOUN',objectDet:'det'},
+    'pass',index,'Pass these envelopes to Alice.').senses[0],'건네다');
+  assert.equal(analysis.beside({pos:'verb',ranges:[[2,8]],object:'test',objectPos:'NOUN',objectDet:'det'},
+    'pass',index,'I passed the test.').senses[0],'통과하다');
+  entries['crash|verb'] = ['충돌하다','추락하다','고장 나다','자고 가다'];
+  assert.equal(analysis.beside({pos:'verb',ranges:[[0,5]]},'crash',index,'Crash on the couch.').senses[0],'자고 가다');
+}
 assert.deepEqual(beside('We had a late brunch.','had','verb','have',have,{object:'brunch',objectPos:'NOUN'}),['먹다']);
 assert.deepEqual(beside('I have brunch plans.','have','verb','have',have,{object:'plans',objectPos:'NOUN'}),[]);
 assert.deepEqual(beside('The band played poker.','played','verb','play',play,{subject:'band',object:'poker',objectPos:'NOUN'}),[]);

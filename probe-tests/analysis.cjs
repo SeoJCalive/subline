@@ -417,6 +417,10 @@ async function integration() {
   assert.deepEqual(only('Thank him.', [['Thank', 'VERB', 0, 'root'], ['him', 'PRON', 1, 'obj']], 'form'), [['imperative', [[0, 5]]]]);
   // Somebody relaxes, and a thing is relaxing.
   agree('She is relaxing.', said('relaxing', 'VERB'), 'She / is relaxing.', ['present-progressive', 'is relaxing'], ['subject', 'She']);
+  agree('It is worrying me.', [['It', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], ['worrying', 'ADJ', 0, 'root'], ['me', 'PRON', 3, 'iobj']],
+    'It / is worrying / me.', ['present-progressive', 'is worrying'], ['subject', 'It'], ['object', 'me']);
+  agree('The kitten is relaxing.', [['The', 'DET', 2, 'det'], ['kitten', 'NOUN', 4, 'nsubj'], ['is', 'AUX', 4, 'aux'], ['relaxing', 'VERB', 0, 'root']],
+    'The kitten / is relaxing.', ['present-progressive', 'is relaxing'], ['subject', 'The kitten']);
   agree('It is relaxing.', [['It', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], ['relaxing', 'VERB', 0, 'root']], 'It / is / relaxing.', ['simple-present', 'is'], ['subject', 'It'], ['complement', 'relaxing']);
   agree('She is annoying him.', said('annoying', 'ADJ', [['him', 'PRON', 3, 'obj']]), 'She / is annoying / him.', ['present-progressive', 'is annoying'], ['subject', 'She'], ['object', 'him']);
   agree("Nora's driving.", [['Nora', 'PROPN', 3, 'nmod:poss'], ["'s", 'PART', 1, 'case'], ['driving', 'VERB', 0, 'root']], "Nora's driving.", ['present-progressive', "'s driving"], ['subject', 'Nora']);
@@ -469,6 +473,9 @@ async function integration() {
     ['simple-past', 'believed'], ['simple-present', 'works'], ['subject', 'We'], ['object', 'him'], ['subject', 'it']);
   const gap = (who, upos, whose) => [['The', 'DET', 2, 'det'], ['news', 'NOUN', 7, 'nsubj'], [who, upos, 4, 'nsubj'], [whose, 'VERB', 2, 'acl:relcl'], ['us', 'PRON', 4, 'iobj'], ['was', 'AUX', 7, 'cop'], ['bad', 'ADJ', 0, 'root']];
   assert.deepEqual(only('The news they told us was bad.', gap('they', 'PRON', 'told'), 'role')[2], ['indirect-object', [[19, 21]]]);
+  assert.deepEqual(only('Show her why the lock failed.', [['Show','VERB',0,'root'], ['her','PRON',1,'iobj'], ['why','ADV',6,'advmod'],
+    ['the','DET',5,'det'], ['lock','NOUN',6,'nsubj'], ['failed','VERB',1,'advcl']], 'role'),
+    [['indirect-object', [[5,8]]], ['subject', [[13,21]]]]);
   assert.deepEqual(only('The news that reached us was bad.', gap('that', 'PRON', 'reached'), 'role')[2], ['object', [[22, 24]]]);
   // A slash stands before the mark that opens a word, and the mark of a left-out sound is no word.
   agree('She said, "We won."', [['She', 'PRON', 2, 'nsubj'], ['said', 'VERB', 0, 'root'], [',', 'PUNCT', 6, 'punct'], ['"', 'PUNCT', 6, 'punct'], ['We', 'PRON', 6, 'nsubj'], ['won', 'VERB', 2, 'ccomp']],
@@ -528,6 +535,10 @@ async function integration() {
     ['They', 'PRON', 2, 'nsubj'], ['kept', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'],
     ['plans', 'NOUN', 2, 'obj'], ['from', 'ADP', 6, 'case'], ['Mira', 'PROPN', 2, 'obl'],
   ], 'expression'), [['keep something from', [[5, 9], [20, 24]]]]);
+  assert.deepEqual(only('They kept her from Mira.', [
+    ['They', 'PRON', 2, 'nsubj'], ['kept', 'VERB', 0, 'root'], ['her', 'PRON', 2, 'obj'],
+    ['from', 'ADP', 5, 'case'], ['Mira', 'PROPN', 2, 'obl'],
+  ], 'expression'), []);
   assert.deepEqual(only('We pair off with strangers.', [
     ['We', 'PRON', 2, 'nsubj'], ['pair', 'VERB', 0, 'root'], ['off', 'ADP', 2, 'compound:prt'],
     ['with', 'ADP', 5, 'case'], ['strangers', 'NOUN', 2, 'obl'],
