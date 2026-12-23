@@ -6,7 +6,16 @@ const having = /^(?:have|has|had|having|'ve|'d)$/, being = /^(?:be|am|is|are|was
 const split = text => text.toLowerCase().replaceAll('’',"'").match(/[a-z]+(?=n't)|n't|'?[a-z]+/g) || [];
 
 export function tenseMeaning({label,ranges}, text, tokens, {form, expression}) {
-  const group = ranges.flatMap(range => split(text.slice(...range)));
+  // An adverb inside the verb changes nothing here: I'm still used to it.
+  const adverbs = tokens.filter(({surface,upos,deprel}) => (upos === 'ADV' || deprel === 'advmod') && !negative.test(surface.toLowerCase())).map(t => t.ranges[0]);
+  const group = ranges.flatMap(([a,b]) => {
+    const words = [];
+    for (const [from,to] of adverbs) if (from >= a && to <= b) {
+      words.push(...split(text.slice(a,from)));
+      a = to;
+    }
+    return words.concat(split(text.slice(a,b)));
+  });
   const open = word => negative.test(word) || modal.test(word) || word === "'d" && label.includes('modal');
   const words = group.filter(word => !open(word) && !future.test(word)), [first] = words;
   if (having.test(first) || first === "'s" && label.includes('perfect')) words[0] = 'have';

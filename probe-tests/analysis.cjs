@@ -34,10 +34,10 @@ const check = (text, kind, expected, index) => {
 };
 const forms = (text, ...expected) => check(text, 'form', expected);
 forms('Have the bakers finished?', ['present-perfect', 'Have', 'finished']);
-forms('Did the ranger quietly close it?', ['simple-past', 'Did', 'close']);
+forms('Did the ranger quietly close it?', ['simple-past', 'Did', 'quietly close']);
 forms('Are the robots polishing it?', ['present-progressive', 'Are', 'polishing']);
 forms('Where’d the geese go?', ['simple-past', '’d', 'go']);
-forms('I’m still measuring the door.', ['present-progressive', '’m', 'measuring']);
+forms('I’m still measuring the door.', ['present-progressive', '’m still measuring']);
 forms("I'm gonna fix it.", ['simple-future', "'m gonna fix"]);
 forms('The lights have been replaced.', ['passive-present-perfect', 'have been replaced']);
 forms("He's nearby.", ['simple-present', "'s"]);
@@ -220,7 +220,7 @@ async function integration() {
   assert.deepEqual(only('Can we swim?', question, 'form'), [['modal-infinitive', [[0, 3], [7, 11]]]]);
   assert.deepEqual(only('We gave it away.', [
     ['We', 'PRON', 2, 'nsubj'], ['gave', 'VERB', 0, 'root'], ['it', 'PRON', 2, 'obj'], ['away', 'ADP', 2, 'compound:prt'],
-  ], 'form'), [['simple-past', [[3, 7], [11, 15]]]]);
+  ], 'form'), [['simple-past', [[3, 7]]]]);
   // The same spelling serves present, past and participle: only syntax tells them apart.
   const split = (subject, upos, more = []) => [[subject, upos, 2, 'nsubj'], ['split', 'VERB', 0, 'root'], ['it', 'PRON', 2, 'obj'], ...more];
   assert.deepEqual(only('She split it.', split('She', 'PRON'), 'form'), [['simple-past', [[4, 9]]]]);
@@ -259,7 +259,7 @@ async function integration() {
   assert.deepEqual(only("It's made of wood.", [['It', 'PRON', 3, 'nsubj:pass'], ["'s", 'AUX', 3, 'aux:pass'], ['made', 'VERB', 0, 'root'],
     ['of', 'ADP', 5, 'case'], ['wood', 'NOUN', 3, 'obl']], 'form'), [['passive-present', [[2, 9]]]]);
   assert.deepEqual(only("You'd love this place.", [['You', 'PRON', 3, 'nsubj'], ["'d", 'AUX', 3, 'aux'], ['love', 'VERB', 0, 'root'],
-    ['this', 'DET', 5, 'det'], ['place', 'NOUN', 3, 'obj']], 'form'), [['modal-infinitive', [[3, 5]]]]);
+    ['this', 'DET', 5, 'det'], ['place', 'NOUN', 3, 'obj']], 'form'), [['modal-infinitive', [[3, 10]]]]);
   assert.deepEqual(only("He'd seen it.", [['He', 'PRON', 3, 'nsubj'], ["'d", 'AUX', 3, 'aux'], ['seen', 'VERB', 0, 'root'], ['it', 'PRON', 3, 'obj']], 'form'),
     [['past-perfect', [[2, 9]]]]);
   assert.deepEqual(only('Someone cut the wire.', [['Someone', 'PRON', 2, 'nsubj'], ['cut', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['wire', 'NOUN', 2, 'obj']], 'form'),
@@ -277,9 +277,43 @@ async function integration() {
   assert.deepEqual(only('Everybody get down!', everybody('get', [['down', 'ADV', 2, 'advmod'], ['!', 'PUNCT', 2, 'punct']]), 'form'), [['imperative', [[10, 18]]]]);
   assert.deepEqual(only('Everybody quit.', everybody('quit', [['.', 'PUNCT', 2, 'punct']]), 'form'), [['simple-past', [[10, 14]]]]);
   assert.deepEqual(only("We'd better be going.", [['We', 'PRON', 5, 'nsubj'], ["'d", 'AUX', 5, 'aux'], ['better', 'ADV', 5, 'advmod'], ['be', 'AUX', 5, 'aux'], ['going', 'VERB', 0, 'root']], 'form'),
-    [['modal-progressive', [[2, 4], [12, 20]]]]);
+    [['modal-progressive', [[2, 20]]]]);
   assert.deepEqual(only('When was the last time you heard it?', [['When', 'ADV', 0, 'root'], ['was', 'AUX', 1, 'cop'], ['the', 'DET', 5, 'det'], ['last', 'ADJ', 5, 'amod'],
     ['time', 'NOUN', 1, 'nsubj'], ['you', 'PRON', 7, 'nsubj'], ['heard', 'VERB', 5, 'acl:relcl'], ['it', 'PRON', 7, 'obj']], 'form'), [['simple-past', [[5, 8]]], ['simple-past', [[27, 32]]]]);
+  // The name, the phrase and the slashes agree on where a verb begins and ends. An adverb right before a word of it belongs to it.
+  const agree = (text, tree, ...expected) => {
+    const {items} = analyze(text, dictionary, {parse: [parse(text, tree)], mapDependencies});
+    const pick = kind => items.filter(item => item.kind === kind).flatMap(({label, ranges}) => ranges.map(([a, b]) => [label, text.slice(a, b)]));
+    const cuts = items.filter(item => item.kind === 'boundary').map(({ranges: [[at]]}) => at).sort((a, b) => b - a);
+    const [slashed, ...names] = expected;
+    assert.equal(cuts.reduce((s, at) => s.slice(0, at) + '/ ' + s.slice(at), text), slashed);
+    assert.deepEqual([...pick('form'), ...pick('role')], names, text);
+  };
+  agree("I'm not selling it.", [['I', 'PRON', 4, 'nsubj'], ["'m", 'AUX', 4, 'aux'], ['not', 'PART', 4, 'advmod'], ['selling', 'VERB', 0, 'root'], ['it', 'PRON', 4, 'obj']],
+    "I'm not selling / it.", ['present-progressive', "'m not selling"], ['subject', 'I'], ['object', 'it']);
+  agree('You might just win.', [['You', 'PRON', 4, 'nsubj'], ['might', 'AUX', 4, 'aux'], ['just', 'ADV', 4, 'advmod'], ['win', 'VERB', 0, 'root']],
+    'You / might just win.', ['modal-infinitive', 'might just win'], ['subject', 'You']);
+  agree('It rarely snows.', [['It', 'PRON', 3, 'nsubj'], ['rarely', 'ADV', 3, 'advmod'], ['snows', 'VERB', 0, 'root']],
+    'It / rarely snows.', ['simple-present', 'rarely snows'], ['subject', 'It']);
+  agree('How long is it?', [['How', 'ADV', 2, 'advmod'], ['long', 'ADV', 3, 'advmod'], ['is', 'VERB', 0, 'root'], ['it', 'PRON', 3, 'nsubj'], ['?', 'PUNCT', 3, 'punct']],
+    'How / long / is / it?', ['simple-present', 'is'], ['subject', 'it']);
+  agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
+    'Are / they / not staying?', ['present-progressive', 'Are'], ['present-progressive', 'not staying'], ['subject', 'they']);
+  agree("I'm here asking you.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'cop'], ['here', 'ADV', 0, 'root'], ['asking', 'VERB', 3, 'advcl'], ['you', 'PRON', 4, 'obj']],
+    "I'm / here / asking / you.", ['simple-present', "'m"], ['participle', 'asking'], ['subject', 'I'], ['complement', 'here'], ['object', 'you']);
+  agree('It has seeped in.', [['It', 'PRON', 3, 'nsubj'], ['has', 'AUX', 3, 'aux'], ['seeped', 'VERB', 0, 'root'], ['in', 'ADV', 3, 'advmod']],
+    'It / has seeped in.', ['present-perfect', 'has seeped in'], ['subject', 'It']);
+  agree('We sleep in tents.', [['We', 'PRON', 2, 'nsubj'], ['sleep', 'VERB', 0, 'root'], ['in', 'ADP', 4, 'case'], ['tents', 'NOUN', 2, 'obl']],
+    'We / sleep / in tents.', ['simple-present', 'sleep'], ['subject', 'We']);
+  // Whatever the parser calls the word behind be, a verb takes its object and an adjective is what is said of the subject.
+  const said = (word, upos, more = []) => [['She', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], [word, upos, 0, 'root'], ...more];
+  agree('She is fibbing.', said('fibbing', 'ADJ'), 'She / is fibbing.', ['present-progressive', 'is fibbing'], ['subject', 'She']);
+  agree('She is charming.', said('charming', 'ADJ'), 'She / is / charming.', ['simple-present', 'is'], ['subject', 'She'], ['complement', 'charming']);
+  agree('She is gone.', said('gone', 'VERB'), 'She / is / gone.', ['simple-present', 'is'], ['subject', 'She'], ['complement', 'gone']);
+  agree('She is outnumbered.', said('outnumbered', 'VERB'), 'She / is outnumbered.', ['passive-present', 'is outnumbered'], ['subject', 'She']);
+  const goods = (subject, noun, verb) => [[subject, 'PRON', 4, 'nsubj'], ['are', 'AUX', 4, 'cop'], [verb, 'NOUN', 4, 'compound'], [noun, 'NOUN', 0, 'root']];
+  agree('We are painting fences.', goods('We', 'fences', 'painting'), 'We / are painting / fences.', ['present-progressive', 'are painting'], ['subject', 'We'], ['object', 'fences']);
+  agree('These are sleeping pills.', goods('These', 'pills', 'sleeping'), 'These / are / sleeping pills.', ['simple-present', 'are'], ['subject', 'These'], ['complement', 'sleeping pills']);
   // Will is a name unless a plain verb follows it.
   assert.deepEqual(only('Will?', [['Will', 'AUX', 0, 'root']], 'chunk'), []);
   assert.deepEqual(only('Will is missing.', [['Will', 'AUX', 3, 'aux'], ['is', 'AUX', 3, 'aux'], ['missing', 'VERB', 0, 'root']], 'chunk'), [['subject', [[0, 4]]], ['verb', [[5, 15]]]]);

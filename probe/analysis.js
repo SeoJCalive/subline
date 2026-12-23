@@ -14,6 +14,8 @@
   // says that he's quit has and that he's hurt is.
   const intransitive = /^(?:gone|fallen|risen|arisen|happened|occurred|arrived|slept|died|disappeared|quit|burst)$/;
   const particle = /^(?:up|down|out|off|on|over|away|back|around|through|along|apart|aside|in|by|together)$/;
+  // I'm here begging you: these belong to be and not to the verb behind them, and so does the like of It's like flying.
+  const place = /^(?:here|there|home|nearby|(?:up|down)stairs|(?:in|out)side|like)$/;
   const possessive = /^(?:my|your|his|her|its|our|their|.+['’]s)$/;
   const person = /^(?:me|you|him|her|us|them|someone|somebody)$/;
   const spatialPreposition = /^(?:at|in|into|on|onto|out|over|through|under)$/i;
@@ -327,8 +329,8 @@
     if (bare) return 'bare-infinitive';
     if (first === 'used' && chain[1]?.word === 'to') return 'habitual-past';
     const words = chain.map(term => term.word);
-    if (words.some((word, i) => word === 'to' && have.test(words[i - 1]))) return 'modal-infinitive';
     if (words.some((word, i) => be.test(words[i - 1]) && (word === 'gonna' || word === 'going' && words[i + 1] === 'to'))) return 'simple-future';
+    if (words.some((word, i) => word === 'to' && have.test(words[i - 1]))) return 'modal-infinitive';
     const last = chain.at(-1);
     const future = /^(?:will|shall)$/.test(first);
     const modalForm = modal.test(first) && !future;
@@ -387,6 +389,8 @@
       if (names.test(form) && t.upos === 'PROPN') return {...term, tags: ['Noun', 'ProperNoun'], verbal: false};
       const tags = tag(term, 'Particle') && !/^(?:ADP|ADV|PART)$/.test(t.upos) ? ['Noun'] : term.tags;
       if (!/^(?:VERB|AUX)$/.test(t.upos)) return tag(term, 'Auxiliary') ? term : {...term, tags, verbal: false, subject: /^nsubj/.test(t.deprel), adverbial: t.deprel === 'advmod' && !tag(term, 'Particle')};
+      // There have been reported cases: the participle belongs to its noun.
+      if (t.deprel === 'amod' && verb.start > t.start) return {...term, verbal: false};
       // Are there seats left? asks with a main verb, which takes no participle.
       if (!auxiliary(t) && be.test(form)) return {...term, verbal: true, main: true};
       if (t.upos !== 'VERB') return {...term, verbal: true};
@@ -471,6 +475,8 @@
       // Is there a man called Tom: a participle after its noun is not a past tense.
       // A root noun whose participle takes an object has no other verb: A cruel pirate buried treasure is no relative clause.
       if (single && t.deprel === 'acl' && label === 'simple-past' && !(head?.deprel === 'root' && kids(tokens, t).some(v => v.deprel === 'obj'))) return 'participle';
+      // Given his age, Fallen in love: no past tense is spelled like these.
+      if (single && label === 'simple-past' && /(?:en|wn|rn|[dg]one)$/.test(word(t.form)) && !kids(tokens, t).some(v => /^nsubj/.test(v.deprel))) return 'participle';
       // Left out of its own auxiliary's group, a verb has no tense to name.
       if (single && t.upos === 'VERB' && /^simple-/.test(label) && !/[^s]s$/i.test(t.form)
           && kids(tokens, t).some(v => v.end <= start && !(be.test(word(v.form)) && inverted(tokens, v, t) && !text.includes('?')) && (v.deprel === 'aux:pass' || v.deprel === 'aux'
@@ -491,11 +497,25 @@
       return form;
     };
     // When was the last time you heard from her?: was asks, and heard belongs to another clause.
+    // Was that Tom I heard?: a verb has one subject, so the other one is that of was. What's it like? has one verb.
     const linked = (aux, verb) => {
-      const a = at.get(aux.start)?.token, b = at.get(verb.start)?.token;
-      return b?.deprel !== 'acl:relcl' || a?.head === b.id;
+      const a = at.get(aux.start)?.token, {token: b, tokens} = at.get(verb.start) ?? {};
+      return !b || (b.deprel !== 'acl:relcl' && /^(?:VERB|AUX)$/.test(b.upos) || a?.head === b.id && a.deprel !== 'cop')
+        && kids(tokens, b).filter(v => v.deprel === 'nsubj' && v.start > aux.start && v.end <= b.start).length < 2;
     };
-    return {align, label, clitics, linked};
+    // I just wanted, It rarely rains: is this adverb said of the verb behind it? A question word (How long is it?) asks,
+    // so, then and neither join sentences (So did I), and most is a number of things (Most have left).
+    const said = (adverb, verb) => {
+      const {token: v, tokens} = at.get(verb.start) ?? {};
+      let a = at.get(adverb.start)?.token;
+      if (!v || !/^(?:VERB|AUX)$/.test(v.upos)) return false;
+      while (a?.deprel === 'advmod' && a.id < v.id && !/^(?:how|why|when|where)$/.test(word(a.form)) && !kids(tokens, a).some(d => word(d.form) === 'how')) {
+        if (a.head === v.id || auxiliary(v) && a.head === v.head) return !/^(?:so|then|neither|most)$/.test(word(a.form));
+        a = tokens[a.head - 1];
+      }
+      return false;
+    };
+    return {align, label, clitics, linked, said, groups: []};
   }
 
   function verbChunks(terms, text, question, add, finite, evidence) {
@@ -504,7 +524,23 @@
     const base = term => term && (/^(?:be|have|do)$/.test(term.word)
       || verbTagged(term) && (tag(term, 'Infinitive') && !tag(term, 'PastTense') || samePast.test(term.word)) && !gerund(term));
     const follows = (aux, next) => modal.test(aux) || support.test(aux) ? base(next)
-      : have.test(aux) ? participle(next) : be.test(aux) && (gerund(next) || participle(next));
+      : have.test(aux) ? participle(next) : be.test(aux) && (next.verbal !== false && gerund(next) || participle(next));
+    // An adverb right before a word of the verb belongs to it, in every tense: just wanted, 'm not taking, might just say.
+    const inner = term => modifier(term) && !place.test(term.word) && !particle.test(term.word);
+    const skip = k => {
+      while (k < terms.length && inner(terms[k]) && gap(terms[k - 1], terms[k])) k++;
+      return k;
+    };
+    const spans = words => {
+      const ranges = [];
+      for (const term of words) {
+        const last = ranges.at(-1);
+        const previous = terms[term.index - 1];
+        if (last && (term.start < last[1] || previous?.end === last[1] && gap(previous, term))) last[1] = Math.max(last[1], term.end);
+        else ranges.push([term.start, term.end]);
+      }
+      return ranges;
+    };
     let previousVerb = -1;
     for (let i = 0; i < terms.length; i++) {
       const first = terms[i];
@@ -518,9 +554,9 @@
       }
       if (first.word === 'going' && tag(first, 'Auxiliary') && !gerund(first)) continue;
       let start = i;
-      const infinitive = before(i, /^to$/) && base(first);
-      if (infinitive) start--;
-      const chain = [first], included = infinitive ? [terms[start], first] : [first];
+      while (start && inner(terms[start - 1]) && gap(terms[start - 1], terms[start])) start--;
+      const infinitive = before(start, /^to$/) && base(first);
+      const chain = [first], included = infinitive ? terms.slice(start - 1, i + 1) : [first];
       let j = i;
       if (question && !first.main && (clauseStart || terms.slice(0, i).every(term => !predicate(term))
         && terms.slice(0, i).some(term => tag(term, 'QuestionWord') || /^(?:what|which|who|how|where|when|why)(?:'.+)?$/.test(term.word))) && (be.test(first.word)
@@ -538,47 +574,47 @@
           if (first.suffix === "'s" && base(next) && !participle(next)) first.word = 'does';
           if (follows(first.word, next) || be.test(first.word) && next.word === 'going' && terms[k + 1]?.word === 'to' && base(terms[k + 2])) {
             chain.push(next);
-            included.push(next);
+            // Are / you / not coming?: only the subject stands apart.
+            let from = k;
+            while (inner(terms[from - 1]) && gap(terms[from - 1], terms[from])) from--;
+            included.push(...terms.slice(from, k + 1));
             j = k;
           }
         }
       }
+      const take = (...at) => {
+        chain.push(...at.map(n => terms[n]));
+        included.push(...terms.slice(j + 1, at.at(-1) + 1));
+        j = at.at(-1);
+      };
       while (j + 1 < terms.length) {
-        let k = j + 1;
-        while (k < terms.length && modifier(terms[k]) && gap(terms[k - 1], terms[k])) k++;
+        const k = skip(j + 1);
         const current = chain.at(-1).word, next = terms[k];
         if (!next || !gap(terms[k - 1], next)) break;
-        // I'm going home to eat: a place between them keeps going and to apart.
-        if (next.word === 'to' && terms.slice(j + 1, k).some(term => term.adverbial)) break;
-        const to = terms[k + 1], main = terms[k + 2];
-        if (be.test(current) && next.word === 'gonna' && to && gap(next, to) && base(to)) {
-          chain.push(next, to);
-          included.push(next, to);
-          j = k + 1;
-          break;
+        const t = skip(k + 1), m = skip(t + 1), to = terms[t], main = terms[m];
+        if (be.test(current) && next.word === 'gonna' && to && gap(terms[t - 1], to) && base(to)) {
+          take(k, t);
+          continue;
         }
-        if (be.test(current) && next.word === 'going' && to?.word === 'to' && base(main)
-          && gap(next, to) && gap(to, main)) {
-          chain.push(next, to, main);
-          included.push(next, to, main);
-          j = k + 2;
-          break;
+        if (be.test(current) && next.word === 'going' && t === k + 1 && to?.word === 'to' && base(main)
+          && gap(next, to) && gap(terms[m - 1], main)) {
+          take(k, t, m);
+          continue;
         }
         // He used to smoke, but It is used to cut paper.
         if ((have.test(current) || current === 'used' && chain.length === 1 || current === 'ought'
-          || current === 'going' && be.test(chain.at(-2)?.word)) && next.word === 'to' && base(to) && gap(next, to)) {
-          chain.push(next, to);
-          included.push(next, to);
-          j = k + 1;
+          || current === 'going' && be.test(chain.at(-2)?.word)) && next.word === 'to' && base(to) && gap(terms[t - 1], to)) {
+          take(k, t);
           continue;
         }
-        if (!follows(current, next) && !(current === "let's" && base(next))) break;
-        for (let n = j + 1; n < k; n++) if (tag(terms[n], 'Negative')) included.push(terms[n]);
-        chain.push(next);
-        included.push(next);
-        j = k;
+        // To do all that time: only a do that opens its clause can be an auxiliary.
+        if (support.test(current) && (chain.length > 1 || infinitive) || !follows(current, next) && !(current === "let's" && base(next))) break;
+        take(k);
       }
-      const head = terms[j];
+      const opening = included[0].index;
+      let lead = opening;
+      while (evidence && lead && inner(terms[lead - 1]) && gap(terms[lead - 1], terms[lead]) && evidence.said(terms[lead - 1], first)) lead--;
+      const head = terms[j], words = spans([...terms.slice(lead, opening), ...included]);
       while (terms[j + 1] && gap(terms[j], terms[j + 1]) && (tag(terms[j + 1], 'Particle')
         || particle.test(terms[j + 1].word) && !be.test(head.word)
         && (tag(terms[j + 1], 'Adverb') || !nominal(terms[j + 2])))) included.push(terms[++j]);
@@ -590,17 +626,13 @@
         && (!support.test(first.word) || chain.length > 1);
       const label = gerund(first) && previousVerb >= 0 && i === previousVerb + 1 && gap(terms[previousVerb], first)
         ? 'gerund-phrase' : verbForm(chain, infinitive, imperative, bare);
-      const ranges = [];
-      for (const term of included) {
-        const last = ranges.at(-1);
-        const previous = terms[term.index - 1];
-        if (last && (term.start < last[1] || previous?.end === last[1] && gap(previous, term))) last[1] = Math.max(last[1], term.end);
-        else ranges.push([term.start, term.end]);
-      }
+      const ranges = spans(included);
       if (!nonfiniteForm.test(label) && !tag(first, 'Participle')) finite(first.start);
       const form = evidence ? evidence.label(label, ranges) : label;
       if (form !== undefined) add('verb', 'verb', ranges);
-      if (form) add('form', form, ranges);
+      // With a tree, the name goes on the phrase that the tree draws around these words.
+      if (evidence && form !== undefined) evidence.groups.push({name: form, ranges: words});
+      else if (form) add('form', form, ranges);
       previousVerb = head.index;
       i = j;
     }
@@ -705,10 +737,91 @@
   }
 
   const names = /^(?:will|may)$/;
+  const clitic = /^'(?:s|m|re)$/;
+  const degree = /^(?:so|too|very|quite|pretty|rather|super|how|as|more|most|less|that)$/;
+  const personal = /^(?:i|you|he|she|we|they|who)$/;
+  const isPerson = t => personal.test(word(t.form)) || t.upos === 'PROPN' || t.upos === 'NOUN' && nlp('the ' + t.form).has('(#Person|#Actor)');
+  // It's relaxing describes, although nothing but the verb tells it from It's raining: what it does to people is
+  // left without an object. Compromise knows most of these as adjectives, and not the ones here.
+  const describing = /^(?:convinc|damn|discourag|enlighten|entertain|fascinat|harrow|haunt|heartbreak|humbl|mortify|pleas|puzzl|relax|sicken|traumatiz)ing$/;
+  const doing = form => /ing$/.test(form) && !describing.test(form) && tag(nlp("it's " + form).json()[0]?.terms.at(-1), 'Gerund');
+
+  // Compromise knows these only as adjectives.
+  const irregular = /^(?:done|drunk|frozen|left|lost|understood|worn)$/;
+
+  // Be before a word in -ing or a participle: the parser calls some verbs adjectives or nouns (I'm kidding, She is
+  // painting houses) and some adjectives verbs (They were gone). Tense, role and slash all follow from the answer.
+  function settleBe(tokens, t, dictionary) {
+    const kids = v => tokens.filter(d => d.head === v.id);
+    const head = tokens[t.head - 1], next = tokens[t.id];
+    // Gettin' is getting.
+    const form = word(t.form) + (/in$/i.test(t.form) && next?.start === t.end && /^['’]$/.test(next.form) ? 'g' : '');
+    const isBe = v => !!v && (be.test(word(v.form)) || clitic.test(word(v.form)) && v.upos !== 'PART');
+    if (isBe(t)) return;
+    const own = kids(t), aux = own.findLast(v => v.id < t.id && /^(?:aux|cop)/.test(v.deprel) && word(v.form) !== 'like');
+    if (isBe(aux)) {
+      // Those were made-up mysteries: were belongs to the noun.
+      if (t.upos === 'VERB' && t.deprel === 'amod' && head.id > t.id) {
+        Object.assign(aux, {head: head.id, deprel: 'cop'});
+        return;
+      }
+      const between = tokens.slice(aux.id, t.id - 1), subject = own.find(v => /^nsubj/.test(v.deprel) && v.start < t.start);
+      // That's like flying, Is that why you ran?: this be has a clause of its own.
+      if (between.some(v => /^(?:like|why|how|when|where)$/.test(word(v.form)))) {
+        const like = between.find(v => word(v.form) === 'like');
+        if (like && /ing$/.test(form)) {
+          Object.assign(like, {upos: 'SCONJ', head: t.id, deprel: 'mark'});
+          aux.deprel = 'cop';
+        }
+        return;
+      }
+      if (/ing$/.test(form)) {
+        const described = own.some(v => v.id < t.id && (/^(?:det|amod|compound|nummod|case|nmod)/.test(v.deprel) || v.deprel === 'advmod' && degree.test(word(v.form))));
+        const verb = t.upos === 'VERB' && (aux.deprel !== 'cop' || own.some(v => v.deprel === 'obj')) || !described && doing(form)
+          && (/^(?:ADJ|VERB)$/.test(t.upos) || /^(?:NOUN|PRON)$/.test(t.upos) && (aux.deprel === 'aux' || !!subject && isPerson(subject)));
+        if (verb) {
+          t.upos = 'VERB';
+          if (aux.deprel === 'cop') aux.deprel = 'aux';
+        } else if (t.upos === 'VERB') t.upos = 'ADJ';
+      } else if (t.upos === 'VERB' && !samePast.test(form) && !irregular.test(form) && headword(form, 'verb') === form) {
+        // You're obstinate, but All we can do is wait: nobody is a bare verb.
+        if (aux.deprel === 'cop' && subject && isPerson(subject)) t.upos = 'ADJ';
+      } else if (t.upos === 'VERB') {
+        // Nobody goes or finishes a person: They were gone, I'm done and Are you finished? say how someone is.
+        // But He's gone is short for He has gone.
+        const clipped = word(aux.form) === "'s", lone = intransitive.test(form);
+        const state = lone ? !clipped : /^(?:done|finished)$/.test(form) && !own.some(v => /^(?:obj|obl:agent|ccomp)$/.test(v.deprel))
+          && (aux.deprel === 'cop' || !clipped && !!subject && personal.test(word(subject.form)));
+        if (state) t.upos = 'ADJ';
+        if (state) aux.deprel = 'cop';
+        else if (aux.deprel === 'cop') aux.deprel = lone ? 'aux' : 'aux:pass';
+      }
+      return;
+    }
+    // She is painting houses: a person is no house, unless the two words are one (He's living proof).
+    if (!/^(?:NOUN|VERB)$/.test(t.upos) || !/^(?:compound|amod)$/.test(t.deprel) || head?.upos !== 'NOUN' || head.id < t.id || !doing(form)
+        || dictionary?.heads.get(form)?.has(word(head.form))) return;
+    let first = t.id - 2;
+    while (tokens[first]?.deprel === 'advmod' && !place.test(word(tokens[first].form))) first--;
+    const verb = tokens[first], subject = tokens[first - 1];
+    const top = verb?.head === head.id ? head : verb?.id === head.head ? verb : null;
+    if (!isBe(verb) || !top || !subject || !isPerson(subject)) return;
+    const {head: above, deprel} = top;
+    for (const v of tokens) {
+      if (v === t || v === head || v === verb || v.head !== head.id && v.head !== verb.id) continue;
+      if (v.head === head.id && (v.id > t.id && v.id < head.id || v.id > head.id && !/^(?:punct|advmod|obl|advcl|parataxis|discourse|vocative)/.test(v.deprel))) continue;
+      v.head = t.id;
+    }
+    Object.assign(subject.deprel === 'flat' ? tokens[subject.head - 1] : subject, {head: t.id, deprel: 'nsubj'});
+    Object.assign(t, {upos: 'VERB', head: above, deprel});
+    Object.assign(verb, {upos: 'AUX', head: t.id, deprel: 'aux'});
+    Object.assign(head, {head: t.id, deprel: 'obj'});
+  }
+
   // The parser reads the names Will and May as auxiliaries, and an 's behind a noun as a possessive or a
   // punctuation mark, even where the rest of its own tree leaves no room for that. Read both off the tree
   // once, before anything is named.
-  function settleParse(parsed) {
+  function settleParse(parsed, dictionary) {
     return parsed.map(sentence => {
       const tokens = sentence.tokens.map(t => ({...t}));
       const kids = t => tokens.filter(v => v.head === t.id);
@@ -762,6 +875,7 @@
         // Tom's a liar: whose clitic is the verb is no owner.
         } else if (auxiliary(t) && noun.deprel === 'nmod:poss' && noun.head === t.head) noun.deprel = 'nsubj';
       }
+      for (const t of tokens) settleBe(tokens, t, dictionary);
       return {...sentence, tokens};
     });
   }
@@ -779,7 +893,7 @@
     const turns = prepareUtterances(text, previousCue);
     for (let i = 0; i < turns.length; i++) {
       const {text: raw, start, prefix} = turns[i];
-      const parsed = parse?.[i] && settleParse(parse[i]);
+      const parsed = parse?.[i] && settleParse(parse[i], dictionary);
       const project = !start && !prefix ? ranges => ranges : ranges => ranges
         .filter(([a, b]) => a === b ? a >= prefix : b > prefix)
         .map(([a, b]) => [start + Math.max(a - prefix, 0), start + b - prefix]);
@@ -804,7 +918,7 @@
         if (structureKinds.has(kind)) pending.push({kind, label, ranges});
         else add(kind, label, ranges);
       };
-      const verbal = analyzeUtterance(raw, dictionary && !singing.test(source) ? dictionary : undefined, collect, target, parsed, source, prefix, recordPredicate);
+      const evidence = analyzeUtterance(raw, dictionary && !singing.test(source) ? dictionary : undefined, collect, target, parsed, source, prefix, recordPredicate);
       if (parsed) {
         for (const {tokens} of parsed) for (const token of tokens) {
           if (sentenceAt(token.start)?.reason === 'no-predicate' && parsedPredicate(token, tokens)) recordPredicate(token.start);
@@ -821,8 +935,8 @@
           analyzeUtterance(joined, undefined, ignore, ignore, [], joined, 0, () => { first.reason = null; });
         }
       }
-      if (parsed && sentences.some(sentence => !sentence.reason)) {
-        for (const [kind, annotations] of Object.entries(mapDependencies(settleClitics(parsed, verbal), source, {prefix}))) {
+      if (parsed) {
+        for (const [kind, annotations] of Object.entries(mapDependencies(settleClitics(parsed, evidence.clitics), source, {prefix, verbs: evidence.groups}))) {
           for (const annotation of annotations) {
             const [label, spans] = annotation.split('@');
             collect(kind, label, spans.split('+').map(span => span.split(':').map(Number)));
@@ -970,7 +1084,7 @@
         const pos = contentPos(term.tags);
         if (pos) target({pos}, [bounds(term)]);
       }
-      return evidence?.clitics;
+      return evidence;
   }
 
   // Capitalization and PROPN also apply to ranks, offices and institutions.

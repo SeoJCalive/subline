@@ -5,7 +5,7 @@ const be = /^(?:am|is|are|was|were|be|been|being|'m|'re|'s)$/i;
 const base = token => token.deprel?.split(':')[0];
 const surface = token => token.form.replaceAll('’', "'").toLowerCase();
 const particle = token => token.deprel === 'compound:prt' || token.deprel === 'advmod' && surface(token) !== "n't";
-const labels = () => ({ role: [], boundary: [], chunk: [] });
+const labels = () => ({ role: [], boundary: [], chunk: [], form: [] });
 
 function ranges(tokens, text) {
   const result = [];
@@ -19,7 +19,7 @@ function ranges(tokens, text) {
   return result;
 }
 
-function emit(out, chunks, text, allChunks = true) {
+function emit(out, chunks, text, allChunks = true, named = []) {
   const starts = [];
   for (const [name, tokens] of chunks) {
     const spans = ranges(tokens, text);
@@ -30,8 +30,15 @@ function emit(out, chunks, text, allChunks = true) {
     // Inversion splits the displayed VP, not the tense annotation (Did / you / go?).
     // A particle left behind the object is part of that verb, not another one.
     if (name === 'verb') {
-      for (const [start, end] of spans) {
-        if (tokens.some(t => t.start >= start && t.end <= end && !particle(t)) || /\b(?:and|or|but)\s+$/i.test(text.slice(0, start))) out.chunk.push(`verb@${start}:${end}`);
+      const shown = spans.filter(([start, end]) => tokens.some(t => t.start >= start && t.end <= end && !particle(t)) || /\b(?:and|or|but)\s+$/i.test(text.slice(0, start)));
+      for (const [start, end] of shown) out.chunk.push(`verb@${start}:${end}`);
+      // The tense names the same pieces that the slashes leave, and each piece has one name.
+      let unnamed = shown;
+      for (const { name: form, words } of named) {
+        const own = form ? unnamed.filter(([start, end]) => words.some(t => tokens.includes(t) && t.start >= start && t.end <= end)) : [];
+        if (!own.length) continue;
+        out.form.push(form + '@' + own.map(span => span.join(':')).join('+'));
+        unnamed = unnamed.filter(span => !own.includes(span));
       }
     } else if (allChunks) out.chunk.push(annotation);
     else if (name !== 'noun-phrase' && spans.length === 1) {
@@ -53,7 +60,8 @@ function emit(out, chunks, text, allChunks = true) {
   }
 }
 
-export function mapDependencies(sentences, text, {allChunks = false, prefix = 0} = {}) {
+// verbs holds the verb groups found so far, each with the name of its tense and the ranges of its words.
+export function mapDependencies(sentences, text, {allChunks = false, prefix = 0, verbs = []} = {}) {
   const out = labels();
   for (const { tokens: parsed } of sentences) {
     const tokens = parsed.map(t => {
@@ -77,7 +85,9 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
       (/^(?:case|punct)$/.test(base(t)) && /^['’]s$/i.test(t.form)) ||
       (base(t) === 'case' && surface(t) === 'of' && t.start > root.end) ||
       (t.deprel === 'nmod' && t.start > root.end && kids(t).some(c => base(c) === 'case' && surface(c) === 'of')) ||
-      (base(t) === 'advmod' && t.head === root.id && root.upos === 'ADJ' && surface(t) !== 'not'));
+      // Very good, but Now I'm ready: an adverb across the subject or its be is a phrase of its own.
+      (base(t) === 'advmod' && t.head === root.id && root.upos === 'ADJ' && surface(t) !== 'not' &&
+        !tokens.slice(t.id, Math.max(t.id, root.id - 1)).some(d => d.upos === 'AUX' || roles[base(d)])));
     const chunks = [];
     const used = new Set();
     const add = (name, parts) => {
@@ -126,6 +136,9 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
       }
     }
     const addresses = new Set(chunks.flatMap(([name, parts]) => name === null ? parts : []));
+    // Keep the words of one verb together before a role claims any of them: I don't mind, wouldn't be happy.
+    const named = verbs.map(({ name, ranges }) => ({ name, words: tokens.filter(t => ranges.some(([a, b]) => t.start >= a && t.end <= b)) }));
+    for (const { words } of named) if (words.length > 1) add('verb', words);
     // Be has one subject. What follows it, or follows the subject of a question, is said of that subject:
     // No, it's no problem.; Is that your mom or your aunt?; but There's a problem.; What's her name?
     const first = parts => Math.min(...parts.map(d => d.id));
@@ -153,11 +166,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
     };
     for (const t of tokens) {
       if (used.has(t) || surface(t) === "n't") continue;
-      const next = tokens[t.id], after = tokens[t.id + 1];
-      if (surface(t) === 'let' && next && surface(next) === "'s" && after?.upos === 'VERB') {
-        add('verb', [t, next, after]);
-      }
-      if (next && /^(?:you know|i mean)$/.test(surface(t) + ' ' + surface(next)) && text[next.end] === ',') {
+      const next = tokens[t.id];
+      if (next && !used.has(next) && /^(?:you know|i mean)$/.test(surface(t) + ' ' + surface(next)) && text[next.end] === ',') {
         add(null, [t, next]);
       }
       if (base(t) === 'expl' && surface(t) === 'there' && kids(t).some(d => d.deprel === 'nsubj')) {
@@ -196,30 +206,36 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
     }
     for (const t of tokens) {
       const dependents = kids(t);
-      if (surface(t) === "n't") continue;
+      // The verb of a wanted man is a part of the noun phrase.
+      if (surface(t) === "n't" || t.deprel === 'amod' && t.head > t.id) continue;
       const aux = dependents.filter(d => ['aux', 'cop'].includes(base(d)) ||
         d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to'));
-      if (!be.test(surface(t)) && dependents.some(d => base(d) === 'cop')) {
+      if (t.upos !== 'VERB' && !be.test(surface(t)) && dependents.some(d => base(d) === 'cop')) {
         const cases = dependents.filter(d => base(d) === 'case');
         add('complement', [...cases.flatMap(d => subtree(d, c => base(c) === 'fixed')), ...phrase(t)]);
       } else if (base(t) === 'xcomp' && /^(ADJ|NOUN|PROPN)$/.test(t.upos)) {
         add('complement', phrase(t));
       }
-      const verbs = t.upos === 'VERB' || t.upos === 'AUX' && !['aux', 'cop'].includes(base(t));
-      if (verbs || aux.length) {
-        // I'm here, you're there: one be is no auxiliary of another.
-        const others = verbs && be.test(surface(t)) ? aux.filter(d => base(d) === 'cop') : [];
+      const verbal = t.upos === 'VERB' || t.upos === 'AUX' && !['aux', 'cop'].includes(base(t));
+      if (verbal || aux.length) {
+        // I'm here, you're there; Is that why you ran?: a be of its own is no auxiliary of another verb.
+        const others = verbal ? aux.filter(d => base(d) === 'cop' || d.upos === 'VERB') : [];
         for (const d of others) add('verb', [d]);
-        const group = verbs ? [t, ...aux.filter(d => !others.includes(d))] : aux;
-        // Negative clitics can attach to the predicate or even its subject.
-        for (const v of [...group]) {
-          const next = tokens[v.id];
-          if (next && v.end === next.start && surface(next) === "n't" && !group.includes(next)) group.push(next);
+        const group = verbal ? [t, ...aux.filter(d => !others.includes(d))] : aux;
+        // The parser calls the same particle compound:prt in one sentence and advmod in the next: has sunk in, go back out.
+        // The back of come back here is that of the place back here, by its tree.
+        if (verbal && !be.test(surface(t))) {
+          const particles = [];
+          for (let d = tokens[t.id], end = t.end; d && /^(?:advmod|compound:prt)$/.test(d.deprel) && !text.slice(end, d.start).trim() &&
+              /^(?:up|out|off|on|in|away|back|over|around|down|along|by|through|together|apart|aside|ahead|forward)$/.test(surface(d)); end = d.end, d = tokens[d.id]) particles.push(d);
+          while (particles.length && particles.at(-1).head !== t.id) particles.pop();
+          group.push(...particles);
         }
-        if (verbs && !be.test(surface(t))) group.push(...dependents.filter(d => d.deprel === 'advmod' && d.start > t.end &&
-          /^(?:up|out|off|on|away|back|over|around|down)$/.test(surface(d)) &&
-          /^[\s]*(?:(?:back|on)\s+)?$/i.test(text.slice(t.end, d.start))));
-        add('verb', group);
+        const begun = chunks.find(([name, parts]) => name === 'verb' && group.some(d => parts.includes(d)));
+        if (begun) for (const d of group.filter(d => !used.has(d))) {
+          begun[1].push(d);
+          used.add(d);
+        } else add('verb', group);
       }
     }
     for (const t of tokens) {
@@ -245,20 +261,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
         add(t.upos === 'ADJ' ? 'complement' : 'noun-phrase', phrase(t));
       }
     }
-    // Join adjacent semi-auxiliaries before emitting slash positions.
     chunks.sort((a, b) => a[1][0].start - b[1][0].start);
-    for (let i = chunks.length - 1; i > 0; i--) {
-      const [name, left] = chunks[i - 1], [kind, right] = chunks[i];
-      if (name !== 'verb' || kind !== 'verb') continue;
-      const start = Math.min(...right.map(t => t.start));
-      const end = Math.max(...left.map(t => t.end));
-      if (start > end && !text.slice(end, start).trim() && /^to\s/i.test(text.slice(start)) &&
-          left.some(t => t.end === end && /^(?:have|has|had|used|going|ought)$/.test(surface(t)))) {
-        left.push(...right);
-        chunks.splice(i, 1);
-      }
-    }
-    emit(out, chunks, text, allChunks);
+    emit(out, chunks, text, allChunks, named);
   }
   return out;
 }
