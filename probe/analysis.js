@@ -895,15 +895,22 @@
   const capital = /^[A-Z][a-z]/;
   const timeUnit = /^(?:seconds?|minutes?|hours?|days?|nights?|weeks?|months?|years?|decades?|time)$/i;
   const adjectival = t => /^(?:ADJ|ADV)$/.test(t?.upos);
-  function personObject(t) {
-    return t.objectPos === 'PROPN' || /^(?:me|you|him|her|us|them|someone|everyone|anyone|nobody)$/i.test(t.object) ||
-      nlp('the ' + t.object).has('(#Person|#Actor)');
+  // Kinds of nouns come from their own leading senses, never from a list of nouns.
+  function isKind(form, index, pattern, count = 1) {
+    const noun = word(form || ''), kind = new RegExp(pattern);
+    return !!index.entries[(index.forms[noun+'|noun'] || noun)+'|noun']?.slice(0,count).some(sense => kind.test(sense));
+  }
+  function personObject(t, index) {
+    const noun = word(t.object || '');
+    // My Kindle is a thing; only a bare name is a person.
+    return t.objectPos === 'PROPN' && !t.objectDet || /^(?:me|you|him|her|us|them|someone|everyone|anyone|nobody)$/i.test(t.object) ||
+      nlp('the ' + (index.forms[noun + '|noun'] || noun)).has('(#Person|#Actor)');
   }
   // Only reinterpret an attested entry. Punctuation matters: 'right here',
   // 'the right turn' and 'Right, ...' have different functions in dialogue.
-  // objectIs tests the object's own dictionary senses, so a rule covers a kind of
-  // object instead of a list of nouns; without such evidence offer both candidates.
-  function conversationalSense(w, before, after, t, context, word, senses, objectIs) {
+  // objectIs tests the object's own dictionary senses. Each rule first settles what an
+  // object it has never seen means, and the kinds are the exceptions to that default.
+  function conversationalSense(w, before, after, t, context, word, senses, objectIs, person) {
     const edge = !before || /[.!?,:;\]"“—-]$/.test(before);
     const end = !after || /^[.,!?:;…—-]/.test(after);
     if (w === 'dear' && /\boh\s*,?$/i.test(before) && end) return context.ohDear;
@@ -963,14 +970,19 @@
       if (word === 'hurt' && t.object) return context.hurtObject;
       if (word === 'move' && t.object) return [...context.moveObject,senses[0]];
       if (word === 'serve' && (timeUnit.test(t.object) || /^sentences?$/i.test(t.object))) return context.serveTime;
-      if (t.objectPos === 'NOUN' && !personObject(t)) {
-        if (word === 'charge' && !objectIs('amount') && /^(?:the|this|that|my|your|his|her|its|our|their|[\p{L}-]+['’]s)\s/iu.test(after))
+      if (/^(?:NOUN|PROPN)$/.test(t.objectPos) && !person()) {
+        // One thing or several take a charge. What has no number, a sum or whoever pays is billed.
+        if (word === 'charge' && (t.objectDet || /s$/i.test(t.object)) && !objectIs('amount',3) && !objectIs('payer',2))
           return [...context.chargeDevice,senses[0]];
         if (word === 'catch' && objectIs('vehicle')) return context.catchTransport;
-        if (word === 'run' && !timeUnit.test(t.object)) return [...context.runBusiness,senses[0]];
+        if (word === 'run' && !timeUnit.test(t.object) && !objectIs('course')) return [...context.runBusiness,senses[0]];
         if (word === 'deal') return context.dealObject;
-        if (word === 'drop' && objectIs('legal')) return context.dropLegal;
-        if (word === 'miss') return [...context.missChance,senses[0]];
+        if (word === 'drop' && objectIs('legal',3)) return context.dropLegal;
+        if (word === 'drop' && objectIs('topic')) return context.dropTopic;
+        // Whatever is one's own, or is missed right now, is longed for. The rest, and any occasion, went by.
+        if (word === 'miss' && (objectIs('occasion') || objectIs('vehicle') || t.indefinite || t.objectDet !== 'nmod:poss' &&
+            !(/^miss(?:es)?$/.test(w) && /(?:^|[.!?,;—-]\s*|\b(?:and|but|so|because|that|if|how|do|does)\s+)(?:i|you|we|they|he|she)(?:\s+(?:really|still|just|do|also|kinda|so|already))*$/i.test(before))))
+          return [...context.missChance,senses[0]];
       }
     }
     if (w === 'right' && /,$/.test(before) && after.startsWith('?')) return context.rightTag;
@@ -995,7 +1007,7 @@
       if (w === 'right') return after.startsWith(',') ? context.rightTransition : context.rightReply;
     }
     if (w === 'mean' && /(?:^|[.!?,:;\]—-]\s*)i$/i.test(before) && after.startsWith(',')) return context.iMean;
-    if (w === 'course' && (/\bof$/i.test(before) || (edge && /^not\b/i.test(after)))) return context.ofCourse;
+    if (w === 'course' && edge && /^not\b/i.test(after)) return context.ofCourse;
     if (/^(?:loads|tons|heaps)$/.test(w) && /^of\b/i.test(after) && !quantity.test(before)) return context.loadsOf;
     if (w === 'ex' && /^-\p{L}/u.test(after)) return context.exPrefix;
     if (w === 'better' && /\b(?:had|i|you|we|he|she|they|it|that|[a-z]+['’]d)$/i.test(before) &&
@@ -1071,13 +1083,9 @@
       if (derived.length) return {lemma:surface, pos, senses:derived};
     }
     if (!senses) return;
-    const objectIs = kind => {
-      const noun = word(target.object || '');
-      const glosses = index.entries[(index.forms[noun+'|noun'] || noun)+'|noun'];
-      return !!glosses && new RegExp(objectKinds[kind]).test(glosses[0]);
-    };
+    const objectIs = (kind, count) => isKind(target.object,index,objectKinds[kind],count);
     if (!expression && ranges && text) {
-      const context = conversationalSense(surface,before,after,target,gloss,lemma,senses,objectIs);
+      const context = conversationalSense(surface,before,after,target,gloss,lemma,senses,objectIs,() => personObject(target,index));
       if (context) {
         const first = Array.isArray(context) ? context : [context];
         const alternatives = index.entries[lemma+'|adj'] || [];
@@ -1101,7 +1109,7 @@
       /^(?:that|i|you|we|they|he|she|it|there|not|so|the|this|these|those)\b/i.test(after)) preferred = gloss.afraidIntro;
     if (surface === 'cool' && (/^with\b/i.test(after) || (/^(?:[?.!,]|$)/.test(after) &&
       /(?:\b(?:that|this|it|we|you|is|are)|['’](?:s|re))$/i.test(before)))) preferred = gloss.coolAgreement;
-    if (lemma === 'cast' && target.object) preferred = objectIs('magic') ? gloss.castMagic : personObject(target) && gloss.castActor;
+    if (lemma === 'cast' && target.object) preferred = objectIs('magic') ? gloss.castMagic : personObject(target,index) && gloss.castActor;
     if (lemma === 'count' && !target.object) {
       if (/^as\b/i.test(after) || /\b(?:that|it|this|those|these|doesn't|don't|didn't)$/i.test(before)) preferred = gloss.countQualified;
       else if (/\b(?:every|each)\s+\w+$/i.test(before)) preferred = gloss.countImportance;
@@ -1150,7 +1158,7 @@
     return form;
   }
 
-  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, categories, captions};
+  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, categories, captions};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();

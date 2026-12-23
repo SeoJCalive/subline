@@ -50,11 +50,13 @@ assert.deepEqual(single('A freaking mess!', 'freaking','VERB','acl','기겁하�
 assert.deepEqual(single('I am freaking out.', 'freaking','VERB','root','기겁하다'),['기겁하다']);
 
 // Kinds of objects come from their own senses, never from a list of nouns.
-const objects = {'fee|noun':['요금'],'ferry|noun':['나룻배'],'tram|noun':['전차'],'thief|noun':['도둑']};
+const objects = {'fee|noun':['요금'],'ferry|noun':['나룻배'],'tram|noun':['전차'],'thief|noun':['도둑'],'invoice|noun':['계좌'],
+  'gala|noun':['행사'],'dispute|noun':['불만','소송'],'gossip|noun':['화제']};
 function verb(text, object, sense, objectPos = 'NOUN') {
+  const objectDet = /\b(?:my|our|her) \w+\W*$/.test(text) ? 'nmod:poss' : /\b(?:the|an?) \w+\W*$/.test(text) ? 'det' : undefined;
   const word = text.match(/\w+/)[0].toLowerCase(), ranges = [[0,word.length]], pos = 'verb';
   const item = {word,pos,ranges,senses:[sense]};
-  interpret(text,{surface:text.slice(0,word.length),ranges,pos,object,objectPos},item,objects);
+  interpret(text,{surface:text.slice(0,word.length),ranges,pos,object,objectPos,objectDet,indefinite:/\ban? \w+\W*$/.test(text)},item,objects);
   assert.ok(item.senses.includes(sense));
   return item.senses.slice(0,item.focus);
 }
@@ -69,6 +71,17 @@ assert.deepEqual(verb('Catch a tram.','tram','잡다'),['타다']);
 assert.deepEqual(verb('Catch the thief.','thief','잡다'),['잡다']);
 assert.deepEqual(verb('Miss the ferry.','ferry','그리워하다'),['놓치다','그리워하다']);
 assert.deepEqual(verb('Miss her.','her','그리워하다','PRON'),['그리워하다']);
+// The default for an object with no evidence comes first; kinds of objects are its exceptions.
+assert.deepEqual(verb('Charge a gizmo.','gizmo','청구하다'),['충전하다','청구하다']);
+assert.deepEqual(verb('Charge gizmos.','gizmos','청구하다'),['충전하다','청구하다']);
+assert.deepEqual(verb('Charge extra.','extra','청구하다'),['청구하다']);
+assert.deepEqual(verb('Charge my invoice.','invoice','청구하다'),['청구하다']);
+assert.deepEqual(verb('Miss my gizmo.','gizmo','그리워하다'),['그리워하다']);
+assert.deepEqual(verb('Miss a gizmo.','gizmo','그리워하다'),['놓치다','그리워하다']);
+assert.deepEqual(verb('Miss our gala.','gala','그리워하다'),['놓치다','그리워하다']);
+assert.deepEqual(verb('Drop the gizmo.','gizmo','떨어뜨리다'),['떨어뜨리다']);
+assert.deepEqual(verb('Drop the dispute.','dispute','떨어뜨리다'),['취하하다','그만두다']);
+assert.deepEqual(verb('Drop the gossip.','gossip','떨어뜨리다'),['그만두다','떨어뜨리다']);
 assert.deepEqual(single('Ninety bucks.', 'bucks','NOUN','obj','수사슴'),['달러']);
 assert.deepEqual(single('A shot of mezcal.', 'shot','NOUN','obj','한 발'),['한 잔','한 발']);
 assert.deepEqual(single('Oh, dear.', 'dear','NOUN','vocative','얘야'),['이런']);
