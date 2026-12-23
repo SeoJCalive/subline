@@ -23,6 +23,7 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 - `'cause`, `'til`, `coulda`처럼 한 단어를 줄여 적은 꼴에는 뜻을 따로 적지 않습니다. `meanings.py`의 `SHORTENED`에 온전한 단어와 품사를 한 줄로 적으면 뜻, 담기, 단어 예외가 온전한 단어와 같아집니다. `doin'`처럼 `-ing`를 줄인 말은 저절로 이어집니다. `gonna`처럼 두 단어가 붙은 말은 네 CSV에 넣습니다.
 - 시제 이름 옆의 짧은 뜻은 `tenses.csv`에서 수정합니다. `kind,name,meaning` 순서이고, `form`은 문법 이름(`present-perfect`)마다 하나인 공통 뜻, `expression`은 공통 뜻 대신 나오는 표현의 뜻입니다. **그 표현이 나오면 어느 문장에서든 맞는 말만 받습니다.** 새 뜻은 관리자가 확인하고 받습니다. 표현은 `be`나 `have`로 시작하거나 `used to`로 적습니다. `am done`처럼 첫 동사를 활용형으로 적으면 빌드가 막습니다. 공통 뜻이 틀리는데 하나로 맞는 뜻도 없는 표현은 뜻 칸을 비웁니다(`have got`). 그러면 아무 뜻도 나오지 않습니다. `has never been to`처럼 부정하거나 조동사가 붙으면 표현 뜻이 나오지 않습니다. 없는 문법 이름, 겹친 줄, 빈 공통 뜻도 빌드가 막습니다.
 - 함께 오는 말에 따라 달라지는 뜻은 `choices.csv`에서 고릅니다. `pos,lemma,with,meaning` 순서입니다. 뜻은 새로 짓지 않고, 위의 네 CSV와 원본에서 온 그 단어의 뜻 가운데 하나를 그대로 적습니다. 없는 뜻이면 먼저 네 CSV에 넣습니다. **그 말이 함께 오면 어느 문장에서든 그 뜻이 맞는 줄만 받습니다.** 자막에는 고른 뜻이 맨 앞에, 나머지 뜻이 그 뒤에 `뜻 개수`만큼 나옵니다. 줄은 누구나 제안할 수 있고 관리자가 확인하고 받습니다. 적는 방법은 [함께 오는 말 적기](#함께-오는-말-적기)를 참고해 주세요.
+- 두 낱말 이상인 표제어는 `expressions.csv`에 `kind,lemma` 순서로 종류를 하나 적습니다. 화면에서 어느 스위치를 따르는지 정합니다. 적는 기준은 [묶음의 종류](#묶음의-종류)를 참고해 주세요.
 - 사전 자료를 제안할 때 출처 링크, 작성자, 판본, 라이선스와 변경 사항을 적어 주세요. 출처나 이용 허락이 불명확한 자료는 받지 않습니다. 사전 데이터의 저작자 표시와 CC BY-SA 4.0 조건은 [DATA-LICENSE.md](DATA-LICENSE.md)를 따릅니다.
 - 로컬에서 `python3 test_coverage.py`를 실행하고, `python3 meanings.py --language ko --bundle /출력/경로`로 생성된 뜻과 표현을 확인해 주세요. 실행한 검사와 결과를 PR에 적어 주세요.
 - 검토와 시험 자료 건의 등 공통 규칙은 [SubLine 기여 안내](../CONTRIBUTING.md)를 참고해 주세요.
@@ -49,6 +50,23 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 - `give up`처럼 통째로 뜻이 정해지는 말은 여기가 아니라 네 CSV에 표현으로 넣습니다. 문장 속 자리나 문장부호로 정해지는 뜻(`Right?`의 `맞지`)은 이슈로 알려 주세요.
 - 사전에 없는 단어·품사·뜻, 모르는 말과 종류, 겹치거나 서로 부딪히는 줄은 빌드가 줄 번호와 까닭을 알려 주며 막습니다.
 
+### 묶음의 종류
+
+문법 꼴이 아니라 뜻으로 나눕니다. 낱말을 모두 아는 사람이 처음 보고 뜻을 맞힐 수 있는지 봅니다.
+
+| `kind` | 기준 | 예 |
+|---|---|---|
+| `pair` | 낱말마다 평소 뜻이 남아 있어, 이으면 알 수 있습니다. | `take a shower`, `pay attention`, `last night`, `police officer` |
+| `idiom` | 평소 뜻이 아닌 낱말이 있거나 전체가 다른 것을 빗대어, 통째로 외워야 합니다. | `of course`, `make fun of`, `spill the beans`, `hot dog` |
+| `phrasal` | 동사에 `up`, `out` 같은 말이나 전치사가 붙어 한 동사로 쓰입니다. | `give up`, `keep out of`, `look for` |
+
+- `take`, `make`, `have`, `get`, `do`, `give`처럼 뜻이 옅은 동사는 나머지 말로 정합니다.
+- 뜻이 여럿이면 사전의 첫 뜻으로 정합니다.
+- 뒤에 전치사가 붙어도 종류는 같습니다(`take care`, `take care of`). 다르게 적으면 빌드가 막습니다.
+- 명사 묶음은 끝말의 한 종류인지부터 봅니다. `police officer`는 `pair`이고, 사자가 아닌 `sea lion`은 `idiom`입니다. `déjà vu` 같은 외국어 구도 `idiom`입니다.
+- `cell phone`처럼 붙여 쓰는 이름이 따로 있으면 그 이름(`cellphone`)으로 적습니다.
+- 줄이 없는 묶음, 없는 종류, 사전에 없는 묶음, 겹친 줄도 빌드가 막습니다.
+
 ### 뜻 언어별 빌드
 
 영어 원본과 표현·활용형 분석 기준은 공통입니다. `locales/ko.json`에 한국어 자료 경로, 짧은 뜻을 남기고 명사의 종류를 가리는 정규식과 출처 문구가 있습니다. 다른 언어는 같은 형식의 프로필과 그 프로필이 가리키는 자료 파일을 추가합니다. `coverage.py`의 `build`, `build-expressions`, `measure`와 `meanings.py`의 기본 언어는 `ko`이며, `--language TAG`로 바꿀 수 있습니다. 언어별 생성 파일이 섞이지 않도록 프로필의 `index` 경로를 언어별로 분리합니다.
@@ -68,7 +86,7 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 
 `build`는 같은 단어일 때만 활용형을 원형에 잇습니다. 완곡한 말·애칭·`-er` 명사처럼 활용이 아닌 관계(`loving`/`fucking`, `wager`/`wage`), 지금 안 쓰는 활용형과 글자가 같은 다른 단어(`paste`/`pasta`), 그 단어의 항목에는 없고 원형의 활용표에만 잘못 적힌 것(`dubious`/`automatic`)은 `unrelated`에 따로 남깁니다. 예전 버전에서 그 이름으로 담은 단어를 되찾는 데 씁니다.
 
-`python3 meanings.py --language ko --bundle /출력/경로`는 고정 배포본으로부터 `meanings.json`, `expressions.json`, `DATA-LICENSE.md`를 한 디렉터리에 씁니다.
+`python3 meanings.py --language ko --bundle /출력/경로`는 고정 배포본으로부터 `meanings.json`, `expressions.json`(묶음의 종류 `families` 포함), `DATA-LICENSE.md`를 한 디렉터리에 씁니다.
 
 ### 확장용 표현 목록
 

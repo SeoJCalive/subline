@@ -12,6 +12,7 @@
   "unordered": ["everyday.csv"],
   "tenses": "tenses.csv",
   "choices": "choices.csv",
+  "expressions": "expressions.csv",
   "kinds": {
     "time": ["^(?:시간|분|초|순간|날|밤|저녁|주|주말|달|해|십 년|세기|한참)$", 1],
     "money": ["(?:돈|값|가격|요금|비용|수수료|통행료|임대료|보험료|이자|재산|입장|금|액|세|달러|페니)$", 3],

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {addAdverb, automatic as glosses, currentName, fullWord, headwordSenses, joinWords, markMeanings as mark, marked, resolve, verbRoot} from '../meanings.mjs';
+import {addAdverb, automatic as glosses, currentName, family, fullWord, headwordSenses, joinWords, markMeanings as mark, marked, resolve, verbRoot} from '../meanings.mjs';
 import {settings} from '../preferences.mjs';
 import {tenseMeaning} from '../tenses.mjs';
 import analysis from '../../probe/analysis.js';
@@ -272,9 +272,9 @@ const leg = {"pull someone's leg":'verb'};
 assert.deepEqual(display('pulled my leg',['VERB','DET','NOUN'],leg),["pull someone's leg"]);
 assert.deepEqual(display('pulled, my leg',['VERB','DET','NOUN'],leg),['pull','my','leg']);
 assert.deepEqual(display('shaving cream',['VERB','NOUN'],{'shaving cream':'noun'}),[]);
-assert.deepEqual(display('glue stick',['NOUN','NOUN'],{},[{word:'glue stick',family:'pair',pos:'noun',ranges:[[0,10]]}]),[]);
-for (const [word,family] of [['chronic disease','pair'],['secondary education','idiom']]) {
-  assert.deepEqual(display(word,['ADJ','NOUN'],{},[{word,family,pos:'noun',ranges:[[0,word.length]]}]),word.split(' '));
+assert.deepEqual(display('glue stick',['NOUN','NOUN'],{},[{word:'glue stick',family:'pair',frame:'open',pos:'noun',ranges:[[0,10]]}]),[]);
+for (const [word,frame] of [['chronic disease','open'],['secondary education','fixed']]) {
+  assert.deepEqual(display(word,['ADJ','NOUN'],{},[{word,family:'pair',frame,pos:'noun',ranges:[[0,word.length]]}]),word.split(' '));
 }
 assert.deepEqual(display('Good Morning',['PROPN','PROPN']),['good','morning']);
 // After a hyphen, proof is a suffix of the word before it.
@@ -295,7 +295,7 @@ assert.deepEqual(idiomNouns({'hit a lick':'verb'},lick),[]);
   const text = 'She closed the door', tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index},i) =>
     ({surface,upos:['PRON','VERB','DET','NOUN'][i],ranges:[[index,index+surface.length]]}));
   const singles = tokens.map(({surface,ranges,upos}) => ({word:surface,pos:upos === 'VERB' ? 'verb' : 'noun',ranges,senses:upos === 'NOUN' ? ['문'] : []}));
-  const group = [{word:'close the door',family:'idiom',pos:'verb',ranges:[[4,19]],senses:[]}];
+  const group = [{word:'close the door',family:'pair',frame:'fixed',pos:'verb',ranges:[[4,19]],senses:[]}];
   markMeanings(text,tokens,singles,{},names,{},{},group);
   const words = [...singles,...group];
   const ranks = new Map([['door',900]]);
@@ -314,8 +314,8 @@ function everyWord(text, tags, group) {
   markMeanings(text,tokens,singles,{},names,{},{},groups);
   return [store,{}].map(s => [...glosses(resolve([...singles,...groups],settings(s),s),new Map(),settings(s),s)].map(w => w.word));
 }
-assert.deepEqual(everyWord('peer pressure',[['NOUN','compound'],['NOUN','root']],{word:'peer pressure',family:'idiom',pos:'noun',ranges:[[0,13]]})[0],['peer','pressure']);
-const pulled = {word:'pull up',family:'phrasal',pos:'verb',ranges:[[4,13]],senses:['차를 세우다']};
+assert.deepEqual(everyWord('peer pressure',[['NOUN','compound'],['NOUN','root']],{word:'peer pressure',family:'pair',frame:'fixed',pos:'noun',ranges:[[0,13]]})[0],['peer','pressure']);
+const pulled = {word:'pull up',family:'phrasal',frame:'particle',pos:'verb',ranges:[[4,13]],senses:['차를 세우다']};
 assert.deepEqual(everyWord('car pulled up',[['NOUN','nsubj'],['VERB','root'],['ADP','compound:prt']],pulled),[['car','pull up'],['car']]);
 assert.deepEqual(everyWord('car pulled up',[['NOUN','nsubj'],['VERB','root'],['ADP','case']],pulled)[0],['car']);
 assert.deepEqual(idiomNouns({'hit a lick':'verb'},{heads:new Map([['hit',new Map([['a',[{lemma:'hit a lick',frame:'verb',literal:true}]]])]])}),['lick']);
@@ -324,7 +324,7 @@ assert.deepEqual(display('blue bottle',['ADJ','NOUN'],{'blue bottle':'noun'}),['
 assert.deepEqual(display('Old Faithful',['ADJ','PROPN'],{'old faithful':'name'}),['old','faithful']);
 assert.deepEqual(display('Old Faithful',['PROPN','PROPN'],{'old faithful':'name'}),[]);
 assert.deepEqual(display('walk the dog',['VERB','DET','NOUN'],{'walk the dog':'verb'}),['walk','the','dog']);
-const split = [{word:'give someone credit',family:'idiom',pos:'verb',ranges:[[0,4],[13,19]]}];
+const split = [{word:'give someone credit',family:'idiom',frame:'fixed',pos:'verb',ranges:[[0,4],[13,19]]}];
 assert.deepEqual(display('give someone credit',['VERB','PRON','NOUN'],{},split),['someone']);
 assert.deepEqual(display('give someone credit',['VERB','PRON','NOUN'],{},split,{'rule:credit':'show','option:idiom':false}),['someone','credit']);
 assert.deepEqual(display('ice melts',['NOUN','VERB']),['ice','melts']);
@@ -354,7 +354,7 @@ assert.deepEqual(variants('gave him grief',['VERB']),[]);
 assert.deepEqual(variants('gave me advice',['VERB']).map(w=>w[0]),['gave','me','advice']);
 assert.deepEqual(variants('took another chance',['VERB']),[['take a chance',[[0,19]]]]);
 assert.deepEqual(variants('scared the crap out of',['VERB']),[['scare the hell out of',[[0,22]]]]);
-const prefix = {family:'phrasal',pos:'verb',word:'run out of',ranges:[[0,10]]};
+const prefix = {family:'phrasal',frame:'particle',pos:'verb',word:'run out of',ranges:[[0,10]]};
 assert.deepEqual(variants('ran out of steam',['VERB'],[prefix]),[['run out of steam',[[0,16]]]]);
 assert.deepEqual(variants('ran out of steam',['VERB'],[],{'option:idiom':false}),[]);
 assert.deepEqual(variants('ran completely out of steam',['VERB','ADV']),
@@ -539,6 +539,11 @@ assert.deepEqual(capitals('Thanks, Grant!','Grant','NOUN','parataxis',{actor:tru
 assert.deepEqual(capitals('Ask Mr. Burns.','Burns','PROPN','flat',{word:'burn'}),['burns']);
 assert.deepEqual(capitals('the Snares penguins','Snares','NOUN','compound',{word:'snare'}),['snares']);
 assert.deepEqual(capitals('Lord of the Rings book','Rings','NOUN','compound',{word:'ring'}),['ring','낱뜻']);
+
+// The table names the setting of an expression, and a preposition after it changes nothing.
+const {families} = analysis.indexExpressions({schemaVersion:3,entries:[],forms:[],families:{pair:['pay attention'],idiom:['of course'],phrasal:['keep out']}});
+for (const [word,shape,kind] of [['pay attention','fixed','pair'],['pay attention to','open','pair'],['of course','open','idiom'],['keep out of','open','phrasal'],['wear out','particle','phrasal']])
+  assert.equal(family({families},word,shape),kind);
 
 // The lookup of a word that moves also tells what the pair can mean.
 const stepped = [{surface:'stepped',upos:'VERB',ranges:[[0,7]]},{surface:'down',upos:'ADV',ranges:[[8,12]]}];

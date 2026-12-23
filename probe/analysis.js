@@ -39,7 +39,7 @@
   const modifier = term => term.adverbial || tag(term, 'Adverb') || tag(term, 'Negative');
   const nominal = term => tag(term, 'Noun') || tag(term, 'Determiner') || tag(term, 'Adjective') || tag(term, 'Value');
 
-  function indexExpressions({schemaVersion, entries, forms}) {
+  function indexExpressions({schemaVersion, entries, forms, families = {}}) {
     if (schemaVersion !== 3) throw new Error('Unsupported expression dictionary version; rebuild expressions.json');
     const heads = new Map(), roots = new Map();
     for (const [lemma, pos, gloss, frame, valency, literal, nounTails] of entries) {
@@ -58,7 +58,7 @@
       if (!roots.has(surface)) roots.set(surface, []);
       roots.get(surface).push(root);
     }
-    return {heads, roots};
+    return {heads, roots, families:new Map(Object.entries(families).flatMap(([family,words]) => words.map(w => [w,family])))};
   }
 
   const hasPreposition = frame => frame === 'preposition' || frame === 'preposition-object' || frame === 'particle-or-preposition';

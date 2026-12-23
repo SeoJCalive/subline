@@ -25,7 +25,7 @@ if (popup) document.body.classList.add('popup');
 // Each toggle jumps to an example in which it changes something (see fieldSamples). In the popup and beside the
 // settings each fits its preview at the default size, or the slashes would go. No level hides the words that the
 // last five are about.
-const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'They made fun of him.', 'In the end, we won.',
+const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'They took a break.', 'They made fun of him.',
   'Books, letters, coffee,\na shadow, the throne.', 'Beasts crawl on a shore.',
   'Her eerie voice echoed softly.', 'They besieged the castle.',
   'She stood underneath it.', 'She knows everyone.'];
