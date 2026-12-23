@@ -1,7 +1,7 @@
 import {loadParser, loadExpressions} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
-import {markMeanings, joinWords, spoken, doing, lexemes, hyphenated, hosted, capital, nameCue, family, readings, headwordSenses, merge, cutWord, fullWord, addAdverb, verbRoot} from './meanings.mjs';
+import {markMeanings, joinWords, spoken, doing, lexemes, hyphenated, hosted, capital, nameCue, frame, family, readings, headwordSenses, merge, cutWord, fullWord, addAdverb, verbRoot} from './meanings.mjs';
 import {tenseMeaning} from './tenses.mjs';
 import {loadMeanings, packURL, readAsset} from './locale.mjs';
 
@@ -100,7 +100,8 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     const pos = reviewed && !(part === 'verb' && (reviewed === 'noun' || ranges.length > 1 && index.entries[word+'|verb'])) ? reviewed : part;
     const name = pos === 'noun' && index?.variants.closed[word] || word;
     const senses = index?.entries[name+'|'+pos] || index?.entries[name+'|phrase'] || [];
-    return {word:name,pos,ranges,family:family(dictionary,word,part,senses),senses};
+    const shape = frame(dictionary,word,part,senses);
+    return {word:name,pos,ranges,frame:shape,family:family(dictionary,name,shape),senses};
   }
   // Ran out of the house, went through the door and came across the street only move. Out of also moves
   // out of any one thing: a supply that runs out is a mass or a plural (ran out of milk, of the pills).
@@ -228,7 +229,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       const name = split ? parts[0]+' '+parts[2] : label;
       const item = expression(name,target.pos,split?.ranges || ranges);
       // Only findPhrasals can mark a plain verb and particle. Others wait until the user lists them.
-      if (item.family === 'phrasal' && (parts.length === 2 || split || !item.senses.length)) item.registeredOnly = true;
+      if (item.frame === 'particle' && (parts.length === 2 || split || !item.senses.length)) item.registeredOnly = true;
       groups.push(item);
     }
     // Compromise names the verb group and knows a gerund, while the parser may take painting houses for a kind of
@@ -267,7 +268,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     }
     const hits = usable ? api.lookup(tokens,dictionary,index,text,3,lexical).hits : [];
     const context = (word, ranges, verb) => usable && verb && api.beside({...verb,pos:'verb',ranges},word,index,text);
-    for (const item of groups) if (item.family === 'phrasal' && !phrasals.some(p => p.word === item.word && p.ranges[0][0] === item.ranges[0][0])) {
+    for (const item of groups) if (item.frame === 'particle' && !phrasals.some(p => p.word === item.word && p.ranges[0][0] === item.ranges[0][0])) {
       const chosen = context(item.word,item.ranges,tokens.find(t => t.ranges[0][0] === item.ranges[0][0]));
       if (chosen) item.senses = chosen.senses;
     }
@@ -289,7 +290,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       // Come on! is not The lights come on, and nothing else can be meant by it. Look out at the sea and Look out that hatch look.
       const said = cry && verb && (!verb.object || text[end] === ',') && !(beside && !beside.loose) && spoken(word,verb,tokens,text) &&
         !tokens.some(t => t.parent === verb && t.deprel === 'obl' && /^\s/.test(text.slice(end,t.ranges[0][0])) && !tokens.some(c => c.parent === t && c.deprel === 'case'));
-      Object.assign(item,{ranges,registeredOnly:registeredOnly && !said,loose,maybe,family:'phrasal'});
+      Object.assign(item,{ranges,registeredOnly:registeredOnly && !said,loose,maybe,frame:'particle',family:family(dictionary,item.word,'particle')});
       if (said) Object.assign(item,{said:true,senses:[...new Set([...cry,...item.senses])]});
       else if (beside) Object.assign(item,{senses:beside.senses,registeredOnly:registeredOnly && (!!maybe || beside.loose)});
       else if (verb?.object) item.senses = api.withObject(item.senses,lexical.context.causative);
@@ -366,7 +367,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
           !/^(?:I|you|he|she|it|we|they)$/i.test(tokens[i+1]?.surface)) Object.assign(item,{pos:'other',senses:[lexical.context.thereIs,...senses]});
       else if (part) item.pos = shownAs(part);
     }
-    const words = joinWords(text,tokens,singles,index || {entries:{},forms:{}}).concat(groups);
+    const words = joinWords(text,tokens,singles,index || {entries:{},forms:{}},dictionary).concat(groups);
     // prepareUtterances masks captions for syntax. Resolve them separately for
     // click/Shift+click without creating automatic candidates for metadata.
     // Explicit rules apply inside either kind of bracket.

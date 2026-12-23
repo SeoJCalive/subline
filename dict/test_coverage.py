@@ -10,7 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from association import build as build_association, count
-from meanings import build_meanings, read_choices, read_tenses
+from meanings import build_meanings, read_choices, read_families, read_tenses
 from frames import compile_frames
 
 
@@ -231,6 +231,18 @@ with TemporaryDirectory() as directory:
                 assert reason is None, rows
             except ValueError as error:
                 assert reason and reason in str(error) and f'line {rows.count(chr(10)) + 2} ' in str(error), (rows, error)
+        # Every expression follows one setting, the same one with a preposition after it.
+        table, good = index.with_name('expressions.csv'), 'pair,take care\npair,take care of\nidiom,of course'
+        for rows, reason in [(good, None), (good.replace('pair,take care of\n', ''), 'needs a row (phrasal, pair or idiom) for: take care of'),
+                             (good.replace('idiom', 'idoim'), 'a row is phrasal, pair or idiom'), (good.replace('idiom', ''), 'a row is'),
+                             (good + '\npair,take cares', 'no such expression'), (good + '\npair,of course', 'already has a row'),
+                             (good.replace('pair,take care of', 'idiom,take care of'), 'take care of is idiom, but take care is pair')]:
+            table.write_text(f'kind,lemma\n{rows}\n', encoding='utf-8')
+            try:
+                assert read_families(table, {'take care', 'take care of', 'of course'})['pair'] == ['take care', 'take care of']
+                assert reason is None, rows
+            except ValueError as error:
+                assert reason and reason in str(error), (rows, error)
         db.execute('PRAGMA reverse_unordered_selects=ON')
         assert json.dumps(build_meanings(db, [], Path(__file__).with_name('general.csv'))) == json.dumps(reviewed)
         db.execute('PRAGMA reverse_unordered_selects=OFF')

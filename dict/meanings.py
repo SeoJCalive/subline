@@ -164,6 +164,8 @@ def synonym_preference(glosses, familiar, language):
 
 
 PARTICLES = set('about against as at away by down for from in into of off on out over through to up with'.split())
+# A longer expression that only adds these is the same one (complement in extension/meanings.mjs).
+COMPLEMENTS = set('about against as at be by for from in into of off on onto over to with'.split())
 
 
 # Display boundaries only. Keep lexicalized product/service heads, not arbitrary
@@ -403,6 +405,38 @@ def read_tenses(path):
     return tenses
 
 
+def read_families(path, words):
+    """Which setting each expression of the dictionary follows: every one has a row, and none leads elsewhere with
+    a preposition after it (pay attention to)."""
+    families = {}
+    with path.open(encoding='utf-8', newline='') as f:
+        rows = csv.reader(f)
+        if next(rows) != ['kind', 'lemma']:
+            raise ValueError(f'Invalid expression header: {path}')
+        for row in rows:
+            def reject(reason):
+                raise ValueError(f'{path.name} line {rows.line_num} ({",".join(row)}): {reason}')
+            if len(row) != 2 or row[0] not in ('phrasal', 'pair', 'idiom'):
+                reject('a row is phrasal, pair or idiom, and the expression')
+            if row[1] not in words:
+                reject('the dictionary has no such expression')
+            if row[1] in families:
+                reject('already has a row')
+            families[row[1]] = row[0]
+    if missing := sorted(words - families.keys()):
+        raise ValueError(f'{path.name} needs a row (phrasal, pair or idiom) for: ' + ', '.join(missing))
+    kinds = defaultdict(list)
+    for word, kind in sorted(families.items()):
+        kinds[kind].append(word)
+        parts = word.split(' ')
+        while len(parts) > 2 and parts[-1] in COMPLEMENTS:
+            parts.pop()
+            shorter = ' '.join(parts)
+            if families.get(shorter, kind) != kind:
+                raise ValueError(f'{path.name}: {word} is {kind}, but {shorter} is {families[shorter]}')
+    return kinds
+
+
 def read_choices(path, entries, forms, kinds):
     """Which sense in the dictionary the words beside a word pick, written around its place: "~ of"."""
     nouns = {name: {key[:-5] for key, senses in entries.items() if key.endswith('|noun')
@@ -485,10 +519,14 @@ if __name__ == '__main__':
             data = build_meanings(db, corrections, ROOT / language['general'], language)
     data.update(kinds=language['kinds'],
                 choices=read_choices(ROOT / language['choices'], data['entries'], data['forms'], language['kinds']))
+    families = read_families(ROOT / language['expressions'], {key.split('|')[0] for key in data['entries'] if ' ' in key}
+                             | set(data['variants']['closed'].values()))
     path = (args.bundle / 'meanings.json' if args.bundle else args.output) or (ROOT / language['index']).with_name('meanings.json')
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     if args.bundle:
-        unpack(ROOT / language['releaseExpressions'], args.bundle / 'expressions.json')
+        with lzma.open(ROOT / language['releaseExpressions']) as packed:
+            expressions = dict(json.load(packed), families=families)
+        path.with_name('expressions.json').write_text(json.dumps(expressions, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
         copy2(ROOT / language['notice'], args.bundle / 'DATA-LICENSE.md')
     print(json.dumps({key: len(data[key]) for key in ('entries', 'forms')}))

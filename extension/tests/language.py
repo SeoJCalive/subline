@@ -45,7 +45,7 @@ export const preferencesText = {...prefs, columns:['[TEST HEADER]', ...prefs.col
     for name in ('meanings.py','language.py'):
         copy2(dictionary / name,data / name)
     for path in [dictionary / 'release',
-                 *(dictionary / name for name in [profile['notice'], profile['general'], profile['tenses'], profile['choices'], *profile['corrections']])]:
+                 *(dictionary / name for name in [profile['notice'], profile['general'], profile['tenses'], profile['choices'], profile['expressions'], *profile['corrections']])]:
         (data / path.name).symlink_to(path)
     correction = data / 'fixture.csv'
     correction.write_text('pos,lemma,first,second,third\nverb,give up,[TEST MEANING],[TEST ALTERNATIVE],\n')
@@ -376,7 +376,7 @@ def check_preview(ui,worker):
     ui.locator('nav button').nth(1).click()
     ui.locator('#idiom').uncheck()
     expect(ui.locator('#sample option:checked')).to_have_text('관용구')
-    for pressed in [['In the end'],[]]*2:
+    for pressed in [['made','fun of'],[]]*2:
         ui.locator('#demoSave').click()
         expect(ui.locator('.sl-row [aria-pressed=true]')).to_have_text(pressed)
     ui.locator('#revert').click()
@@ -958,8 +958,8 @@ def check_toggles(ui,worker):
     ui.locator('#save').click()
     expect(applied).to_have_text('적용됨')
     pair.check()
-    expect(ui.locator('.sl-group')).to_have_text(['made','fun of'])
-    expect(ui.locator('#preview .below')).to_have_text(['놀리다 · 비웃다'])
+    expect(ui.locator('.sl-group')).to_have_text(['took','a break'])
+    expect(ui.locator('#preview .below')).to_have_text(['잠깐 쉬다'])
     ui.locator('#save').click()
     expect(applied).to_have_text('적용됨')
     pair.uncheck()
@@ -967,9 +967,9 @@ def check_toggles(ui,worker):
     expect(applied).to_have_text('적용됨')
     expect(ui.locator('.sl-group')).to_have_count(0)
     expect(ui.locator('#preview .below')).to_have_count(0)
-    # Fun is no meaning of its own here, so looking it up opens the expression and says why it shows none.
-    ui.locator('#preview').get_by_role('button',name='fun',exact=True).click(modifiers=['Shift'])
-    expect(ui.locator('#preview .sl-lookup strong')).to_have_text('make fun of')
+    # Break is no meaning of its own here, so looking it up opens the expression and says why it shows none.
+    ui.locator('#preview').get_by_role('button',name='break',exact=True).click(modifiers=['Shift'])
+    expect(ui.locator('#preview .sl-lookup strong')).to_have_text('take a break')
     expect(ui.locator('#preview .sl-lookup small')).to_have_text('짝꿍 표현 뜻 안 띄움')
     ui.keyboard.press('Escape')
     # Without a change, the note is gone again after a moment.
@@ -1205,7 +1205,8 @@ def check_readings(ui):
         for (const w of words) if (!w.family) out[line+'|'+w.word] = w;
         out[line] = {subjects:items.filter(i => i.kind === 'chunk' && i.label === 'subject').map(i => i.ranges.map(r => line.slice(...r))),
           groups:words.filter(w => w.family && !w.registeredOnly).map(w => w.word),
-          phrases:Object.fromEntries(words.filter(w => w.family).map(w => [w.word,w.senses[0]]))};
+          phrases:Object.fromEntries(words.filter(w => w.family).map(w => [w.word,w.senses[0]])),
+          families:words.filter(w => w.family && !w.registeredOnly).map(w => w.family)};
       }
       return out;
     }""",['Honey, wait!','Although it rained, she left with him.','Wow!','It is a glass.','Three owls flew over my house.',"That's right.",'Opposite the bank is a bar.',
@@ -1226,7 +1227,13 @@ def check_readings(ui):
          'Boys, come on.','Come on, we have to go.','The boys come on at six.','What are you looking for?','The bill went through.','This place brings back memories.','He brought back a map.',
          'She let her guard down.',"Wasn't that Kevin?",'I know that he lied.','Mr. Raikes is here.','The computer charged me twice.','He served in Iraq.','Dinner is served in the hall.',
          'Turn the lamp out.','It turned out a disaster.','They hid the map.','They hid in the barn.','Ugh, gross!','Oh, sweet.','Oh, honey.','His Majesty left.',
-         'Look out!','Look out at the sea.',"They play rock 'n' roll.",'Cheer her up.','We are lost.','They lost.','Have you seen it?','They have a car.'])
+         'Look out!','Look out at the sea.',"They play rock 'n' roll.",'Cheer her up.','We are lost.','They lost.','Have you seen it?','They have a car.',
+         'Pay attention.','He took a shower.','The police officer left.','Of course.','He made fun of her.','Keep out of my room.'])
+    # What the words of an expression say decides its setting, not its grammar or the preposition after it.
+    for kind, lines in {'pair':['Pay attention.','Pay attention to the road.','He took a shower.','The police officer left.'],
+                        'idiom':['Of course.','He made fun of her.'],'phrasal':['Keep out of my room.']}.items():
+        for line in lines:
+            assert words[line]['families'] == [kind], line
     # A noun is no reading of a verb that lacks one.
     assert not words['They bandage it.|bandage']['senses'] and words['They object to it.|object']['senses'][0] == '반대하다'
     # The name of a verb group and the word say one part of speech. What a hobby is stays a noun, and willing an adjective.

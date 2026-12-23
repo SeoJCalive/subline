@@ -95,7 +95,7 @@ export const settingsText = {
     "slash": "She / has given up / coffee.",
     "chunks": "on a shore → 전치사구",
     "phrasal": "동사 + 부사 등 · give up",
-    "pair": "자주 같이 쓰는 말 · make fun of",
+    "pair": "자주 같이 쓰는 말 · take a break",
     "idiom": "통째로 뜻이 달라지는 말 · spill the beans"
   },
   "rowNames": {

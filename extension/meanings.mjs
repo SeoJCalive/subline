@@ -5,14 +5,22 @@ import {ambiguous, bodily} from './phrasal.mjs';
 export const lexemes = /[\p{L}\d]+(?:['’][\p{L}\d]+)*/gu;
 export const hyphenated = /[\p{L}\d]+(?:['’\-][\p{L}\d]+)*/gu;
 
+// What the grammar of an expression lets stand in it: a particle that moves, an open place for more words, or nothing.
 // A noun with its own reading is one lexical word even when it is also a frequent pair.
-export function family(dictionary, word, pos, senses) {
-  if (pos === 'noun' && senses.length) return 'idiom';
+export function frame(dictionary, word, pos, senses) {
+  if (pos === 'noun' && senses.length) return 'fixed';
   const [head,tail] = word.split(' ');
   const entries = dictionary?.heads.get(head)?.get(tail)?.filter(e => e.lemma === word) || [];
-  const frame = (entries.find(e => e.pos === pos) || entries[0])?.frame || 'fixed';
-  if (frame.startsWith('particle')) return 'phrasal';
-  return frame === 'fixed' || frame === 'verb' ? 'idiom' : 'pair';
+  const listed = (entries.find(e => e.pos === pos) || entries[0])?.frame || 'fixed';
+  if (listed.startsWith('particle')) return 'particle';
+  return listed === 'fixed' || listed === 'verb' ? 'fixed' : 'open';
+}
+
+// Which setting an expression follows. The dictionary tells by its meaning, whatever preposition comes after it.
+export function family(dictionary, word, frame) {
+  const words = word.split(' ');
+  while (words.length > 2 && !dictionary?.families?.has(words.join(' ')) && complement.test(words.at(-1))) words.pop();
+  return dictionary?.families?.get(words.join(' ')) || (frame === 'particle' ? 'phrasal' : 'idiom');
 }
 
 const title = /^(?:mr|mrs|ms|miss|sir|madam|lady|lord|king|queen|prince|princess|duke|duchess|saint|father|mother|uncle|aunt|cousin|papa|dr|doc|doctor|nurse|professor|judge|officer|captain|general|president|mayor|minister|chief|detective|sergeant|colonel|major|reverend|majesty|highness)$/i;
@@ -246,8 +254,8 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
         : entries[key+'|verb'] ? 'verb' : entries[key+'|noun'] ? 'noun' : 'phrase';
       const word = named(key,pos), senses = entries[word+'|'+pos];
       if (!senses || count === 2 && t.pos !== 'noun' && tokens[j].literal || groups.some(g => g.word === word && g.ranges[0][0] === start && g.ranges.at(-1)[1] === b)) continue;
-      groups.push({word,pos,senses,ranges:[[start,b]],registeredOnly:true,adjacent:true,
-        family:family(dictionary,key,pos,senses)});
+      const shape = frame(dictionary,key,pos,senses);
+      groups.push({word,pos,senses,ranges:[[start,b]],registeredOnly:true,adjacent:true,frame:shape,family:family(dictionary,word,shape)});
     }
     const literal = keys.length;
     if (count >= 3 || verb) {
@@ -423,13 +431,14 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
     if (span.insert) singles[i+span.insert].extra = true;
     // Reed on its own may be a name, but a reed warbler is not.
     if (aside) span.lookupOnly = true;
-    span.family = family(dictionary,span.word,span.pos,span.senses);
-    // Pay attention to is pay attention with a complement marker, and belongs where that pair belongs.
-    const longer = groups.find(g => g.family === 'pair' && !g.senses.length && g.ranges[0][0] === a &&
+    span.frame = frame(dictionary,span.word,span.pos,span.senses);
+    span.family = family(dictionary,span.word,span.frame);
+    // Pay attention to is pay attention with a complement marker.
+    const longer = groups.find(g => g.frame === 'open' && !g.senses.length && g.ranges[0][0] === a &&
       g.word.startsWith(span.word+' ') && complement.test(g.word.slice(span.word.length+1)));
     if (longer) longer.senses = span.senses;
     else if (!same) groups.push(span);
-    else if (!same.senses.length) Object.assign(same,{senses:span.senses,pos:span.pos,family:span.family});
+    else if (!same.senses.length) Object.assign(same,{senses:span.senses,pos:span.pos,frame:span.frame,family:span.family});
   }
   const cooked = new RegExp(objectKinds.cooked);
   for (const g of groups) {
@@ -440,7 +449,7 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
     }
     const parts = singles.filter(w => g.ranges.some(([a,b]) => a <= w.ranges[0][0] && b >= w.ranges[0][1]));
     // Go back to is go back with a complement marker.
-    if (g.family === 'phrasal' && !g.senses.length) {
+    if (g.frame === 'particle' && !g.senses.length) {
       const [head,particle,marker] = g.word.split(' ');
       if (complement.test(marker)) g.senses = entries[head+' '+particle+'|verb'] || [];
     }
@@ -470,7 +479,7 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
         // Get this off makes it come off, while the meaning tells of whoever gets off.
         // Nor does leaving on Monday leave anything on.
         if (part === parts[0] && !g.lookupOnly && !(head === 'get' && apart) &&
-          !(g.family === 'phrasal' && tokens[singles.indexOf(parts.at(-1))].deprel === 'case')) part.instead = g;
+          !(g.frame === 'particle' && tokens[singles.indexOf(parts.at(-1))].deprel === 'case')) part.instead = g;
         if (!(certain || part.bare)) part.also ||= g;
         else if (!(part.whole?.word.length > g.word.length)) part.whole = g;
       }
@@ -478,12 +487,12 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
     }
     // Without one, a light verb or a particle verb still says little about its words (take a breath, act up).
     for (const [i,part] of parts.entries()) {
-      if (g.family === 'phrasal' ? !literal && !bodily.has(head) && part.pos !== 'noun'
+      if (g.frame === 'particle' ? !literal && !bodily.has(head) && part.pos !== 'noun'
         : !i && /^(?:do|get|give|have|hold|keep|let|make|set|take)$/.test(part.word)) part.covered ||= !part.focus;
     }
     // Without a meaning, keep the group only where a literal reading would mislead.
     // Never let it hide the readings of a compositional pair.
-    const opaque = (g.family === 'idiom' || g.family === 'pair' && g.pos === 'noun') &&
+    const opaque = (g.frame === 'fixed' || g.frame === 'open' && g.pos === 'noun') &&
       ['verb','noun','phrase','prep_phrase'].includes(g.pos) &&
       (g.ranges.length > 1 || anchor.test(g.word) || /phrase$/.test(g.pos)) &&
       (g.pos !== 'verb' || parts.some(w => w.pos === 'noun'));
@@ -492,7 +501,7 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       part.plain ||= g.pos === 'noun' && parts.length === 2 && /^\S+ \S+$/.test(g.word);
       if (opaque) part.unitPart = part.lookupOnly = part.rawPart = true;
       // A raw component reading (pop in pop quiz) is not a gloss for this use.
-      if (g.family === 'idiom' && !part.focus && tokens[singles.indexOf(part)].lexical === false &&
+      if (g.frame === 'fixed' && !part.focus && tokens[singles.indexOf(part)].lexical === false &&
           (/^(?:noun|adj)$/.test(g.pos) || opaque && g.pos === 'verb' && !slot.test(g.word))) part.lookupOnly = part.rawPart = true;
     }
     // An underline promises a meaning, and without one it only marks the words as unreadable.
@@ -711,7 +720,7 @@ export function headwordSenses(index, word, corrected, reviewed) {
 }
 const clitic = /^(?:['’](?:s|d|m|re|ve|ll)?)+$/i;
 // What the reader sees as one word is one entry. The parser splits can't and mother-in-law.
-export function joinWords(text, tokens, singles, index) {
+export function joinWords(text, tokens, singles, index, dictionary) {
   const words = [];
   let i = 0;
   const take = end => {
@@ -741,7 +750,7 @@ export function joinWords(text, tokens, singles, index) {
         !action && whole(spaced,[[start,end]],parts);
       if (action) for (const part of parts) part.covered = true;
       if (known) {
-        if (known.word === spaced && known.pos === 'other') known.family = 'idiom';
+        if (known.word === spaced && known.pos === 'other') known.family = family(dictionary,spaced);
         words.push(known);
         i = last;
         continue;
