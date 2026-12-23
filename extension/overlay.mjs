@@ -173,7 +173,7 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   // the senses it is true of.
   const all = complete(item.senses,item.word,cue.sensesOf), own = promised ? item.senses : all;
   const message = cue.unavailable ? copy.unavailable : own.join(separator) || copy.missing;
-  const part = !item.mixed && (promised || !all.length) && fields[item.pos] || '';
+  const part = !item.mixed && promised && fields[item.pos];
   const meaning = readings([...part ? [node('span',part,'pos'),' '] : [],message],all.slice(own.length));
   meaning.ontoggle = () => box.place();
   meaning.classList.add('meaning');

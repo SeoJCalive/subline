@@ -468,6 +468,12 @@ def check_keyboard(ui,player,worker):
     player.keyboard.press('Escape')
     expect(layer).to_be_focused()
 
+    # Without a meaning there is nothing for a part of speech to name.
+    player.evaluate("show('Zorbak is here.')")
+    layer.get_by_role('button',name='Zorbak',exact=True).click(modifiers=['Shift'])
+    expect(box.locator('.reading-summary')).to_have_text('등록된 한국어 뜻이 없습니다.')
+    player.keyboard.press('Escape')
+
     # The lookup shows what saving keeps, with the other part of speech apart from the one it names.
     player.evaluate("show('He opened the safe.')")
     layer.get_by_role('button',name='safe',exact=True).click(modifiers=['Shift'])
