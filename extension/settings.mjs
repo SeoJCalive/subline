@@ -103,18 +103,15 @@ async function example(index) {
   preview();
 }
 function demoWord() {
-  return $('.sl-row .sl-group') || $('.sl-row [aria-pressed=false]') || $('.sl-row [aria-pressed]');
+  return [...area.querySelectorAll('.below')].find(el => el.wordButton)?.wordButton ||
+    area.querySelector('.sl-group') || area.querySelector('[aria-pressed]');
 }
 narrow.onchange = () => example($('#sample').selectedIndex);
 for (const button of document.querySelectorAll('.tips button')) {
   button.onclick = async () => {
     const shiftKey = button.id === 'demoShift';
-    let target = demoWord();
-    if (button.id !== 'demoSave') {
-      const meanings = [...area.querySelectorAll('.below')];
-      const gloss = meanings.find(el => el.wordButton) || meanings[0];
-      target = shiftKey ? gloss?.wordButton || target : gloss;
-    }
+    const word = demoWord();
+    const target = button.id === 'demoMeaning' ? [...area.querySelectorAll('.below')].find(el => el.wordButton === word) || area.querySelector('.below') : word;
     if (!target || $('.tips .playing')) return;
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       button.classList.add('playing');
