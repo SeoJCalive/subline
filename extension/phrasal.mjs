@@ -51,6 +51,20 @@ export function findPhrasals(tokens, {heads, roots}, turn, text, entries = {}) {
   const matches = [];
   const offset = turn.start - turn.prefix;
   const clean = (a,b) => !text.slice(offset + a.end, offset + b.start).trim();
+  // What are you looking for?, the man I ran into: with its noun gone ahead, a preposition hangs from the verb itself.
+  // On, through and the like are adverbs as well (The bill went through), so there the noun has to be found. A deal to go
+  // through goes through itself, but something to work on is worked on.
+  function stranded(verb, t) {
+    if (t.head !== verb.id || !/^(?:compound:prt|advmod|obj|obl)$/.test(t.deprel)) return false;
+    if (!/^(?:across|in|on|over|through)$/i.test(t.form)) return true;
+    const kids = v => tokens.filter(c => c.head === v.id);
+    for (let up = verb; up; up = /^[xc]comp$/.test(up.deprel) ? tokens[up.head-1] : undefined) {
+      const below = /^(?:NOUN|PROPN|PRON)$/.test(tokens[up.head-1]?.upos) && /^(?:acl|xcomp)$/.test(up.deprel);
+      if ((up.deprel === 'acl:relcl' || below && /^(?:in|on)$/i.test(t.form)) && !kids(up).some(c => c.deprel === 'nsubj' && /^(?:who|that|which)$/i.test(c.form)) ||
+          kids(up).some(c => up === verb && c.deprel === 'aux:pass' || /^(?:obj|obl)$/.test(c.deprel) && c.start < up.start && !kids(c).some(p => p.deprel === 'case'))) return true;
+    }
+    return false;
+  }
   // A listed expression was asked for by name, so its own words around an object or an adverb are enough,
   // however the parser labels the last one (Think it over, Let me go, Come right back).
   function split(i, lemmas) {
@@ -83,7 +97,7 @@ export function findPhrasals(tokens, {heads, roots}, turn, text, entries = {}) {
       const t = tokens[j], next = tokens[j+1];
       if (!clean(tokens[j-1],t) || /^(PUNCT|VERB)$/.test(t.upos)) break;
       const direct = t.head === verb.id && /^(compound:prt|advmod|obj)$/.test(t.deprel);
-      const prep = t.deprel === 'case' && tokens[t.head-1]?.head === verb.id;
+      const prep = t.deprel === 'case' && tokens[t.head-1]?.head === verb.id || stranded(verb,t);
       const part = t.form.toLowerCase();
       if (j === i+1 || gap) for (const lemma of lemmas) {
         const pair = lemma+' '+part;

@@ -133,16 +133,18 @@ function constituent(text, tokens, from, to, nominal) {
 const interrogative = /^(?:what|who|whom|which|where|when|why|how)$/i;
 
 // Come on! and Break a leg! are things to say: they take no subject, auxiliary or inflection.
-export const spoken = (word, t, tokens) => t.surface.toLowerCase() === word.split(' ')[0] &&
-  !tokens.some(c => c.parent === t && /^(?:nsubj|aux|mark)/.test(c.deprel));
+// Boys, come on! calls them, for one comma never parts a subject from its verb, and in Come on, we have to go they do something else.
+export const spoken = (word, t, tokens, text) => t.surface.toLowerCase() === word.split(' ')[0] &&
+  !tokens.some(c => c.parent === t && /^(?:nsubj|aux|mark)/.test(c.deprel) && c.ranges[0][0] < t.ranges[0][0] &&
+    !(c.deprel === 'nsubj' && /^[^,]*,[^,]*$/.test(text.slice(c.ranges[0][1],t.ranges[0][0]))));
 // A verb phrase glossed as an utterance, not as a verb or a modifier, is one of those. He broke a leg isn't,
 // and I'll take it easy needs the gloss of a verb.
-function phrasing(word, entries, t, tokens, {predicate, modifier}, inflected) {
+function phrasing(word, entries, t, tokens, {predicate, modifier}, inflected, text) {
   const senses = entries[word+'|phrase'] || [];
   // He's all hopped up is a state, but He hopped up on the table did something.
   if (t.upos === 'VERB' && new RegExp(modifier).test(senses[0]) && tokens.some(c => c.parent === t && c.deprel === 'nsubj') &&
       !tokens.some(c => c.parent === t && /^aux/.test(c.deprel) && !/^(?:have|has|had|['’]ve)$/i.test(c.surface))) return entries[word+'|verb'] || [];
-  if (t.upos !== 'VERB' || new RegExp(predicate+'|'+modifier).test(senses[0]) || !inflected && spoken(word,t,tokens)) return senses;
+  if (t.upos !== 'VERB' || new RegExp(predicate+'|'+modifier).test(senses[0]) || !inflected && spoken(word,t,tokens,text)) return senses;
   return [...new Set([...entries[word+'|verb'] || [],...senses])].filter(sense => new RegExp(predicate).test(sense));
 }
 
@@ -264,7 +266,7 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
     }
     // Flexible determiners and adverb gaps require a reviewed expression.
     // A translated, shorter particle verb must not defeat a full idiom.
-    const meaning = k => fixed[k] === 'phrase' ? phrasing(k,entries,tokens[i],tokens,gloss,k !== prefix) : entries[named(k,fixed[k])+'|'+(fixed[k] || units[k])] || [];
+    const meaning = k => fixed[k] === 'phrase' ? phrasing(k,entries,tokens[i],tokens,gloss,k !== prefix,text) : entries[named(k,fixed[k])+'|'+(fixed[k] || units[k])] || [];
     const usable = k => fixed[k] && (fixed[k] !== 'phrase' || meaning(k).length);
     const word = keys.find(usable) || keys.find(k => !fixed[k] && units?.[k] &&
       (k === prefix || k === rooted || units[k] === 'noun' || slot.test(k)));
@@ -358,7 +360,7 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
   for (let i=groups.length-1; i>=0; i--) {
     const g = groups[i], verb = tokens.find(t => t.ranges[0][0] === g.ranges[0][0]);
     if (verb && (g.pos === 'noun' ? doing(text,verb) : fixed?.[g.word] === 'phrase' && g.pos === 'phrase' && !g.said &&
-        !(g.senses = phrasing(g.word,entries,verb,tokens,gloss)).length)) groups.splice(i,1);
+        !(g.senses = phrasing(g.word,entries,verb,tokens,gloss,false,text)).length)) groups.splice(i,1);
   }
   for (const m of text.matchAll(caption)) {
     const end = m.index + m[0].length;
