@@ -396,6 +396,8 @@ async function integration() {
   agree('We trusted him.', told('trusted'), 'We / trusted / him.', ['simple-past', 'trusted'], ['subject', 'We'], ['object', 'him']);
   agree('We told him this twice.', told('told', [['this', 'PRON', 2, 'iobj'], ['twice', 'ADV', 2, 'advmod']]), 'We / told / him / this / twice.',
     ['simple-past', 'told'], ['subject', 'We'], ['indirect-object', 'him'], ['object', 'this']);
+  agree('We told him to go.', told('told', [['to', 'PART', 5, 'mark'], ['go', 'VERB', 2, 'xcomp']]), 'We / told / him / to go.',
+    ['simple-past', 'told'], ['to-infinitive', 'to go'], ['subject', 'We'], ['object', 'him']);
   const late = [[',', 'PUNCT', 6, 'punct'], ['it', 'PRON', 6, 'nsubj'], ['works', 'VERB', 2, 'parataxis']];
   agree('We told him, it works.', told('told', late), 'We / told / him, / it / works.',
     ['simple-past', 'told'], ['simple-present', 'works'], ['subject', 'We'], ['indirect-object', 'him'], ['subject', 'it']);

@@ -9,7 +9,7 @@ const subjectPronoun = /^(?:i|you|he|she|it|we|they|this|that|these|those|there)
 const direction = /^(?:up|out|off|on|in|away|back|over|around|down|along|by|through|together|apart|aside|ahead|forward)$/;
 const limit = /^(?:just|only|even|not|almost|nearly|about|exactly|precisely|quite|merely|roughly|hardly|barely|right|straight|halfway|far|all|more)$/;
 const localDirection = /^(?:up|down|in|out|over|back|around)$/;
-// What one tells or asks can follow as a sentence or a to-infinitive in place of a second object.
+// What one tells or asks can follow as a sentence in place of a second object. Him in tell him to go is an object, as in want him to go.
 const tells = /^(?:tell|told|ask|promis|show|teach|taught)/;
 const title = /^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Sir|Dame|Lord|Lady|Captain|Colonel|General|President|King|Queen)$/;
 const capital = /^\p{Lu}/u;
@@ -486,7 +486,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const comma = d => /,/.test(text.slice(t.end, tokens.find(v => v.id > t.id && (v === d || v.head === d.id) && v.upos !== 'PUNCT').start));
       if (kids(verb).some(d => d.id < t.id && base(d) === 'iobj' && other(d))) return false;
       if (/^g[ia]v/.test(surface(verb)) || kids(verb).some(d => other(d) && (/^i?obj$/.test(base(d)) || d.id > t.id && (base(d) === 'ccomp' ||
-          base(d) === 'xcomp' && told || (base(d) === 'parataxis' || /^(?:yes|no)$/.test(surface(d))) && !comma(d) ||
+          (base(d) === 'parataxis' || /^(?:yes|no)$/.test(surface(d))) && !comma(d) ||
           base(d) === 'advcl' && told && /^\s+(?:if|whether)\b/i.test(text.slice(t.end)))))) return true;
       for (let up = verb; told && up; up = base(up) === 'xcomp' ? tokens[up.head - 1] : null) {
         if (kids(up).some(d => d.id > t.id && /^(?:ccomp|parataxis)$/.test(base(d)))) return true;
