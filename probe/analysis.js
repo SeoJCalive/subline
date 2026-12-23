@@ -10,6 +10,8 @@
   // English verbs whose past is spelled like the base, and those whose participle is.
   const samePast = /^(?:(?:re|mis|over|under|out|off|up|in|be|sub|proof|broad|fore)?(?:beat|bet|bid|burst|cast|cost|cut|fit|hit|hurt|knit|lay|let|put|quit|read|rid|set|shed|shut|slit|spit|split|spread|thrust|wed|wet)|bust|sweat)$/;
   const sameParticiple = /^(?:be|over|out|re)?(?:come|run)$/;
+  // Participles of verbs that take no passive.
+  const intransitive = /^(?:gone|fallen|risen|arisen)$/;
   const particle = /^(?:up|down|out|off|on|over|away|back|around|through|along|apart|aside|in|by|together)$/;
   const possessive = /^(?:my|your|his|her|its|our|their|.+['’]s)$/;
   const person = /^(?:me|you|him|her|us|them|someone|somebody)$/;
@@ -361,13 +363,23 @@
       const tags = at.get(t.start).tags;
       return t.upos === 'VERB' && !progressive(t) && !inverted(tokens, aux, t)
         && (samePast.test(word(t.form)) || sameParticiple.test(word(t.form)) || /PastTense|Participle|Adjective/.test(tags))
-        && (loose || sameParticiple.test(word(t.form)) || kids(tokens, t).some(v => v.deprel === 'obj'));
+        && (loose || sameParticiple.test(word(t.form)) || intransitive.test(word(t.form))
+          // She's quit and It's burst; The shop's shut stays what it is.
+          || samePast.test(word(t.form)) && kids(tokens, t).some(v => v.deprel === 'nsubj' && v.upos === 'PRON')
+          || kids(tokens, t).some(v => v.deprel === 'obj'));
     };
     const settleTerm = term => {
       const row = at.get(term.start);
       if (!row) return term;
       const {token: t, tokens} = row, form = word(t.form);
       if (term.suffix === "'s" && perfect(t, tokens)) return {...term, word: 'has'};
+      if (term.suffix === "'s" && t.deprel === 'aux:pass') return {...term, word: 'is'};
+      // 'd before a plain verb is would; had needs a participle (You'd love it, but He'd seen it).
+      if (term.suffix === "'d" && t.deprel === 'aux' && !/^\s*better\b/i.test(text.slice(term.end))) {
+        const verb = tokens[t.head - 1];
+        if (verb?.upos === 'VERB' && !inverted(tokens, t, verb) && !/PastTense|Participle/.test(at.get(verb.start).tags) && !/(?:ed|en|wn)$/.test(word(verb.form))
+            && !samePast.test(word(verb.form)) && !sameParticiple.test(word(verb.form))) return {...term, word: 'would'};
+      }
       // The parser's tags for contractions are unreliable; their relations are not.
       if (term.suffix) return term;
       const tags = tag(term, 'Particle') && !/^(?:ADP|ADV|PART)$/.test(t.upos) ? ['Noun'] : term.tags;
@@ -402,7 +414,7 @@
     // Third-person singular agreement leaves only the past reading of cut or put.
     const singular = (s, t) => {
       if (/^(?:who|that|which)$/.test(word(s.form)) && t.deprel === 'acl:relcl') s = at.get(t.start).tokens[t.head - 1];
-      if (s.upos === 'PRON') return /^(?:he|she|it|this|that|who|what|one|another|nobody|nothing|something|everything)$/.test(word(s.form));
+      if (s.upos === 'PRON') return /^(?:he|she|it|this|that|who|whoever|what|which|one|another|each|either|neither|(?:no|some|any|every)(?:one|body|thing)|who(?:ever)?)$/.test(word(s.form));
       const {tags = '', tokens} = at.get(s.start);
       return /^(?:NOUN|PROPN)$/.test(s.upos) && /Singular|Uncountable|ProperNoun/.test(tags) && !/Plural/.test(tags) && word(s.form) !== 'police'
         && !tokens.some(v => v.head === s.id && v.deprel === 'conj');
@@ -446,7 +458,8 @@
       if (single && t.upos === 'VERB' && label === 'simple-present' && t.deprel === 'root' && prev?.form === ','
           && !tokens.some(v => v.head === t.id && /^(?:nsubj|aux)/.test(v.deprel)) && text.endsWith('?')) return 'imperative';
       // Is there a man called Tom: a participle after its noun is not a past tense.
-      if (single && t.deprel === 'acl' && label === 'simple-past') return 'participle';
+      // A root noun whose participle takes an object has no other verb: A cruel pirate buried treasure is no relative clause.
+      if (single && t.deprel === 'acl' && label === 'simple-past' && !(head?.deprel === 'root' && kids(tokens, t).some(v => v.deprel === 'obj'))) return 'participle';
       // Left out of its own auxiliary's group, a verb has no tense to name.
       if (single && t.upos === 'VERB' && /^simple-/.test(label) && !/[^s]s$/i.test(t.form)
           && kids(tokens, t).some(v => v.end <= start && !(be.test(word(v.form)) && inverted(tokens, v, t) && !text.includes('?')) && (v.deprel === 'aux:pass' || v.deprel === 'aux'
@@ -575,7 +588,7 @@
   const speaker = /^[ \t]*[-–—](?=[ \t]|\p{L})/u;
   const singing = /[♩♪♫♬]/;
   const terminal = /[.!?…]+["”’')\]]*(?=\s|$)/g;
-  const captions = /\[[^\]\r\n]*\]|\((?:[A-Z][a-z]+ )?[a-z]+(?:[ \t]+[a-z]+){0,4}\)/g;
+  const captions = /\[[^\]\r\n]*\]|\([^()\r\n.!?]{1,40}\)/g;
   // A stammered onset repeats the start of the next word (C-coffee, th-that). A prefix
   // has its own vowel (co-conspirator), and an exact repetition is a word (bye-bye).
   const stammer = /(?<![\p{L}\d'’-])(?:(\p{L}|[^\P{L}aeiou]{2,3})-(?=\1(?:\p{L}|-\1)))+/giu;

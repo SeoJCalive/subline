@@ -263,6 +263,33 @@ async function integration() {
   assert.deepEqual(only("This is Mum's coat.", [
     ['This', 'PRON', 5, 'nsubj'], ['is', 'AUX', 5, 'cop'], ['Mum', 'NOUN', 5, 'nmod:poss'], ["'s", 'PUNCT', 3, 'punct'], ['coat', 'NOUN', 0, 'root'],
   ], 'form'), [['simple-present', [[5, 7]]]]);
+  // 's is has or is, 'd would or had, and the subject decides what a bare past form is.
+  assert.deepEqual(only("She's quit.", [['She', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 3, 'aux'], ['quit', 'VERB', 0, 'root']], 'form'),
+    [['present-perfect', [[3, 10]]]]);
+  assert.deepEqual(only("The shop's shut.", [['The', 'DET', 2, 'det'], ['shop', 'NOUN', 4, 'nsubj'], ["'s", 'AUX', 4, 'aux'], ['shut', 'VERB', 0, 'root']], 'form'),
+    [['passive-present', [[8, 15]]]]);
+  assert.deepEqual(only("It's made of wood.", [['It', 'PRON', 3, 'nsubj:pass'], ["'s", 'AUX', 3, 'aux:pass'], ['made', 'VERB', 0, 'root'],
+    ['of', 'ADP', 5, 'case'], ['wood', 'NOUN', 3, 'obl']], 'form'), [['passive-present', [[2, 9]]]]);
+  assert.deepEqual(only("You'd love this place.", [['You', 'PRON', 3, 'nsubj'], ["'d", 'AUX', 3, 'aux'], ['love', 'VERB', 0, 'root'],
+    ['this', 'DET', 5, 'det'], ['place', 'NOUN', 3, 'obj']], 'form'), [['modal-infinitive', [[3, 5]]]]);
+  assert.deepEqual(only("He'd seen it.", [['He', 'PRON', 3, 'nsubj'], ["'d", 'AUX', 3, 'aux'], ['seen', 'VERB', 0, 'root'], ['it', 'PRON', 3, 'obj']], 'form'),
+    [['past-perfect', [[2, 9]]]]);
+  assert.deepEqual(only('Someone cut the wire.', [['Someone', 'PRON', 2, 'nsubj'], ['cut', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['wire', 'NOUN', 2, 'obj']], 'form'),
+    [['simple-past', [[8, 11]]]]);
+  assert.deepEqual(only('A pirate buried treasure.', [['A', 'DET', 2, 'det'], ['pirate', 'NOUN', 0, 'root'], ['buried', 'VERB', 2, 'acl'], ['treasure', 'NOUN', 3, 'obj']], 'form'),
+    [['simple-past', [[9, 15]]]]);
+  // A question has one subject; the rest is what is said of it.
+  assert.deepEqual(only('Are you there?', [['Are', 'AUX', 0, 'root'], ['you', 'PRON', 1, 'nsubj'], ['there', 'ADV', 1, 'expl']], 'role'), [['subject', [[4, 7]]]]);
+  assert.deepEqual(only('Is that your car?', [['Is', 'AUX', 0, 'root'], ['that', 'PRON', 4, 'nsubj'], ['your', 'PRON', 4, 'nmod:poss'], ['car', 'NOUN', 1, 'nsubj']], 'role'),
+    [['subject', [[3, 7]]], ['complement', [[8, 16]]]]);
+  assert.deepEqual(only('Is that you, Dad?', [['Is', 'AUX', 3, 'cop'], ['that', 'PRON', 3, 'mark'], ['you', 'PRON', 0, 'root']], 'role'),
+    [['subject', [[3, 7]]], ['complement', [[8, 11]]]]);
+  assert.deepEqual(only('What the hell happened?', [['What', 'PRON', 4, 'obj'], ['the', 'DET', 3, 'det'], ['hell', 'NOUN', 4, 'nsubj'], ['happened', 'VERB', 0, 'root']], 'role'),
+    [['subject', [[0, 4]]]]);
+  for (const text of ['(Nurse) Breathe slowly.', '(NURSE KELLY) Breathe slowly.', '(in Spanish) Breathe slowly.']) {
+    assert.equal(prepareUtterances(text)[0].text.trimStart(), 'Breathe slowly.');
+  }
+  assert.equal(prepareUtterances('(I disagree.)')[0].text, '(I disagree.)');
   const drop = [['Drop', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['kids', 'NOUN', 1, 'obj'], ['off', 'ADP', 1, 'compound:prt']];
   assert.deepEqual(only('Drop the kids off.', drop, 'form'), [['imperative', [[0, 4]]]]);
   assert.deepEqual(only('Drop the kids off.', drop, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[0, 4]]]]);

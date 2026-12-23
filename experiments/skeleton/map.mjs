@@ -53,7 +53,9 @@ function emit(out, chunks, text, allChunks = true) {
 
 export function mapDependencies(sentences, text, {allChunks = false, prefix = 0} = {}) {
   const out = labels();
-  for (const { tokens } of sentences) {
+  for (const { tokens: parsed } of sentences) {
+    // A pronoun is no conjunction: the parser calls the that of Is that you? a marker.
+    const tokens = parsed.map(t => t.upos === 'PRON' && t.deprel === 'mark' ? { ...t, deprel: 'nsubj' } : t);
     const children = new Map();
     for (const token of tokens) {
       if (!children.has(token.head)) children.set(token.head, []);
@@ -93,6 +95,12 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
       const [question, the, verb, subject] = [t.id - 3, t.id - 2, t.id, t.id + 1].map(i => tokens[i]);
       if (question && /^(?:who|what|which|where|when|why|how)$/.test(surface(question)) && surface(the) === 'the' && the.head === t.id &&
           verb?.upos === 'AUX' && subject && (subject.deprel === 'nsubj' || tokens[subject.head - 1]?.deprel === 'nsubj')) add(null, [the, t]);
+      // What the hell happened?: with no other subject, the question word is the subject.
+      else if (question && /^(?:who|what|which)$/.test(surface(question)) && surface(the) === 'the' && the.head === t.id &&
+          /^(?:hell|heck|fuck|devil|deuce|dickens)$/.test(surface(t)) && t.deprel === 'nsubj' && !kids(tokens[t.head - 1]).some(d => d !== t && d.deprel === 'nsubj')) {
+        add(null, [the, t]);
+        add('subject', [question]);
+      }
     }
     // There seems to be a mistake: the subject hangs on the last verb.
     const postponed = head => {
@@ -109,13 +117,18 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
       if (next && /^(?:you know|i mean)$/.test(surface(t) + ' ' + surface(next)) && text[next.end] === ',') {
         add(null, [t, next]);
       }
-      if (base(t) === 'expl' && surface(t) === 'there') {
+      if (base(t) === 'expl' && surface(t) === 'there' && kids(t).some(d => d.deprel === 'nsubj')) {
+        // Was she there?: the parser hangs her on there, which is the place she was.
+        add('adverbial', [t]);
+      } else if (base(t) === 'expl' && surface(t) === 'there') {
         const [head, nsubj] = postponed(tokens[t.head - 1]);
         const existential = be.test(surface(head));
         const subject = nsubj ?? (existential ? null : kids(head).find(d => d.deprel === 'obj'));
+        // Are you there?: a subject before there leaves there as the place.
+        const placed = subject && subject.start < t.start;
         // Existential be keeps its grammatical subject, even in inversion. In
         // "there she stood" and "there goes the bus", there denotes a place.
-        if (subject && (!existential || subject.start < head.start)) {
+        if (subject && (!existential || placed || subject.start < head.start)) {
           add('adverbial', [t]);
           add('subject', phrase(subject));
         } else {
@@ -130,6 +143,11 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
           // A fronted question word is predicative.
           if (/^(who|what|which)$/.test(surface(t))) add('complement', phrase(t));
         }
+      }
+      // Is that your car?: the parser hangs the subject on the noun, so that noun is what is said of it.
+      if (t.deprel === 'nsubj' && kids(t).some(d => d.deprel === 'nsubj' && d.upos === 'PRON')) {
+        add('complement', phrase(t));
+        continue;
       }
       const name = roles[base(t)] ?? (base(t) === 'expl' && surface(t) === 'it' ? 'subject' : null);
       if (name) add(name, phrase(t));
