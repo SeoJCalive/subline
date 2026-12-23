@@ -29,6 +29,57 @@ FORMS = {'simple-present', 'simple-past', 'simple-future', 'habitual-past', 'imp
 MODALS = {'can', 'may', 'must', 'shall', 'will'}
 
 
+# One word written short, the word itself, and the parts of speech it is short for. The word owns the
+# meanings, the name and the level. What joins two words (gonna, gotta) is an entry of its own. A spelling
+# without its apostrophe has a line only where people write it that way: stead and fore are other words.
+SHORTENED = [line.split() for line in """
+'cause because conj prep
+cause because conj prep
+cuz because conj prep
+'cuz because conj prep
+coz because conj prep
+cos because conj prep
+'til until prep conj
+til until prep conj
+'bout about prep adv
+bout about prep adv
+'round around prep adv
+round around prep adv
+'fore before conj prep
+'neath beneath prep
+'gainst against prep
+'cross across prep
+'cept except prep
+'stead instead adv
+'nother another det adj
+'nuff enough adv adj det
+'specially especially adv
+'scuse excuse verb
+s'pose suppose verb
+'kay okay intj adj
+'em them pron
+em them pron
+o' of prep
+an' and conj
+'n' and conj
+'n and conj
+ol' old adj
+ol old adj
+lil' little adj
+lil little adj
+li'l little adj
+jus' just adv
+thru through prep
+tho though adv conj
+gon' gonna verb
+coulda could've verb
+shoulda should've verb
+woulda would've verb
+musta must've verb
+mighta might've verb
+""".strip().split('\n')]
+
+
 def lookup_forms(db, entries):
     # Multiple possible roots are unsafe without a contextual lemmatizer.
     forms = {}
@@ -226,6 +277,8 @@ def build_meanings(db, corrections, general=None, language=None):
     if not general:
         return dict(schemaVersion=1, source=source, entries=entries, forms=forms)
     forms.update(lookup_forms(db, {key: entries[key] for key in established}))
+    for short, word, *parts in SHORTENED:
+        forms.update({f'{short}|{pos}': word for pos in parts if f'{word}|{pos}' in entries})
     nouns = {key[:-5] for key in entries.keys() | forms.keys() if key.endswith('|noun')}
     # Manning looks like a form of a verb.
     acting = {surface for surface, in db.execute("SELECT surface FROM form WHERE pos='verb' AND instr(lemma,' ')=0")}

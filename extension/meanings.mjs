@@ -493,6 +493,36 @@ export function merge(matches, key) {
     senses:[...new Set(same.flatMap(item => item.senses))]};
 }
 
+// The word at a place with the apostrophes that cut it short. A mark that may open or close a quotation is none, unless
+// what is left is no word: 'Round two,' he said, but He's 'round the corner, and 'Scuse me.
+export function cutWord(index, text, a, b) {
+  const mark = at => /^['’‘]$/.test(text[at]), letter = at => /^[\p{L}\d]$/u.test(text[at]);
+  const word = text.slice(a,b).toLowerCase(), leads = mark(a-1) && !letter(a-2) && !mark(a-2), trails = mark(b) && !letter(b+1);
+  if (!leads && !trails) return word;
+  // Between two marks stands a quoted word, or rock 'n' roll.
+  if (leads && trails) return "'"+word+"'";
+  const own = readings(index,word).length > 0;
+  if (trails) {
+    const opened = [...text.slice(0,a).matchAll(/(?:^|[^\p{L}\d])['‘]([\p{L}\d]+)/gu)].some(([,first]) => !fullWord(index,"'"+first.toLowerCase()));
+    return own && opened ? word : word+"'";
+  }
+  const opens = text[a-1] !== '’' && /^\p{Lu}/u.test(text[a]) && /(?:^|[^\p{L}\d\s])\s*$/u.test(text.slice(0,a-1));
+  const closes = [...text.slice(b).matchAll(/([\p{L}\d]*)[^\p{L}\d\s'’]*['’](?![\p{L}\d])/gu)].some(([end,last]) => !fullWord(index,last.toLowerCase()+"'") || end.length > last.length+1);
+  return own && (opens || closes) ? word : "'"+word;
+}
+
+// 'Cause, o' and doin' are because, of and doing. What is left of a word without its apostrophe is often another word.
+// The part of speech is the parser's if the whole word has it.
+export function fullWord(index, cut, part) {
+  const parts = ['conj','prep',...dictionaryParts].filter(pos => index.forms[cut+'|'+pos]);
+  if (parts.length) {
+    const pos = parts.includes(part) ? part : parts[0];
+    return {word:index.forms[cut+'|'+pos],pos};
+  }
+  const known = word => readings(index,word).length || verbRoot(index,word), word = cut.replace(/in'$/,'ing');
+  if (word !== cut && !known(cut.slice(0,-1)) && known(word)) return {word,pos:part};
+}
+
 // Derive an adverb only from attested adjective glosses, using the target language's endings.
 export function addAdverb(index, word) {
   if (!word.endsWith('ly') || index.entries[word+'|adv']) return;
@@ -534,10 +564,15 @@ function mistaken(index, word, sentence) {
 // ca, and an inflection under itself or a misspelt root: creaking, and groveled under grovele.
 export function currentName(index, word, sentence = '') {
   if (/^(?:ca|wo|sha|ai)$/.test(word)) return word+"n't";
+  // So was what an apostrophe left of 'cause and doin', unless the sentence has that very word too.
+  const said = sentence || word, cuts = index && /^[a-z]+'?$/.test(word) ? [...said.matchAll(lexemes)]
+    .filter(([form]) => form.toLowerCase() === word.replace("'",'')).map(m => cutWord(index,said,m.index,m.index+m[0].length)) : [];
+  const full = cuts.length && cuts.every(cut => cut.includes("'")) && fullWord(index,cuts[0])?.word;
+  if (full) return dictionaryParts.map(pos => index.forms[full+'|'+pos]).find(Boolean) || (readings(index,full).length ? full : verbRoot(index,full));
   const own = index && mistaken(index,word,sentence);
   if (own) return own;
   if (!index || !/^[a-z]+$/.test(word) || readings(index,word,dictionaryParts,true).length) return word;
-  const roots = new Set(['noun','verb','adj','adv'].map(pos => index.forms[word+'|'+pos]).filter(Boolean));
+  const roots = new Set(dictionaryParts.map(pos => index.forms[word+'|'+pos]).filter(Boolean));
   if (roots.size) return roots.size === 1 ? [...roots][0] : word;
   // A capital may belong to a name, such as Harding.
   const [form] = sentence.match(new RegExp(`\\b${word}d?\\b`)) || [];

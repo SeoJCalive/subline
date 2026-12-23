@@ -1,7 +1,7 @@
 import {loadParser, loadExpressions} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
-import {markMeanings, joinWords, spoken, doing, lexemes, hyphenated, hosted, capital, nameCue, family, readings, headwordSenses, merge, addAdverb, verbRoot} from './meanings.mjs';
+import {markMeanings, joinWords, spoken, doing, lexemes, hyphenated, hosted, capital, nameCue, family, readings, headwordSenses, merge, cutWord, fullWord, addAdverb, verbRoot} from './meanings.mjs';
 import {tenseMeaning} from './tenses.mjs';
 import {loadMeanings, packURL, readAsset} from './locale.mjs';
 
@@ -10,6 +10,11 @@ let ranksLoading, warmup;
 const pos = {NOUN:'noun', PROPN:'noun', VERB:'verb', ADJ:'adj', ADV:'adv', ADP:'prep'};
 // The display keeps one opt-in group for these, but each has its own dictionary entry.
 const otherParts = {PRON:'pron', CCONJ:'conj', SCONJ:'conj', INTJ:'intj', NUM:'num', DET:'det', PART:'particle', AUX:'verb'};
+const partOf = upos => otherParts[upos] || pos[upos], shownAs = part => Object.values(pos).includes(part) ? part : 'other';
+const tagOf = {conj:'SCONJ', prep:'ADP', pron:'PRON', adv:'ADV', adj:'ADJ', det:'DET', intj:'INTJ', verb:'AUX'};
+// Where a word has no meaning for its part of speech, these mean the most like it: back in give it back is the adverb.
+const closest = {ADP:['adv'], SCONJ:['prep','adv'], CCONJ:['prep','adv'], ADJ:['det','adv'], ADV:['conj','prep','adj'], DET:['adj','pron'],
+  PRON:['det'], PART:['adv'], AUX:['adv'], INTJ:['conj','prep'], NOUN:['noun'], PROPN:['noun']};
 const transitiveReading = new Map([['get together','gather'], ['break in','train'], ['piss off','anger']]);
 
 // Everything the dictionary lists for a word, in the order of the lists.
@@ -101,6 +106,12 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         !api.isKind(noun.surface,index,'')) return new RegExp(movement);
   }
   const surfaceKey = t => t.surface.toLowerCase().replaceAll('’',"'");
+  function shortened(text, a, b, upos) {
+    const cut = usable && cutWord(index,text,a,b);
+    return cut && cut.length > b-a ? fullWord(index,cut,partOf(upos)) : undefined;
+  }
+  // I was, like, obsessed: between pauses like is a pause itself. What the parser takes for one elsewhere compares.
+  const pausing = (text, a, b) => /(?:^|[.!?,:;…\]"“—]|(?:^|\s)[-‐–])\s*$/.test(text.slice(0,a)) && /^\s*(?:[.,!?…—-]|$)/.test(text.slice(b));
   // A name is no inflection: Drew didn't draw.
   function anyReading(key, name) {
     addAdverb(index,key);
@@ -136,10 +147,16 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         const head = sentence.tokens[t.head-1];
         const kids = sentence.tokens.filter(child => child.head === t.id), taken = kids.find(child => child.deprel === 'obj');
         // I'll sweeten the pot, Don't baby me: what takes an object, and is no such adjective or preposition, is a verb.
-        const upos = taken && /^(?:NOUN|ADJ|ADP)$/.test(t.upos) && usable && index.entries[t.form.toLowerCase()+'|verb'] &&
+        let upos = taken && /^(?:NOUN|ADJ|ADP)$/.test(t.upos) && usable && index.entries[t.form.toLowerCase()+'|verb'] &&
           !readings(index,t.form.toLowerCase(),[pos[t.upos]]).length ? 'VERB' : t.upos;
+        const full = shortened(text,a,b,upos);
+        if (full && full.pos !== partOf(upos)) upos = tagOf[full.pos];
+        // No fuckin' idea: beside a noun it describes, whatever the parser makes of the rest.
+        else if (full && t.deprel === 'compound' && readings(index,full.word,['adj']).length) upos = 'ADJ';
+        else if (/^like$/i.test(t.form) && /^(?:INTJ|ADJ|ADV|AUX)$/.test(upos)) upos = pausing(text,a,b) ? 'INTJ' : upos === 'ADJ' ? upos : 'ADP';
         const object = upos === 'VERB' && taken;
-        const token = {surface:text.slice(a,b),pos:pos[upos] || 'other',ranges:[[a,b]],upos,deprel:t.deprel,parent:head,
+        const surface = !full ? text.slice(a,b) : capital.test(t.form) ? full.word[0].toUpperCase()+full.word.slice(1) : full.word;
+        const token = {surface,cut:!!full,pos:pos[upos] || 'other',ranges:[[a,b]],upos,deprel:t.deprel,parent:head,
           namePart:(head?.upos === 'PROPN' && t.deprel === 'compound') ||
             (next?.upos === 'PROPN' && next.head === t.id && next.deprel === 'flat'),
           actor:capital.test(t.form) && globalThis.nlp('the '+t.form.toLowerCase()).has('#Actor'),
@@ -249,11 +266,11 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       if (spoken) {
         const {word,senses,focus} = spoken;
         Object.assign(item,own ? {word:own.word,focus,senses:[...new Set([...senses.slice(0,focus),...own.senses,...senses])]}
-          : {word,senses,focus,pos:spoken.pos});
+          : {word,senses,focus,pos:shownAs(spoken.pos)});
         continue;
       }
-      // Every other noun has an article, so its gloss waits for a click like an auxiliary's.
-      if (own && upos !== 'AUX' && !/^(?:an?|the)$/.test(key)) {
+      // Every other noun has an article and every other verb a to, so their glosses wait for a click like an auxiliary's.
+      if (own && upos !== 'AUX' && !/^(?:an?|the)$/.test(key) && !(key === 'to' && upos === 'PART')) {
         Object.assign(item,{word:own.word,senses:own.senses});
         continue;
       }
@@ -262,12 +279,23 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       // Lucky me: a word that no dictionary knows as a verb is not one.
       const child = pattern => upos === 'VERB' && (index.verbs.has(item.word) || index.entries[item.word+'|verb']) &&
         tokens.some(t => t.parent === tokens[i] && pattern.test(t.deprel));
-      const all = own ? [own] : anyReading(key,upos !== 'VERB' && nameCue(tokens[i],text)).filter(r => r.pos === 'verb' ||
+      const name = nameCue(tokens[i],text);
+      const all = own ? [own] : anyReading(key,upos !== 'VERB' && name).filter(r => r.pos === 'verb' ||
         !child(r.pos === 'adj' ? /^obj/ : /^(?:nsubj|obj|iobj|obl|aux|mark|compound:prt)/));
       if (!all.length) continue;
-      const {word,mixed,senses,pos:part} = merge(all,key);
+      // Will! and May! are called, for no auxiliary stands alone like that.
+      const called = upos === 'INTJ' && (name || deprel === 'vocative' || /^(?:will|may)$/.test(key));
+      // Nor does a preposition stand before I or we: Later on we can talk, but How about we talk?
+      const adrift = upos === 'SCONJ' && /^(?:I|we|he|she|they)$/i.test(tokens[i+1]?.surface) && !/^(?:how|what)$/i.test(tokens[i-1]?.surface);
+      const near = (adrift ? ['adv'] : closest[called ? 'NOUN' : upos])?.map(part => all.find(r => r.pos === part)).find(Boolean);
+      // Without one, the reading that leads the list of the word stands for it: Wait, you read Italian?
+      const main = merge(all,key), [lead] = sensesOf(main.word);
+      const {word,mixed,senses,pos:part} = near || all.find(r => r.word === main.word && r.senses[0] === lead) || main;
       Object.assign(item,{word,uncertain:true,mixed,senses});
-      if (Object.values(pos).includes(part)) item.pos = part;
+      // There is a problem says that it exists, not where.
+      if (word === 'there' && deprel === 'expl' && /^(?:be|been|is|are|was|were|['’]s|['’]re)$/i.test(tokens[i].parent?.surface) &&
+          !/^(?:I|you|he|she|it|we|they)$/i.test(tokens[i+1]?.surface)) Object.assign(item,{pos:'other',senses:[lexical.context.thereIs,...senses]});
+      else if (part) item.pos = shownAs(part);
     }
     const words = joinWords(text,tokens,singles,index || {entries:{},forms:{}}).concat(groups);
     // prepareUtterances masks captions for syntax. Resolve them separately for
@@ -280,12 +308,26 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       const tagged = api.tagWords(label), posAt = at => tagged.find(t => t.start <= at && at < t.end)?.pos || 'other';
       // Who speaks has a capital, but so has any first word: [Drew], [Manning groans] and [Creaking].
       const speaker = word => capital.test(word) && names.has(word.toLowerCase());
+      // [Door closes], [Bear sighs]: behind the noun that makes the sound, the first -s is what it does. Behind what may
+      // only describe it, that takes a word that is a verb first: [beeping stops], not [howling winds].
+      const acts = (surface, at, {word, senses}) => {
+        const earlier = [...label.slice(0,at).matchAll(lexemes)].map(([word]) => word), last = earlier.at(-1);
+        return !!last && /[a-z]s$/.test(surface) && /^(?:noun|verb)$/.test(posAt(label.lastIndexOf(last,at-1))) &&
+          !/^\s+\w+ing\b/.test(label.slice(at+surface.length)) && !earlier.some(word => /s$/.test(word) && index.forms[word.toLowerCase()+'|verb']) &&
+          (!/^[a-z]+(?:ing|ed)$/.test(last) || sensesOf(word)[0] === senses[0]) &&
+          // The noun may name the very sound, where the verb means other things first: [latex snaps].
+          !api.isKind(word,index,lexical.objectKinds.sound);
+      };
       const add = (surface, at) => {
         const ranges = [[start+at,start+at+surface.length]];
         const key = surface.toLowerCase().replaceAll('’',"'"), matches = anyReading(key,speaker(surface) && posAt(at) === 'noun');
         if (!matches.length) return false;
-        // The words beside it choose here as in a sentence: [rock music plays].
-        const item = matches.map(r => ({...r,...api.beside({surface,pos:r.pos,ranges},r.word,index,text)})).find(r => r.focus) || merge(matches,key);
+        // The words beside it choose here as in a sentence: [rock music plays]. By itself [sighs] is as much a noun as a verb,
+        // so both stand, and first what makes the sound: [train whistle]. On and off lead to a noun or end the phrase.
+        const [verb,prep,adv] = ['verb','prep','adv'].map(pos => matches.find(r => r.pos === pos));
+        const item = matches.map(r => ({...r,...api.beside({surface,pos:r.pos,ranges},r.word,index,text)})).find(r => r.focus) ||
+          prep && adv && (/^\s+[\p{L}\d"]/u.test(label.slice(at+surface.length)) ? prep : adv) ||
+          verb && acts(surface,at,verb) && verb || merge(matches,key);
         words.push({...item,ranges,lookupOnly:true});
         return true;
       };

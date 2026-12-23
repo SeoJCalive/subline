@@ -1203,7 +1203,8 @@
     if (/^(?:damn|damned|fucking|freaking|goddamn|bloody)$/.test(w)) {
       if (w !== 'bloody' && !end && /\b(?:the|this|that|these|those|my|your|his|her|our|their|a)$/i.test(before) && t.deprel !== 'advmod') return context.curseModifier;
       if (t.deprel === 'advmod' || /\b(?:so|too|pretty)$/i.test(before) && !end) return context.degreeIntensifier;
-      if (t.deprel === 'amod' && w !== 'bloody') return context.curseModifier;
+      // The parser takes what is left of fuckin' for a verb or a noun.
+      if ((t.deprel === 'amod' || t.cut && !end) && w !== 'bloody') return context.curseModifier;
     }
     if (/\b(?:your|his|her|their)$/i.test(before) && capital.test(t.surface)) {
       if (w === 'majesty') return context.titleMajesty;
@@ -1249,7 +1250,8 @@
       if (w === 'boy' && edge && after.startsWith(',')) return context.boyExclamation;
       if (w === 'son' || w === 'kid') return context.childAddress;
       if (w === 'morning' && !/^\?/.test(after)) return context.morningGreeting;
-      if (w === 'well') return context.wellPause;
+      // The parser calls the like of a pause an interjection, and its own readings are tried in turn.
+      if (w === 'well' || w === 'like' && t.upos === 'INTJ' && t.pos === 'conj') return context.pause;
       if (w === 'right') return after.startsWith(',') ? context.rightTransition : context.rightReply;
     }
     if (w === 'mean' && /(?:^|[.!?,:;\]—-]\s*)i$/i.test(before) && after.startsWith(',')) return context.iMean;

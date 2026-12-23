@@ -162,6 +162,17 @@ verb,miss,~ [event],놓치다
 verb,miss,~ [vehicle],놓치다
 verb,move,~ [person] to [place],옮기다
 verb,move,~ [thing],옮기다
+verb,play,band ~,연주하다
+verb,play,guitar ~,연주하다
+verb,play,music ~,연주하다
+verb,play,orchestra ~,연주하다
+verb,play,organ ~,연주하다
+verb,play,piano ~,연주하다
+verb,play,song ~,연주하다
+verb,play,~ guitar,연주하다
+verb,play,~ music,연주하다
+verb,play,~ piano,연주하다
+verb,play,~ song,연주하다
 verb,run,~ [race],달리다
 verb,run,~ [thing],운영하다
 verb,serve,~ [time] in jail,복역하다
@@ -177,6 +188,7 @@ verb,serve,~ sentence,복역하다
 verb,serve,~ time,복역하다
 verb,snap,~ of a finger,손가락을 튕기다
 verb,snap,~ of one's finger,손가락을 튕기다
+verb,spark,lighter ~,불꽃을 튀기다
 verb,spend,~ [time],보내다
 verb,stagger,~ [thing],시차를 두다
 verb,suppose,~ to,하기로 되어 있다

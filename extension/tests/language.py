@@ -955,6 +955,26 @@ def check_toggles(ui,worker):
     assert worker.evaluate('keys => chrome.storage.local.get(keys)',names) == {
         'saved:artistic':{**artistic,'word':'artistic','meaning':''},'rule:artistic':'show'}
     worker.evaluate('keys => chrome.storage.local.remove(keys)',names)
+    # A short form moves to its whole word: with its sentence, without one, by its rule alone, and never over a row already there.
+    row = lambda word, meaning, sentence: {'word':word,'meaning':meaning,'sentence':sentence,'title':'Test','addedAt':1}
+    before = {'saved:cause':row('cause','원인 · 일으키다',"He quit 'cause he was tired."),'saved:em':row('em','그들을 · 그것들을',''),'saved:them':row('them','그들을','I saw them.'),
+              'saved:bout':row('bout','','The bout lasted an hour.'),'saved:round':row('round','라운드',"'Round two,' he said."),'saved:til':row('til','',''),'rule:shoulda':'hide','rule:cause':'show'}
+    after = {'saved:because':{**before['saved:cause'],'word':'because','meaning':''},'saved:them':before['saved:them'],'saved:bout':before['saved:bout'],
+             'saved:round':before['saved:round'],'saved:until':{**before['saved:til'],'word':'until'},"rule:should've":'hide','rule:because':'show'}
+    # The old rows go last.
+    worker.evaluate('''async rows => {
+      await chrome.storage.local.set(rows);
+      const moved = new Promise(done => chrome.storage.onChanged.addListener(function gone(changes) {
+        if (!changes['saved:cause'] || changes['saved:cause'].newValue) return;
+        chrome.storage.onChanged.removeListener(gone);
+        done();
+      }));
+      chrome.runtime.onInstalled.dispatch({reason:'update'});
+      await moved;
+    }''',before)
+    keys = [*before,*after]
+    assert worker.evaluate('keys => chrome.storage.local.get(keys)',keys) == after
+    worker.evaluate('keys => chrome.storage.local.remove(keys)',keys)
     worker.evaluate('chrome.storage.local.remove(["level","rule:coffee","ruleAdded:coffee"])')
     # The practice note says what the preview does not do. It never mentions saving settings.
     expect(ui.locator('aside h2 small')).to_have_text('연습용 · 목록에 안 담김')
@@ -1031,7 +1051,10 @@ def check_readings(ui):
          'She is painting houses.','My dad is fishing.','His hobby is fishing.',"I'm willing to go.",'She set the dining table.',
          'She cracked the safe.','Is it safe?','Major Collins called.','General Hospital is closed.','The kids are missing.','You are missing the point.',
          'It freaked him out.','I freaked out.','She ground the pepper.','My parents might ground me.','He will bore her.',"Don't baby him.",'He acts like me.',
-         'They were all hopped up on caffeine.','The boy hopped up on the couch.','[rock music plays]','He threw a rock.','Goal!','I work at Apple.'])
+         'They were all hopped up on caffeine.','The boy hopped up on the couch.','[rock music plays]','He threw a rock.','Goal!','I work at Apple.',
+         "He quit 'cause he was tired.","He's 'round the corner.",'One more round.','The bout lasted an hour.',"Lots o' luck.","I'm doin' fine.","You got no fuckin' idea.","'Round two,' he said.",
+         'I was, like, obsessed with her.',"It's like you have superpowers.",'Give it back.','Later on we can talk.','I need to leave.','There is a spider.','There they are.',
+         'Wait, you read Italian?','Thanks for coming.','[door closes]','[train whistle]','[man on radio]','[sighs]'])
     # A noun is no reading of a verb that lacks one.
     assert not words['They bandage it.|bandage']['senses'] and words['They object to it.|object']['senses'][0] == '반대하다'
     # The name of a verb group and the word say one part of speech. What a hobby is stays a noun, and willing an adjective.
@@ -1046,6 +1069,12 @@ def check_readings(ui):
                        'My parents might ground me.|ground':'외출 금지하다','He will bore her.|bore':'지루하게 하다',"Don't baby him.|baby":'아기 취급하다'}.items():
         assert words[key]['senses'][0] == sense, key
     assert words['He acts like me.|like']['pos'] == 'prep'
+    # A short form is its whole word. Without an entry for its part of speech, a word shows the closest one it has.
+    for key, sense in {"He quit 'cause he was tired.|because":'왜냐하면',"He's 'round the corner.|around":'주위에','One more round.|round':'차례',"'Round two,' he said.|round":'차례','The bout lasted an hour.|bout':'한바탕',
+                       "Lots o' luck.|of":'의',"I'm doin' fine.|do":'하다',"You got no fuckin' idea.|fucking":'빌어먹을','I was, like, obsessed with her.|like':'음',
+                       "It's like you have superpowers.|like":'처럼','Give it back.|back':'뒤로','Later on we can talk.|on':'계속','I need to leave.|to':'하는 것','There is a spider.|there':'있다',
+                       'There they are.|there':'거기에','Wait, you read Italian?|wait':'기다리다','Thanks for coming.|thanks':'고마워','[door closes]|close':'닫다','[train whistle]|train':'열차','[man on radio]|on':'위에'}.items():
+        assert words[key]['senses'][0] == sense, (key,words[key]['senses'])
     for line, sense in {'It freaked him out.':'기겁하게 하다','I freaked out.':'기겁하다'}.items():
         assert words[line]['phrases']['freak out'] == sense, line
     assert words['They were all hopped up on caffeine.']['groups'] == ['hopped up'] and words['The boy hopped up on the couch.']['groups'] == []
@@ -1059,9 +1088,9 @@ def check_readings(ui):
         assert words[key]['senses'], key
     assert words['It is a glass.|be']['uncertain']
     # Readings of several parts of speech carry no single label.
-    assert words['Opposite the bank is a bar.|opposite']['mixed'] and words['Honey, wait!|honey']['pos'] == 'noun'
-    # Every other noun has an article: its meaning waits for a click.
-    assert words['It is a glass.|a']['senses'][0] == '하나의' and words['It is a glass.|a']['uncertain']
+    assert words['[sighs]|sigh']['mixed'] and words['Honey, wait!|honey']['pos'] == 'noun'
+    # Every other noun has an article, and every other verb a to: their meanings wait for a click.
+    assert words['It is a glass.|a']['senses'][0] == '하나의' and words['It is a glass.|a']['uncertain'] and words['I need to leave.|to']['uncertain']
     assert "That's right.|'s" not in words
 
 

@@ -176,6 +176,8 @@ with TemporaryDirectory() as directory:
         assert 'light' in reviewed['names'] and 'blue moon' not in reviewed['names']
         assert reviewed['forms']['letters|noun'] == 'letter'
         assert not {'them|pron', 'willed|verb'} & reviewed['forms'].keys()
+        # A short form answers for a part of speech that its whole word has here, and without its apostrophe only if written so.
+        assert reviewed['forms']["o'|prep"] == 'of' and not {'o|prep', "'til|prep", "'em|pron"} & reviewed['forms'].keys()
         assert reviewed['fixed']['good grief'] == 'phrase'
         assert 'absent|adj' in reviewed['reviewed'] and 'good grief|phrase' not in reviewed['reviewed']
         assert reviewed['interjections'] == ['cheers', 'hurrah']

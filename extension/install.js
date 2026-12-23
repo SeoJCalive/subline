@@ -1,5 +1,5 @@
 import {chooseLanguage, loadMeanings, readLanguages} from './locale.mjs';
-import {currentName} from './meanings.mjs';
+import {currentName, readings} from './meanings.mjs';
 import {formerLevel} from './preferences.mjs';
 
 chrome.runtime.onInstalled.addListener(({reason}) => {
@@ -74,7 +74,7 @@ async function carryOver() {
     if (word === before || !kind) continue;
     const name = kind+':'+word;
     // The meaning of another word goes. The lists fill in the word's own.
-    const other = index?.renamed[word]?.includes(before);
+    const other = index?.renamed[word]?.includes(before) || index && readings(index,before).some(r => r.word === before);
     if (!(name in store) && !(name in changes)) changes[name] = kind === 'saved' ? {...value,word,...other && {meaning:''}} : value;
     old.push(key);
   }

@@ -9,6 +9,7 @@
   "objectKinds": {
     "cooked": "(?:고기|스테이크|버거|패티|갈비|소시지|베이컨|달걀|계란)$",
     "movement": "(?:가다|오다|향하다)$",
+    "sound": "소리$",
     "handling": "^(?:먹다|마시다|먹이다|사다|팔다|주문하다|잡다|낚다|기르다|키우다|요리하다|굽다|튀기다|씻다|빨다|말리다|자르다|접다|자다|덮다|칠하다|나르다|옮기다)$"
   },
   "expressionUses": {
@@ -40,7 +41,8 @@
       "얘야"
     ],
     "morningGreeting": "좋은 아침",
-    "wellPause": "음",
+    "pause": "음",
+    "thereIs": "있다",
     "rightTransition": "자",
     "rightReply": "그래",
     "iMean": "그러니까",

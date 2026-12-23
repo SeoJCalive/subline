@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {addAdverb, automatic as glosses, currentName, headwordSenses, joinWords, markMeanings as mark, marked, resolve, verbRoot} from '../meanings.mjs';
+import {addAdverb, automatic as glosses, currentName, fullWord, headwordSenses, joinWords, markMeanings as mark, marked, resolve, verbRoot} from '../meanings.mjs';
 import {settings} from '../preferences.mjs';
 import {tenseMeaning} from '../tenses.mjs';
 import analysis from '../../probe/analysis.js';
@@ -559,6 +559,21 @@ assert.equal(currentName(null,'wo'),"won't");
 for (const [before,sentence,now] of [['autistic','She’s artistic.','artistic'],['autistic','He is autistic, not artistic.','autistic'],
   ['autistic','','autistic'],['love','A loving home.','love'],['fucking','A loving home.','loving'],['nobody','It is nobody’s fault.','nobody']])
   assert.equal(currentName(lookupIndex(),before,sentence),now,sentence);
+// A short form is the whole word: its apostrophe tells it from another word, and an -in' has to be an -ing.
+const short = () => ({entries:{'because|conj':['왜냐하면'],'and|conj':['그리고'],'cause|noun':['원인'],'around|prep':['주위에'],'around|adv':['이리저리'],'round|noun':['차례'],'bout|noun':['시합'],
+  'about|prep':['에 대해'],'them|pron':['그들을'],'sing|verb':['노래하다'],'nothing|pron':['아무것도'],'win|verb':['이기다'],'wing|noun':['날개'],'darling|noun':['자기야']},
+  forms:{"'cause|conj":'because','cause|conj':'because',"'round|prep":'around',"'round|adv":'around',"'bout|prep":'about','bout|prep':'about',
+    "'em|pron":'them','em|pron':'them',"'n'|conj":'and','singing|verb':'sing'},renamed:{},verbs:new Set()});
+for (const [cut,part,word,pos] of [["'cause",'intj','because','conj'],["'round",'noun','around','prep'],["'round",'adv','around','adv'],["singin'",'verb','singing','verb'],
+  ["nothin'",'pron','nothing','pron'],["win'",'verb'],["'round'",'noun'],["erin'",'noun']])
+  assert.deepEqual(fullWord(short(),cut,part),word && {word,pos},cut);
+for (const [before,sentence,now] of [['cause','He quit ’cause he was tired.','because'],['cause','The cause is unknown.','cause'],['cause','’Cause the cause is unknown.','cause'],['cause','','cause'],
+  ['bout','The bout lasted an hour.','bout'],['bout','How ’bout lunch?','about'],['round','One more round.','round'],['em','Get ’em.','them'],['em','','them'],['em','em','them'],
+  // A mark that may open a quotation leaves the row alone.
+  ['round',"'Round two,' he said.",'round'],['cause',"'Cause and effect,' she said.",'cause'],['cause',"'Cause effects last.",'cause'],['bout',"'Bout time,' he said.",'bout'],
+  ['cause',"She calls it 'cause and effect'.",'cause'],['cause',"He quit 'cause he was singin' badly.",'because'],['em',"'Get 'em,' he said.",'them'],
+  ['singin','She’s singin’ again.','sing'],['nothin','Nothin’ here.','nothing'],["darlin'",'','darling'],['n','Rock ’n’ roll.','and'],['round',"They said 'round' twice.",'round'],['win','He said ‘win’ twice.','win'],['erin','Erin’s here.','erin']])
+  assert.equal(currentName(short(),before,sentence),now,before+': '+sentence);
 // An expression has its own tense meaning wherever its verb form, its adverbs and a contraction leave it in place.
 const tenses = {form:{'present-perfect':'이름','past-perfect':'이름','modal-perfect':'이름','passive-present':'이름'},
   expression:{'have been to':'가 봄','used to':'예전','be used to':'익숙'}};
