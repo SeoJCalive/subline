@@ -306,6 +306,10 @@ def check(ctx, url):
     page.set_viewport_size({'width':380,'height':720})
     expect(layer.locator('.sl-row').first.locator('[aria-pressed]')).to_have_text(['He','put','down'])
     expect(layer.locator('.above').filter(has_text='목적어')).to_have_count(1)
+    # A line that nearly fits stays whole: another row has to make the English clearly larger.
+    page.set_viewport_size({'width':500,'height':281})
+    show('And look how that turned out.')
+    expect(layer.locator('.sl-row')).to_have_count(1)
     # On a low picture the notes give way before the English, down to a legible size.
     page.set_viewport_size({'width':1366,'height':768})
     show('I found a letter in the drawer this morning.\n- I saw a shadow behind the curtain last night.')

@@ -325,23 +325,22 @@ function layouts({row,spans}, edges, maxWidth) {
   return [...best.values()];
 }
 
-// Wrap where English comes out largest, then where the fewest phrases break. Wrapped rows may
-// cover half the picture. Move existing nodes: a word keeps its click target, and the halves
-// are not analysed as separate sentences.
-function wrap(rows, edges, lines, maxWidth, maxHeight, o) {
+// Another row, or a broken phrase, must each make the English larger by about one step of the size
+// setting (44 to 48px), the least a reader sees. Wrapped rows may cover half the picture. Move existing
+// nodes: a word keeps its click target, and the halves are not analysed as separate sentences.
+const visibleGain = 1.1;
+function wrap(rows, edges, share, maxWidth, maxHeight, o) {
   const plans = rows.reduce((plans,row) => {
     const own = layouts(row,edges,maxWidth);
     return plans.flatMap(plan => own.map(layout => [...plan,layout]));
   },[[]]).map(plan => {
-    const count = plan.flatMap(({at},i) => Array(at.length+1).fill(lines[i]));
-    const {scale} = fit(count,Math.max(...plan.map(l => l.widest)),maxWidth,
-      count.length > rows.length ? maxHeight/2 : maxHeight,true,o);
-    return {plan,scale,broken:plan.reduce((n,l) => n+l.broken,0),count:count.length};
+    const lines = lanes(share(plan.flatMap(({at},i) => [0,...at].map((from,n) => rows[i].spans.slice(from,at[n])))));
+    const {scale} = fit(lines,Math.max(...plan.map(l => l.widest)),maxWidth,
+      lines.length > rows.length ? maxHeight/2 : maxHeight,true,o);
+    // Both lines of a dialogue have to break before either grows. That counts as one more row.
+    return {plan,worth:scale/visibleGain**plan.reduce((n,l) => n+l.broken,Math.max(...plan.map(l => l.at.length)))};
   });
-  const best = plans => plans.reduce((a,b) => (a.scale-b.scale || b.broken-a.broken || b.count-a.count) < 0 ? b : a);
-  // A third row must save a phrase or make the English clearly larger.
-  const two = best(plans.filter(({plan}) => plan.every(({at}) => at.length < 2))), three = best(plans);
-  const {plan} = three.broken < two.broken || three.scale > two.scale*1.15 ? three : two;
+  const {plan} = plans.reduce((a,b) => b.worth > a.worth ? b : a);
   for (let i=rows.length-1; i>=0; i--) for (const cut of plan[i].at.toReversed()) {
     const {row,spans} = rows[i], next = row.cloneNode(false), tail = spans.splice(cut);
     const gap = tail[0].el.previousSibling;
@@ -352,6 +351,7 @@ function wrap(rows, edges, lines, maxWidth, maxHeight, o) {
   }
 }
 
+const lanes = own => own.map(row => row.map(notes => notes.length > 0));
 const liveActions = {setRule,setSaved};
 export function draw(root, cue, store, maxWidth, locale, actions = liveActions, maxHeight = innerHeight) {
   const {lookupText:copy, preferencesText:{fields}} = locale;
@@ -431,29 +431,32 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
   // A video reserves 12px on each edge. Keep its original lines from 800px up.
   // Below that, slashes go first.
   const narrow = maxWidth < 800-rowPadding;
+  for (const {spans} of rows) for (const s of spans) s.width = s.el.offsetWidth;
   const touches = (note,{range}) => note.ranges.some(r => intersects(r,range));
-  const lanes = () => rows.map(({spans}) => [top,below].map(notes => notes.some(n => spans.some(s => touches(n,s)))));
+  // A phrase can span rows. Name it once, over its widest part. A meaning goes where it begins.
+  const share = lines => {
+    const own = lines.map(() => [[],[]]);
+    for (const [i,notes] of [top,below].entries()) for (const note of notes) {
+      const parts = lines.map(spans => spans.reduce((n,s) => n+(touches(note,s) ? s.width : 0),0));
+      own[i ? parts.findIndex(Boolean) : parts.indexOf(Math.max(...parts) || null)]?.[i].push(note);
+    }
+    return own;
+  };
   if (narrow) {
     for (const {row} of rows) {
       if (row.offsetWidth > maxWidth) for (const slash of row.querySelectorAll('.sl-slash')) slash.remove();
     }
     const lines = rows.length;
-    wrap(rows,new Set(cue.items.filter(i => i.kind === 'boundary').map(i => i.ranges[0][0])),lanes(),maxWidth,maxHeight,o);
+    wrap(rows,new Set(cue.items.filter(i => i.kind === 'boundary').map(i => i.ranges[0][0])),share,maxWidth,maxHeight,o);
     if (rows.length > lines) maxHeight /= 2;
   }
   for (const {spans} of rows) for (const s of spans) {
     s.left = s.el.offsetLeft;
-    s.right = s.left+s.el.offsetWidth;
+    s.right = s.left+s.width;
   }
-  // A phrase can span rows. Name it once, over its widest part. A meaning goes where it begins.
-  const covered = (note,{spans}) => spans.reduce((n,s) => n+(touches(note,s) ? s.right-s.left : 0),0);
-  const own = rows.map(() => [[],[]]);
-  for (const [i,notes] of [top,below].entries()) for (const note of notes) {
-    const parts = rows.map(row => covered(note,row));
-    own[i ? parts.findIndex(Boolean) : parts.indexOf(Math.max(...parts) || null)]?.[i].push(note);
-  }
+  const own = share(rows.map(row => row.spans));
   // Rows keep room on both sides of the English, unless that room would cost its size.
-  const natural = layer.offsetWidth, used = own.map(row => row.map(notes => notes.length > 0));
+  const natural = layer.offsetWidth, used = lanes(own);
   const spaced = used.map(row => row.includes(true) ? [true,true] : row);
   const [loose,tight] = [spaced,used].map(lines => ({lines,...fit(lines,natural,maxWidth,maxHeight,narrow,o)}));
   const {lines,scale,grow} = narrow && tight.scale > loose.scale ? tight : loose;
