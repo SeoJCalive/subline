@@ -234,7 +234,7 @@ function uncertain(t, item, before, after, names) {
 
 // Speaker labels and short sound directions are caption metadata, not dialogue.
 // Keep their offsets, underlines and lookup targets, including whole phrases.
-const caption = /(?:^|[-‐‑–—])[ \t]*[A-Z][A-Z0-9 .'’\-]*:(?=\s|$)|\((?:[A-Z][a-z]+ )?[a-z]+(?:[ \t]+[a-z]+){0,4}\)/gm;
+const caption = /(?:^|[-‐‑–—])[ \t]*[A-Z][A-Z0-9 .'’\-]*:(?=\s|$)|\([^()\r\n.!?]{1,40}\)/gm;
 const nameRun = /(?<=[a-z] )([A-Z][a-z]+)(?:[ \t]+[A-Z][a-z]+)+\b/g;
 
 // After a hyphen these are suffixes, not words: Nut-proof is not nut and evidence.
@@ -312,12 +312,13 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       (g.ranges.length > 1 || anchor.test(g.word) || /phrase$/.test(g.pos)) &&
       (g.pos !== 'verb' || parts.some(w => w.pos === 'noun'));
     for (const part of parts) {
-      if (opaque) part.unitPart = true;
+      if (opaque) part.unitPart = part.lookupOnly = part.rawPart = true;
       // A raw component reading (pop in pop quiz) is not a gloss for this use.
       if (g.family === 'idiom' && !part.focus && tokens[singles.indexOf(part)].lexical === false &&
-          (/^(?:noun|adj)$/.test(g.pos) || opaque && g.pos === 'verb' && !slot.test(g.word))) part.lookupOnly = true;
+          (/^(?:noun|adj)$/.test(g.pos) || opaque && g.pos === 'verb' && !slot.test(g.word))) part.lookupOnly = part.rawPart = true;
     }
-    if (!opaque && g.family !== 'phrasal') g.registeredOnly = true;
+    // An underline promises a meaning, and without one it only marks the words as unreadable.
+    if (g.family !== 'phrasal') g.registeredOnly = true;
   }
 }
 
@@ -445,8 +446,10 @@ export function* automatic(words, ranks, options, store) {
     if (!w.senses.length || !showMeaning(w,ranks.get(w.level || w.word),options,rule)) continue;
     if (!rule) {
       if (w.family && !marked(w,store)) continue;
-      if (w.lookupOnly || w.uncertain || w.covered || w.extra && !options.extraMeanings) continue;
-      if (w.unitPart && !w.reviewed && !w.focus) continue;
+      // The reader asked for easy words: an expression that is off or has no meaning does not hide them.
+      const easy = options.extraMeanings && (ranks.get(w.level || w.word) ?? Infinity) <= options.threshold;
+      if (w.lookupOnly && !(w.rawPart && easy) || w.uncertain || w.covered && !easy || w.extra && !options.extraMeanings) continue;
+      if (w.unitPart && !w.reviewed && !w.focus && !easy) continue;
     }
     yield w;
   }

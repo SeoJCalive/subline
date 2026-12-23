@@ -19,6 +19,8 @@
 - 시제 이름: `have come`·`was hit`·`She cut it.`처럼 꼴이 같은 동사의 시제를 문장 구조로 가리고, 가릴 수 없으면 시제를 적지 않습니다. 수동은 조동사와 함께 있어도 나오며 언제나 이름 맨 앞에 옵니다. `Turn the light off.`의 `off`에 따로 붙던 `동사`를 없앴습니다.
 - 시제 이름: `What's happened?`가 수동이 아니라 현재완료로 나오고, 파서가 `'s`를 구두점으로 읽은 `Here's your coat.`에도 동사 이름이 붙습니다. 끝나지 않은 앞 자막에 `You look beautiful.`처럼 주어로 시작하는 문장이 이어져도 `You`가 목적어가 되지 않습니다.
 - 뜻: `any more exciting`·`no more difficult`의 `more`는 `더 이상`이 아닌 낱말로 읽고, `Nut-proof`·`sex-wise`의 `proof`·`wise`와 `took the liberty`·`hit a lick`의 낱말 뜻은 붙이지 않습니다. `let go`에 `해고하다`, `kitten`에 `새끼 고양이`를 더했고 `mountain`·`reincarnation`에 붙어 나오던 옛말 두 개를 풀었습니다. 목록은 `please`는 `제발`, `serve`는 `제공하다`, `closer`는 `더 가까운`부터 보여 줍니다.
+- 문장 뼈대: `She's quit.`·`What's gone wrong?`는 현재완료, `It's made of wood.`는 수동으로 나오고 `You'd love this place.`의 `'d`는 `would`로 읽습니다. `Someone cut the wire.`처럼 주어가 `someone`·`everybody`여도 과거를 가리고, `Are you there?`·`Is that your car?`·`What the hell happened?`는 주어를 하나만 붙입니다. `(Nurse)`·`(JOHN)`처럼 대문자가 든 괄호는 화자 표시로 보고 건너뜁니다.
+- 뜻 없는 표현(`closed the door`, `hit the wall`)에는 밑줄을 긋지 않고, `쉬운 낱말도 표시`를 켜면 그 안의 `door` 같은 쉬운 낱말 뜻을 보여 줍니다. 목록의 `store`는 `가게`, `ring`은 `반지`부터 나옵니다.
 
 - 설정 탭별 자막 미리보기와 클릭·Shift + 클릭·뜻 클릭 동작 미리보기. 미리보기를 눌러도 실제 외울 단어와 단어 예외에 저장하지 않습니다.
 - `시스템 설정` → `데이터` → `전체 초기화`: 확인 후 설정은 기본값으로, 외울 단어·단어 예외는 모두 삭제. 되돌릴 수 없습니다.

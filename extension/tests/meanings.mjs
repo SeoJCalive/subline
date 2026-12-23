@@ -183,6 +183,21 @@ function idiomNouns(units, dictionary) {
   return [...automatic(singles,new Map(),settings({}),{})].map(w => w.word);
 }
 assert.deepEqual(idiomNouns({'hit a lick':'verb'},lick),[]);
+// An expression without a meaning is not underlined, and it hides no easy word once easy words are asked for.
+{
+  const text = 'She closed the door', tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index},i) =>
+    ({surface,upos:['PRON','VERB','DET','NOUN'][i],ranges:[[index,index+surface.length]]}));
+  const singles = tokens.map(({surface,ranges,upos}) => ({word:surface,pos:upos === 'VERB' ? 'verb' : 'noun',ranges,senses:upos === 'NOUN' ? ['문'] : []}));
+  const group = [{word:'close the door',family:'idiom',pos:'verb',ranges:[[4,19]],senses:[]}];
+  markMeanings(text,tokens,singles,{},names,{},{},group);
+  const words = [...singles,...group];
+  const ranks = new Map([['door',900]]);
+  for (const [store,expected] of [[{},[]],[{'option:extraMeanings':true},['door']]]) {
+    const o = settings(store);
+    assert.deepEqual([...glosses(resolve(words,o,store),ranks,o,store)].map(w => w.word),expected);
+  }
+  assert.equal(marked(group[0],{}),false);
+}
 assert.deepEqual(idiomNouns({'hit a lick':'verb'},{heads:new Map([['hit',new Map([['a',[{lemma:'hit a lick',frame:'verb',literal:true}]]])]])}),['lick']);
 assert.deepEqual(idiomNouns({},lick),['lick']);
 assert.deepEqual(display('blue bottle',['ADJ','NOUN'],{'blue bottle':'noun'}),['blue','bottle']);
