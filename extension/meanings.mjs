@@ -102,7 +102,8 @@ function constituent(text, tokens, from, to, nominal) {
     if (span.includes(t) || !span.includes(head)) return false;
     // The kind of person, a good day to die: an ordinary noun, unless the entry is one.
     if (head === root && root.upos === 'NOUN' && !nominal && /^(?:det|nmod:poss)$/.test(t.deprel)) return true;
-    if (/^(?:aux|mark)$/.test(t.deprel)) return own(/^nsubj/,head);
+    // Where the hell have you been? The parser takes hell for a subject of its own.
+    if (/^(?:aux|mark)$/.test(t.deprel)) return !interrogative.test(span[0].surface) && own(/^nsubj/,head);
     if (after) return false;
     if (/^(?:nsubj|cop)/.test(t.deprel)) return head === last && interrogative.test(last.surface);
     if (/^(?:obj|iobj|ccomp|xcomp)$/.test(t.deprel) && (own(/^nsubj/,head) || span[0].upos === 'INTJ')) return true;

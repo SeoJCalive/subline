@@ -31,6 +31,12 @@ assert.deepEqual(detect('Think it over', [['PRON','obj'],['ADP','ccomp']], undef
 assert.deepEqual(detect('gave me back it', [['PRON','iobj'],particle,['PRON','obj']], undefined, listed),candidate('give back',[0,4],[8,12]));
 assert.deepEqual(detect('let me go', [['PRON','obj'],['VERB','xcomp']], undefined, listed),candidate('let go',[0,3],[7,9]));
 assert.deepEqual(detect('let me go', [['PRON','obj'],['VERB','conj']], undefined, listed),[]);
+// Come on over is still come over. A pair around an object is found once.
+dictionary.heads.set('come',new Map([['on',[{words:['come','on'],frame:'particle'}]]]));
+const on = {'come over|verb':[],'put on|verb':[]};
+assert.deepEqual(detect('come on over', [['ADV','advmod'],['ADV','advmod']], undefined, on),
+  [...candidate('come on',[0,7]),...candidate('come over',[0,4],[8,12])]);
+assert.deepEqual(detect('put it on', [['PRON','obj'],particle], undefined, on),[{word:'put on',ranges:[[0,3],[7,9]]}]);
 const tokens = [
   {id:1, form:'Deal', upos:'VERB', start:0, end:4},
   {id:2, form:'with', upos:'ADP', head:3, deprel:'case', start:5, end:9},

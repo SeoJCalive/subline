@@ -431,6 +431,9 @@ function told(text, rows) {
 const calm = (id, head = 0, deprel = 'root') => [['calm','VERB',head,deprel],['it','PRON',id,'obj'],['down','ADP',id,'compound:prt']];
 assert.deepEqual(told('calm it down!',calm(1)),['진정해 · 조용히 하다']);
 assert.deepEqual(told('We calm it down.',[['We','PRON',2,'nsubj'],...calm(2)]),['진정하다 · 조용히 하다']);
+// The kind of question that the parser gives a second subject.
+assert.deepEqual(clause('Where the heck have you been?','where the heck',[['Where','ADV',0,'root'],['the','DET',3,'det'],['heck','NOUN',1,'nsubj'],
+  ['have','AUX',1,'aux'],['you','PRON',1,'nsubj'],['been','AUX',1,'cop']]),['where the heck']);
 
 // A noun that begins with -ing is looked up as it is written. After who does something, it is a verb.
 function board(text) {

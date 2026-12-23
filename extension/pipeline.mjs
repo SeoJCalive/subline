@@ -226,7 +226,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       }
       // Any other reading helps on click, but is no evidence for automatic display.
       // Object to it and Hand me that are verbs, and the noun is another word there, not another reading.
-      const child = pattern => upos === 'VERB' && tokens.some(t => t.parent === tokens[i] && pattern.test(t.deprel));
+      // Lucky me: a word that no dictionary knows as a verb is not one.
+      const child = pattern => upos === 'VERB' && (index.verbs.has(item.word) || index.entries[item.word+'|verb']) &&
+        tokens.some(t => t.parent === tokens[i] && pattern.test(t.deprel));
       const all = own ? [own] : anyReading(key,upos !== 'VERB' && nameCue(tokens[i],text)).filter(r => r.pos === 'verb' ||
         !child(r.pos === 'adj' ? /^obj/ : /^(?:nsubj|obj|iobj|obl|aux|mark|compound:prt)/));
       if (!all.length) continue;

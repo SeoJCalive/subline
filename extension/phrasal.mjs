@@ -105,7 +105,9 @@ export function findPhrasals(tokens, {heads, roots}, turn, text, entries = {}) {
       if (!/^(DET|ADJ|NOUN|PROPN|PRON|ADV|NUM)$/.test(t.upos)) break;
       if (t.head === verb.id && /^(obj|advmod)$/.test(t.deprel)) gap = true;
     }
-    const listed = matches.length === found && split(i,lemmas);
+    // Come on over is come over with an on that only urges.
+    const last = matches[found];
+    const listed = (!last || last.ranges.length === 1 && / on$/.test(last.word)) && split(i,lemmas);
     if (listed) matches.push(listed);
   }
   return matches;
