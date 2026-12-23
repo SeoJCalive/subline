@@ -352,12 +352,14 @@
   // Compromise supplies the inflection, but its tags miss homographs. Settle what is
   // a verb or a participle from aligned UD evidence before verbs are grouped, without
   // changing lookup terms.
-  function verbEvidence(sentences, text, prefix) {
+  function verbEvidence(sentences, text, prefix, roots) {
     const at = new Map();
     for (const {tokens} of sentences) {
       for (const token of tokens) at.set(token.start, {token, tokens});
     }
     const kids = (tokens, t) => tokens.filter(v => v.head === t.id);
+    // Ground is the past of grind as well as a verb of its own. Like cut, it takes its tense from the sentence.
+    const pastOf = form => roots?.get(form)?.some(root => root !== form && nlp(root).tag('Verb').verbs().conjugate()[0]?.PastTense === form);
     const inverted = (tokens, aux, t) => kids(tokens, t).some(v => v.deprel === 'nsubj' && aux.end <= v.start && v.end <= t.start);
     const auxiliary = t => /^(?:aux|aux:pass|cop)$/.test(t?.deprel);
     const progressive = t => /in[g'’]?$/i.test(t.form);
@@ -374,7 +376,8 @@
       const row = at.get(term.start);
       if (!row) return term;
       const {token: t, tokens} = row, form = word(t.form);
-      if (term.suffix === "'s" && perfect(t, tokens)) return {...term, word: 'has'};
+      // As with 'd below, what comes next decides first: only has stands before been.
+      if (term.suffix === "'s" && (word(tokens[t.id]?.form ?? '') === 'been' || perfect(t, tokens))) return {...term, word: 'has'};
       if (term.suffix === "'s" && t.deprel === 'aux:pass') return {...term, word: 'is'};
       // 'd before a plain verb is would; had needs a participle (You'd love it, but He'd seen it).
       if (term.suffix === "'d" && t.deprel === 'aux') {
@@ -498,7 +501,7 @@
             /^\p{Lu}/u.test(leading.find(v => /^\p{L}/u.test(v.form))?.form ?? '') &&
             leading.every(v => /^(?:ADV|PUNCT|INTJ|CCONJ)$/.test(v.upos) || v.deprel === 'vocative')) return 'imperative';
       }
-      if (/^simple-(?:present|past)$/.test(label) && samePast.test(word(t.form))) return pastOrPresent(t, tokens);
+      if (/^simple-(?:present|past)$/.test(label) && samePast.test(word(t.form)) || label === 'simple-present' && pastOf(word(t.form))) return pastOrPresent(t, tokens);
       // Everybody get down!: a singular subject without -s takes no present.
       const clause = t.deprel === 'cop' ? head : t;
       if (label === 'simple-present' && /^\w/.test(t.form) && mainClause(clause) && !/^\?/.test(tokens.at(-1).form) && headword(t.form, 'verb') === word(t.form)
@@ -1013,7 +1016,7 @@
         if (structureKinds.has(kind)) pending.push({kind, label, ranges});
         else add(kind, label, ranges);
       };
-      const evidence = analyzeUtterance(raw, dictionary && !singing.test(source) ? dictionary : undefined, collect, target, parsed, source, prefix, recordPredicate);
+      const evidence = analyzeUtterance(raw, dictionary && !singing.test(source) ? dictionary : undefined, collect, target, parsed, source, prefix, recordPredicate, dictionary?.roots);
       if (parsed) {
         for (const {tokens} of parsed) for (const token of tokens) {
           if (sentenceAt(token.start)?.reason === 'no-predicate' && parsedPredicate(token, tokens)) recordPredicate(token.start);
@@ -1060,7 +1063,7 @@
       ({start, end: start + length, pos: tags.includes('Verb') ? 'verb' : contentPos(tags)}));
   }
 
-  function analyzeUtterance(text, dictionary, add, target, parsed, source, prefix, finite) {
+  function analyzeUtterance(text, dictionary, add, target, parsed, source, prefix, finite, roots) {
       // Compromise treats newlines as sentence breaks; preserve offsets across visual wrapping.
       const doc = nlp(text.replace(/[\r\n]/g, ' '));
       const bounds = term => {
@@ -1078,7 +1081,7 @@
       const covered = new Set();
       const chunks = [];
       const syntax = dictionary && parsed && expressionSyntax(parsed);
-      const evidence = parsed && verbEvidence(parsed, text, prefix);
+      const evidence = parsed && verbEvidence(parsed, text, prefix, roots);
       for (const sentence of sentences) {
         const visible = [], grammar = [];
         for (const term of sentence.terms) {

@@ -26,7 +26,7 @@ const dictionary = indexExpressions({schemaVersion: 3, entries: [
   ['lose track of time', 'verb', null, 'verb', 'both', false],
   ['silver lantern', 'noun', null, 'corpus-compound', 'both', false, ['lanterns']],
 ], forms: [['wake', 'woke', 'woken'], ['change', 'changed'], ['call', 'called'],
-  ['look', 'looked'], ['sort', 'sorted'], ['keep', 'kept'], ['run', 'ran'], ['be', 'was', 'were']]});
+  ['look', 'looked'], ['sort', 'sorted'], ['keep', 'kept'], ['run', 'ran'], ['be', 'was', 'were'], ['wind', 'wound']]});
 const check = (text, kind, expected, index) => {
   const actual = analyze(text, index).items.filter(item => item.kind === kind)
     .map(({label, ranges}) => [label, ...ranges.map(([start, end]) => text.slice(start, end))]);
@@ -232,6 +232,9 @@ async function integration() {
     ['They', 'PRON', 2, 'nsubj'], ['took', 'VERB', 0, 'root'], ['it', 'PRON', 2, 'obj'],
     ['and', 'CCONJ', 5, 'cc'], ['split', 'VERB', 2, 'conj'], ['it', 'PRON', 5, 'obj'],
   ], 'form'), [['simple-past', [[5, 9]]], ['simple-past', [[17, 22]]]]);
+  const wound = subject => [[subject, 'PRON', 2, 'nsubj'], ['wound', 'VERB', 0, 'root'], ['it', 'PRON', 2, 'obj']];
+  assert.deepEqual(only('She wound it.', wound('She'), 'form'), [['simple-past', [[4, 9]]]]);
+  assert.deepEqual(only('They wound it.', wound('They'), 'form'), []);
   for (const verb of ['overcome', 'split', 'outrun']) assert.deepEqual(only(`He has ${verb} them.`, [
     ['He', 'PRON', 3, 'nsubj'], ['has', 'AUX', 3, 'aux'], [verb, 'VERB', 0, 'root'], ['them', 'PRON', 3, 'obj'],
   ], 'form'), [['present-perfect', [[3, 7 + verb.length]]]]);
@@ -272,6 +275,8 @@ async function integration() {
   assert.deepEqual(only("He's put on weight.", clipped('put', [['on', 'ADP', 5, 'case'], ['weight', 'NOUN', 3, 'obl']]), 'form'), []);
   assert.deepEqual(only("I'd been waiting.", [['I', 'PRON', 4, 'nsubj'], ["'d", 'AUX', 4, 'aux'], ['been', 'AUX', 4, 'aux'], ['waiting', 'VERB', 0, 'root']], 'form'),
     [['past-perfect-progressive', [[1, 16]]]]);
+  assert.deepEqual(only("That's been leaking.", [['That', 'PRON', 4, 'nsubj'], ["'s", 'AUX', 4, 'aux'], ['been', 'AUX', 4, 'aux'], ['leaking', 'VERB', 0, 'root']], 'form'),
+    [['present-perfect-progressive', [[4, 19]]]]);
   const everybody = (verb, more) => [['Everybody', 'PRON', 2, 'nsubj'], [verb, 'VERB', 0, 'root'], ...more];
   assert.deepEqual(only('Everybody put your hands up!', everybody('put', [['your', 'PRON', 4, 'nmod:poss'], ['hands', 'NOUN', 2, 'obj'], ['up', 'ADP', 2, 'compound:prt'], ['!', 'PUNCT', 2, 'punct']]), 'form'), []);
   assert.deepEqual(only('Everybody get down!', everybody('get', [['down', 'ADV', 2, 'advmod'], ['!', 'PUNCT', 2, 'punct']]), 'form'), [['imperative', [[10, 18]]]]);
