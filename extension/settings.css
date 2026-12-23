@@ -117,6 +117,7 @@ aside h2 small { font-weight:400; margin-left:5px; }
 .tips button:enabled span::before,.tips b { color:var(--accent-text); }
 .tips button:enabled:is(:active,.playing) { background:var(--accent-soft); box-shadow:var(--press); }
 #preview [aria-pressed] { position:relative; }
+#preview .practice { display:inline-block; margin-left:8px; font-size:var(--t-s); color:var(--muted); white-space:nowrap; }
 .pointer { position:absolute; z-index:1; pointer-events:none; top:58%; left:50%; width:24px; height:29px; transform-origin:top left; filter:drop-shadow(0 1px 2px #0008);
   background:center / contain no-repeat url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 29'><path d='M2 2v22l6-6 5 10 5-3-5-9h9z' stroke='black' stroke-linejoin='round' stroke-width='2' fill='white'/></svg>"); }
 @media (prefers-reduced-motion:no-preference) {

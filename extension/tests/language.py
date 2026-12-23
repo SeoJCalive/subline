@@ -311,6 +311,8 @@ def check_preview(ui,worker):
         expect(coffee).to_have_attribute('aria-pressed','false')
     coffee.click(modifiers=['Shift'])
     expect(box.locator('strong')).to_have_text('coffee')
+    # The lookup covers the heading, so it bears the practice note itself.
+    expect(box.locator('.practice')).to_have_text(ui.locator('aside h2 small').inner_text())
     coffee.click()
     expect(box.locator('.save')).to_have_text('−')
     coffee.click()
@@ -477,6 +479,7 @@ def check_keyboard(ui,player,worker):
     player.evaluate("show('Zorbak is here.')")
     layer.get_by_role('button',name='Zorbak',exact=True).click(modifiers=['Shift'])
     expect(box.locator('.reading-summary')).to_have_text('등록된 한국어 뜻이 없습니다.')
+    expect(box.locator('.practice')).to_have_count(0)
     player.keyboard.press('Escape')
 
     # The lookup shows what saving keeps, with the other part of speech apart from the one it names.

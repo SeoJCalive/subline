@@ -184,7 +184,9 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   meaning.classList.add('meaning');
   const controls = node('div','','actions');
   controls.append(select,save,reason);
-  box.append(close,node('strong',item.word),meaning);
+  box.append(close,node('strong',item.word));
+  if (actions.note) box.append(node('span',actions.note,'practice'));
+  box.append(meaning);
   if (item.also) {
     const phrase = node('p',' '+item.also.senses.join(separator),'also');
     phrase.prepend(node('b',item.also.word));

@@ -54,6 +54,8 @@ const area = $('#preview');
 $('#lookupLabel').textContent = locale.lookupText.panel;
 let practice;
 const demoActions = {
+  // The lookup can cover the heading that says so.
+  note:$('aside h2 small').textContent,
   setSaved(data,item,cue,saved) {
     practice['saved:'+item.word] = saved;
     preview();
