@@ -7,6 +7,7 @@ import csv
 import json
 import math
 from pathlib import Path
+import re
 from statistics import median
 import sys
 from tempfile import TemporaryDirectory
@@ -178,6 +179,13 @@ def check(ctx, url):
         expect(layer).to_be_visible()
         expect(layer.locator('.sl-row')).to_have_count(line.count('\n')+1)
         expect(source).to_have_css('clip-path','inset(100%)')
+    def resize(width, height):
+        page.set_viewport_size({'width':width,'height':height})
+        # innerWidth changes before the resize event, which redraws, and that event comes before any frame is drawn.
+        # Until then the rows are those of the size before.
+        page.evaluate('''async ([width,height]) => {
+          do await new Promise(requestAnimationFrame); while (innerWidth !== width || innerHeight !== height);
+        }''',[width,height])
     def original():
         expect(layer).to_have_count(0)
         expect(source).to_have_css('clip-path','none')
@@ -267,11 +275,11 @@ def check(ctx, url):
     expect(layer.locator('.above').filter(has_text='현재완료')).to_be_visible()
     expect(layer.locator('[aria-pressed=true]')).to_have_text(['given up'])
     capture(page,'10-예시')
-    page.set_viewport_size({'width':650,'height':430})
+    resize(650,430)
     show('She has given up coffee.\n- We have been waiting here.')
     assert layer.bounding_box()['width'] <= 650
     capture(page,'11-좁은창')
-    page.set_viewport_size({'width':1366,'height':768})
+    resize(1366,768)
     for line, tense in [("He's gone.",'현재완료'), ("I'm tired.",'현재'), ("I'll call you.",'미래'),
                         ("Who's that?",'현재'), ("There's no time.",'현재'), ("My dad's hurt his back.",'현재완료')]:
         show(line)
@@ -288,39 +296,52 @@ def check(ctx, url):
     assert left['x']+left['width'] <= right['x']
     worker.evaluate('options => chrome.storage.local.remove(options)',list(dense))
     show('I watched the waves crash against the shore.')
+    expect(layer.locator('[aria-pressed]')).to_have_text('I watched the waves crash against the shore'.split())
+    expect(layer).not_to_have_class(re.compile('sl-backdrop'))
     for width in [500,380]:
-        page.set_viewport_size({'width':width,'height':720})
-        expect(layer.locator('.sl-row')).to_have_count(2)
+        resize(width,720)
         expect(layer.locator('[aria-pressed]')).to_have_text('I watched the waves crash against the shore'.split())
         expect(layer.locator('.sl-slash')).to_have_count(0)
-        assert layer.evaluate('e => Number(e.style.zoom)*32') >= 24
+        # A row is there because the English grows by a visible step (10%) over the best layout with one row less, and
+        # one more would not add such a step. The rows cover at most half the picture.
+        rows,size,fewer,more,height = layer.evaluate('''e => {
+          const rows = [...e.querySelectorAll('.sl-row')], ruler = document.createElement('canvas').getContext('2d');
+          ruler.font = getComputedStyle(rows[0]).font;
+          const width = words => Math.ceil(ruler.measureText(words.join(' ')).width+24);
+          const widest = (words,n) => n < 2 ? width(words) : Math.min(...words.slice(1).map((_,i) =>
+            Math.max(width(words.slice(0,i+1)),widest(words.slice(i+1),n-1))));
+          const best = n => Math.min(1,(innerWidth-24)/widest('I watched the waves crash against the shore.'.split(' '),n));
+          return [rows.length,Number(e.style.zoom),best(rows.length-1),best(rows.length+1),e.getBoundingClientRect().height];
+        }''')
+        print('rows',width,rows,'size',size,'one row less',round(fewer,3),'one more',round(more,3))
+        assert rows > 1 and size >= 1.1*fewer and more < 1.1*size and height <= 360, (width,rows,size,fewer,more,height)
     # A second row must leave half the picture clear and the English larger.
-    page.set_viewport_size({'width':500,'height':281})
+    resize(500,281)
     expect(layer.locator('.sl-row')).to_have_count(2)
     page.wait_for_function('document.querySelector("subline-view").shadowRoot.querySelector(".sl-layer")?.getBoundingClientRect().height <= 141')
-    page.set_viewport_size({'width':600,'height':200})
+    resize(600,200)
     expect(layer.locator('.sl-row')).to_have_count(1)
     expect(layer.locator('.sl-slash')).to_have_count(0)
     # Rows break between phrases, and each phrase keeps its one name.
     show('He put down the heavy black bag.')
-    page.set_viewport_size({'width':380,'height':720})
+    resize(380,720)
     expect(layer.locator('.sl-row').first.locator('[aria-pressed]')).to_have_text(['He','put','down'])
     expect(layer.locator('.above').filter(has_text='목적어')).to_have_count(1)
     # A line that nearly fits stays whole: another row has to make the English clearly larger.
-    page.set_viewport_size({'width':500,'height':281})
+    resize(500,281)
     show('And look how that turned out.')
     expect(layer.locator('.sl-row')).to_have_count(1)
     # On a low picture the notes give way before the English, down to a legible size.
-    page.set_viewport_size({'width':1366,'height':768})
+    resize(1366,768)
     show('I found a letter in the drawer this morning.\n- I saw a shadow behind the curtain last night.')
-    page.set_viewport_size({'width':380,'height':214})
+    resize(380,214)
     page.wait_for_function('''() => {
         const layer = document.querySelector("subline-view").shadowRoot.querySelector(".sl-layer");
         const notes = [...layer?.querySelectorAll(".sl-note") || []];
         return layer?.getBoundingClientRect().width <= 380 && notes.length &&
             notes.every(e => layer.style.zoom*parseFloat(getComputedStyle(e).fontSize) > 9.9);
     }''')
-    page.set_viewport_size({'width':1366,'height':768})
+    resize(1366,768)
     show('I watched the waves crash against the shore.')
     expect(layer.locator('.sl-row')).to_have_count(1)
     show('Yes.')
