@@ -28,6 +28,9 @@ export function wordSenses(index) {
 export function wordSearch(index) {
   const headwords = new Set(Object.keys(index.entries).map(key => key.split('|')[0]));
   const words = [...headwords].sort((a,b) => a.length-b.length || (a < b ? -1 : Number(a > b)));
+  // Laptop is also found as lap top.
+  const spaced = Object.entries(index.forms).map(([form,word]) => [form.split('|')[0],word])
+    .filter(([form,word]) => form !== word && form.includes(' ') && form.replaceAll(' ','') === word);
   const sensesOf = wordSenses(index);
   return (query, limit = 0) => {
     const matches = new Map();
@@ -38,7 +41,7 @@ export function wordSearch(index) {
     const root = index.forms[head+'|verb'];
     const prefix = root && rest.length ? [root,...rest].join(' ') : query;
     // A literal headword can also be another word's inflection (bore / bear).
-    for (const key of prefix === query ? [query] : [query,prefix]) {
+    for (const key of new Set([query,prefix,query.includes("'") && fullWord(index,query)?.word || query])) {
       if (sensesOf(key).length) add(key,0);
       for (const {word} of readings(index,key)) add(word,word === key ? 0 : 1);
     }
@@ -46,9 +49,10 @@ export function wordSearch(index) {
     let more = false;
     if (slots > 0) {
       const tiers = [[],[],[]], cap = slots+1;
+      for (const [form,word] of spaced) if (query.includes(' ') && form.startsWith(query) && !matches.has(word)) tiers[0].push(word);
       const bounded = [' '+query,' '+prefix];
       for (const word of words) {
-        if (matches.has(word)) continue;
+        if (matches.has(word) || tiers[0].includes(word)) continue;
         const tier = word.startsWith(query) || word.startsWith(prefix) ? 0
           : bounded.some(part => word.includes(part)) ? 1
           : query.length > 1 && (word.includes(query) || word.includes(prefix)) ? 2 : -1;
@@ -318,7 +322,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       // only describe it, that takes a word that is a verb first: [beeping stops], not [howling winds].
       const acts = (surface, at, {word, senses}) => {
         const earlier = [...label.slice(0,at).matchAll(lexemes)].map(([word]) => word), last = earlier.at(-1);
-        return !!last && /[a-z]s$/.test(surface) && /^(?:noun|verb)$/.test(posAt(label.lastIndexOf(last,at-1))) &&
+        return !!last && /[a-z]s$/.test(surface) && (/^(?:noun|verb)$/.test(posAt(label.lastIndexOf(last,at-1))) || /^[a-z]+ing$/.test(last)) &&
           !/^\s+\w+ing\b/.test(label.slice(at+surface.length)) && !earlier.some(word => /s$/.test(word) && index.forms[word.toLowerCase()+'|verb']) &&
           (!/^[a-z]+(?:ing|ed)$/.test(last) || sensesOf(word)[0] === senses[0]) &&
           // The noun may name the very sound, where the verb means other things first: [latex snaps].
@@ -326,7 +330,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       };
       const add = (surface, at) => {
         const ranges = [[start+at,start+at+surface.length]];
-        const key = surface.toLowerCase().replaceAll('’',"'"), matches = anyReading(key,speaker(surface) && posAt(at) === 'noun');
+        const key = surface.toLowerCase().replaceAll('’',"'"), every = anyReading(key,speaker(surface) && posAt(at) === 'noun');
+        // A sound is described, not said: [cheers] is no toast.
+        const matches = every.some(r => /^(?:noun|verb)$/.test(r.pos)) ? every.filter(r => r.pos !== 'intj') : every;
         if (!matches.length) return false;
         // The words beside it choose here as in a sentence: [rock music plays]. By itself [sighs] is as much a noun as a verb,
         // so both stand, and first what makes the sound: [train whistle]. On and off lead to a noun or end the phrase.

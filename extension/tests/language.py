@@ -1003,6 +1003,9 @@ def check_list_meanings(ui,worker):
     expect(ui.locator('#list b').first).to_have_text('bore')
     expect(row('bore').locator('.reading-summary')).to_contain_text('지루하게 하다')
     expect(row('bear').locator('.reading-summary')).to_contain_text('곰')
+    for query, word in [('lap t','laptop'),("darlin'",'darling')]:
+        search.fill(query)
+        expect(row(word)).to_be_visible()
     ui.locator('#closeList').click()
 
     # The number of glosses in subtitles limits neither new saves nor rows from versions that stored only the first senses.
@@ -1059,7 +1062,7 @@ def check_readings(ui):
          "He quit 'cause he was tired.","He's 'round the corner.",'One more round.','The bout lasted an hour.',"Lots o' luck.","I'm doin' fine.","You got no fuckin' idea.","'Round two,' he said.",
          'I was, like, obsessed with her.',"It's like you have superpowers.",'Give it back.','Later on we can talk.','I need to leave.','There is a spider.','There they are.',
          'My laptop broke.','My lap top broke.','The diningroom is dark.','They tuck away at the bottom.','You came home.',"I know what it's like to be alone.",
-         'Wait, you read Italian?','Thanks for coming.','[door closes]','[train whistle]','[man on radio]','[sighs]'])
+         'Wait, you read Italian?','Thanks for coming.','[door closes]','[train whistle]','[screeching stops]','[man on radio]','[sighs]','[cheers]','Cheers!'])
     # A noun is no reading of a verb that lacks one.
     assert not words['They bandage it.|bandage']['senses'] and words['They object to it.|object']['senses'][0] == '반대하다'
     # The name of a verb group and the word say one part of speech. What a hobby is stays a noun, and willing an adjective.
@@ -1079,7 +1082,7 @@ def check_readings(ui):
                        "Lots o' luck.|of":'의',"I'm doin' fine.|do":'하다',"You got no fuckin' idea.|fucking":'빌어먹을','I was, like, obsessed with her.|like':'음',
                        "It's like you have superpowers.|like":'처럼','Give it back.|back':'뒤로','Later on we can talk.|on':'계속','I need to leave.|to':'하는 것','There is a spider.|there':'있다',
                        'There they are.|there':'거기에','My laptop broke.|laptop':'노트북','They tuck away at the bottom.|tuck':'밀어 넣다','You came home.|come':'오다',
-                       "I know what it's like to be alone.|like":'처럼','The diningroom is dark.|dining room':'식당','Wait, you read Italian?|wait':'기다리다','Thanks for coming.|thanks':'고마워','[door closes]|close':'닫다','[train whistle]|train':'열차','[man on radio]|on':'위에'}.items():
+                       "I know what it's like to be alone.|like":'처럼','The diningroom is dark.|dining room':'식당','Wait, you read Italian?|wait':'기다리다','Thanks for coming.|thanks':'고마워','[door closes]|close':'닫다','[train whistle]|train':'열차','[screeching stops]|stop':'멈추다','[man on radio]|on':'위에','[cheers]|cheer':'환호','Cheers!|cheer':'건배'}.items():
         assert words[key]['senses'][0] == sense, (key,words[key]['senses'])
     assert words['My lap top broke.']['groups'] == ['laptop']
     for line, sense in {'It freaked him out.':'기겁하게 하다','I freaked out.':'기겁하다'}.items():
