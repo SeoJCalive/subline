@@ -29,7 +29,15 @@ export function loadParser() {
       ort.InferenceSession.create(model('parser.onnx'), options),
       ort.InferenceSession.create(model('relations.onnx'), options),
     ]);
-    return new OnnxParser(parser, relations, manifest, tokenizer.model.vocab, 16);
+    const onnx = new OnnxParser(parser, relations, manifest, tokenizer.model.vocab, 16);
+    // ORT leaves the arguments of a run on the shared WASM stack while it awaits. A run that
+    // overlaps another loses them, so every caller of the parser waits for the one before.
+    let queue = Promise.resolve();
+    return { parse(text) {
+      const run = queue.then(() => onnx.parse(text));
+      queue = run.catch(() => {});
+      return run;
+    } };
   })();
 }
 
@@ -47,22 +55,16 @@ export async function loadExpressions(url = asset('expressions.json')) {
   return globalThis.SubLineAnalysis.indexExpressions(await json(url));
 }
 
-// Do not interleave the two WASM sessions of successive cues.
-let queue = Promise.resolve();
-export function analyze(text, previousCue) {
-  const run = queue.then(async () => {
-    const { parser, dictionary } = await preload();
-    const start = performance.now();
-    if (fullAnalysis) {
-      const api = globalThis.SubLineAnalysis;
-      const parse = [];
-      for (const turn of api.prepareUtterances(text, previousCue)) parse.push(await parser.parse(turn.text));
-      const { items } = api.analyze(text, dictionary, { previousCue, parse, mapDependencies });
-      return { items, analysisMs: performance.now() - start };
-    }
-    const { role, boundary } = mapDependencies(await parser.parse(mask(text)), text);
-    return { role, boundary, analysisMs: performance.now() - start };
-  });
-  queue = run.catch(() => {});
-  return run;
+export async function analyze(text, previousCue) {
+  const { parser, dictionary } = await preload();
+  const start = performance.now();
+  if (fullAnalysis) {
+    const api = globalThis.SubLineAnalysis;
+    const parse = [];
+    for (const turn of api.prepareUtterances(text, previousCue)) parse.push(await parser.parse(turn.text));
+    const { items } = api.analyze(text, dictionary, { previousCue, parse, mapDependencies });
+    return { items, analysisMs: performance.now() - start };
+  }
+  const { role, boundary } = mapDependencies(await parser.parse(mask(text)), text);
+  return { role, boundary, analysisMs: performance.now() - start };
 }

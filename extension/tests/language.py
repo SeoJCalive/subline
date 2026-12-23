@@ -228,6 +228,7 @@ def check(context, url):
     check_save(ui,player,worker)
     check_toggles(ui,worker)
     check_readings(ui)
+    check_overlap(ui)
     check_theme(ui,player,worker)
     worker.evaluate('chrome.action.openPopup()')
     ui.evaluate('''async () => {
@@ -1011,6 +1012,22 @@ def check_readings(ui):
     # Every other noun has an article: its meaning waits for a click.
     assert words['It is a glass.|a']['senses'][0] == '하나의' and words['It is a glass.|a']['uncertain']
     assert "That's right.|'s" not in words
+
+
+def check_overlap(ui):
+    # Two callers share one parser. Whichever step the second starts at, both get the reading they get alone.
+    broken = ui.evaluate("""async ([first,second]) => {
+      const parser = await (await import('./engine.mjs')).loadParser();
+      const alone = JSON.stringify([await parser.parse(first),await parser.parse(second)]), broken = [];
+      for (let steps = 0; steps < 20; steps++) {
+        const run = parser.parse(first);
+        for (let i = 0; i < steps; i++) await null;
+        const both = await Promise.allSettled([run,parser.parse(second)]);
+        if (JSON.stringify(both.map(r => r.value)) !== alone) broken.push(steps);
+      }
+      return broken;
+    }""",['We ran out of milk.','Three owls flew over my house.'])
+    assert broken == [], broken
 
 
 def main(zip_path):
