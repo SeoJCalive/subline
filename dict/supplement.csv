@@ -108,7 +108,7 @@ adj,extra,추가의,,
 adj,extraordinary,놀라운,비범한,특별한
 adj,extraterrestrial,외계의,지구 밖의,
 adj,faint,희미한,어지러운,
-adj,fair,공정한,타당한,
+adj,fair,공정한,타당한,밝은
 adj,faithful,충실한,,
 adj,familiar,익숙한,낯익은,
 adj,fantastic,환상적인,멋진,
@@ -1080,7 +1080,7 @@ noun,strip,가늘고 긴 조각,,
 noun,stroke,뇌졸중,한 번 치기,획
 noun,study,공부,연구,서재
 noun,style,스타일,방식,작풍
-noun,subject,주제,과목,주어
+noun,subject,주제,과목,대상자
 noun,succession,계승,연속,
 noun,suit,정장,소송,무늬
 noun,summit,정상,절정,정상회담
@@ -1378,7 +1378,7 @@ verb,count,세다,중요하다,인정되다
 verb,cover up,감추다,덮다,덮어버리다
 verb,craft,공들여 만들다,,
 verb,cram,벼락치기하다,쑤셔 넣다,
-verb,crash,충돌하다,추락하다,고장 나다
+verb,crash,충돌하다,추락하다,자고 가다
 verb,criticize,비판하다,,
 verb,crush on,짝사랑하다,,
 verb,curse,저주하다,욕하다,
@@ -1433,7 +1433,7 @@ verb,drive in,차로 들어가다,,
 verb,drive off,차로 떠나다,쫓아내다,
 verb,drop back,뒤처지다,,
 verb,drop in,들르다,,
-verb,drop off,내려주다,갖다주다,
+verb,drop off,내려주다,떨어지다,갖다주다
 verb,drop out of,중도에 그만두다,,
 verb,drop out,중퇴하다,빠지다,
 verb,dump,버리다,차다,
@@ -1605,7 +1605,7 @@ verb,keep away,가까이 가지 않다,,
 verb,keep going,계속하다,,
 verb,keep in,안에 두다,억누르다,
 verb,keep on,계속하다,,
-verb,keep out,들어오지 못하게 하다,,
+verb,keep out,들어오지 못하게 하다,들어가지 않다,
 verb,keep something from someone,숨기다,,
 verb,keep up with,따라가다,뒤처지지 않다,
 verb,key in,입력하다,,
@@ -1707,7 +1707,7 @@ verb,plan on,계획하다,,
 verb,play along,장단을 맞추다,,
 verb,play it safe,안전하게 하다,,
 verb,play on,이용하다,계속 경기하다,
-verb,pop,불쑥 나타나다,터지다,
+verb,pop,불쑥 나타나다,터지다,열다
 verb,praise,칭찬하다,찬양하다,
 verb,prescribe,처방하다,,
 verb,pretend,척하다,가장하다,
@@ -1877,7 +1877,7 @@ verb,switch off,끄다,관심을 끊다,
 verb,tackle,다루다,맞서다,
 verb,take after,닮다,,
 verb,take away from,빼앗다,가치를 깎다,
-verb,take back,취소하다,돌려받다,되찾다
+verb,take back,돌려받다,데려다주다,취소하다
 verb,take in,받아들이다,이해하다,
 verb,take on,떠맡다,맞서다,
 verb,take out of,꺼내다,지치게 하다,
@@ -1937,7 +1937,6 @@ verb,wipe off,닦아내다,,
 verb,wipe out,쓸어버리다,기진맥진하게 하다,무찌르다
 verb,work in,끼워 넣다,일하다,
 verb,work on,작업하다,노력하다,
-verb,work out,해결하다,잘 풀리다,운동하다
 verb,work together,협력하다,,
 verb,worship,숭배하다,예배하다,
 verb,write in,써넣다,편지를 보내다,

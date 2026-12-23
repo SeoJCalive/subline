@@ -42,7 +42,7 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 - 적은 말은 그 단어 바로 옆에 있어야 합니다. 동사의 주어와 목적어, 명사를 목적어로 받는 동사는 떨어져 있어도 됩니다. 문장부호를 넘어서는 찾지 않습니다. 동사 뒤에 명사 하나만 적은 줄은 그 명사가 목적어일 때만 맞습니다. `~ [meal]`은 `have lunch`에는 맞고 `have lunch plans`에는 맞지 않습니다.
 - `.`은 문장의 처음이나 구절의 끝입니다. `tell [person] ~ .`은 `Tell me straight.`에는 맞고 `Tell me straight away.`에는 맞지 않습니다.
 - `one's`는 `my`, `Ann's` 같은 소유격 모두, `not`은 `n't`, `$`는 `$50` 같은 금액에도 맞습니다.
-- 명사 여럿을 한 번에 적을 때는 종류를 씁니다: `[person]`(사람), `[number]`(수), `[time]`(시간), `[money]`(돈·요금), `[payer]`(돈을 내는 회사·손님·카드), `[vehicle]`(버스·기차·비행기처럼 타고 내리는 교통편), `[place]`(장소), `[event]`(기회·행사·수업), `[lawsuit]`(혐의·소송), `[topic]`(이야깃거리·일), `[race]`(경주·거리), `[drink]`(술·커피), `[meal]`(식사), `[family]`(가족), `[body]`(몸), `[instrument]`(악기), `[military]`(군), `[crime]`(범죄), `[machine]`(기계·불·소리). 어떤 명사가 드는지는 `locales/ko.json`의 `kinds`가 그 명사의 한국어 뜻으로 정합니다. 앞에 관사나 형용사가 있어도 맞습니다.
+- 명사 여럿을 한 번에 적을 때는 종류를 씁니다: `[person]`(사람), `[number]`(수), `[time]`(시간), `[money]`(돈·요금), `[payer]`(돈을 내는 회사·손님·카드), `[vehicle]`(버스·기차·비행기처럼 타고 내리는 교통편), `[place]`(장소), `[event]`(기회·행사·수업), `[lawsuit]`(혐의·소송), `[topic]`(이야깃거리·일), `[race]`(경주·거리), `[drink]`(술·커피), `[meal]`(식사), `[family]`(가족), `[body]`(몸), `[instrument]`(악기), `[military]`(군), `[crime]`(범죄), `[machine]`(기계·불·소리), `[battery]`(휴대폰·자동차처럼 충전하는 것), `[business]`(회사·가게·행사처럼 운영하는 것), `[drug]`(마약). 어떤 명사가 드는지는 `locales/ko.json`의 `kinds`가 그 명사의 한국어 뜻으로 정합니다. 앞에 관사나 형용사가 있어도 맞습니다.
 - `[thing]`은 `a tablet`, `tablets`처럼 사람도 시간도 아닌 목적어입니다. 같은 단어의 다른 줄이 맞지 않을 때만 쓰는 기본값입니다.
 - 여러 줄이 맞으면 더 길게 적은 줄, 종류보다 낱말로 적은 줄을 따릅니다.
 - `serve`의 `~ [time] in prison`과 `~ [time] in the army`처럼 뒤에서 갈리는 줄은, 갈리는 말이 없는 `He served ten years.`에서 그 줄들의 뜻(`복역하다 · 복무하다`)을 함께 보여 줍니다.
