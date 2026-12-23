@@ -1026,9 +1026,15 @@ def check_readings(ui):
       return out;
     }""",['Honey, wait!','Although it rained, she left with him.','Wow!','It is a glass.','Three owls flew over my house.',"That's right.",'Opposite the bank is a bar.',
          'They object to it.','They bandage it.','I-I love you.','The b-bomb is live!','He is a black sheep.','The dog slept on a wet blanket.',
-         'He ran out of the house.','We ran out of milk.','Pay attention to the road.'])
+         'He ran out of the house.','We ran out of milk.','Pay attention to the road.',
+         'She is painting houses.','My dad is fishing.','His hobby is fishing.',"I'm willing to go.",'She set the dining table.'])
     # A noun is no reading of a verb that lacks one.
     assert not words['They bandage it.|bandage']['senses'] and words['They object to it.|object']['senses'][0] == '반대하다'
+    # The name of a verb group and the word say one part of speech. What a hobby is stays a noun, and willing an adjective.
+    for line, word, pos in [('She is painting houses.','paint','verb'),('My dad is fishing.','fish','verb'),('His hobby is fishing.','fishing','noun'),
+                            ("I'm willing to go.",'willing','adj')]:
+        assert words[line+'|'+word]['pos'] == pos, line
+    assert words['She set the dining table.']['groups'] == ['dining table']
     assert words['I-I love you.']['subjects'] == [['I']] and words['The b-bomb is live!']['subjects'] == [['The b-bomb']]
     for line, groups in {'He is a black sheep.':['black sheep'],'The dog slept on a wet blanket.':[],'He ran out of the house.':[],
                          'We ran out of milk.':['run out of'],'Pay attention to the road.':['pay attention to']}.items():

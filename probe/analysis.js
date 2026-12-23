@@ -1349,7 +1349,7 @@
     return form;
   }
 
-  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, tagWords, categories, captions};
+  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, tagWords, categories, captions};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();

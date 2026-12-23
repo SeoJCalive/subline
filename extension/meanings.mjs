@@ -166,7 +166,7 @@ function keeps({senses, focus}, expression, {predicate, light, noun}) {
 
 // She was cutting board after board: whoever is named before be does something, and is no cutting board.
 const progressive = /(?:\b(?:i|you|he|she|we|they|who)(?:['’](?:m|re|s)|\s+(?:am|are|is|was|were)(?:n['’]t)?)|\b(?:am|are|is|was|were)(?:n['’]t)?\s+(?:i|you|he|she|we|they)|\bbeen)(?:\s+(?:not|just|still|already|\w+ly))*\s+$/i;
-const doing = (text, t) => /ing$/i.test(t.surface) && progressive.test(text.slice(0,t.ranges[0][0]));
+export const doing = (text, t) => /ing$/i.test(t.surface) && progressive.test(text.slice(0,t.ranges[0][0]));
 
 // The parser may split don't, God's or ice-cream. Retain the original UTF-16
 // offsets for lookup and manual rules, even when a spelling changes length.

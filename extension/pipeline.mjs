@@ -1,7 +1,7 @@
 import {loadParser, loadExpressions} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
-import {markMeanings, joinWords, spoken, lexemes, hyphenated, hosted, capital, nameCue, family, readings, headwordSenses, merge, addAdverb, verbRoot} from './meanings.mjs';
+import {markMeanings, joinWords, spoken, doing, lexemes, hyphenated, hosted, capital, nameCue, family, readings, headwordSenses, merge, addAdverb, verbRoot} from './meanings.mjs';
 import {tenseMeaning} from './tenses.mjs';
 import {loadMeanings, packURL, readAsset} from './locale.mjs';
 
@@ -157,6 +157,18 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       // Only findPhrasals can mark a plain verb and particle. Others wait until the user lists them.
       if (item.family === 'phrasal' && (parts.length === 2 || split || !item.senses.length)) item.registeredOnly = true;
       groups.push(item);
+    }
+    // Compromise names the verb group and knows a gerund, while the parser may take painting houses for a kind of
+    // house. Somebody named before be is doing it. My hobby is painting only tells what the hobby is.
+    for (const {kind,label,ranges} of items) {
+      if (kind !== 'form' || !label.includes('progressive')) continue;
+      const [from,to] = ranges.at(-1);
+      const token = tokens.find(t => t.upos === 'NOUN' && /ing$/i.test(t.surface) && from <= t.ranges[0][0] && t.ranges[0][1] <= to);
+      if (!token) continue;
+      const object = token.deprel === 'compound' ? token.parent : undefined;
+      const subject = tokens.find(t => t.parent === (object || token) && t.deprel === 'nsubj');
+      if (doing(text,token) || subject && api.isPerson({object:subject.surface,objectPos:subject.upos},index))
+        Object.assign(token,{pos:'verb',upos:'VERB',modifiesNext:false,object:object?.surface,objectPos:object?.upos});
     }
     for (const token of tokens) {
       const start = token.ranges[0][0];
