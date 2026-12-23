@@ -79,6 +79,9 @@
     <div id="list"></div>
     <p id="empty" role="status"></p>
   </div>
+  <div id="export" class="line" role="group" aria-labelledby="exportLabel">
+    <span id="exportLabel"></span><span class="actions"><button id="csv">${csv}</button><button id="anki">${anki}</button></span>
+  </div>
 </dialog>
 <dialog id="systemWindow" aria-labelledby="systemTitle">
   <div class="bar">
@@ -96,7 +99,6 @@
     </div>
     <div role="group" aria-labelledby="dataTitle">
       <h3 id="dataTitle">${dataHeading}</h3>
-      <div class="line"><span id="exportLabel"></span><span class="actions"><button id="csv">${csv}</button><button id="anki">${anki}</button></span></div>
       <div class="line"><span>${resetScope}</span><button id="resetAll" aria-haspopup="dialog">${resetAll}…</button></div>
     </div>
     <div role="group" aria-labelledby="infoTitle">

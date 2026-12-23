@@ -478,6 +478,7 @@ function renderList() {
 }
 function openList(isRule) {
   editingRules = isRule;
+  $('#export').hidden = isRule;
   search.value = '';
   sort.value = 'word';
   lists();

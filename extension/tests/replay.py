@@ -357,8 +357,6 @@ def check(ctx, url):
     capture(ui,'22-자막설정-추가뜻')
     tab(1); capture(ui,'13-팝업')
     tab(4); ui.locator('#saved').click(); capture(ui,'14-단어장')
-    ui.locator('#closeList').click()
-    ui.locator('#system').click(); capture(ui,'14-시스템설정')
     for fmt in ['csv','anki']:
         with ui.expect_download() as download:
             ui.locator('#'+fmt).click()
@@ -374,6 +372,8 @@ def check(ctx, url):
             assert saved['zzxq'] == ['', '"Zzxq, hello.\n- Is that coffee?"','기묘한 이야기']
             assert '산파' in saved['midwife'][0]
             assert saved['stage manager'][0] == '무대감독'
+    ui.locator('#closeList').click()
+    ui.locator('#system').click(); capture(ui,'14-시스템설정')
     ui.locator('#closeSystem').click()
     tab(1)
     ui.locator('#phrasal').uncheck()

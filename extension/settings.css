@@ -224,6 +224,8 @@ dialog .bar { flex:none; justify-content:flex-end; }
 :is(#list,#recent) .new b { color:var(--text); }
 #list .new select { color:var(--muted); margin-right:calc(34px + 12px); }
 #list p { margin:4px 0; white-space:pre-line; color:var(--text-2); }
+#export { flex:none; margin-bottom:-10px; border-top:1px solid var(--line); padding-inline:6px; }
+#export .actions { display:flex; flex:none; gap:8px; }
 #systemWindow[open],#confirmation[open] { height:fit-content; }
 #confirmation { width:min(420px,94vw); overflow:auto; word-break:keep-all; }
 #confirmation .bar { margin-top:24px; }
@@ -237,8 +239,8 @@ dialog .bar { flex:none; justify-content:flex-end; }
 #system,.bar .view,.bar .close,.bar #reset,.line button,.line select,#sample,#sort,#cancel {
   border-color:transparent; background:none; box-shadow:none;
 }
-.bar .view,#sheet .actions button:enabled,#reset:enabled { color:var(--accent-text); }
-#sheet .actions button::before { content:''; display:inline-block; width:1em; height:1em; background:currentColor; margin-right:5px; vertical-align:-.12em;
+.bar .view,#export button:enabled,#reset:enabled { color:var(--accent-text); }
+#export button::before { content:''; display:inline-block; width:1em; height:1em; background:currentColor; margin-right:5px; vertical-align:-.12em;
   mask:center / contain no-repeat url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path d='M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4' stroke='black' stroke-width='2' fill='none'/></svg>"); }
 .bar .close { padding:0; width:34px; height:34px; font:24px/1 Arial; color:var(--muted); }
 :is(#list,#recent) :is(.add,.remove) { flex:none; width:34px; height:34px; padding:0; color:var(--muted); font:22px/1 Arial; }
@@ -251,7 +253,6 @@ dialog .bar { flex:none; justify-content:flex-end; }
 #sheet .line { flex-wrap:wrap; padding:12px 6px; border-top:1px solid var(--line); word-break:keep-all; }
 #sheet .line > :first-child { margin-right:auto; }
 #sheet .line > :last-child { margin-left:auto; text-align:right; }
-#sheet .actions { display:flex; gap:8px; }
 #sheet :is(button,label) { white-space:nowrap; }
 #sheet a { color:var(--accent-text); text-underline-offset:.2em; }
 aside[inert] { opacity:.45; }
@@ -362,6 +363,8 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
 @media (max-width:374px) {
   #listTitle,#systemTitle { font-size:var(--t-m); }
   #choose,#revertSystem { font-size:var(--t-s); padding-inline:2px; }
+  #export { gap:0; padding-inline:0; font-size:var(--t-s); white-space:nowrap; }
+  #export .actions { gap:0; }
   .bar:has(.view) { gap:6px; }
   .view { gap:6px; padding-inline:6px; font-size:var(--t-s); }
   .bar:has(.view) h2 { font-size:var(--t-m); }

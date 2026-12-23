@@ -69,14 +69,13 @@ def check(context, url):
         ui = context.wait_for_event('page', predicate=lambda page: page != player)
     ui.bring_to_front()
     expect(ui.locator('#done')).to_be_visible()
-    # Language, theme, export and about live in the system window, which is available before the first setup ends.
+    # Language, theme, reset and about live in the system window, which is available before the first setup ends.
     ui.locator('#system').click()
     expect(ui.locator('#systemWindow')).to_be_visible()
     expect(ui.locator('#language')).to_have_value('ko')
     expect(ui.locator(f'#language option[value={TAG}]')).to_have_text('[TEST NAME]')
     expect(ui.locator('#version')).to_have_text(worker.evaluate('chrome.runtime.getManifest().version'))
     expect(ui.locator('#sheet a')).to_have_count(3)
-    expect(ui.locator('#csv')).to_be_disabled()
     ui.locator('#closeSystem').click()
     expect(ui.locator('#system')).to_be_focused()
     ui.locator('#sample').select_option(label='커피 끊기')
@@ -112,9 +111,6 @@ def check(context, url):
     ui.locator('#saved').click()
     expect(ui.locator('#list')).to_contain_text('포기하다')
     expect(ui.locator('#list')).not_to_contain_text('[TEST MEANING]')
-    ui.keyboard.press('Escape')
-    expect(ui.locator('#saved')).to_be_focused()
-    ui.locator('#system').click()
     expect(ui.locator('#exportLabel')).to_have_text('외울 단어 1개 내보내기')
     with ui.expect_download() as download:
         ui.locator('#csv').click()
@@ -122,7 +118,7 @@ def check(context, url):
         header, row = list(csv.reader(stream))
         assert header[0] == '[TEST HEADER]' and row == [saved[k] for k in ('word','meaning','sentence','title')], row
     ui.keyboard.press('Escape')
-    expect(ui.locator('#system')).to_be_focused()
+    expect(ui.locator('#saved')).to_be_focused()
     ui.locator('nav button').nth(3).click()
     ui.locator('#background').check()
     expect(ui.locator('.sl-backdrop')).to_be_visible()
@@ -215,16 +211,12 @@ def check(context, url):
     assert worker.evaluate("chrome.storage.local.get('saved:give')") == {'saved:give':row}
     ui.keyboard.press('Escape')
     expect(search).to_have_value('')
-    ui.keyboard.press('Escape')
-    ui.locator('#system').click()
     for button, sep in [('csv',','),('anki','\t')]:
         with ui.expect_download() as download:
             ui.locator('#'+button).click()
         with download.value.path().open(encoding='utf-8-sig',newline='') as stream:
             expected = ['give',row['meaning']]
             assert list(csv.reader(stream,delimiter=sep))[-1] == (expected if button == 'anki' else expected+['',''])
-    ui.keyboard.press('Escape')
-    ui.locator('#saved').click()
     ui.locator('#list button').click()
     expect(ui.locator('#list .add')).to_be_visible()
     ui.keyboard.press('Escape')
@@ -564,15 +556,19 @@ def check_lists(ui,worker,saved):
     expect(words).to_have_count(5)
     expect(ui.locator('#list .line').filter(has_text='zoo')).to_contain_text('동물원')
     assert worker.evaluate('chrome.storage.local.get("saved:zoo")')['saved:zoo'] == data['saved:zoo']
-    ui.keyboard.press('Escape')
-    ui.locator('#system').click()
+    # Every saved word goes out, as the label says, whatever is searched or chosen in the window.
+    ui.locator('#choose').click()
+    search.fill('be')
+    ui.locator('#list input').first.check()
+    expect(ui.locator('#exportLabel')).to_have_text('외울 단어 5개 내보내기')
     with ui.expect_download() as download:
         ui.locator('#anki').click()
     with download.value.path().open(encoding='utf-8') as stream:
         rows = list(csv.reader(stream,delimiter='\t'))[2:]
         assert len(rows) == 5 and all(len(row) == 2 for row in rows)
-    ui.keyboard.press('Escape')
-    ui.locator('#saved').click()
+    expect(ui.locator('#selected')).to_have_text('1개 선택')
+    ui.locator('#stopChoosing').click()
+    search.fill('')
     sort.select_option('new')
     expect(words).to_have_text(['give up','apple','bear','bee','zoo'])
     search.fill('BE')
@@ -583,6 +579,7 @@ def check_lists(ui,worker,saved):
     ui.locator('#list').get_by_role('button',name='bear 빼기',exact=True).click()
     expect(mine).to_have_text(['bee'])
     expect(ui.get_by_role('button',name='bear 담기',exact=True)).to_be_visible()
+    expect(ui.locator('#exportLabel')).to_have_text('외울 단어 4개 내보내기')
     ui.keyboard.press('Escape')
     expect(words).to_have_count(4)
     expect(sort).to_be_visible()
@@ -596,6 +593,7 @@ def check_lists(ui,worker,saved):
     expect(ui.locator('#saved')).to_have_text('외울 단어 4개 보기')
     ui.locator('nav button').first.click()
     ui.locator('#rules').click()
+    expect(ui.locator('#export')).to_be_hidden()
     search.fill('Coffee')
     expect(words.first).to_have_text('coffee')
     expect(ui.locator('#list select').first).to_have_value('')
