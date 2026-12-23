@@ -186,7 +186,7 @@ function pack(slots, room) {
   }
 }
 
-function annotate(row, notes, spans, font, above, open, width) {
+function annotate(row, notes, spans, font, above, open, width, compact) {
   const slots = [];
   measure.font = font;
   const margin = (width-row.offsetWidth)/2;
@@ -194,7 +194,7 @@ function annotate(row, notes, spans, font, above, open, width) {
   let room = width;
   for (const item of notes) {
     const parts = spans.filter(s => item.ranges.some(r => intersects(r,s.range)));
-    if (!parts.length || item.ranges[0][0] < spans[0].range[0] && !above) continue;
+    if (!parts.length || item.ranges[0][0] < spans[0].range[0]) continue;
     const first = parts[0], label = item.choices.at(-1), w = size(label);
     const center = margin+(first.left+parts.at(-1).right)/2;
     slots.push({item,first,center,label,width:w,reach:(parts.at(-1).right-first.left)/2});
@@ -209,7 +209,7 @@ function annotate(row, notes, spans, font, above, open, width) {
     if (drop < 0) drop = slots.length-1;
     room += slots.splice(drop,1)[0].width;
   }
-  for (const s of slots) {
+  if (!compact) for (const s of slots) {
     const min = s.width;
     for (const label of s.item.choices) {
       if (label === s.label) break;
@@ -239,6 +239,33 @@ function annotate(row, notes, spans, font, above, open, width) {
     extent = Math.max(extent,2*Math.abs(x-width/2)+w);
   }
   return extent;
+}
+
+// Keep a word or expression and its click target intact. Move existing nodes
+// rather than changing the cue or reanalysing the halves as separate sentences.
+function fitRows(rows, maxWidth) {
+  for (let i=rows.length-1; i>=0; i--) {
+    const {row,spans} = rows[i];
+    if (row.offsetWidth <= maxWidth) continue;
+    rows[i].compact = true;
+    for (const slash of row.querySelectorAll('.sl-slash')) slash.remove();
+    const middle = row.offsetWidth/2;
+    if (middle*2 <= maxWidth) continue;
+    let cut = 0, distance = middle;
+    for (let j=1; j<spans.length; j++) {
+      const el = spans[j].el;
+      if (!/\s$/.test(el.previousSibling.textContent)) continue;
+      const d = Math.abs(el.offsetLeft-middle);
+      if (d < distance) { distance = d; cut = j; }
+    }
+    if (!cut) continue;
+    const next = row.cloneNode(false), tail = spans.splice(cut);
+    const gap = tail[0].el.previousSibling;
+    gap.textContent = gap.textContent.trimEnd();
+    while (gap.nextSibling) next.append(gap.nextSibling);
+    row.after(next);
+    rows.splice(i+1,0,{row:next,spans:tail,compact:true});
+  }
 }
 
 const liveActions = {setRule,setSaved};
@@ -314,6 +341,8 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
   const kept = old ? [...old.querySelectorAll('[aria-pressed]')].findIndex(el => el.matches(':focus-visible')) : -1;
   old?.remove();
   root.append(layer);
+  if (maxWidth < 776) fitRows(rows,maxWidth);
+  // Moving a focused word to another row would blur it.
   layer.querySelectorAll('[aria-pressed]')[kept]?.focus({preventScroll:true});
   for (const {spans} of rows) for (const s of spans) {
     s.left = s.el.offsetLeft;
@@ -321,14 +350,14 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
   }
   const natural = layer.offsetWidth, width = Math.max(natural,maxWidth);
   let extent = natural;
-  for (const {row,spans} of rows) {
+  for (const {row,spans,compact} of rows) {
     extent = Math.max(extent,
-      annotate(row,top,spans,`500 ${o.topSize}px/1.2 ${o.topFont}`,true,open,width),
-      annotate(row,below,spans,`500 ${o.belowSize}px/1.2 ${o.belowFont}`,false,open,width));
+      annotate(row,top,spans,`500 ${o.topSize}px/1.2 ${o.topFont}`,true,open,width,compact),
+      annotate(row,below,spans,`500 ${o.belowSize}px/1.2 ${o.belowFont}`,false,open,width,compact));
     if (!row.querySelector('.sl-note')) row.style.paddingBlock = '3px';
   }
   if (extent > natural) layer.style.minWidth = extent+'px';
-  const scale = Math.min(1,maxWidth/natural);
+  const scale = Math.min(1,maxWidth/natural,innerHeight/layer.offsetHeight);
   layer.style.zoom = scale;
   root.querySelector('.sl-lookup')?.refresh(store);
   return layer;

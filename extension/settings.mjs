@@ -49,7 +49,6 @@ const theme = $('#theme');
 $('#version').textContent = chrome.runtime.getManifest().version;
 const area = $('#preview');
 $('#lookupLabel').textContent = locale.lookupText.panel;
-const narrow = matchMedia('(max-width: 610px)');
 let practice;
 const demoActions = {
   setSaved(data,item,cue,count,saved) {
@@ -96,8 +95,7 @@ async function example(index) {
   const token = ++selection;
   const result = await analyze(examples[index]);
   if (token !== selection) return;
-  // Wrap long samples without changing the analysis or its character offsets.
-  cue = narrow.matches ? {...result,text:result.text.replace(/ (a shadow,|crash against)/,'\n$1')} : result;
+  cue = result;
   practice = {};
   area.replaceChildren();
   preview();
@@ -106,7 +104,6 @@ function demoWord() {
   return [...area.querySelectorAll('.below')].find(el => el.wordButton)?.wordButton ||
     area.querySelector('.sl-group') || area.querySelector('[aria-pressed]');
 }
-narrow.onchange = () => example($('#sample').selectedIndex);
 for (const button of document.querySelectorAll('.tips button')) {
   button.onclick = async () => {
     const shiftKey = button.id === 'demoShift';

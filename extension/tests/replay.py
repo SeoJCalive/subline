@@ -286,6 +286,15 @@ def check(ctx, url):
     expect(layer.locator('.below')).to_be_visible()
     show('The lazy guard ignored the loud alarm.')
     expect(layer.locator('.below').filter(has_text='경보')).to_be_visible()
+    show('I watched the waves crash against the shore.')
+    for width in [500,380]:
+        page.set_viewport_size({'width':width,'height':720})
+        expect(layer.locator('.sl-row')).to_have_count(2)
+        expect(layer.locator('[aria-pressed]')).to_have_text('I watched the waves crash against the shore'.split())
+        expect(layer.locator('.sl-slash')).to_have_count(0)
+        assert layer.evaluate('e => Number(e.style.zoom)*32') >= 24
+    page.set_viewport_size({'width':1366,'height':768})
+    expect(layer.locator('.sl-row')).to_have_count(1)
     show('Yes.')
     expect(layer.locator('.above')).to_have_count(0)
     capture(page,'12-불완전')
