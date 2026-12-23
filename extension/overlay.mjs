@@ -58,12 +58,15 @@ function node(tag, text, cls) {
 }
 
 // One line of a word's meanings. The rest opens below it, in the lookup and the lists alike.
-export function readings(line, rest) {
-  const summary = node(rest.length ? 'summary' : 'div','','reading-summary');
+// So does a line that is cut off.
+export function readings(line, rest, cut = false) {
+  const more = cut || rest.length > 0;
+  const summary = node(more ? 'summary' : 'div','','reading-summary');
   summary.append(...line);
-  if (!rest.length) return summary;
+  if (!more) return summary;
   const details = node('details','','readings');
-  details.append(summary,node('div',rest.join(separator),'reading-rest'));
+  details.append(summary);
+  if (rest.length) details.append(node('div',rest.join(separator),'reading-rest'));
   return details;
 }
 

@@ -1006,6 +1006,17 @@ def check_list_meanings(ui,worker):
     for query, word in [('lap t','laptop'),("darlin'",'darling')]:
         search.fill(query)
         expect(row(word)).to_be_visible()
+    # A line that is cut off opens too, and only then.
+    search.fill('let the cat')
+    expect(row('let the cat out of the bag')).to_be_visible()
+    expect(row('let the cat out of the bag').locator('summary')).to_have_count(0)
+    viewport = ui.viewport_size
+    ui.set_viewport_size({'width':320,'height':700})
+    cut = row('let the cat out of the bag').locator('summary')
+    cut.click()
+    expect(row('let the cat out of the bag').locator('details')).to_have_attribute('open','')
+    assert cut.evaluate('e => e.scrollWidth <= e.clientWidth')
+    ui.set_viewport_size(viewport)
     ui.locator('#closeList').click()
 
     # The number of glosses in subtitles limits neither new saves nor rows from versions that stored only the first senses.
@@ -1031,7 +1042,10 @@ def check_list_meanings(ui,worker):
     search.fill('trellis')
     expect(row('trellis')).to_contain_text('등록된 한국어 뜻이 없습니다.')
     ui.locator('#closeList').click()
-    expect(ui.locator('#recent .row').filter(has_text='close')).to_contain_text('닫다')
+    recent = ui.locator('#recent .row').filter(has_text='close')
+    expect(recent.locator('.reading-rest')).to_be_hidden()
+    recent.locator('summary').click()
+    expect(recent.locator('.reading-rest')).to_contain_text('끝내다')
     saved = worker.evaluate('chrome.storage.local.get(["saved:close","saved:trellis"])')
     assert {'닫다','가까운','끝내다','친한'} <= set(saved['saved:close']['meaning'].split(' · '))
     assert saved['saved:trellis']['meaning'] == ''

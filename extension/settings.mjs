@@ -309,21 +309,38 @@ const previewSenses = 2;
 function missingMeaning() {
   return dictionary === null ? locale.lookupText.unavailable : dictionary ? locale.lookupText.missing : copy.loading;
 }
-function meaningLine(word, senses, expandable) {
+const sensesOf = row => row.meaning.split(separator).filter(Boolean);
+const opened = rows => new Set([...rows.querySelectorAll('details[open] b')].map(name => name.textContent));
+function meaningLine(word, senses, open) {
   const label = el('span',senses.slice(0,previewSenses).join(separator) || missingMeaning());
-  return readings([el('b',word),' ',label],expandable ? senses.slice(previewSenses) : []);
+  const reading = readings([el('b',word),' ',label],senses.slice(previewSenses),open);
+  if (open) reading.open = true;
+  return reading;
 }
+// Every list gives a word one line. Whether that is enough depends on the window and the font.
+function foldLines(rows) {
+  for (const line of rows.querySelectorAll('.reading-summary')) {
+    const details = line.closest('details');
+    if (details?.open || details?.querySelector('.reading-rest')) continue;
+    const cut = line.scrollWidth > line.clientWidth;
+    if (cut !== !!details) (details || line).replaceWith(readings([...line.childNodes],[],cut));
+  }
+}
+const widths = new ResizeObserver(entries => { for (const {target} of entries) foldLines(target); });
+widths.observe($('#recent'));
+widths.observe(list);
 function renderRecent() {
   const recent = $('#recent');
   const rows = sortRows(dialog.open ? saved : withRemoved(saved),'new').slice(0,recentRows);
-  const focused = [...recent.children].indexOf(document.activeElement.parentElement);
+  const active = document.activeElement, focused = [...recent.children].indexOf(active.closest('#recent > *'));
+  const open = opened(recent);
   recent.replaceChildren(...rows.map(item => {
-    const {word,meaning} = item, mine = !!store['saved:'+word];
+    const {word} = item, mine = !!store['saved:'+word];
     const row = el('div','',mine ? 'row' : 'row new');
-    const gloss = el('span',meaning.split(separator,previewSenses).join(separator) || missingMeaning());
-    row.append(el('b',word),gloss,wordAction(item,mine,() => setSaved(store,item,listed,!mine)));
+    row.append(meaningLine(word,sensesOf(item),open.has(word)),wordAction(item,mine,() => setSaved(store,item,listed,!mine)));
     return row;
   }));
+  foldLines(recent);
   if (!rows.length) {
     const hint = el('p'), link = el('button',copy.recentSearch), [before,after] = copy.recentHint.split('{search}');
     // The list button stays when the first word replaces this hint, so it takes the focus back.
@@ -331,13 +348,14 @@ function renderRecent() {
     hint.append(before,link,after);
     recent.append(hint);
   }
-  recent.children[focused]?.querySelector('button').focus();
+  const next = recent.children[focused];
+  (active.matches('summary') && next?.querySelector('summary') || next?.querySelector('button'))?.focus();
 }
 let dictionarySenses = () => [];
 const listed = {language:tag,sensesOf:word => dictionarySenses(word)};
 // No dictionary entry under any part of speech: no exception can make a meaning appear.
 const meaningless = word => dictionary !== null && !dictionarySenses(word).length;
-const resultLimit = 40;
+const resultLimit = 40, arrowRoom = 28;
 const control = line => line?.querySelector('input,select,.add,.remove');
 const bulk = $('#bulk'), all = $('#chooseAll'), changeRule = rulePicker(options($('#changeRule'),ruleOptions));
 const selected = new Set();
@@ -415,17 +433,15 @@ function renderList() {
   };
   const focused = document.activeElement;
   const focusedWord = focused.closest('#list .line')?.querySelector('b').textContent;
-  const expanded = new Set([...list.querySelectorAll('details[open] b')].map(name => name.textContent));
+  const open = opened(list);
   list.replaceChildren();
   if (query && shown.length) list.append(el('small',format(more ? copy.filteredMore : copy.filtered,{count:shown.length})));
   for (const {word,item,row} of shown) {
     const mine = !!store[(editingRules ? 'rule:' : 'saved:')+word];
     const line = el('div','',mine ? 'line' : 'line new'), details = el('div');
     // A saved gloss belongs to the language and context it was captured in.
-    const senses = !editingRules && row ? row.meaning.split(separator).filter(Boolean) : item?.senses || dictionarySenses(word);
-    const reading = meaningLine(word,senses,bulk.hidden);
-    if (expanded.has(word) && reading.tagName === 'DETAILS') reading.open = true;
-    details.append(reading);
+    const senses = !editingRules && row ? sensesOf(row) : item?.senses || dictionarySenses(word);
+    details.append(meaningLine(word,senses,open.has(word)));
     if (!editingRules && row?.sentence) details.append(el('p',row.sentence),el('small',row.title || copy.untitled));
     line.append(details);
     if (!bulk.hidden) {
@@ -440,7 +456,15 @@ function renderList() {
         selectionState();
       };
       line.prepend(box);
-      line.onclick = e => { if (e.target !== box) box.click(); };
+      line.onclick = e => {
+        const summary = e.target.closest('summary');
+        if (summary) {
+          // The arrow and the keyboard open the line. The rest of it chooses the word, as on every other line.
+          if (!e.detail || e.clientX > summary.getBoundingClientRect().right-arrowRoom) return;
+          e.preventDefault();
+        }
+        if (e.target !== box) box.click();
+      };
       if (editingRules) line.append(el('span',rules[store['rule:'+word]]));
     } else if (editingRules) {
       const select = rulePicker(options(el('select'),mine ? ruleOptions : Object.entries(rules)));
@@ -453,6 +477,7 @@ function renderList() {
     } else line.append(wordAction(row || item,mine,() => setSaved(store,item || row,listed,!mine)));
     list.append(line);
   }
+  foldLines(list);
   if (!bulk.hidden) selectionState();
   if (focusedWord) {
     const row = [...list.querySelectorAll('.line')].find(line => line.querySelector('b').textContent === focusedWord);
