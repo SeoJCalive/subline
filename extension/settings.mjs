@@ -210,7 +210,7 @@ for (const [i,[key,,word]] of levels.entries()) {
   label.append(radio,preferencesText.levelNames[i],el('span',word ? format(copy.levelFrom,{word}) : copy.levelNone));
   $('#levels').append(label);
 }
-const partsOff = el('small'), levelOff = el('p','','reason');
+const meaningsOff = [], levelOff = el('p','','reason');
 levelOff.id = 'levelReason';
 $('#levels').after(levelOff);
 for (const [group,fields] of Object.entries(groups)) {
@@ -223,13 +223,17 @@ for (const [group,fields] of Object.entries(groups)) {
     const hint = copy.examples[key];
     if (hint) {
       input.setAttribute('aria-description',hint);
-      (grid.firstChild ? label : heading).append(el('small',hint));
+      (grid.firstChild ? label : heading).append(el('small',hint,'hint'));
     }
     grid.append(label);
   }
+  if (group !== 'grammar') {
+    const note = el('small');
+    heading.append(note);
+    meaningsOff.push(note);
+  }
   if (group === 'partsOfSpeech') {
     heading.id = 'partsTitle';
-    heading.append(partsOff);
     grid.setAttribute('role','group');
     grid.setAttribute('aria-labelledby',heading.id);
     $('#pause').before(heading,grid);
@@ -683,7 +687,7 @@ function updateControls() {
   // Turning SubLine off greys out everything that only shapes the subtitles. Showing no meanings greys out
   // which of them to show. How a meaning looks still matters to the words that have a rule.
   const on = store.enabled !== false, none = opts.level === 'none';
-  partsOff.textContent = none ? copy.allOff : '';
+  for (const note of meaningsOff) note.textContent = none ? copy.allOff : '';
   for (const field of fields) {
     if (field.type === 'checkbox') field.checked = opts[field.id];
     else field.value = opts[field.id];

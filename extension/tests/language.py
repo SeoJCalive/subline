@@ -1084,6 +1084,7 @@ def check_toggles(ui,worker):
     ui.locator('nav button').nth(2).click()
     expect(ui.locator('#noun')).to_be_disabled()
     expect(ui.locator('#words h2 small')).to_have_text('모든 뜻 안 띄움')
+    expect(ui.locator('#grammar h2 small').last).to_have_text('모든 뜻 안 띄움')
     expect(ui.locator('#count')).to_be_enabled()
     # The switches of earlier versions move to the scale once, and do not come back.
     ui.locator('#revert').click()

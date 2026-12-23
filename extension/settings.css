@@ -170,15 +170,16 @@ input[type=text]:focus-visible { outline:none; border-color:var(--accent); box-s
 #grammar label { position:relative; }
 /* The meaning of a tense belongs to its name, the switch on its left. */
 #grammar label:has(#feeling)::before { content:''; flex:none; width:9px; height:9px; margin-top:-9px; border:solid var(--check-edge); border-width:0 0 1px 1px; }
-#grammar small {
+#grammar .hint {
   display:none; position:absolute; left:0; bottom:100%; width:max-content; max-width:100%; color:var(--text); background:var(--card);
   border-radius:var(--r-s); padding:3px 8px; box-shadow:var(--lift); pointer-events:none; z-index:1;
 }
-#grammar label:hover small,#grammar .checks:not(:hover) label:has(:focus-visible) small { display:block; }
-/* Above the first one stands the heading, so its hint goes beside that. */
+#grammar label:hover .hint,#grammar .checks:not(:hover) label:has(:focus-visible) .hint { display:block; }
+/* Above the first one stands the heading, so its hint goes beside that, in place of why a group shows no meaning. */
 #grammar h2 { display:flex; align-items:center; }
-#grammar h2 small { position:static; margin:-8px 0 -8px 8px; font-weight:400; line-height:1.6; }
-#grammar h2:has(+ .checks > :first-child:hover) small,#grammar h2:has(+ .checks:not(:hover) > :first-child :focus-visible) small { display:block; }
+#grammar h2 .hint { position:static; margin:-8px 0 -8px 8px; font-weight:400; line-height:1.6; }
+#grammar h2:has(+ .checks > :first-child:hover) .hint,#grammar h2:has(+ .checks:not(:hover) > :first-child :focus-visible) .hint { display:block; }
+#grammar h2:has(+ .checks > :first-child:hover) .hint + small,#grammar h2:has(+ .checks:not(:hover) > :first-child :focus-visible) .hint + small { display:none; }
 section > h2:not(:first-child) { margin:28px 0 16px; border-top:1px solid var(--line); padding-top:26px; }
 section > h2 small { font-weight:400; line-height:1; margin-left:5px; }
 /* Beside the other headings stands why a group changes nothing now. Here the list button leaves no room for it on a
