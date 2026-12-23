@@ -439,6 +439,23 @@ def check_keyboard(ui,player,worker):
     player.keyboard.press('Escape')
     expect(layer).to_be_focused()
 
+    # The lookup shows what saving keeps, with the other part of speech apart from the one it names.
+    player.evaluate("show('He opened the safe.')")
+    layer.get_by_role('button',name='safe',exact=True).click(modifiers=['Shift'])
+    expect(box.locator('.reading-summary')).to_have_text('형용사 안전한 · 무사한')
+    expect(box.locator('.reading-rest')).to_be_hidden()
+    box.locator('summary').click()
+    expect(box.locator('.reading-rest')).to_have_text('금고')
+    expect(box.locator('.reading-rest')).to_be_visible()
+    box.locator('.save').click()
+    expect(box.locator('.save')).to_have_text('−')
+    assert worker.evaluate('chrome.storage.local.get("saved:safe")')['saved:safe']['meaning'] == '안전한 · 무사한 · 금고'
+    box.locator('.save').click()
+    expect(box.locator('.save')).to_have_text('+')
+    box.locator('.close').click()
+    player.evaluate("show('We saw a ferry.')")
+    expect(ferry).to_be_visible()
+
     # Between subtitles, a resized window keeps the lookup above where they appear.
     viewport = player.viewport_size
     player.evaluate("visible.style.cssText = 'position:fixed;left:0;right:0;bottom:16%;text-align:center'")
@@ -871,7 +888,7 @@ def check_toggles(ui,worker):
     expect(sample).to_have_text('그 외 품사')
     expect(ui.locator('#preview .below')).to_have_count(2)
     ui.get_by_role('button', name='She', exact=True).click(modifiers=['Shift'])
-    expect(ui.locator('#preview .sl-lookup p')).to_contain_text('그녀')
+    expect(ui.locator('#preview .sl-lookup .meaning')).to_contain_text('그녀')
     ui.locator('#other').uncheck()
     expect(ui.locator('#preview .below')).to_have_count(0)
     # Each step to the right shows one meaning fewer, down to the words that have a rule of their own.

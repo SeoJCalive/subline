@@ -50,6 +50,14 @@
 .failure { display:flex; align-items:center; gap:6px; color:var(--danger); font:600 var(--t-m)/1.5 sans-serif; }
 .failure:empty { display:none; }
 .failure::before { content:'!'; flex:none; width:1.2em; border-radius:50%; background:var(--danger); color:var(--dialog); font:700 .8em/1.2em Arial; text-align:center; }
+/* 목록 창과 단어 창의 뜻 펼치기. 화살표가 뜻 뒤에 붙어 줄의 시작은 늘 같은 자리다. */
+summary.reading-summary { position:relative; box-sizing:border-box; width:fit-content; max-width:100%; padding-right:20px; list-style:none; cursor:pointer; }
+summary.reading-summary::after {
+  content:''; position:absolute; right:6px; top:.45em; width:6px; height:6px; rotate:45deg;
+  border:solid var(--muted); border-width:0 1.5px 1.5px 0;
+}
+.readings[open] summary::after { top:.7em; rotate:225deg; }
+.reading-rest { margin:4px 0 0; color:var(--muted); overflow-wrap:anywhere; }
 :root { color-scheme:var(--scheme); }
 ::-webkit-scrollbar { width:8px; height:8px; }
 ::-webkit-scrollbar-button { display:none; }

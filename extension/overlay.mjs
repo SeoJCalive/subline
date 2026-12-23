@@ -1,4 +1,4 @@
-import {settings, setRule, setSaved} from './preferences.mjs';
+import {complete, separator, settings, setRule, setSaved} from './preferences.mjs';
 import {automatic, lexemes, marked, resolve} from './meanings.mjs';
 import {format} from './locale.mjs';
 
@@ -55,6 +55,16 @@ function node(tag, text, cls) {
   if (text) el.textContent = text;
   if (cls) el.className = cls;
   return el;
+}
+
+// One line of a word's meanings. The rest opens below it, in the lookup and the lists alike.
+export function readings(line, rest) {
+  const summary = node(rest.length ? 'summary' : 'div','','reading-summary');
+  summary.append(...line);
+  if (!rest.length) return summary;
+  const details = node('details','','readings');
+  details.append(summary,node('div',rest.join(separator),'reading-rest'));
+  return details;
 }
 
 // Success shows in the word and the lookup themselves, through storage. Only a failure
@@ -145,10 +155,17 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
     };
   };
   box.refresh();
-  const message = cue.unavailable ? copy.unavailable : item.senses.join(' · ') || copy.missing;
+  // Show what saving keeps: the reading of this sentence, then every other sense. The part of speech stands with
+  // the senses it is true of.
+  const all = complete(item.senses,item.word,cue.sensesOf), own = promised ? item.senses : all;
+  const message = cue.unavailable ? copy.unavailable : own.join(separator) || copy.missing;
+  const part = !item.mixed && (promised || !all.length) && fields[item.pos] || '';
+  const meaning = readings([...part ? [node('span',part,'pos'),' '] : [],message],all.slice(own.length));
+  meaning.ontoggle = () => box.place();
+  meaning.classList.add('meaning');
   const controls = node('div','','actions');
   controls.append(select,save,reason);
-  box.append(close,node('strong',item.word),node('span',!item.mixed && fields[item.pos] || '','pos'),node('p',message),controls);
+  box.append(close,node('strong',item.word),meaning,controls);
   root.append(box);
   let center = .5, top = 1, bottom = 1;
   box.place = () => {

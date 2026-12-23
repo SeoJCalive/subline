@@ -58,7 +58,7 @@ export function setRule(store, word, rule) {
 
 export const separator = ' · ';
 // The sense read from a sentence comes first, then everything else the dictionary lists for the word.
-export const complete = (senses, word, sensesOf) => [...new Set([...senses,...sensesOf(word)])].join(separator);
+export const complete = (senses, word, sensesOf) => [...new Set([...senses,...sensesOf(word)])];
 // Without a sentence, a list passes only its language and dictionary for the cue.
 export function setSaved(store, item, cue, saved) {
   const key = 'saved:'+item.word, place = [key,cue.title,cue.text].join('\n');
@@ -68,7 +68,7 @@ export function setSaved(store, item, cue, saved) {
   }
   let row = removed.get(place);
   if (!row) {
-    row = {word:item.word, meaning:complete(item.senses,item.word,cue.sensesOf), language:cue.language,
+    row = {word:item.word, meaning:complete(item.senses,item.word,cue.sensesOf).join(separator), language:cue.language,
       sentence:cue.text || '', title:cue.title || '', addedAt:Date.now()};
     if (cue.text) sources.set(key,cue);
   } else if (!row.title && row.sentence) {

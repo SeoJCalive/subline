@@ -1,5 +1,5 @@
 import {appearance, complete, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
-import {draw, rulePicker} from './overlay.mjs';
+import {draw, readings, rulePicker} from './overlay.mjs';
 import {prepare, wordSearch, wordSenses} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, loadMeanings, packURL, readAsset, readLanguages} from './locale.mjs';
 
@@ -278,7 +278,7 @@ function lists() {
       const row = store[key];
       // Earlier versions stored only the first senses, and only in Korean.
       saved.push((row.language ?? 'ko') !== tag ? row :
-        {...row,meaning:complete(row.meaning.split(separator).filter(Boolean),row.word,dictionarySenses)});
+        {...row,meaning:complete(row.meaning.split(separator).filter(Boolean),row.word,dictionarySenses).join(separator)});
     }
   }
   for (const [id,title,rows] of [['rules',copy.rulesCount,exceptions],['saved',copy.savedCount,saved]]) {
@@ -315,17 +315,8 @@ function missingMeaning() {
   return dictionary === null ? locale.lookupText.unavailable : dictionary ? locale.lookupText.missing : copy.loading;
 }
 function meaningLine(word, senses, expandable) {
-  const name = el('b',word);
   const label = el('span',senses.slice(0,previewSenses).join(separator) || missingMeaning());
-  if (!expandable || senses.length <= previewSenses) {
-    const summary = el('div','','reading-summary');
-    summary.append(name,' ',label);
-    return summary;
-  }
-  const details = el('details','','readings'), summary = el('summary','','reading-summary');
-  summary.append(name,' ',label);
-  details.append(summary,el('div',senses.slice(previewSenses).join(separator),'reading-rest'));
-  return details;
+  return readings([el('b',word),' ',label],expandable ? senses.slice(previewSenses) : []);
 }
 function renderRecent() {
   const recent = $('#recent');

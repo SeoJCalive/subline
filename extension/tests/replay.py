@@ -330,7 +330,7 @@ def check(ctx, url):
         button = layer.get_by_role('button',name=word,exact=True)
         expect(layer.locator('.below').filter(has_text=meaning)).to_have_count(0)
         button.click(modifiers=['Shift'])
-        expect(page.locator('.sl-lookup p')).to_contain_text(meaning)
+        expect(page.locator('.sl-lookup .meaning')).to_contain_text(meaning)
         page.locator('.sl-lookup').get_by_role('button',name='외울 단어에 담기').click()
         expect(button).to_have_attribute('aria-pressed','true')
         page.locator('.sl-lookup select').select_option('show')
