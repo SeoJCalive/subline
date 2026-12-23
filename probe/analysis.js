@@ -765,6 +765,16 @@
   // Compromise knows these only as adjectives.
   const irregular = /^(?:done|drunk|frozen|left|lost|understood|worn)$/;
 
+  // Hang a word below another one. If that one hung below it, the two change places, so that no two words hang from each other.
+  function hang(tokens, t, head) {
+    for (let up = tokens[head.head - 1]; up; up = tokens[up.head - 1]) if (up === t) {
+      Object.assign(head, {head: t.head, deprel: t.deprel});
+      break;
+    }
+    t.head = head.id;
+    return t;
+  }
+
   // Be before a word in -ing or a participle: the parser calls some verbs adjectives or nouns (I'm kidding, She is
   // painting houses) and some adjectives verbs (They were gone). Tense, role and slash all follow from the answer.
   function settleBe(tokens, t, dictionary) {
@@ -786,7 +796,7 @@
       if (between.some(v => /^(?:like|why|how|when|where)$/.test(word(v.form)))) {
         const like = between.find(v => word(v.form) === 'like');
         if (like && /ing$/.test(form)) {
-          Object.assign(like, {upos: 'SCONJ', head: t.id, deprel: 'mark'});
+          Object.assign(hang(tokens, like, t), {upos: 'SCONJ', deprel: 'mark'});
           aux.deprel = 'cop';
         }
         return;
@@ -822,16 +832,16 @@
     const verb = tokens[first], subject = tokens[first - 1];
     const top = verb?.head === head.id ? head : verb?.id === head.head ? verb : null;
     if (!isBe(verb) || !top || !subject || !isPerson(subject)) return;
-    const {head: above, deprel} = top;
+    const {head: above, deprel} = top, whole = subject.deprel === 'flat' && tokens[subject.head - 1];
     for (const v of tokens) {
       if (v === t || v === head || v === verb || v.head !== head.id && v.head !== verb.id) continue;
       if (v.head === head.id && (v.id > t.id && v.id < head.id || v.id > head.id && !/^(?:punct|advmod|obl|advcl|parataxis|discourse|vocative)/.test(v.deprel))) continue;
       v.head = t.id;
     }
-    Object.assign(subject.deprel === 'flat' ? tokens[subject.head - 1] : subject, {head: t.id, deprel: 'nsubj'});
     Object.assign(t, {upos: 'VERB', head: above, deprel});
     Object.assign(verb, {upos: 'AUX', head: t.id, deprel: 'aux'});
     Object.assign(head, {head: t.id, deprel: 'obj'});
+    hang(tokens, whole && ![t, verb, head].includes(whole) ? whole : subject, t).deprel = 'nsubj';
   }
 
   // The parser reads the names Will and May as auxiliaries, and an 's behind a noun as a possessive or a
@@ -870,7 +880,10 @@
         t.upos = 'PROPN';
         if (!/^(?:aux|discourse|punct)/.test(t.deprel)) continue;
         if (next?.form === ',') t.deprel = 'vocative';
-        else if (/^(?:NOUN|PROPN)$/.test(next?.upos) && capital.test(next.form)) Object.assign(t, {head: next.id, deprel: 'compound'});
+        else if (/^(?:NOUN|PROPN)$/.test(next?.upos) && capital.test(next.form)) {
+          hang(tokens, t, next).deprel = 'compound';
+          if (/^aux/.test(next.deprel)) next.deprel = 'nsubj';
+        }
         else t.deprel = subject(head) ? 'dep' : 'nsubj';
       }
       for (const t of tokens) {
@@ -890,7 +903,7 @@
           // As the season's Incomparable: a preposition before the noun belongs to what is owned. No owner stands before an article.
           } else if ((/^nsubj/.test(noun.deprel) || noun.deprel === 'nmod' && next?.upos === 'DET') && said.start >= t.end && !/[^s]s$/i.test(said.form)
               && !kids(said).some(v => v.deprel === 'case' && v.id < noun.id) && !kids(said).some(v => v !== t && v.id < said.id && auxiliary(v) && !/^been$/i.test(v.form))) {
-            Object.assign(t, {upos: 'AUX', head: said.id, deprel: said.upos === 'VERB' ? 'aux' : 'cop'});
+            Object.assign(hang(tokens, t, said), {upos: 'AUX', deprel: said.upos === 'VERB' ? 'aux' : 'cop'});
             noun.deprel = noun.deprel.replace(/^nmod$/, 'nsubj');
           }
         // Tom's a liar: whose clitic is the verb is no owner.

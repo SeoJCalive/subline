@@ -369,6 +369,10 @@ async function integration() {
   // Joining every word of a longer name leaves no two words hanging from each other, which would never finish.
   assert.deepEqual(only('This is state-of-the-art.', [['This', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], ['state', 'NOUN', 0, 'root'], ['-', 'PUNCT', 9, 'punct'], ['of', 'ADP', 9, 'case'], ['-', 'PUNCT', 9, 'punct'],
     ['the', 'DET', 9, 'det'], ['-', 'PUNCT', 9, 'punct'], ['art', 'NOUN', 3, 'nmod']], 'role'), [['subject', [[0, 4]]], ['complement', [[8, 24]]]]);
+  // Nor does any other rule that hangs a word elsewhere, whatever hung below it: the two change places.
+  assert.deepEqual(only("She's a therapist.", [['She', 'PRON', 4, 'nsubj'], ["'s", 'PART', 0, 'case'], ['a', 'DET', 4, 'det'], ['therapist', 'NOUN', 2, 'nmod']], 'role'), [['subject', [[0, 3]]], ['complement', [[6, 17]]]]);
+  assert.deepEqual(only('He is painting houses.', [['He', 'PRON', 0, 'root'], ['is', 'AUX', 4, 'cop'], ['painting', 'NOUN', 4, 'compound'], ['houses', 'NOUN', 1, 'acl']], 'role'), [['subject', [[0, 2]]], ['object', [[15, 21]]]]);
+  assert.deepEqual(only('Will Byers is here.', [['Will', 'AUX', 4, 'aux'], ['Byers', 'PROPN', 1, 'flat'], ['is', 'AUX', 4, 'cop'], ['here', 'ADV', 0, 'root']], 'role'), [['subject', [[0, 10]]], ['complement', [[14, 18]]]]);
   // A question has one subject; the rest is what is said of it.
   assert.deepEqual(only("No, it's no problem.", [['No', 'INTJ', 4, 'discourse'], [',', 'PUNCT', 1, 'punct'], ['it', 'PRON', 4, 'nsubj'], ["'s", 'VERB', 0, 'root'], ['no', 'DET', 6, 'det'], ['problem', 'NOUN', 4, 'nsubj']], 'role'),
     [['subject', [[4, 6]]], ['complement', [[9, 19]]]]);
