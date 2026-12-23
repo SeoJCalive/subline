@@ -227,6 +227,19 @@ def unit_variants(db, fixed, units, joined):
                 closed={o: c for c, o in joined.items() if o not in OPEN})
 
 
+def titles(entries):
+    """Your Majesty and Her Majesty say no more than majesty does, so all of them are that word."""
+    named = {}
+    for key, senses in entries.items():
+        lemma, pos = key.split('|')
+        owner, *rest = lemma.split()
+        if owner in {'my', 'your', 'his', 'her', 'our', 'their'} and pos in ('noun', 'phrase'):
+            tails = [tail for tail in (' '.join(rest[i:]) for i in range(len(rest)))
+                     if set(senses) <= set(entries.get(tail + '|noun', ()))]
+            named.update({name: tails[-1] for name in (lemma, *tails[:-1]) if tails})
+    return named
+
+
 def build_meanings(db, corrections, general=None, language=None):
     if language is None:
         language = load_language()
@@ -351,7 +364,7 @@ def build_meanings(db, corrections, general=None, language=None):
             fixed.setdefault(lemma, pos)
         elif pos == 'verb' and lemma.count(' ') > 1 and lemma.split()[-1] not in PARTICLES:
             units.setdefault(lemma, pos)
-    variants = unit_variants(db, fixed, units, joined)
+    variants = dict(unit_variants(db, fixed, units, joined), titles=titles(entries))
     # Display evidence only; keep sense order, level and the lookup index independent.
     reviewed_words = [key for key in reviewed if ' ' not in key]
     interjections = [w for w, in db.execute("""SELECT DISTINCT lemma FROM gloss

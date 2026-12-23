@@ -1,5 +1,5 @@
 // Collect candidate spans during analysis. Resolve overlaps once per settings snapshot.
-import {everyday, showMeaning} from './preferences.mjs';
+import {everyday, separator, showMeaning} from './preferences.mjs';
 import {ambiguous, bodily} from './phrasal.mjs';
 
 export const lexemes = /[\p{L}\d]+(?:['’][\p{L}\d]+)*/gu;
@@ -498,6 +498,7 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
     // An underline promises a meaning, and without one it only marks the words as unreadable.
     g.registeredOnly = true;
   }
+  for (const g of groups) g.word = variants?.titles?.[g.word] || g.word;
 }
 
 const lexical = ['noun','adj','verb','adv','prep','pron','conj','intj','num','det','particle','phrase'];
@@ -596,9 +597,51 @@ function mistaken(index, word, sentence) {
     return forms.find(form => Object.hasOwn(index.renamed,form) && index.renamed[form].includes(word));
 }
 
+// They also filed what is written as one word under its first piece: I'm, didn't and ex-wife under i, did and ex.
+// A piece that stands in the sentence by itself as well may be the one that was saved.
+const contracted = /^(?:i|you|he|she|it|we|they|this|that|these|those|there|here|who|what|where|when|why|how|let|could|should|would|might|must)'/;
+const isWord = (index, form, word) => form === word || dictionaryParts.some(pos => index.forms[form+'|'+pos] === word);
+function writtenWhole(index, word, sentence) {
+  const names = new Set();
+  for (const [form] of sentence.toLowerCase().replaceAll('’',"'").matchAll(hyphenated)) {
+    const own = form.replace(/'s$/,''), pieces = form.split('-').map(piece => piece.replace(/(?:n't|'.*)$/,''));
+    if (!pieces.some(piece => isWord(index,piece,word))) continue;
+    let whole;
+    if (pieces.length > 1) {
+      const spaced = own.replaceAll('-',' ');
+      whole = (readings(index,own)[0] || !reading(index,spaced,'verb') && readings(index,spaced)[0])?.word;
+    } else if (contracted.test(form) || /n't/.test(form)) whole = form;
+    if (!whole) return;
+    if (isWord(index,pieces[0],word)) names.add(whole);
+  }
+  if (names.size === 1) return [...names][0];
+}
+
+// And they filed the words of an expression one by one. Loads (of) was saved with a meaning that only the whole has,
+// and a water bottle may have been the rest of a hot water bottle.
+function expressionOf(index, word, sentence, meaning) {
+  const text = sentence.toLowerCase().replaceAll('’',"'"), tokens = [...text.matchAll(lexemes)], size = word.split(' ').length;
+  const joined = (i, j) => {
+    const words = tokens.slice(i,j), last = words.pop()[0];
+    if (words.some((t,n) => !/^\s+$/.test(text.slice(t.index+t[0].length,tokens[i+n+1].index)))) return [];
+    return [last,index.forms[last+'|noun']].filter(Boolean).map(form => [...words.map(([w]) => w),form].join(' '));
+  };
+  const [first] = meaning.split(separator), own = readings(index,word,dictionaryParts,true).some(r => r.senses.includes(first));
+  const names = new Set();
+  for (let at=0; at+size<=tokens.length; at++) {
+    if (!joined(at,at+size).some(key => size > 1 ? key === word : isWord(index,key,word))) continue;
+    let whole;
+    for (let i=Math.max(0,at-6); i<=at && !whole; i++) for (let j=Math.min(tokens.length,i+7); j>=at+size && !whole; j--) if (j-i > size)
+      whole = joined(i,j).find(key => size > 1 && j === at+size && reading(index,key,'noun') ||
+        first && !own && ['noun','phrase'].some(pos => reading(index,key,pos)?.senses[0] === first));
+    names.add(whole);
+  }
+  if (names.size === 1) return [...names][0];
+}
+
 // The name that a word saved by an earlier version has now. Those filed can't under the parser's first token,
 // ca, and an inflection under itself or a misspelt root: creaking, and groveled under grovele.
-export function currentName(index, word, sentence = '') {
+export function currentName(index, word, sentence = '', meaning = '') {
   if (/^(?:ca|wo|sha|ai)$/.test(word)) return word+"n't";
   // So was what an apostrophe left of 'cause and doin', unless the sentence has that very word too.
   const said = sentence || word, cuts = index && /^[a-z]+'?$/.test(word) ? [...said.matchAll(lexemes)]
@@ -609,9 +652,9 @@ export function currentName(index, word, sentence = '') {
     // Whether fuckin' describes or does something is for the sentence to say.
     return root && reading(index,full,'adj') ? word : root || full;
   }
-  const own = index && mistaken(index,word,sentence);
-  if (own) return own;
   if (!index) return word;
+  const own = mistaken(index,word,sentence) || writtenWhole(index,word,sentence) || expressionOf(index,word,sentence,meaning) || word;
+  if (own !== word || index.variants?.titles?.[word]) return index.variants?.titles?.[own] || own;
   const seen = [...sentence.matchAll(lexemes)].map(m => ({form:m[0],before:sentence.slice(0,m.index),after:sentence.slice(m.index+m[0].length)}));
   const same = seen.filter(({form}) => form.toLowerCase() === word), {forms} = index;
   // Inside a sentence a capital marks a name: Drew, Hong Kong.
@@ -626,7 +669,7 @@ export function currentName(index, word, sentence = '') {
     const described = seen.filter(({form}) => forms[form.toLowerCase()+'|verb'] === word), [{form,before,after} = {}] = described;
     // Whoever is missing without an object misses nobody, as in the subtitle.
     return described.length === 1 && reading(index,form.toLowerCase(),'adj') && (/^missing$/i.test(form) && /^\s*(?:$|[^\s\p{L}]|(?:from|in|since|for|and|or|again|now|too)\b)/u.test(after) || /\b(?:very|so|too|quite|more|most|pretty)\s+$/i.test(before) ||
-      /\b(?:an?|the|my|your|his|its|our|their)\s+$/i.test(before) && /^\s+[a-z]/i.test(after)) ? form.toLowerCase() : word;
+      /\b(?:an?|the|my|your|his|its|our|their)\s+(?:[a-z]+ly\s+)?$/i.test(before) && /^\s+[a-z]/i.test(after)) ? form.toLowerCase() : word;
   }
   // French horn and lap top have one spelling now.
   if (reading(index,word.toLowerCase(),'noun')) return word.toLowerCase();
@@ -713,10 +756,10 @@ export function joinWords(text, tokens, singles, index) {
       const clitics = tokens.slice(from+1,i);
       start = b+1;
       // 's after a content word, and any possessive, leave its headword intact (but not let's).
-      if (!clitics.length || clitics.every(t => clitic.test(t.surface) && t.upos !== 'PRON' &&
+      const word = atom[0].toLowerCase().replaceAll('’',"'");
+      if (!contracted.test(word) && clitics.every(t => clitic.test(t.surface) && t.upos !== 'PRON' &&
           (t.deprel === 'case' || /^(?:NOUN|PROPN|ADJ|NUM|VERB)$/.test(host.upos)))) words.push({...singles[from],ranges});
       else {
-        const word = atom[0].toLowerCase().replaceAll('’',"'");
         // She's still means she; can't doesn't mean can, and let's isn't let.
         const known = whole(word,ranges,singles.slice(from,i));
         if (known) words.push({...known,word,lookupOnly:true});

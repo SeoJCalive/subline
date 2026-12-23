@@ -508,10 +508,12 @@ def check(ctx, url):
     layer.get_by_role('button',name='violin',exact=True).click(modifiers=['Shift'])
     expect(page.locator('.sl-lookup')).to_be_visible()
     page.evaluate('showMetadata("달빛 항구")')
+    # The lookup stays through the episode, and the next one closes it.
     show('We can see the ocean.')
+    page.locator('.sl-lookup .save').click()
     page.evaluate('history.pushState(null,"","/watch/32"); showMetadata("")')
     show('He carried a lantern.')
-    page.locator('.sl-lookup .save').click()
+    expect(page.locator('.sl-lookup')).to_have_count(0)
     page.evaluate('showMetadata("새벽 등대")')
     layer.get_by_role('button',name='lantern',exact=True).click()
     expect(layer.get_by_role('button',name='lantern',exact=True)).to_have_attribute('aria-pressed','true')

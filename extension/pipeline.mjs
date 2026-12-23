@@ -34,7 +34,8 @@ export function wordSearch(index) {
   const sensesOf = wordSenses(index);
   return (query, limit = 0) => {
     const matches = new Map();
-    function add(word, tier) {
+    function add(name, tier) {
+      const word = index.variants?.titles?.[name] || name;
       if (!matches.has(word)) matches.set(word,tier);
     }
     const [head,...rest] = query.split(' ');
@@ -329,6 +330,13 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       const all = own ? [own] : anyReading(key,upos !== 'VERB' && name).filter(r => r.pos === 'verb' ||
         !child(r.pos === 'adj' ? /^obj/ : /^(?:nsubj|obj|iobj|obl|aux|mark|compound:prt)/));
       if (!all.length) continue;
+      // Oh, sweet. Ugh, gross! What is cried out by itself, and is no cry in the dictionary, describes.
+      const cried = !own && !name && deprel !== 'vocative' && (upos === 'INTJ' || upos === 'PROPN' && !capital.test(surface)) &&
+        pausing(text,...tokens[i].ranges[0]) && all.find(r => r.pos === 'adj');
+      if (cried) {
+        Object.assign(item,cried);
+        continue;
+      }
       // Will! and May! are called, for no auxiliary stands alone like that.
       const called = upos === 'INTJ' && (name || deprel === 'vocative' || /^(?:will|may)$/.test(key));
       // Nor does a preposition stand before I or we: Later on we can talk, but How about we talk?

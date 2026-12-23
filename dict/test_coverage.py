@@ -194,6 +194,8 @@ with TemporaryDirectory() as directory:
         # One word is the name of a compound that is written as one, and takes the reviewed meaning.
         assert reviewed['variants']['closed']['cell phone'] == reviewed['forms']['cell phone|noun'] == 'cellphone'
         assert reviewed['entries']['cellphone|noun'] and 'cell phone|noun' not in reviewed['entries']
+        # Whose majesty it is changes nothing, while your honor says what honor does not.
+        assert reviewed['variants']['titles']['your majesty'] == 'majesty' and 'your honor' not in reviewed['variants']['titles']
         assert reviewed['units']['tea cup'] == 'noun'
         assert reviewed['tenses']['form']['present-perfect'] and reviewed['tenses']['expression']['used to']
         # A row that no verb group can use stops the build.

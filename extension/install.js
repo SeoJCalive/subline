@@ -45,12 +45,15 @@ async function carryOver() {
   for (const [key,value] of Object.entries(store)) {
     const [,kind,before] = key.match(/^(saved|rule|ruleAdded):(.+)$/) || [];
     // A rule keeps no sentence of its own.
-    const word = kind && currentName(index,before,store['saved:'+before]?.sentence ?? before);
+    const row = store['saved:'+before];
+    const word = kind && currentName(index,before,row?.sentence ?? before,row?.meaning);
     if (word === before || !kind) continue;
     const name = kind+':'+word;
     // The meaning of another word goes. The lists fill in the word's own.
     const other = index?.renamed[word]?.includes(before) || index && readings(index,before).some(r => r.word === before);
     if (!(name in store) && !(name in changes)) changes[name] = kind === 'saved' ? {...value,word,...other && {meaning:''}} : value;
+    // Two rows of one word keep a sentence each.
+    else if (kind === 'saved' && value.sentence) continue;
     old.push(key);
   }
   if (!old.length) return;
