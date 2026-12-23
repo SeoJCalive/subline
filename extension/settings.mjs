@@ -444,7 +444,7 @@ function renderList() {
     e.preventDefault();
     const first = control(list.querySelector('.line'));
     // Enter on a word that is already in the list must not land on its remove button.
-    if (!e.repeat && first && !first.classList.contains('remove')) first.focus();
+    if (first && !first.classList.contains('remove')) first.focus();
   };
   const focused = document.activeElement;
   const focusedWord = focused.closest('#list .line')?.querySelector('b').textContent;

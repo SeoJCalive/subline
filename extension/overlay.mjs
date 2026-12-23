@@ -98,6 +98,14 @@ function again(layer, el) {
 
 // Two lines of meanings above the buttons, at the spacing of a low picture.
 const lookupRoom = 180;
+// A key held down repeats Enter, and each repeat would press the focused button or link again. Whatever takes
+// focus from a press, a held Enter acts once. Text fields keep typing, and the player's own keys on Netflix are left alone.
+addEventListener('keydown',e => {
+  if (e.key !== 'Enter' || !e.repeat || e.target.localName === 'textarea' || e.target.isContentEditable) return;
+  if (e.target.localName !== 'subline-view' && location.protocol !== 'chrome-extension:') return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+},true);
 // The player may take focus while a lookup remains open in its shadow tree.
 let lookupRoot;
 addEventListener('keydown',e => {
@@ -378,9 +386,8 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
   root.host?.setAttribute('data-theme',o.theme);
   const layer = node('div','','sl-layer');
   layer.text = cue.text;
-  // Space belongs to the player even on a focused word, and one press of Enter acts once.
+  // Space belongs to the player even on a focused word.
   layer.onkeyup = e => { if (e.key === ' ') e.preventDefault(); };
-  layer.onkeydown = e => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); };
   if (o.position === 'up') layer.classList.add('sl-raised');
   if (o.background) layer.classList.add('sl-backdrop');
   const open = (el,item) => {
