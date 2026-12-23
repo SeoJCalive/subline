@@ -236,6 +236,13 @@ with TemporaryDirectory() as directory:
         correction.write_text('pos,lemma,first,second,third\nnoun,charge,요금,,\nnoun,pin,,,\n', encoding='utf-8')
         local = build_meanings(db, [correction], Path(__file__).with_name('general.csv'))
         assert local['entries']['charge|noun'] == ['요금', '혐의'] and 'pin|noun' not in local['entries']
+        # One meaning is spelled one way in every table.
+        correction.write_text('pos,lemma,first,second,third\nverb,try on,입어보다,,\n', encoding='utf-8')
+        try:
+            build_meanings(db, [correction], Path(__file__).with_name('general.csv'))
+            assert False, 'spelled two ways'
+        except ValueError as error:
+            assert 'Spelled two ways: try on|verb' in str(error), error
         # The release corrections must override source order for an inflected
         # verb without changing the lookup of its noun homograph.
         add_glosses(db, [('boil', 'verb', '비등하다'), ('boil', 'noun', '종기')])

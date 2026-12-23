@@ -237,9 +237,15 @@ def build_meanings(db, corrections, general=None, language=None):
     entries = {}
     tables = ([general] if general else []) + list(corrections)
     familiar = set()
+    spelled = {}
     for path in tables:
         with path.open(encoding='utf-8', newline='') as f:
-            familiar.update((row[0], sense) for row in csv.reader(f) for sense in row[2:])
+            for row in csv.reader(f):
+                familiar.update((row[0], sense) for sense in row[2:])
+                # One meaning is spelled one way across the tables, or both spellings show side by side.
+                for sense in filter(None, row[2:]):
+                    if spelled.setdefault((row[0], row[1], sense.replace(' ', '')), sense) != sense:
+                        raise ValueError(f'Spelled two ways: {row[1]}|{row[0]} {sense}')
     glosses = translations(db, language)
     contexts = noun_contexts(glosses)
     glosses = translations(db, language, synonym_preference(glosses, familiar, language))
