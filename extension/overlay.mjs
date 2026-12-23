@@ -199,11 +199,11 @@ function pack(slots, room) {
   }
 }
 
-function annotate(row, notes, spans, font, above, open, width) {
+function annotate(row, notes, spans, {family,size:full,grow}, above, open, width) {
   const slots = [], tag = above ? 'span' : 'button', cls = 'sl-note '+(above ? 'above' : 'below');
   const margin = (width-row.offsetWidth)/2;
   // Canvas text can be narrower than the same label in the page.
-  const ruler = node(tag,'',cls);
+  const ruler = node(tag,'',cls), font = `500 ${full*grow}px/1.2 ${family}`;
   ruler.style.font = font;
   row.append(ruler);
   const size = label => {
@@ -213,11 +213,15 @@ function annotate(row, notes, spans, font, above, open, width) {
   let room = width;
   for (const item of notes) {
     const parts = spans.filter(s => item.ranges.some(r => intersects(r,s.range)));
-    if (!parts.length || item.ranges[0][0] < spans[0].range[0] && !above) continue;
     const first = parts[0], label = item.choices.at(-1), w = size(label);
     const center = margin+(first.left+parts.at(-1).right)/2;
     slots.push({item,first,center,label,width:w,reach:(parts.at(-1).right-first.left)/2});
     room -= w;
+  }
+  // Larger notes on a small picture must not cost any of them.
+  if (room < 0 && grow > 1) {
+    ruler.remove();
+    return annotate(row,notes,spans,{family,size:full,grow:1},above,open,width);
   }
   slots.sort((a,b) => a.center-b.center || a.item.ranges[0][0]-b.item.ranges[0][0]);
   // Reserve a reading for every target before spending space on longer forms.
@@ -261,22 +265,75 @@ function annotate(row, notes, spans, font, above, open, width) {
   return extent;
 }
 
-// Keep a word or expression and its click target intact. Move existing nodes
-// rather than changing the cue or reanalysing the halves as separate sentences.
-function fitRows(rows, maxWidth) {
-  for (let i=rows.length-1; i>=0; i--) {
-    const {row,spans} = rows[i];
-    if (row.offsetWidth <= maxWidth) continue;
-    const middle = row.offsetWidth/2;
-    let cut = 0, distance = middle;
-    for (let j=1; j<spans.length; j++) {
-      const el = spans[j].el;
-      if (!/\s$/.test(el.previousSibling.textContent)) continue;
-      const d = Math.abs(el.offsetLeft-middle);
-      if (d < distance) { distance = d; cut = j; }
+// Below this many pixels the strokes of Korean run together.
+const legible = 10;
+const rowPadding = 24;
+
+// English keeps its size first. The notes give way down to a legible size, and only then does
+// everything shrink. `lines` holds one [above, below] pair per row, telling which notes it has.
+function fit(lines, widest, maxWidth, maxHeight, narrow, {mainSize,topSize,belowSize}) {
+  let english = 0, notes = 0;
+  for (const [above,below] of lines) {
+    english += mainSize*1.15+(above ? 2 : 3)+3;
+    notes += (above ? topSize*1.2 : 0)+(below ? belowSize*1.2 : 0);
+  }
+  const width = maxWidth/widest, whole = Math.min(1,width,maxHeight/(english+notes));
+  if (!narrow || !notes) return {scale:whole,grow:1};
+  const least = Math.min(1,legible/Math.min(topSize,belowSize));
+  const scale = Math.min(1,width,(maxHeight-notes*Math.min(whole,least))/english);
+  return {scale,grow:Math.min(Math.max(scale,least),(maxHeight-english*scale)/notes)/scale};
+}
+
+// Ways to lay a line out on up to three rows: the narrowest for each number of rows and broken phrases.
+function layouts({row,spans}, edges, maxWidth) {
+  const total = row.offsetWidth, best = new Map(), cuts = [], range = document.createRange();
+  const add = (...at) => {
+    let from = 0, widest = 0, broken = 0;
+    for (const {end,next,cost} of [...at,{end:total,cost:0}]) {
+      widest = Math.max(widest,Math.ceil(end-from));
+      broken += cost;
+      from = next;
     }
-    if (!cut) continue;
-    const next = row.cloneNode(false), tail = spans.splice(cut);
+    const key = at.length+':'+broken;
+    if (!(best.get(key)?.widest <= widest)) best.set(key,{at:at.map(c => c.index),widest,broken});
+  };
+  add();
+  const {left} = row.getBoundingClientRect();
+  if (total > maxWidth) for (const [index,{el,range:[start]}] of spans.entries()) {
+    const text = el.previousSibling, gap = text.textContent;
+    if (!index || !/\s$/.test(gap)) continue;
+    // The space at the cut is not drawn.
+    range.setStart(text,gap.trimEnd().length);
+    range.setEnd(text,gap.length);
+    // Without a parsed boundary, at least keep an article or preposition with what follows it.
+    const cost = edges.has(start) || /\p{P}/u.test(gap) ? 0 : /^(?:prep|other)$/.test(spans[index-1].item.pos) ? 2 : 1;
+    const cut = {index,cost,end:range.getBoundingClientRect().left-left+rowPadding/2,next:el.offsetLeft-rowPadding/2};
+    add(cut);
+    for (const first of cuts) add(first,cut);
+    cuts.push(cut);
+  }
+  return [...best.values()];
+}
+
+// Wrap where English comes out largest, then where the fewest phrases break. Wrapped rows may
+// cover half the picture. Move existing nodes: a word keeps its click target, and the halves
+// are not analysed as separate sentences.
+function wrap(rows, edges, lines, maxWidth, maxHeight, o) {
+  const plans = rows.reduce((plans,row) => {
+    const own = layouts(row,edges,maxWidth);
+    return plans.flatMap(plan => own.map(layout => [...plan,layout]));
+  },[[]]).map(plan => {
+    const count = plan.flatMap(({at},i) => Array(at.length+1).fill(lines[i]));
+    const {scale} = fit(count,Math.max(...plan.map(l => l.widest)),maxWidth,
+      count.length > rows.length ? maxHeight/2 : maxHeight,true,o);
+    return {plan,scale,broken:plan.reduce((n,l) => n+l.broken,0),count:count.length};
+  });
+  const best = plans => plans.reduce((a,b) => (a.scale-b.scale || b.broken-a.broken || b.count-a.count) < 0 ? b : a);
+  // A third row must save a phrase or make the English clearly larger.
+  const two = best(plans.filter(({plan}) => plan.every(({at}) => at.length < 2))), three = best(plans);
+  const {plan} = three.broken < two.broken || three.scale > two.scale*1.15 ? three : two;
+  for (let i=rows.length-1; i>=0; i--) for (const cut of plan[i].at.toReversed()) {
+    const {row,spans} = rows[i], next = row.cloneNode(false), tail = spans.splice(cut);
     const gap = tail[0].el.previousSibling;
     gap.textContent = gap.textContent.trimEnd();
     while (gap.nextSibling) next.append(gap.nextSibling);
@@ -320,8 +377,6 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
     const row = node('div','','sl-row'), spans = [];
     row.style.font = `600 ${o.mainSize}px/1.15 ${o.mainFont}`;
     row.style.color = o.mainColor;
-    row.style.setProperty('--top', (o.topSize*1.2+2)+'px');
-    row.style.setProperty('--below', (o.belowSize*1.2+3)+'px');
     let cursor = 0;
     for (const match of line.matchAll(lexemes)) {
       const a = offset+match.index, range = [a,a+match[0].length];
@@ -364,31 +419,44 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
   old?.remove();
   root.append(layer);
   // A video reserves 12px on each edge. Keep its original lines from 800px up.
-  // Below that, slashes go first. Wrapped rows may cover half the picture, so
-  // wrap only where twice the rows in that space still leave larger English.
-  if (maxWidth < 800-24) {
+  // Below that, slashes go first.
+  const narrow = maxWidth < 800-rowPadding;
+  const touches = (note,{range}) => note.ranges.some(r => intersects(r,range));
+  const lanes = () => rows.map(({spans}) => [top,below].map(notes => notes.some(n => spans.some(s => touches(n,s)))));
+  if (narrow) {
     for (const {row} of rows) {
       if (row.offsetWidth > maxWidth) for (const slash of row.querySelectorAll('.sl-slash')) slash.remove();
     }
-    if (maxHeight/2/(2*layer.offsetHeight) > maxWidth/layer.offsetWidth) {
-      maxHeight /= 2;
-      fitRows(rows,maxWidth);
-    }
+    const lines = rows.length;
+    wrap(rows,new Set(cue.items.filter(i => i.kind === 'boundary').map(i => i.ranges[0][0])),lanes(),maxWidth,maxHeight,o);
+    if (rows.length > lines) maxHeight /= 2;
   }
   for (const {spans} of rows) for (const s of spans) {
     s.left = s.el.offsetLeft;
     s.right = s.left+s.el.offsetWidth;
   }
-  const natural = layer.offsetWidth, width = Math.max(natural,maxWidth);
+  // A phrase can span rows. Name it once, over its widest part. A meaning goes where it begins.
+  const covered = (note,{spans}) => spans.reduce((n,s) => n+(touches(note,s) ? s.right-s.left : 0),0);
+  const own = rows.map(() => [[],[]]);
+  for (const [i,notes] of [top,below].entries()) for (const note of notes) {
+    const parts = rows.map(row => covered(note,row));
+    own[i ? parts.findIndex(Boolean) : parts.indexOf(Math.max(...parts) || null)]?.[i].push(note);
+  }
+  // Rows keep room on both sides of the English, unless that room would cost its size.
+  const natural = layer.offsetWidth, used = own.map(row => row.map(notes => notes.length > 0));
+  const spaced = used.map(row => row.includes(true) ? [true,true] : row);
+  const [loose,tight] = [spaced,used].map(lines => ({lines,...fit(lines,natural,maxWidth,maxHeight,narrow,o)}));
+  const {lines,scale,grow} = narrow && tight.scale > loose.scale ? tight : loose;
+  const width = maxWidth/scale;
   let extent = natural;
-  for (const {row,spans} of rows) {
+  for (const [i,{row,spans}] of rows.entries()) {
+    row.style.setProperty('--top', (lines[i][0] ? o.topSize*1.2*grow+2 : 3)+'px');
+    row.style.setProperty('--below', (lines[i][1] ? o.belowSize*1.2*grow+3 : 3)+'px');
     extent = Math.max(extent,
-      annotate(row,top,spans,`500 ${o.topSize}px/1.2 ${o.topFont}`,true,open,width),
-      annotate(row,below,spans,`500 ${o.belowSize}px/1.2 ${o.belowFont}`,false,open,width));
-    if (!row.querySelector('.sl-note')) row.style.paddingBlock = '3px';
+      annotate(row,own[i][0],spans,{family:o.topFont,size:o.topSize,grow},true,open,width),
+      annotate(row,own[i][1],spans,{family:o.belowFont,size:o.belowSize,grow},false,open,width));
   }
   if (extent > natural) layer.style.minWidth = extent+'px';
-  const scale = Math.min(1,maxWidth/natural,maxHeight/layer.offsetHeight);
   layer.style.zoom = scale;
   if (kept) again(layer,kept)?.focus({preventScroll:true});
   root.querySelector('.sl-lookup')?.refresh(store);

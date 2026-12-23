@@ -77,7 +77,7 @@ function preview() {
     for (const key in appearance) data['option:'+key] = draft['option:'+key];
   }
   // In the popup, leave space for both positions even when two rows fill the preview.
-  const height = popup ? parseFloat(getComputedStyle(area).minHeight)-24 : innerHeight;
+  const height = popup ? parseFloat(getComputedStyle(area).minHeight)-22 : innerHeight;
   const layer = draw(area,cue,Object.assign(data,practice),area.clientWidth-10,locale,demoActions,height);
   $('#demoMeaning').disabled = !layer.querySelector('.below');
   $('#demoSave').disabled = $('#demoShift').disabled = !layer.querySelector('[aria-pressed]');

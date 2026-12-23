@@ -253,6 +253,7 @@ def check(context, url):
         sample.selectedIndex = 1;
         sample.dispatchEvent(new Event('change'));
         await wait(() => doc.querySelectorAll('.sl-row').length === 2);
+        if (doc.querySelector('.sl-layer').style.zoom*32 < 20) throw Error('Popup shrank the dialogue');
         doc.querySelector('#levels input[value="2"]').click();
         await wait(() => !doc.querySelector('#save').disabled);
         for (const tab of doc.querySelectorAll('nav button')) {
@@ -347,7 +348,7 @@ def check_preview(ui,worker):
         expect(ui.locator('#sample option:checked')).to_have_text(sample)
         expect(ui.locator('.sl-row [aria-pressed=true]')).to_have_count(0)
         if i == 0:
-            expect(ui.locator('.sl-row')).to_have_count(2)
+            expect(ui.locator('.sl-row').nth(1)).to_be_visible()
         if i < 3:
             expect(ui.locator('.below')).to_have_count(0)
             expect(ui.locator('#demoMeaning')).to_be_disabled()

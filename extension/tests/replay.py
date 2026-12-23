@@ -307,7 +307,23 @@ def check(ctx, url):
     page.set_viewport_size({'width':600,'height':200})
     expect(layer.locator('.sl-row')).to_have_count(1)
     expect(layer.locator('.sl-slash')).to_have_count(0)
+    # Rows break between phrases, and each phrase keeps its one name.
+    show('He put down the heavy black bag.')
+    page.set_viewport_size({'width':380,'height':720})
+    expect(layer.locator('.sl-row').first.locator('[aria-pressed]')).to_have_text(['He','put','down'])
+    expect(layer.locator('.above').filter(has_text='목적어')).to_have_count(1)
+    # On a low picture the notes give way before the English, down to a legible size.
     page.set_viewport_size({'width':1366,'height':768})
+    show('I found a letter in the drawer this morning.\n- I saw a shadow behind the curtain last night.')
+    page.set_viewport_size({'width':380,'height':214})
+    page.wait_for_function('''() => {
+        const layer = document.querySelector("subline-view").shadowRoot.querySelector(".sl-layer");
+        const notes = [...layer?.querySelectorAll(".sl-note") || []];
+        return layer?.getBoundingClientRect().width <= 380 && notes.length &&
+            notes.every(e => layer.style.zoom*parseFloat(getComputedStyle(e).fontSize) > 9.9);
+    }''')
+    page.set_viewport_size({'width':1366,'height':768})
+    show('I watched the waves crash against the shore.')
     expect(layer.locator('.sl-row')).to_have_count(1)
     show('Yes.')
     expect(layer.locator('.above')).to_have_count(0)

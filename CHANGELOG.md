@@ -21,6 +21,7 @@
 - 뜻: `any more exciting`·`no more difficult`의 `more`는 `더 이상`이 아닌 낱말로 읽고, `Nut-proof`·`sex-wise`의 `proof`·`wise`와 `took the liberty`·`hit a lick`의 낱말 뜻은 붙이지 않습니다. `let go`에 `해고하다`, `kitten`에 `새끼 고양이`를 더했고 `mountain`·`reincarnation`에 붙어 나오던 옛말 두 개를 풀었습니다. 목록은 `please`는 `제발`, `serve`는 `제공하다`, `closer`는 `더 가까운`부터 보여 줍니다.
 - 문장 뼈대: `She's quit.`·`What's gone wrong?`는 현재완료, `It's made of wood.`는 수동으로 나오고 `You'd love this place.`의 `'d`는 `would`로 읽습니다. `Someone cut the wire.`처럼 주어가 `someone`·`everybody`여도 과거를 가리고, `Are you there?`·`Is that your car?`·`What the hell happened?`는 주어를 하나만 붙입니다. `(Nurse)`·`(JOHN)`처럼 대문자가 든 괄호는 화자 표시로 보고 건너뜁니다.
 - 뜻 없는 표현(`closed the door`, `hit the wall`)에는 밑줄을 긋지 않고, `쉬운 낱말도 표시`를 켜면 그 안의 `door` 같은 쉬운 낱말 뜻을 보여 줍니다. 목록의 `store`는 `가게`, `ring`은 `반지`부터 나옵니다.
+- 좁거나 낮은 화면과 팝업 미리보기에서 영어보다 주석을 먼저 줄입니다. 줄은 되도록 구문 사이에서 나누고, 두 줄에 걸친 구문의 이름은 한 번만 보입니다.
 - `FBI가 왔어요.`처럼 영어 글자가 섞인 다른 언어 자막에는 학습 자막을 얹지 않습니다.
 
 - 설정 탭별 자막 미리보기와 클릭·Shift + 클릭·뜻 클릭 동작 미리보기. 미리보기를 눌러도 실제 외울 단어와 단어 예외에 저장하지 않습니다.
