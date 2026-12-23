@@ -1033,6 +1033,28 @@
         if (t.upos === 'PROPN' && t.deprel === 'nsubj' && noun?.upos === 'NOUN' && noun.deprel === 'nsubj' && noun.head === t.head) Object.assign(t, {head: noun.id, deprel: 'appos'});
       }
       for (const t of tokens) settleBe(tokens, t, dictionary);
+      for (const t of tokens) {
+        const next = tokens[t.id], before = tokens[t.id - 2], head = tokens[t.head - 1], after = word(next?.form ?? '');
+        // Tell Beth I'm on my way: I am no part of her name.
+        if (t.deprel === 'flat' && /^(?:i|he|she|we|they)$/.test(word(t.form)) && next?.start === t.end && /^['’]/.test(next.form)) {
+          Object.assign(next, {upos: 'AUX', head: head.head, deprel: 'ccomp'});
+          Object.assign(t, {head: next.id, deprel: 'nsubj'});
+        // Come down here and Get in here both name one place. The parser hangs the first word on here in the one and on the verb in the other.
+        } else if (/^(?:up|down|in|out|over|back)$/.test(word(t.form)) && before === head && head?.upos === 'VERB' && /^(?:here|there)$/.test(after) &&
+            next.upos === 'ADV' && next.head === head.id && !capital.test(next.form) && [word(head.form), ...dictionary?.roots.get(word(head.form)) ?? []].some(root => root !== 'turn' && travels.test(root))) {
+          Object.assign(t, {upos: 'ADV', head: next.id, deprel: 'advmod'});
+          next.deprel = 'advmod';
+        }
+        // Now and then, once in a while: what the dictionary lists as one adverb is one, however its words hang from the verb.
+        for (const {words, pos} of dictionary?.heads.get(word(t.form))?.get(after) ?? []) {
+          const run = tokens.slice(t.id - 1, t.id - 1 + words.length), top = run.filter(v => !run.includes(tokens[v.head - 1]));
+          if (pos !== 'adv' || top.length < 2 || run.length < words.length || run.some((v, i) => word(v.form) !== words[i]) ||
+              top.some(v => v.head !== top[0].head || !/^(?:advmod|obl|cc|conj)/.test(v.deprel)) ||
+              tokens.some(v => v.start > t.start && !run.includes(v) && run.includes(tokens[v.head - 1]) && v.deprel !== 'punct')) continue;
+          Object.assign(t, {upos: 'ADV', head: top[0].head, deprel: 'advmod'});
+          for (const v of run.slice(1)) Object.assign(v, {head: t.id, deprel: 'fixed'});
+        }
+      }
       return {...sentence, tokens};
     });
   }

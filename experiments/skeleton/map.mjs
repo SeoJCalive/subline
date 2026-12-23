@@ -23,6 +23,8 @@ function settleAdjacent(tokens, text) {
     const next = tokens[t.id];
     if (!next || !spaced(text, t, next)) continue;
     const head = tokens[t.head - 1], word = surface(t);
+    // You ain't old enough: enough measures the adjective before it.
+    if (t.upos === 'ADJ' && surface(next) === 'enough' && next.deprel === 'advmod' && t.head !== next.id) next.head = t.id;
     if (base(t) === 'det' && /^(?:a|an|the)$/.test(word) && t.head < t.id && nominal.test(next.upos) && head && head.head === next.head) {
       t.head = next.id;
     } else if (capital.test(t.form) && capital.test(next.form)) {
@@ -118,9 +120,11 @@ function settleFixed(tokens, text, listedParticle) {
         (t.head === next.id || t.head === tokens[next.head - 1]?.head) && /^(?:mark|case)$/.test(base(next))) {
       attach(next, t);
     } else if (word === 'all' && nextTo === 'right' && !/^(?:amod|compound|nsubj|obj)/.test(next.deprel) && /(?:^|[^\p{L}\d\s.…])\s*$/u.test(text.slice(0, t.start)) &&
-        !tokens.some(d => d.head === next.id && /^(?:nsubj|cop|aux)/.test(d.deprel))) {
+        !tokens.some(d => d.head === next.id && (/^(?:cop|aux)/.test(d.deprel) || d.id < t.id && d.deprel === 'nsubj'))) {
       // All right, let's go: set apart from the clause, it is said as okay is. She did all right is not.
       if (next.head === t.id) Object.assign(next, {head: t.head, deprel: t.deprel});
+      // All right, everybody, listen.
+      for (const d of tokens) if (d.head === next.id && d.deprel === 'nsubj' && after?.form === ',') d.deprel = 'vocative';
       next.upos = 'INTJ';
       attach(next, t);
     } else if (word === 'all' && nextTo === 'right' && after?.form === ',' && base(t) === 'advmod' && next.deprel === 'advmod' && t.head === next.head) {
@@ -160,13 +164,17 @@ function settleFixed(tokens, text, listedParticle) {
         (t.deprel !== 'compound:prt' || listedParticle && !listedParticle(surface(head), word))) {
       // Sibling location modifiers belong together, but not a verb particle: wound up / here.
       attach(next, t);
-    } else if (t.upos === 'VERB' && nextTo === 'the' && after && /^(?:hell|heck|fuck)$/.test(surface(after))) {
-      const part = tokens[after.id];
-      if (part?.head === t.id && part.deprel === 'compound:prt' && direction.test(surface(part)) &&
-          (after.head === t.id && base(after) === 'obj' || after.head === part.id && base(after) === 'compound') &&
-          (next.head === after.id || next.head === part.id) && /^\s+$/.test(text.slice(next.end, after.start)) && /^\s+$/.test(text.slice(after.end, part.start))) {
+    } else if (nextTo === 'the' && after && /^(?:hell|heck|fuck)$/.test(surface(after)) && /^(?:obj|compound)$/.test(base(after))) {
+      // Get the hell out, Sit the fuck down: it only swears between a verb and where to. But one can scare the hell out of somebody.
+      const part = tokens[after.id], where = tokens[part?.head - 1], verb = tokens[(after.head === part?.id ? part : after).head - 1];
+      if (!part || verb?.upos !== 'VERB' || !spaced(text, next, after) || !spaced(text, after, part) || !(/^(?:ADV|ADP)$/.test(part.upos) || direction.test(surface(part))) ||
+          surface(tokens[part.id] ?? part) === 'of' && !/^(?:get|gets|getting|got|go|goes|going|went|gone|come|came|coming|stay|move)$/.test(surface(verb))) continue;
+      if (verb === t) {
+        // Get the fuck off me.
+        if (base(part) === 'case' && base(where) === 'obj') where.deprel = 'obl';
+        if (part.head === t.id && direction.test(surface(part))) part.deprel = 'compound:prt';
         attach(t, next, after);
-      }
+      } else if (t.head === verb.id && part.head === verb.id) attach(part, next, after);
     }
   }
 }
@@ -290,13 +298,21 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     for (const t of tokens) {
       const [question, the, verb, subject] = [t.id - 3, t.id - 2, t.id, t.id + 1].map(i => tokens[i]);
       if (!question || !/^(?:who|what|which|where|when|why|how)$/.test(surface(question)) || surface(the) !== 'the' || the.head !== t.id) continue;
-      if (t.deprel === 'nsubj' && /^(?:who|what|which)$/.test(surface(question)) && /^(?:hell|heck|fuck|devil|deuce|dickens)$/.test(surface(t)) &&
-          !tokens.some(d => d !== t && d.head === t.head && d.deprel === 'nsubj')) {
+      const swears = /^(?:hell|heck|fuck)$/.test(surface(t));
+      if (t.deprel === 'nsubj' && t.head !== question.id && /^(?:who|what|which)$/.test(surface(question)) && /^(?:hell|heck|fuck|devil|deuce|dickens)$/.test(surface(t)) &&
+          !tokens.some(d => d !== t && d !== question && d.head === t.head && d.deprel === 'nsubj')) {
         // With no other subject, the question word is the subject.
         Object.assign(question, { head: t.head, deprel: 'nsubj' });
-      } else if (!(verb?.upos === 'AUX' && subject && (subject.deprel === 'nsubj' || tokens[subject.head - 1]?.deprel === 'nsubj'))) continue;
+      } else if (!swears && !(verb?.upos === 'AUX' && subject && (subject.deprel === 'nsubj' || tokens[subject.head - 1]?.deprel === 'nsubj'))) continue;
       if (question.head === t.id) Object.assign(question, { head: t.head, deprel: t.deprel });
       Object.assign(t, { head: question.id, deprel: 'flat' });
+      // What the hell is this place? asks what the place is, as What is this place? does.
+      const asked = tokens[question.head - 1];
+      if (swears && /^(?:nsubj|det)/.test(question.deprel) && be.test(surface(verb ?? t)) && nominal.test(asked?.upos) && asked.id > verb.id) {
+        Object.assign(question, { head: asked.head, deprel: asked.deprel });
+        Object.assign(asked, { head: question.id, deprel: 'nsubj' });
+        Object.assign(verb, { head: question.id, deprel: 'cop' });
+      }
     }
     settleAdjacent(tokens, text);
     settleFixed(tokens, text, listedParticle);
@@ -321,7 +337,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         // A noun, a question word and a place have no degrees. Only the few adverbs that limit or measure them are theirs:
         // just a scratch, almost there, out here. The rest speaks of the sentence: It's probably him, Surely another came.
         if (!nominal.test(head.upos) && !direction.test(surface(head)) && !/^(?:here|there|home|where|when|why|how|just)$/.test(surface(head))) return true;
-        return limit.test(word) || direction.test(word) || word === 'so' && nominal.test(head.upos) && !/^(?:PUNCT|CCONJ)$/.test(tokens[t.id - 2]?.upos ?? 'PUNCT') ||
+        // Once upon a time, once a week. But He was once a king speaks of him.
+        return limit.test(word) || direction.test(word) || word === 'once' && !kids(head).some(d => base(d) === 'cop') || word === 'so' && nominal.test(head.upos) && !/^(?:PUNCT|CCONJ)$/.test(tokens[t.id - 2]?.upos ?? 'PUNCT') ||
           !/^(?:here|there)$/.test(word) && kids(t).some(d => d.deprel === 'advmod');
       }
       // Either tea or milk, but both what they did and how.
@@ -428,9 +445,12 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         const comma = tokens[Math.max(...called.map(d => d.id))];
         const verb = comma?.form === ',' && tokens.slice(comma.id).find(d => d.upos !== 'INTJ');
         const opening = tokens.every(d => d.id > t.id || d.head === t.id || called.includes(d) || /^(?:INTJ|PUNCT|CCONJ)$/.test(d.upos));
-        const parted = base(t) === 'nsubj' && opening && verb && (verb.id === t.head || verb.head === t.head && /^(?:aux|cop)$/.test(base(verb)));
-        // You will be, son. An adjective before an address can be tagged as a separate object.
-        const copulaAddress = nominal.test(t.upos) && tokens[t.id - 2]?.form === ',' && base(tokens[t.id - 3] ?? t) === 'cop' && tokens[t.id - 3].head === t.id;
+        // But And the winner, is John only pauses: nobody is called by an article.
+        const parted = base(t) === 'nsubj' && opening && verb && (verb.id === t.head || verb.head === t.head && /^(?:aux|cop)$/.test(base(verb))) &&
+          (kids(tokens[t.head - 1]).some(d => d !== t && base(d) === 'nsubj') || surface(verb) === 'be' || !be.test(surface(verb)) || !kids(t).some(d => d.deprel === 'det'));
+        // You will be, son. An adjective before an address can be tagged as a separate object. The answer is, money only pauses.
+        const copulaAddress = nominal.test(t.upos) && tokens[t.id - 2]?.form === ',' && base(tokens[t.id - 3] ?? t) === 'cop' && tokens[t.id - 3].head === t.id &&
+          (/^(?:sir|ma'am|madam)$/.test(surface(t)) || !kids(t).some(d => base(d) === 'nsubj' && d.upos !== 'PRON'));
         const vocativeTail = base(next ?? t) === 'vocative' && text.slice(0, start).trimEnd().endsWith(',') && /^\s*(?:[.!?]|$)/.test(text.slice(next.end));
         if (parted) add(null, called);
         else if (initial || detached || secondObject || final || cue || copulaAddress || vocativeTail) add(null, detached ? whole : parts);
@@ -485,7 +505,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const other = d => d !== t && !addresses.has(d);
       const comma = d => /,/.test(text.slice(t.end, tokens.find(v => v.id > t.id && (v === d || v.head === d.id) && v.upos !== 'PUNCT').start));
       if (kids(verb).some(d => d.id < t.id && base(d) === 'iobj' && other(d))) return false;
-      if (/^g[ia]v/.test(surface(verb)) || kids(verb).some(d => other(d) && (/^i?obj$/.test(base(d)) || d.id > t.id && (base(d) === 'ccomp' ||
+      // Remind me why I'm here: an adverb with a subject of its own is a clause.
+      if (/^g[ia]v/.test(surface(verb)) || kids(verb).some(d => other(d) && (/^i?obj$/.test(base(d)) || d.id > t.id && (base(d) === 'ccomp' || base(d) === 'advmod' && kids(d).some(c => c.deprel === 'nsubj') ||
           (base(d) === 'parataxis' || /^(?:yes|no)$/.test(surface(d))) && !comma(d) ||
           base(d) === 'advcl' && told && /^\s+(?:if|whether)\b/i.test(text.slice(t.end)))))) return true;
       for (let up = verb; told && up; up = base(up) === 'xcomp' ? tokens[up.head - 1] : null) {

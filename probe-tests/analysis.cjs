@@ -25,6 +25,7 @@ const dictionary = indexExpressions({schemaVersion: 3, entries: [
   ['lose track', 'verb', null, 'verb', 'both', false],
   ['lose track of time', 'verb', null, 'verb', 'both', false],
   ['silver lantern', 'noun', null, 'corpus-compound', 'both', false, ['lanterns']],
+  ['now and then', 'adv', null, 'fixed', 'both', false],
 ], forms: [['wake', 'woke', 'woken'], ['change', 'changed'], ['call', 'called'],
   ['look', 'looked'], ['sort', 'sorted'], ['keep', 'kept'], ['run', 'ran'], ['be', 'was', 'were'], ['wind', 'wound']]});
 const check = (text, kind, expected, index) => {
@@ -388,6 +389,12 @@ async function integration() {
   agree('She is exhausting.', said('exhausting', 'VERB'), 'She / is / exhausting.', ['simple-present', 'is'], ['subject', 'She'], ['complement', 'exhausting']);
   agree('She is annoying him.', said('annoying', 'ADJ', [['him', 'PRON', 3, 'obj']]), 'She / is annoying / him.', ['present-progressive', 'is annoying'], ['subject', 'She'], ['object', 'him']);
   agree("Nora's driving.", [['Nora', 'PROPN', 3, 'nmod:poss'], ["'s", 'PART', 1, 'case'], ['driving', 'VERB', 0, 'root']], "Nora's driving.", ['present-progressive', "'s driving"], ['subject', 'Nora']);
+  // One place and one adverb, however their words hang from the verb. But wound up is a verb.
+  const placed = (verb, how) => [['We', 'PRON', 2, 'nsubj'], [verb, 'VERB', 0, 'root'], [how, 'ADV', 2, 'advmod'], ['here', 'ADV', 2, 'advmod']];
+  agree('We ran in here.', placed('ran', 'in'), 'We / ran / in here.', ['simple-past', 'ran'], ['subject', 'We']);
+  agree('We wound up here.', placed('wound', 'up'), 'We / wound up / here.', ['simple-past', 'wound up'], ['subject', 'We']);
+  agree('Now and then she sings.', [['Now', 'ADV', 5, 'advmod'], ['and', 'CCONJ', 5, 'cc'], ['then', 'ADV', 5, 'advmod'], ['she', 'PRON', 5, 'nsubj'], ['sings', 'VERB', 0, 'root']],
+    'Now and then / she / sings.', ['simple-present', 'sings'], ['subject', 'she']);
   // Will is a name unless a plain verb follows it.
   assert.deepEqual(only('Will?', [['Will', 'AUX', 0, 'root']], 'chunk'), []);
   assert.deepEqual(only('Will is missing.', [['Will', 'AUX', 3, 'aux'], ['is', 'AUX', 3, 'aux'], ['missing', 'VERB', 0, 'root']], 'chunk'), [['subject', [[0, 4]]], ['verb', [[5, 7]]], ['complement', [[8, 15]]]]);
