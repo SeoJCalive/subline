@@ -1,11 +1,20 @@
 pos,lemma,with,meaning
-adj,clear,[place] be ~,비어 있는
+adj,clear,[place] be ~ .,비어 있는
+adj,clear,[place] be ~ of,비어 있는
 adj,clear,area be ~,비어 있는
 adj,clear,coast be ~,비어 있는
 adj,cool,~ with [person],괜찮은
 adj,cool,~ with it,괜찮은
 adj,cool,~ with that,괜찮은
 adj,cool,~ with this,괜찮은
+adj,fair,~ complexion,밝은
+adj,fair,~ hair,밝은
+adj,fair,~ skin,밝은
+adj,free,~ [drink],무료인
+adj,free,~ [meal],무료인
+adj,free,~ food,무료인
+adj,free,~ sample,무료인
+adj,free,~ ticket,무료인
 adj,late,one's ~ [family],작고한
 adj,late,the ~ king,작고한
 adj,late,the ~ president,작고한
@@ -33,6 +42,7 @@ adv,then,get back ~,그러면
 adv,then,go back ~,그러면
 adv,then,since ~,그때
 adv,then,until ~,그때
+noun,act,~ [number],막
 noun,action,~ film,액션
 noun,action,~ flick,액션
 noun,action,~ hero,액션
@@ -49,20 +59,37 @@ noun,bat,beat [person] with a ~,방망이
 noun,bat,hit [person] with a ~,방망이
 noun,bat,swing ~,방망이
 noun,beads,rosary ~,염주
+noun,bill,dollar ~,지폐
+noun,bill,pass ~,법안
+noun,bill,small ~,지폐
+noun,bill,veto ~,법안
+noun,board,school ~,위원회
 noun,buck,[number] ~,달러
 noun,buck,shoot [number] ~,수사슴
 noun,cape,~ cod,곶
 noun,cavity,chest ~,강
 noun,cavity,oral ~,강
+noun,cell,answer one's ~,휴대폰
+noun,cell,call one's ~,휴대폰
+noun,cell,jail ~,감방
+noun,cell,prison ~,감방
+noun,cell,~ number,휴대폰
 noun,cover,~ band,커버
 noun,cover,~ song,커버
 noun,crust,pizza ~,크러스트
 noun,cube,the ~ of [number],세제곱
+noun,deck,cut ~,카드 한 벌
+noun,deck,shuffle ~,카드 한 벌
+noun,deck,~ of card,카드 한 벌
 noun,dime,[number] ~,십 센트
 noun,domain,web ~,도메인
 noun,domain,~ name,도메인
 noun,dwarf,brown ~,왜성
 noun,element,table of ~,원소
+noun,figure,[number] ~,숫자
+noun,figure,authority ~,인물
+noun,figure,father ~,인물
+noun,figure,mother ~,인물
 noun,final,fail ~,기말고사
 noun,final,study for one's ~,기말고사
 noun,final,study for ~,기말고사
@@ -80,7 +107,9 @@ noun,fusion,~ power,핵융합
 noun,fusion,~ reactor,핵융합
 noun,glasses,[number] ~,잔
 noun,glasses,champagne ~,잔
-noun,glasses,raise one's ~,잔
+noun,glasses,. raise one's ~,잔
+noun,glasses,raise one's ~,안경
+noun,glasses,raise one's ~ .,잔
 noun,glasses,wine ~,잔
 noun,glasses,~ of,잔
 noun,goal,score ~,골
@@ -94,15 +123,22 @@ noun,jet,~ fuel,제트
 noun,joint,light ~,대마초 담배
 noun,joint,roll ~,대마초 담배
 noun,joint,smoke ~,대마초 담배
+noun,match,box of ~,성냥
+noun,match,light ~,성냥
+noun,match,strike ~,성냥
 noun,mine,lay ~,지뢰
 noun,mine,plant ~,지뢰
 noun,mine,step on a ~,지뢰
 noun,mine,step on ~,지뢰
 noun,minute,give [person] a ~,잠깐
+noun,nail,hammer ~,못
+noun,nail,hammer and ~,못
 noun,papers,afternoon ~,신문
-noun,papers,in the ~,신문
+noun,papers,in the ~ .,신문
 noun,papers,morning ~,신문
 noun,papers,the ~ say,신문
+noun,plant,chemical ~,공장
+noun,plant,work at the ~,공장
 noun,press,a french ~,프레스
 noun,press,leg ~,프레스
 noun,press,one's french ~,프레스
@@ -120,9 +156,10 @@ noun,rod,~ and reel,낚싯대
 noun,scout,eagle ~,스카우트
 noun,scout,talent ~,스카우트
 noun,scout,~ leader,스카우트
-noun,shades,close ~,블라인드
-noun,shades,draw ~,블라인드
-noun,shades,pull ~,블라인드
+noun,shades,close the ~,블라인드
+noun,shades,draw the ~,블라인드
+noun,shades,pull down the ~,블라인드
+noun,shades,pull the ~,블라인드
 noun,shot,~ of [drink],한 잔
 noun,sign,exit ~,표지
 noun,sign,highway ~,표지
@@ -144,6 +181,7 @@ noun,third,a ~ of,3분의 1
 noun,touch,magic ~,터치
 noun,touch,nice ~,터치
 noun,touch,personal ~,터치
+noun,trunk,elephant ~,코끼리 코
 noun,weight,body ~,체중
 noun,weight,gain ~,체중
 noun,weight,lose ~,체중
@@ -163,8 +201,8 @@ verb,cast,~ curse,주문을 걸다
 verb,cast,~ magic,주문을 걸다
 verb,cast,~ spell,주문을 걸다
 verb,catch,~ [vehicle],타다
-verb,charge,[machine] need to ~,충전하다
-verb,charge,[machine] ~,충전하다
+verb,charge,[battery] need to ~,충전하다
+verb,charge,[battery] ~,충전하다
 verb,charge,need ~,충전하다
 verb,charge,~ $,청구하다
 verb,charge,~ [money],청구하다
@@ -178,11 +216,15 @@ verb,charge,~ [thing],충전하다
 verb,charge,~ with [crime],기소하다
 verb,count,~ as a,인정되다
 verb,count,~ as an,인정되다
-verb,deal,~ [thing],거래하다
+verb,crash,~ at one's place,자고 가다
+verb,crash,~ on one's couch,자고 가다
+verb,crash,~ on the couch,자고 가다
+verb,deal,~ [drug],거래하다
 verb,deal,~ card,나눠 주다
 verb,drop,~ [lawsuit],취하하다
 verb,drop,~ [topic],그만두다
 verb,drop,~ the case against,취하하다
+verb,drop off,~ [thing],갖다주다
 verb,have,~ [meal],먹다
 verb,have,~ [meal] ready,가지고 있다
 verb,hurt,~ [body],다치다
@@ -205,9 +247,12 @@ verb,make,~ profit,벌다
 verb,miss,~ [number] [vehicle],놓치다
 verb,move,~ [person] to [place],옮기다
 verb,move,~ [thing],옮기다
+verb,pass,~ audition,통과하다
+verb,pass,~ exam,통과하다
+verb,pass,~ inspection,통과하다
+verb,pass,~ test,통과하다
 verb,pass out,~ [thing],나눠 주다
 verb,pick up,~ [family],데리러 가다
-verb,pick up,~ [person],데리러 가다
 verb,pick up,~ [thing],집어 들다
 verb,pick up,~ it,집어 들다
 verb,play,[instrument] ~,연주하다
@@ -218,14 +263,19 @@ verb,play,song ~,연주하다
 verb,play,~ [instrument],연주하다
 verb,play,~ music,연주하다
 verb,play,~ song,연주하다
+verb,pop,~ hood,열다
+verb,pop,~ trunk,열다
+verb,put on,~ [machine],켜다
+verb,run,~ [business],운영하다
 verb,run,~ [race],달리다
-verb,run,~ [thing],운영하다
+verb,serve,[person] ~ in,복무하다
 verb,serve,~ [time] in jail,복역하다
 verb,serve,~ [time] in prison,복역하다
 verb,serve,~ [time] in the [military],복무하다
 verb,serve,~ country,복무하다
 verb,serve,~ in the [military],복무하다
 verb,serve,~ in the air force,복무하다
+verb,serve,~ in the coast guard,복무하다
 verb,serve,~ one's king,복무하다
 verb,serve,~ one's queen,복무하다
 verb,serve,~ sentence,복역하다
@@ -236,10 +286,14 @@ verb,snap,~ of one's finger,손가락을 튕기다
 verb,spark,lighter ~,불꽃을 튀기다
 verb,spend,~ [time],보내다
 verb,stagger,~ [thing],시차를 두다
-verb,suppose,~ to,하기로 되어 있다
+verb,suppose,~ to,해야 하다
 verb,take,it ~ [time],걸리다
 verb,take,this ~ [time],걸리다
 verb,take,~ a while,걸리다
+verb,take back,~ [person],데려다주다
+verb,take back,~ it,취소하다
+verb,take back,~ that,취소하다
+verb,take back,~ what,취소하다
 verb,take off,flight ~,이륙하다
 verb,take off,helicopter ~,이륙하다
 verb,take off,plane ~,이륙하다
@@ -247,4 +301,12 @@ verb,turn down,. ~ it,줄이다
 verb,turn down,~ [machine],줄이다
 verb,turn up,~ [machine],높이다
 verb,turn up,~ it,높이다
-verb,watch,~ where you,조심하다
+verb,watch,. ~ where you,조심하다
+verb,watch,~ where you go,조심하다
+verb,work out,~ [thing],해결하다
+verb,work out,~ at the gym,운동하다
+verb,work out,~ every day,운동하다
+verb,work out,~ every morning,운동하다
+verb,work out,~ it,해결하다
+verb,work out,~ that,해결하다
+verb,work out,~ this,해결하다

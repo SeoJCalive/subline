@@ -105,6 +105,8 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     if (!/^(?:run|back|come|go|turn|get) .*(?:of|into|through|across|over|to)$/.test(word) || noun?.upos !== 'NOUN') return;
     const det = tokens.find(t => t.parent === noun && /^(?:det|nmod:poss)$/.test(t.deprel));
     if (!det || !word.endsWith(' of') && /^an?$/i.test(det.surface)) return;
+    // Ran into the fence hit it, and ran into the mountains did not.
+    if (/^(?:run|turn) into$/.test(word) && api.isKind(noun.surface,index,...index.kinds.barrier) && !index.forms[noun.surface.toLowerCase()+'|noun']) return;
     const thing = word === 'run out of' && /^(?:an?|the|this|that)$/i.test(det.surface) && !index.forms[noun.surface.toLowerCase()+'|noun'];
     const compound = tokens.find(t => t.parent === noun && t.deprel === 'compound');
     if (thing || [noun.surface,compound?.surface+' '+noun.surface].some(name => places.some(kind => api.isKind(name,index,...kind))) ||
@@ -291,7 +293,10 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       const {surface,upos,deprel} = tokens[i], key = surfaceKey(tokens[i]);
       // The rest of a contraction ('s, 'll) shares the button of the word before it.
       if (item.senses.length || item.named || key.startsWith("'")) continue;
-      const slot = upos === 'PRON' && deprel === 'nmod:poss' ? 'det' : otherParts[upos];
+      // Isn't that your car? asks about that, as its name above the word says.
+      const asked = key === 'that' && upos === 'SCONJ' && items.some(({kind,label,ranges:[range],ranges}) =>
+        kind === 'role' && label === 'subject' && ranges.length === 1 && String(range) === String(tokens[i].ranges[0]));
+      const slot = asked ? 'pron' : upos === 'PRON' && deprel === 'nmod:poss' ? 'det' : otherParts[upos];
       const [own] = readings(index,key,upos === 'INTJ' ? ['intj','particle'] : [slot]);
       // "Honey, wait!" uses honey as "Thanks, honey." does, however the parser tags it.
       const spoken = upos === 'INTJ' && readings(index,key).map(r =>
@@ -324,7 +329,12 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       // Without one, the reading that leads the list of the word stands for it: Wait, you read Italian?
       const main = merge(all,key), [lead] = sensesOf(main.word);
       const {word,mixed,senses,pos:part} = near || all.find(r => r.word === main.word && r.senses[0] === lead) || main;
-      Object.assign(item,{word,uncertain:true,mixed,senses});
+      // Overkill and Listen! have one entry, whatever the parser calls them, and googling is what somebody googles for.
+      // Another noun with the spelling of a verb, and the end of post-operative, may be a word the dictionary lacks.
+      const sole = all.length === 1 && !own && !name && !called && text[tokens[i].ranges[0][0]-1] !== '-' &&
+        (part === 'verb' ? upos === 'INTJ' || upos === 'NOUN' && /ing$/.test(key)
+          : upos === 'NOUN' || /^(?:INTJ|ADJ|ADV)$/.test(upos) && /^(?:noun|adj|adv)$/.test(part));
+      Object.assign(item,{word,uncertain:!sole,mixed,senses});
       // There is a problem says that it exists, not where.
       if (word === 'there' && deprel === 'expl' && /^(?:be|been|is|are|was|were|['’]s|['’]re)$/i.test(tokens[i].parent?.surface) &&
           !/^(?:I|you|he|she|it|we|they)$/i.test(tokens[i+1]?.surface)) Object.assign(item,{pos:'other',senses:[lexical.context.thereIs,...senses]});

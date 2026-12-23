@@ -855,6 +855,8 @@
   const travels = /^(?:climb|come|crawl|drive|fall|fly|get|go|head|jump|look|move|point|ride|run|slide|step|swim|travel|turn|walk)$/;
   const takesObject = /^(?:bring|carry|give|hand|lay|put|send|take|throw)$/;
   const switches = /^(?:leave|switch|turn)$/, fits = /^(?:break|have|leave|try)$/;
+  const direction = /^(?:home|north|south|east|west|left|right|straight|back|away|forward|up|down|over|around|inside|outside|upstairs|downstairs)$/;
+  const helps = /^(?:do|does|did|ca|can|could|wo|will|'ll|would|should|shall|may|might|must)$/;
 
   // On the TV may be a place, and so the parser wavers between Turn on / the TV and Turn / on the TV, and between
   // turned / down a road and turned down / a road. The dictionary says which particles a verb takes, and the verb and
@@ -868,6 +870,21 @@
       const bare = /^(?:DET|PRON)$/.test(next?.upos) && noun?.head === t.id;
       const over = next?.deprel === 'case' && noun?.head === t.id && takesObject.test(word(t.form)) && /^(?:DET|PRON)$/.test(after?.upos);
       if (bare && noun.id > next.id || over) Object.assign(t, {upos: 'VERB'}), noun.deprel = 'obj';
+      // Head home. Turn left here. Head for the hills. But Ride home? offers one.
+      else if (travels.test(word(t.form)) && tokens.at(-1).form !== '?') {
+        const to = next?.deprel === 'case' && noun?.head === t.id && /^(?:for|into|to|towards?)$/.test(word(next.form));
+        if (to) Object.assign(t, {upos: 'VERB'}), noun.deprel = 'obl';
+        else if (next?.head === t.id && direction.test(word(next.form))) Object.assign(t, {upos: 'VERB'}), Object.assign(next, {upos: 'ADV', deprel: 'advmod'});
+      }
+    }
+    for (const t of tokens) {
+      const form = word(t.form), before = tokens[t.id - 2];
+      // It doesn't matter: what do or a modal stands before is a verb.
+      if (/^(?:NOUN|ADJ)$/.test(t.upos) && index.entries[form + '|verb']) {
+        const aux = !tokens.some(v => v.head === t.id && v.deprel === 'cop') && tokens.find(v => v.head === t.id && v.deprel === 'aux' && v.id < t.id);
+        if (aux && helps.test(word(aux.form)) && !tokens.slice(aux.id, t.id - 1).some(v => /^(?:PUNCT|DET|VERB|ADP)$/.test(v.upos))) t.upos = 'VERB';
+      // She's on leave: right behind a preposition it is the noun.
+      } else if (t.upos === 'VERB' && before?.head === t.id && before.deprel === 'case' && word(before.form) !== 'to' && index.entries[form + '|noun']) t.upos = 'NOUN';
     }
     for (const t of tokens) {
       const verb = tokens[t.id - 2], part = word(t.form);
@@ -875,12 +892,15 @@
       const lemma = [word(verb.form), ...dictionary.roots.get(word(verb.form)) || []].find(root => index.entries[root + ' ' + part + '|verb']);
       if (!lemma) continue;
       const object = tokens.find(v => v.head === verb.id && v.deprel === 'obj');
+      // Put on the table names the place, and only what is worn, switched on or performed goes on by itself.
+      // A place has an article, and weight that is put on has none.
+      const placed = /^(?:lay|put|throw)$/.test(lemma) && (part === 'in' || part === 'on' && tokens.some(v => v.head === t.head && /^(?:det|nmod:poss)$/.test(v.deprel)));
       // He was put in prison and the box he put on the table have their object elsewhere.
       const moved = /^acl/.test(verb.deprel) || tokens.some(v => v.head === verb.id && /:pass$/.test(v.deprel));
       if (t.deprel === 'case') {
         const noun = tokens[t.head - 1];
         if (noun.head !== verb.id || noun.id < t.id || object && object !== noun || !/^(?:obj|obl)$/.test(noun.deprel)) continue;
-        if (noun.deprel === 'obj' && !travels.test(lemma) || takesObject.test(lemma) && !moved && !ofKind(noun, 'time') ||
+        if (noun.deprel === 'obj' && !travels.test(lemma) || takesObject.test(lemma) && !moved && (placed ? part === 'on' && ofKind(noun, 'wear', 'machine', 'event') : !ofKind(noun, 'time')) ||
             switches.test(lemma) && ofKind(noun, 'machine') || fits.test(lemma) && ofKind(noun, 'wear')) {
           Object.assign(t, {head: verb.id, deprel: 'compound:prt'});
           noun.deprel = 'obj';
@@ -1242,7 +1262,7 @@
         /^\p{Lu}/u.test(form) && !index.entries[noun+'|noun'] && !index.forms[noun+'|noun'];
       if (name === '[person]') return person || /^(?:i|he|she|we|they)$/.test(w);
       if (name[0] === '[') return !(object && person) && ofKind(name.slice(1,-1),noun);
-      return [w,singular(w),index.forms[w+'|noun'],index.forms[w+'|verb']].includes(name) || name === 'not' && /n['’]t$/.test(w);
+      return [w,noun,singular(w),index.forms[w+'|noun'],index.forms[w+'|verb']].includes(name) || name === 'not' && /n['’]t$/.test(w);
     };
     const stands = (names, words, related) => {
       let at = 0;
@@ -1263,7 +1283,8 @@
     const begins = !/[,;:][^.!?…]*$/.test(before);
     const near = t.pos === 'verb' ? t.subject : t.verb, begun = new Map();
     // Lunch plans are no lunch, and who serves the king some wine doesn't serve the king: a noun by itself behind a verb is its object.
-    const elsewhere = tail => t.pos === 'verb' && right.includes(t.object) && (!tail.length || tail.length === 1 && (tail[0][0] === '[' || !!index.entries[tail[0]+'|noun']) && ![true,false].some(related => fits(tail[0],t.object,related)));
+    // The computer charged me twice: whoever stands right behind the verb is an object too.
+    const elsewhere = tail => t.pos === 'verb' && (!tail.length && /^(?:me|you|him|her|us|them)$/i.test(right[0]) || right.includes(t.object)) && (!tail.length || tail.length === 1 && (tail[0][0] === '[' || !!index.entries[tail[0]+'|noun']) && ![true,false].some(related => fits(tail[0],t.object,related)));
     let best, most = 0;
     for (const [beside,sense] of index.choices[key]) {
       const [head,tail] = beside.split('~').map(side => side.split(' ').filter(Boolean));
@@ -1405,8 +1426,11 @@
         target.determined && /^(?:i?obj|obl|nmod|nsubj)/.test(target.deprel))) pos = 'noun';
       // Our elected leaders: in front of a noun the participle describes, if the dictionary knows it as an adjective.
       if (pos === 'verb' && target.deprel === 'amod' && !target.object && index.entries[surface+'|adj']) pos = 'adj';
-      // Whoever is hurt is so, whether it hurts or somebody hurts him.
-      if (surface === 'hurt' && pos === 'verb' && target.passive && !target.object && index.entries['hurt|adj']) pos = 'adj';
+      // Whoever is hurt is so, whether it hurts or somebody hurts him, and whoever is broke has no money.
+      if (/^(?:hurt|broke)$/.test(surface) && pos === 'verb' && target.passive && !target.object && index.entries[surface+'|adj']) pos = 'adj';
+      // A patient man is none of the patients: what is somebody itself describes a person, if the word can.
+      if (pos === 'noun' && target.deprel === 'compound' && index.entries[surface+'|adj'] && index.kinds?.human &&
+        [surface,target.parent?.surface].every(noun => isKind(noun,index,...index.kinds.human))) pos = 'adj';
       // Miss takes an object, so whoever is missing without one is gone.
       if (surface === 'missing' && pos === 'verb' && !target.object && target.deprel !== 'acl:relcl' && index.entries['missing|adj']) pos = 'adj';
       if (pos === 'noun' && /^(?:good|okay|sure|pretty|nice|cool|sorry|great|wrong|right|alright)$/.test(surface) &&
