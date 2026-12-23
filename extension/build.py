@@ -49,7 +49,7 @@ def bundle_languages(out, dictionary):
 
 
 def build(out):
-    for pattern in ('*.js', '*.mjs', '*.css', '*LICENSE', 'settings.html'):
+    for pattern in ('*.js', '*.mjs', '*.css', '*LICENSE', 'settings.html', 'report.html'):
         for source in HERE.glob(pattern):
             copy2(source, out)
     page = json.loads((HERE / 'locales' / 'ko.page.json').read_bytes())

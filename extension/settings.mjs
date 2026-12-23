@@ -624,21 +624,21 @@ for (const id of ['csv','anki']) {
   };
 }
 const failures = ['startupFailed','readFailed','dictionaryFailed'];
-const ownTab = chrome.tabs.getCurrent();
 let statusRequest = 0;
 async function status() {
   const request = ++statusRequest;
-  const own = await ownTab;
-  let [target] = await chrome.tabs.query({active:true,currentWindow:true});
-  if (own && target?.id === own.id) {
-    const previous = await chrome.runtime.sendMessage('previousStatusTab');
-    target = previous == null ? null : await chrome.tabs.get(previous).catch(() => null);
-  }
-  const state = target && await chrome.tabs.sendMessage(target.id,'status').catch(() => null);
+  const [[here],{netflix = []},tabs] = await Promise.all([
+    chrome.tabs.query({active:true,currentWindow:true}), chrome.storage.session.get('netflix'), chrome.tabs.query({}),
+  ]);
+  // The Netflix tab under the popup, or else the one seen last in any window. Chrome dates tabs from 121 on.
+  const found = await Promise.all(tabs.filter(({id}) => netflix.includes(id)).sort((a,b) => b.lastAccessed-a.lastAccessed)
+    .map(async ({id}) => ({id,state:await chrome.tabs.sendMessage(id,'status').catch(() => null)})));
   if (request !== statusRequest) return;
+  const {state} = found.find(({id}) => id === here?.id) || found.find(({state}) => state && state !== 'waitingPlayback') ||
+    found.find(({state}) => state) || {};
   const off = store.enabled === false;
-  const lost = !state && target && await chrome.runtime.sendMessage({isNetflixTab:target.id});
-  if (request !== statusRequest) return;
+  // On another site, a tab elsewhere that lost its script is not this one.
+  const lost = popup ? found.some(({id}) => id === here?.id) : found.length > 0;
   const fallback = lost ? copy.statusReload : copy.statusFallback;
   $('#status').textContent = off ? copy.disabled : statusText[state] || fallback;
   $('#status').classList.toggle('failed',!off && failures.includes(state));

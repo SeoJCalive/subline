@@ -83,6 +83,12 @@ def check(context, url):
     player.evaluate("show('She has given up coffee.')")
     layer = player.locator('.sl-layer')
     expect(layer.locator('.above').filter(has_text='현재완료')).to_be_visible()
+    # The status speaks of the open video, whichever tab was in front before the settings.
+    other = context.new_page()
+    ui.bring_to_front()
+    expect(ui.locator('#status')).to_have_text('영어 자막 표시 중')
+    other.close()
+    expect(ui.locator('#status')).to_have_text('영어 자막 표시 중')
     old = layer.locator('.below').filter(has_text='포기하다')
     expect(old).to_be_visible()
     player.bring_to_front()

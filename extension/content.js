@@ -104,6 +104,9 @@
       if (!chrome.runtime?.id) {
         observer.disconnect();
         clearInterval(timer);
+        // SubLine can be back whenever the reader comes to this tab or leaves it for the settings.
+        for (const type of ['focus','blur','visibilitychange']) addEventListener(type,announce);
+        announce();
         return reset('extensionDisabled');
       }
       if (paused || !store) return;
@@ -174,7 +177,16 @@
   addEventListener('resize',reposition);
   document.addEventListener('fullscreenchange',reposition);
   for (const event of ['seeking','seeked','ended']) document.addEventListener(event,() => sample(),true);
-  const announce = () => chrome.runtime.id && chrome.runtime.sendMessage('netflixTab');
+  // A script that outlived its extension cannot send messages. A page of the extension in a frame reports for it.
+  const reporter = url('report.html');
+  function announce() {
+    if (chrome.runtime?.id) return chrome.runtime.sendMessage('netflixTab');
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    frame.src = reporter;
+    document.documentElement.append(frame);
+    setTimeout(() => frame.remove(),1000);
+  }
   announce();
   addEventListener('pagehide',() => { paused = true; reset('waitingPlayback'); });
   addEventListener('pageshow',() => { paused = false; sample(); announce(); });
