@@ -62,20 +62,14 @@ const demoActions = {
 };
 function preview() {
   if (!cue) return;
-  // The reading tabs share one draft. Style and saved words use independent examples.
-  const data = {};
-  if (activeTab < 3) {
-    for (const field of fields) {
-      if (!(field.id in appearance)) data['option:'+field.id] = draft['option:'+field.id];
-    }
-    data.level = draft.level;
-    for (const {word} of cue.words) data['rule:'+word] = store['rule:'+word];
-  } else if (activeTab === 4) {
+  // Every tab previews the same draft. Only the last one marks saved words.
+  const data = {level:draft.level};
+  for (const {id} of fields) data['option:'+id] = draft['option:'+id];
+  for (const {word} of cue.words) data['rule:'+word] = store['rule:'+word];
+  if (activeTab === 4) {
     for (const {word} of cue.words) data['saved:'+word] = store['saved:'+word];
     // Show what the mark looks like only to a reader who has saved a word.
     if (saved.length && !cue.words.some(w => data['saved:'+w.word])) data['saved:coffee'] = true;
-  } else {
-    for (const key in appearance) data['option:'+key] = draft['option:'+key];
   }
   // In the popup, leave space for both positions even when two rows fill the preview.
   const height = popup ? parseFloat(getComputedStyle(area).minHeight)-22 : innerHeight;
@@ -99,11 +93,10 @@ async function example(index) {
   preview();
 }
 function demoWord() {
-  // Settings can hide every gloss. Then practice on a word that has a meaning to learn.
-  const content = new Set(cue.words.filter(w => !w.family && !w.uncertain && (w.senses.length || cue.unavailable) &&
-    !['prep','other'].includes(w.pos)).map(w => String(w.ranges[0][0])));
+  // Settings can hide every gloss. Then practice on what a click would save, if it has a meaning to learn.
   return [...area.querySelectorAll('.below')].find(el => el.wordButton)?.wordButton ||
-    area.querySelector('.sl-group') || [...area.querySelectorAll('[aria-pressed]')].find(el => content.has(el.dataset.at));
+    area.querySelector('.sl-group') || [...area.querySelectorAll('[aria-pressed]')].find(({item}) =>
+      !item.uncertain && (item.senses.length || cue.unavailable) && !['prep','other'].includes(item.pos));
 }
 for (const button of document.querySelectorAll('.tips button')) {
   button.onclick = async () => {

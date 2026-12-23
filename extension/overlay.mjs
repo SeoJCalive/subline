@@ -409,6 +409,7 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
       el.title = format(copy.wordHint,{word:item.word, action:saved ? copy.unsave : copy.save, panel:copy.panel});
       el.setAttribute('aria-pressed',saved);
       el.dataset.at = a;
+      el.item = item;
       el.onclick = e => {
         e.stopPropagation();
         if (e.shiftKey) open(el,item);

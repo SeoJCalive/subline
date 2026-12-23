@@ -346,9 +346,8 @@ def check_preview(ui,worker):
         expect(ui.locator('.sl-row [aria-pressed=true]')).to_have_count(0)
         if i == 0:
             expect(ui.locator('.sl-row').nth(1)).to_be_visible()
-        if i < 3:
-            expect(ui.locator('.below')).to_have_count(0)
-            expect(ui.locator('#demoMeaning')).to_be_disabled()
+        expect(ui.locator('.below')).to_have_count(0)
+        expect(ui.locator('#demoMeaning')).to_be_disabled()
         if i in (0,2):
             # With every gloss hidden, practice still takes a word that has one.
             word = ui.get_by_role('button',name=['Books','','watched'][i],exact=True)
@@ -356,6 +355,14 @@ def check_preview(ui,worker):
                 ui.locator('#demoSave').click()
                 expect(word).to_have_attribute('aria-pressed',pressed)
                 expect(ui.locator('.sl-row [aria-pressed=true]')).to_have_count(int(pressed == 'true'))
+    # Without its underline, an expression is still saved and taken out as one.
+    ui.locator('nav button').nth(1).click()
+    ui.locator('#idiom').uncheck()
+    expect(ui.locator('#sample option:checked')).to_have_text('관용구')
+    for pressed in [['In the end'],[]]*2:
+        ui.locator('#demoSave').click()
+        expect(ui.locator('.sl-row [aria-pressed=true]')).to_have_text(pressed)
+    ui.locator('#revert').click()
     ui.locator('nav button').last.click()
     expect(ui.locator('.sl-group')).to_have_attribute('aria-pressed','true')
     expect(ui.locator('#demoSave')).to_contain_text('빼기')
@@ -873,6 +880,20 @@ def check_toggles(ui,worker):
     ui.keyboard.press('Escape')
     # Without a change, the note is gone again after a moment.
     expect(applied).to_have_text('',timeout=8000)
+    # Every tab previews the same draft, saved or not.
+    ui.locator('#roles').uncheck()
+    ui.locator('#slash').uncheck()
+    ui.locator('nav button').nth(3).click()
+    ui.locator('#background').check()
+    for i in range(5):
+        ui.locator('nav button').nth(i).click()
+        ui.locator('#sample').select_option(label='커피 끊기')
+        expect(ui.locator('.above').filter(has_text='현재완료')).to_be_visible()
+        expect(ui.locator('.above').filter(has_text='목적어')).to_have_count(0)
+        expect(ui.locator('.sl-slash')).to_have_count(0)
+        expect(ui.locator('.sl-backdrop')).to_be_visible()
+    ui.locator('#revert').click()
+    ui.locator('nav button').nth(1).click()
     ui.locator('#sample').select_option(label='두 줄 대화')
     ui.locator('#feeling').uncheck()
     expect(sample).to_have_text('커피 끊기')
