@@ -290,6 +290,10 @@ async function integration() {
     [['modal-progressive', [[2, 4], [12, 20]]]]);
   assert.deepEqual(only('When was the last time you heard it?', [['When', 'ADV', 0, 'root'], ['was', 'AUX', 1, 'cop'], ['the', 'DET', 5, 'det'], ['last', 'ADJ', 5, 'amod'],
     ['time', 'NOUN', 1, 'nsubj'], ['you', 'PRON', 7, 'nsubj'], ['heard', 'VERB', 5, 'acl:relcl'], ['it', 'PRON', 7, 'obj']], 'form'), [['simple-past', [[5, 8]]], ['simple-past', [[27, 32]]]]);
+  // Will is a name unless a plain verb follows it.
+  assert.deepEqual(only('Will?', [['Will', 'AUX', 0, 'root']], 'chunk'), []);
+  assert.deepEqual(only('Will is missing.', [['Will', 'AUX', 3, 'aux'], ['is', 'AUX', 3, 'aux'], ['missing', 'VERB', 0, 'root']], 'chunk'), [['subject', [[0, 4]]], ['verb', [[5, 15]]]]);
+  assert.deepEqual(only('Will call you.', [['Will', 'AUX', 2, 'aux'], ['call', 'VERB', 0, 'root'], ['you', 'PRON', 2, 'obj']], 'form'), [['simple-future', [[0, 9]]]]);
   // An 's behind the subject is the verb, however the parser labels it.
   assert.deepEqual(only("Part of it's broken.", [['Part', 'NOUN', 5, 'nsubj'], ['of', 'ADP', 3, 'case'], ['it', 'PRON', 1, 'nmod'], ["'s", 'AUX', 3, 'case'], ['broken', 'ADJ', 0, 'root']], 'chunk'),
     [['subject', [[0, 10]]], ['verb', [[10, 12]]], ['complement', [[13, 19]]]]);

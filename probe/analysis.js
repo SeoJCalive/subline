@@ -384,6 +384,7 @@
       const verb = tokens[t.head - 1], before = tokens[t.id - 2];
       if (form === 'better' && (t.deprel === 'aux' || t.deprel === 'advmod' && before?.deprel === 'nsubj' && before.head === t.head
           && verb.upos === 'VERB' && headword(verb.form, 'verb') === word(verb.form))) return {...term, word: 'should', tags: ['Verb', 'Modal']};
+      if (names.test(form) && t.upos === 'PROPN') return {...term, tags: ['Noun', 'ProperNoun'], verbal: false};
       const tags = tag(term, 'Particle') && !/^(?:ADP|ADV|PART)$/.test(t.upos) ? ['Noun'] : term.tags;
       if (!/^(?:VERB|AUX)$/.test(t.upos)) return tag(term, 'Auxiliary') ? term : {...term, tags, verbal: false, subject: /^nsubj/.test(t.deprel), adverbial: t.deprel === 'advmod' && !tag(term, 'Particle')};
       // Are there seats left? asks with a main verb, which takes no participle.
@@ -453,8 +454,7 @@
       if (label === 'passive-present' && word(t.form) === "'s" && t.deprel === 'aux' && samePast.test(word(head.form)) && kids(tokens, head).some(v => v.deprel === 'obl')) return null;
       // It's made up is, but she's broken up has.
       if (single && word(t.form) === "'s" && t.deprel === 'aux' && kids(tokens, head).some(v => v.deprel === 'compound:prt')) return null;
-      if (single && (t.deprel === 'discourse' || t.upos === 'AUX' && modal.test(word(t.form))
-          && t.deprel === 'root' && !tokens.some(v => v.head === t.id && v.deprel === 'nsubj'))) return;
+      if (single && t.deprel === 'discourse') return;
       if (single && prev && /^(?:you know|i mean)$/.test(word(prev.form + ' ' + t.form)) && text[end] === ',') return;
       if (single && t.upos === 'VERB') {
         const part = tokens.find(v => v.deprel === 'compound:prt' && v.head === t.id && v.start > end);
@@ -703,13 +703,16 @@
       && !/^(?:been|done|gone|gotten|seen|shown|taken|written)$|ing$/i.test(token.form);
   }
 
-  // The parser reads an 's behind a noun as a possessive or a punctuation mark, even where the rest of its own
-  // tree leaves no room for that. Read it off the tree once, before anything is named.
+  const names = /^(?:will|may)$/;
+  // The parser reads the names Will and May as auxiliaries, and an 's behind a noun as a possessive or a
+  // punctuation mark, even where the rest of its own tree leaves no room for that. Read both off the tree
+  // once, before anything is named.
   function settleParse(parsed) {
     return parsed.map(sentence => {
       const tokens = sentence.tokens.map(t => ({...t}));
       const kids = t => tokens.filter(v => v.head === t.id);
       const auxiliary = v => /^(?:aux|cop)/.test(v.deprel);
+      const subject = t => kids(t).some(v => /^nsubj/.test(v.deprel));
       // My son-in-law is one noun.
       for (const t of tokens) {
         const run = tokens.slice(t.id - 1, t.id + 4), [, , inner, , last] = run;
@@ -718,6 +721,22 @@
         for (const v of kids(last)) if (!run.includes(v)) v.head = t.id;
         for (const v of run.slice(1)) Object.assign(v, {head: t.id, deprel: 'flat'});
         Object.assign(t, {head, deprel: deprel === 'compound' && head < t.id ? 'nmod' : deprel});
+      }
+      // Backwards, so that in Will Will come? the name is known before its auxiliary is judged.
+      for (const t of tokens.toReversed()) {
+        const next = tokens[t.id], head = tokens[t.head - 1];
+        if (!/^(?:Will|May)$/.test(t.form) || t.upos === 'PROPN' && t.deprel !== 'aux' || kids(t).some(v => v.id > t.id && /^nsubj/.test(v.deprel))) continue;
+        // An auxiliary governs a plain verb, and is written small inside a sentence. Will do. and Will you come? have
+        // one; Will?, Will Byers, Will didn't know and Did Will leave? have none.
+        const verb = head && tokens.find(v => v.start >= t.end && word(v.form) !== "n't" && (v === head && /^(?:VERB|AUX)$/.test(v.upos) || v.head === t.head && auxiliary(v)));
+        const plain = verb && !modal.test(word(verb.form)) && headword(verb.form, 'verb') === word(verb.form);
+        const inside = t.id > 1 && tokens[t.id - 2].upos !== 'PUNCT' && tokens.some(v => /^[a-z]{4}/.test(v.form));
+        if (t.deprel === 'aux' && plain && !inside && next.upos !== 'PUNCT' && !kids(head).some(v => v.id < t.id && auxiliary(v))) continue;
+        t.upos = 'PROPN';
+        if (!/^(?:aux|discourse|punct)/.test(t.deprel)) continue;
+        if (next?.form === ',') t.deprel = 'vocative';
+        else if (/^(?:NOUN|PROPN)$/.test(next?.upos) && capital.test(next.form)) Object.assign(t, {head: next.id, deprel: 'compound'});
+        else t.deprel = subject(head) ? 'dep' : 'nsubj';
       }
       for (const t of tokens) {
         const host = tokens[t.id - 2];
