@@ -541,7 +541,7 @@ def check(ctx, url):
     status_tab.reload()
     expect(status).to_have_text('넷플릭스 탭을 새로고침하세요')
     page.goto('about:blank')
-    expect(status).to_have_text('넷플릭스 영상을 열거나 새로고침')
+    expect(status).to_have_text('넷플릭스를 영어 자막으로 열거나 새로고침')
 
 
 def run():

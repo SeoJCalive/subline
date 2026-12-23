@@ -32,6 +32,8 @@
 2. `chrome://extensions`에서 **개발자 모드**를 켜고 `subline/dist/subline` 폴더를 불러옵니다.
 3. 넷플릭스 웹 플레이어에서 **영어 자막**을 켭니다. 확장을 설치하거나 다시 켜기 전에 이미 열어 둔 영상 탭은 새로고침합니다.
 
+새 버전은 [같은 폴더에서 바꿔야](docs/build.md#새-버전으로-바꾸기) 담은 단어가 남습니다.
+
 <p align="center">
   <a href="docs/settings.md">자막과 설정</a> &nbsp;·&nbsp;
   <a href="CONTRIBUTING.md">기여하기</a> &nbsp;·&nbsp;

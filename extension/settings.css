@@ -12,7 +12,8 @@ header > :not(#status) { flex:none; white-space:nowrap; }
 #status { line-height:1.4; word-break:keep-all; }
 #status.failed { color:var(--danger); font-weight:600; }
 #status:is(.active,.failed,.off)::before { content:''; display:inline-block; width:8px; height:8px; margin-right:7px; border-radius:50%; background:currentColor; vertical-align:.06em; }
-#status.active::before { background:var(--accent); }
+/* An amber dot marks what is not saved yet. */
+#status.active::before { background:var(--ok); box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent); }
 #system { display:flex; align-items:center; gap:8px; }
 #system svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 header label:has(input) { font-weight:600; }
@@ -117,6 +118,7 @@ aside h2 small { font-weight:400; margin-left:5px; }
 .tips button:enabled span::before,.tips b { color:var(--accent-text); }
 .tips button:enabled:is(:active,.playing) { background:var(--accent-soft); box-shadow:var(--press); }
 #preview [aria-pressed] { position:relative; }
+#preview .practice { display:inline-block; margin-left:8px; font-size:var(--t-s); color:var(--muted); white-space:nowrap; }
 .pointer { position:absolute; z-index:1; pointer-events:none; top:58%; left:50%; width:24px; height:29px; transform-origin:top left; filter:drop-shadow(0 1px 2px #0008);
   background:center / contain no-repeat url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 29'><path d='M2 2v22l6-6 5 10 5-3-5-9h9z' stroke='black' stroke-linejoin='round' stroke-width='2' fill='white'/></svg>"); }
 @media (prefers-reduced-motion:no-preference) {
@@ -169,15 +171,16 @@ input[type=text]:focus-visible { outline:none; border-color:var(--accent); box-s
 #grammar label { position:relative; }
 /* The meaning of a tense belongs to its name, the switch on its left. */
 #grammar label:has(#feeling)::before { content:''; flex:none; width:9px; height:9px; margin-top:-9px; border:solid var(--check-edge); border-width:0 0 1px 1px; }
-#grammar small {
+#grammar .hint {
   display:none; position:absolute; left:0; bottom:100%; width:max-content; max-width:100%; color:var(--text); background:var(--card);
   border-radius:var(--r-s); padding:3px 8px; box-shadow:var(--lift); pointer-events:none; z-index:1;
 }
-#grammar label:hover small,#grammar .checks:not(:hover) label:has(:focus-visible) small { display:block; }
-/* Above the first one stands the heading, so its hint goes beside that. */
+#grammar label:hover .hint,#grammar .checks:not(:hover) label:has(:focus-visible) .hint { display:block; }
+/* Above the first one stands the heading, so its hint goes beside that, in place of why a group shows no meaning. */
 #grammar h2 { display:flex; align-items:center; }
-#grammar h2 small { position:static; margin:-8px 0 -8px 8px; font-weight:400; line-height:1.6; }
-#grammar h2:has(+ .checks > :first-child:hover) small,#grammar h2:has(+ .checks:not(:hover) > :first-child :focus-visible) small { display:block; }
+#grammar h2 .hint { position:static; margin:-8px 0 -8px 8px; font-weight:400; line-height:1.6; }
+#grammar h2:has(+ .checks > :first-child:hover) .hint,#grammar h2:has(+ .checks:not(:hover) > :first-child :focus-visible) .hint { display:block; }
+#grammar h2:has(+ .checks > :first-child:hover) .hint + small,#grammar h2:has(+ .checks:not(:hover) > :first-child :focus-visible) .hint + small { display:none; }
 section > h2:not(:first-child) { margin:28px 0 16px; border-top:1px solid var(--line); padding-top:26px; }
 section > h2 small { font-weight:400; line-height:1; margin-left:5px; }
 /* Beside the other headings stands why a group changes nothing now. Here the list button leaves no room for it on a
@@ -215,6 +218,8 @@ dialog .bar { flex:none; justify-content:flex-end; }
 #bulk { margin-top:10px; flex-wrap:wrap; }
 #bulk label { margin-right:auto; }
 #bulk span { white-space:nowrap; }
+/* The choice that names a word must not widen the picker. */
+#changeRule { field-sizing:content; }
 #selected { color:var(--accent-text); font-weight:600; }
 #removeSelected:enabled { color:var(--danger); }
 #removeSelected span { font:22px/0 Arial; vertical-align:-2px; }
@@ -385,7 +390,7 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
 }
 @media (max-width:374px) {
   #listTitle,#systemTitle { font-size:var(--t-m); }
-  #choose,#revertSystem { font-size:var(--t-s); padding-inline:2px; }
+  #choose,#stopChoosing,#revertSystem { font-size:var(--t-s); padding-inline:2px; }
   #export { gap:0; padding-inline:0; font-size:var(--t-s); white-space:nowrap; }
   #export .actions { gap:0; }
   .bar:has(.view) { gap:6px; }

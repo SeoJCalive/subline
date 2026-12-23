@@ -261,6 +261,11 @@ def check(context, url):
         sample.dispatchEvent(new Event('change'));
         await wait(() => doc.querySelectorAll('.sl-row').length === 2);
         if (doc.querySelector('.sl-layer').style.zoom*32 < 20) throw Error('Popup shrank the dialogue');
+        // A preview that pushes the size of the popup would draw itself without end.
+        let sizes = 0;
+        popup.addEventListener('resize',() => sizes++);
+        for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame);
+        if (sizes) throw Error(`Popup changed its size ${sizes} times`);
         doc.querySelector('#levels input[value="2"]').click();
         await wait(() => !doc.querySelector('#save').disabled);
         for (const tab of doc.querySelectorAll('nav button')) {
@@ -306,6 +311,8 @@ def check_preview(ui,worker):
         expect(coffee).to_have_attribute('aria-pressed','false')
     coffee.click(modifiers=['Shift'])
     expect(box.locator('strong')).to_have_text('coffee')
+    # The lookup covers the heading, so it bears the practice note itself.
+    expect(box.locator('.practice')).to_have_text(ui.locator('aside h2 small').inner_text())
     coffee.click()
     expect(box.locator('.save')).to_have_text('−')
     coffee.click()
@@ -472,6 +479,7 @@ def check_keyboard(ui,player,worker):
     player.evaluate("show('Zorbak is here.')")
     layer.get_by_role('button',name='Zorbak',exact=True).click(modifiers=['Shift'])
     expect(box.locator('.reading-summary')).to_have_text('등록된 한국어 뜻이 없습니다.')
+    expect(box.locator('.practice')).to_have_count(0)
     player.keyboard.press('Escape')
 
     # The lookup shows what saving keeps, with the other part of speech apart from the one it names.
@@ -800,6 +808,24 @@ def check_bulk(ui,worker):
         assert worker.evaluate('chrome.storage.local.get()') == {k:v for k,v in before.items() if k not in removed}
         ui.locator('#closeList').click()
         worker.evaluate('data => chrome.storage.local.set(data)',before)
+    # A word without a meaning does not hold the others back from showing theirs, and the choice names it.
+    worker.evaluate('() => chrome.storage.local.set({"rule:zorblex":"hide"})')
+    ui.locator('nav button').first.click()
+    ui.locator('#rules').click()
+    ui.locator('#choose').click()
+    ui.locator('#chooseAll').check()
+    show = ui.locator('#changeRule option[value=show]')
+    expect(show).to_contain_text('zorblex')
+    ui.locator('#changeRule').select_option('show')
+    rows = ui.locator('#list .line')
+    expect(rows.filter(has_text='zorblex').locator('> span')).to_have_text('뜻 숨기기')
+    expect(rows.filter(has_not_text='zorblex').locator('> span')).to_have_text(['항상 뜻 보기']*(rows.count()-1))
+    ui.locator('#chooseAll').uncheck()
+    ui.locator('#list input[value=zorblex]').check()
+    expect(show).to_be_disabled()
+    ui.locator('#closeList').click()
+    worker.evaluate('data => chrome.storage.local.remove("rule:zorblex").then(() => chrome.storage.local.set(data))',before)
+    ui.locator('nav button').nth(4).click()
     ui.locator('#recent').get_by_role('button',name='give up 빼기',exact=True).click()
     undo = ui.locator('#recent').get_by_role('button',name='give up 담기',exact=True)
     expect(undo).to_be_visible()
@@ -837,6 +863,12 @@ def check_save(ui,player,worker):
     ui.locator('#topColor').fill('#8ed6ff')
     marked = ui.locator('nav button[title]')
     expect(marked).to_have_count(4)
+    # The dot of what is not saved yet is not the dot of subtitles that work.
+    expect(ui.locator('#status')).to_have_class('active')
+    for scheme in ('dark','light'):
+        ui.emulate_media(color_scheme=scheme)
+        assert ui.evaluate("""() => new Set(['#status','#revert'].map(id =>
+          getComputedStyle(document.querySelector(id),'::before').backgroundColor)).size""") == 2, scheme
     ui.locator('#revert').click()
     expect(marked).to_have_count(0)
     expect(save).to_be_disabled()
@@ -1018,6 +1050,22 @@ def check_toggles(ui,worker):
     expect(ui.locator('#preview .sl-lookup .meaning')).to_contain_text('그녀')
     ui.locator('#other').uncheck()
     expect(ui.locator('#preview .below')).to_have_count(0)
+    # An expression follows its own switches, so it bears the name of no part of speech.
+    ui.locator('#verb').uncheck()
+    ui.locator('#posName').check()
+    ui.locator('#sample').select_option(label='커피 끊기')
+    expect(ui.locator('#preview .below')).to_have_text(['표현 · 포기하다 · 그만두다','명사 · 커피'])
+    ui.locator('#revert').click()
+    # The preview keeps the marks of a video of the usual size, however large the letters. A narrow window has a narrow video.
+    viewport = ui.viewport_size
+    ui.locator('nav button').nth(3).click()
+    ui.locator('#mainSize').select_option('48')
+    for width, slashes in [(1000,2),(360,0),(viewport['width'],2)]:
+        ui.set_viewport_size({'width':width,'height':viewport['height']})
+        ui.wait_for_function('''width => innerWidth === width &&
+          document.querySelector('.sl-layer').getBoundingClientRect().width <= document.querySelector('#preview').clientWidth''',arg=width)
+        expect(ui.locator('#preview .sl-slash')).to_have_count(slashes)
+    ui.locator('#revert').click()
     # Even at the level that hides the most words, each kind has a meaning to turn off.
     ui.locator('nav button').first.click()
     ui.locator('#levels input[value="3"]').check()
@@ -1042,6 +1090,7 @@ def check_toggles(ui,worker):
     ui.locator('nav button').nth(2).click()
     expect(ui.locator('#noun')).to_be_disabled()
     expect(ui.locator('#words h2 small')).to_have_text('모든 뜻 안 띄움')
+    expect(ui.locator('#grammar h2 small').last).to_have_text('모든 뜻 안 띄움')
     expect(ui.locator('#count')).to_be_enabled()
     # The switches of earlier versions move to the scale once, and do not come back.
     ui.locator('#revert').click()
@@ -1053,6 +1102,11 @@ def check_toggles(ui,worker):
     ui.locator('nav button').first.click()
     expect(ui.locator('#preview .below')).to_have_count(0)
     expect(reason).to_have_text('명사 뜻 안 띄움')
+    # A lookup names the switch only if that alone brings the meaning back. Letters are too common for this level.
+    for word, why in [('coffee','명사 뜻 안 띄움'),('letters','')]:
+        ui.locator('#preview').get_by_role('button',name=word,exact=True).click(modifiers=['Shift'])
+        expect(ui.locator('#preview .sl-lookup small')).to_have_text(why)
+        ui.keyboard.press('Escape')
     ui.locator('#revert').click()
     expect(reason).to_have_text('')
     # A word that was saved under another one gets its name back from its sentence, and the other meaning goes.
