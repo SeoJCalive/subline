@@ -190,7 +190,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     const words = joinWords(text,tokens,singles,index || {entries:{},forms:{}}).concat(groups);
     // prepareUtterances masks captions for syntax. Resolve them separately for
     // click/Shift+click without creating automatic candidates for metadata.
-    // A sound in round brackets still follows its word's own rule.
+    // Explicit rules apply inside either kind of bracket.
     if (usable) for (const caption of text.matchAll(api.captions)) {
       const add = (surface, start) => {
         const ranges = [[start,start+surface.length]];
@@ -198,9 +198,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         const matches = readings(index,key);
         if (!matches.length) return false;
         const item = matches.length === 1 ? matches[0] : {
-          word:key,pos:'other',senses:[...new Set(matches.flatMap(r => r.senses))],
+          word:key,mixed:true,senses:[...new Set(matches.flatMap(r => r.senses))],
         };
-        words.push({...item,ranges,[text[caption.index] === '[' ? 'manualOnly' : 'lookupOnly']:true});
+        words.push({...item,ranges,lookupOnly:true});
         return true;
       };
       const inner = caption[0].slice(1,-1);

@@ -87,7 +87,7 @@ export const preferencesText = {
   },
   "rules": {
     "show": "항상 뜻 보기",
-    "": "단계 따르기",
+    "": "예외 없음",
     "hide": "뜻 숨기기"
   },
   "columns": [

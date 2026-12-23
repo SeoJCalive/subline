@@ -426,7 +426,7 @@ export const marked = (w, store) => !!w.family && (!w.registeredOnly || listed(w
 export function* automatic(words, ranks, options, store) {
   for (const w of words) {
     const rule = store['rule:'+w.word];
-    if (!w.senses.length || w.manualOnly || !showMeaning(w,ranks.get(w.level || w.word),options,rule)) continue;
+    if (!w.senses.length || !showMeaning(w,ranks.get(w.level || w.word),options,rule)) continue;
     if (!rule) {
       if (w.family && !marked(w,store)) continue;
       if (w.lookupOnly || w.uncertain || w.covered || w.extra && !options.extraMeanings) continue;
