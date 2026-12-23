@@ -615,6 +615,7 @@ def check_save(ui,player,worker):
     expect(player.locator('.sl-backdrop')).to_be_visible()
     save.click()
     expect(player.locator('.sl-backdrop')).to_have_count(0)
+    before = {**before,'option:background':False}
     assert worker.evaluate('chrome.storage.local.get()') == before
     legacy = {'option:topColor':'#123456','option:mainSize':40,'option:topFont':'serif'}
     worker.evaluate('data => chrome.storage.local.set(data)',legacy)

@@ -132,14 +132,30 @@ for (const button of document.querySelectorAll('.tips button')) {
   };
 }
 $('#sample').onchange = e => example(e.target.selectedIndex);
-$('#enabled').onchange = e => local.set({enabled:e.target.checked});
+function failure(note,message) {
+  clearTimeout(note.timer);
+  note.className = '';
+  note.textContent = message;
+}
+async function apply(run,remove = false) {
+  const note = dialog.open ? $('#listStatus') : $('#applied');
+  $('#applied').textContent = $('#listStatus').textContent = '';
+  try {
+    await run();
+  } catch {
+    $('#enabled').checked = store.enabled !== false;
+    if (dialog.open) renderList();
+    failure(note,remove ? copy.removeError : copy.saveError);
+  }
+}
+$('#enabled').onchange = e => apply(() => local.set({enabled:e.target.checked}));
 // Only edited keys shadow the live store. A word action or another view can still update everything else.
 let draft;
 const defaults = settings({});
 function stage(field,value) {
   if (field === 'topColor' || field === 'verbColor') {
     const saved = settings(store), next = settings(draft);
-    next[field] = value ?? defaults[field];
+    next[field] = value;
     const unchanged = next.topColor === saved.topColor && next.verbColor === saved.verbColor;
     for (const color of ['topColor','verbColor']) {
       if (unchanged) delete draft['option:'+color];
@@ -148,32 +164,27 @@ function stage(field,value) {
     return;
   }
   const key = field === 'level' ? field : 'option:'+field;
-  const fallback = defaults[field];
-  if ((store[key] ?? fallback) === (value ?? fallback)) delete draft[key];
+  if ((store[key] ?? defaults[field]) === value) delete draft[key];
   else draft[key] = value;
 }
 $('#revert').onclick = () => {
   draft = Object.create(store);
+  $('#applied').textContent = '';
   updateControls();
 };
 $('#done').onclick = $('#save').onclick = async e => {
   const finish = e.currentTarget.id === 'done';
-  const changes = finish ? {configured:true} : {}, remove = [];
-  for (const [key,value] of Object.entries(draft)) {
-    if (value === undefined) remove.push(key);
-    else changes[key] = value;
-  }
+  const changes = {...draft};
+  if (finish) changes.configured = true;
   $('main').inert = true;
   try {
-    if (remove.length) await local.remove(remove);
-    if (Object.keys(changes).length) await local.set(changes);
+    await local.set(changes);
     if (finish) return window.close();
     draft = Object.create(store);
     updateControls();
     flashApplied($('#applied'));
   } catch {
-    $('#applied').className = '';
-    $('#applied').textContent = copy.saveError;
+    failure($('#applied'),copy.saveError);
   } finally {
     $('main').inert = false;
   }
@@ -239,7 +250,8 @@ for (const [key,name] of Object.entries(copy.rowNames)) {
   $('#rows').append(line);
 }
 $('#reset').onclick = () => {
-  for (const key in appearance) stage(key,undefined);
+  // Store defaults with the other edits in one quota-checked write.
+  for (const key in appearance) stage(key,appearance[key]);
   updateControls();
 };
 const fields = document.querySelectorAll('#controls [id]:is(input,select)');
@@ -488,8 +500,7 @@ $('#saveSystem').onclick = async () => {
     $('#revertSystem').hidden = true;
     flashApplied($('#systemStatus'));
   } catch {
-    $('#systemStatus').className = '';
-    $('#systemStatus').textContent = copy.saveError;
+    failure($('#systemStatus'),copy.saveError);
     $('#saveSystem').disabled = false;
   }
 };
