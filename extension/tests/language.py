@@ -863,6 +863,12 @@ def check_save(ui,player,worker):
     ui.locator('#topColor').fill('#8ed6ff')
     marked = ui.locator('nav button[title]')
     expect(marked).to_have_count(4)
+    # The dot of what is not saved yet is not the dot of subtitles that work.
+    expect(ui.locator('#status')).to_have_class('active')
+    for scheme in ('dark','light'):
+        ui.emulate_media(color_scheme=scheme)
+        assert ui.evaluate("""() => new Set(['#status','#revert'].map(id =>
+          getComputedStyle(document.querySelector(id),'::before').backgroundColor)).size""") == 2, scheme
     ui.locator('#revert').click()
     expect(marked).to_have_count(0)
     expect(save).to_be_disabled()

@@ -12,7 +12,8 @@ header > :not(#status) { flex:none; white-space:nowrap; }
 #status { line-height:1.4; word-break:keep-all; }
 #status.failed { color:var(--danger); font-weight:600; }
 #status:is(.active,.failed,.off)::before { content:''; display:inline-block; width:8px; height:8px; margin-right:7px; border-radius:50%; background:currentColor; vertical-align:.06em; }
-#status.active::before { background:var(--accent); }
+/* An amber dot marks what is not saved yet. */
+#status.active::before { background:var(--ok); box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent); }
 #system { display:flex; align-items:center; gap:8px; }
 #system svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 header label:has(input) { font-weight:600; }
