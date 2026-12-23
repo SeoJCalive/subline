@@ -56,8 +56,16 @@ function emit(out, chunks, text, allChunks = true) {
 export function mapDependencies(sentences, text, {allChunks = false, prefix = 0} = {}) {
   const out = labels();
   for (const { tokens: parsed } of sentences) {
-    // A pronoun is no conjunction: the parser calls the that of Is that you? a marker.
-    const tokens = parsed.map(t => t.upos === 'PRON' && t.deprel === 'mark' ? { ...t, deprel: 'nsubj' } : t);
+    const tokens = parsed.map(t => {
+      // A pronoun or a name is no conjunction, and neither is the that of a question: Is that you?, Is Tom there?
+      if (t.deprel === 'mark' && /^(?:PRON|PROPN)$/.test(t.upos) ||
+          t.id === 2 && surface(t) === 'that' && be.test(surface(parsed[0])) && /^(?:mark|case)$/.test(t.deprel)) return { ...t, deprel: 'nsubj' };
+      // Is that you, Dad?: the copula belongs to what stands before the comma, not to the address behind it.
+      const noun = base(t) === 'cop' && parsed[t.head - 1];
+      const said = noun && parsed.find(d => d.start > t.end && d.end < noun.start && text.slice(d.end, noun.start).trim() === ',' &&
+        (noun.deprel === 'conj' && noun.head === d.id || d.deprel === 'parataxis' && d.head === noun.id));
+      return said ? { ...t, head: said.id } : t;
+    });
     const children = new Map();
     for (const token of tokens) {
       if (!children.has(token.head)) children.set(token.head, []);
@@ -106,6 +114,26 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
         add('subject', [question]);
       }
     }
+    const addresses = new Set(chunks.flatMap(([name, parts]) => name === null ? parts : []));
+    // Be has one subject. What follows it, or follows the subject of a question, is said of that subject:
+    // No, it's no problem.; Is that your mom or your aunt?; but There's a problem.; What's her name?
+    const first = parts => Math.min(...parts.map(d => d.id));
+    // What stands before a token, past plain adverbs. How and why open a clause of their own.
+    const previous = id => {
+      let d = tokens[id - 2];
+      while (d && (d.upos === 'PART' || d.upos === 'ADV' && !/^(?:why|how|when|where)$/.test(surface(d)))) d = tokens[d.id - 2];
+      return d;
+    };
+    const subjectEnding = last => last && tokens.find(d => (d.deprel === 'nsubj' || base(d) === 'expl' && surface(d) === 'it') &&
+      !addresses.has(d) && phrase(d).includes(last) && phrase(d).every(p => p.id <= last.id));
+    const predicative = t => {
+      const own = phrase(t), last = previous(first(own));
+      // Whatever it was it's strange: with a be of its own behind it, a word is the next subject.
+      if (/^(?:aux|cop)/.test(tokens[Math.max(...own.map(d => d.id))]?.deprel)) return false;
+      if (last && be.test(surface(last))) return /^(?!who$|what$|which$)/.test(surface(subjectEnding(previous(last.id)) ?? { form: 'what' }));
+      const subject = subjectEnding(last), verb = subject && tokens[first(phrase(subject)) - 2];
+      return !!verb && be.test(surface(verb)) && (t.head === verb.id || t.head === verb.head) && !subjectEnding(previous(verb.id));
+    };
     // There seems to be a mistake: the subject hangs on the last verb.
     const postponed = head => {
       const subject = kids(head).find(d => d.deprel === 'nsubj' && surface(d) !== "n't");
@@ -141,12 +169,11 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
         }
       }
       if (t.deprel === 'nsubj') {
-        const head = tokens[t.head - 1];
-        const cop = be.test(surface(head)) ? head : kids(head).find(d => base(d) === 'cop');
-        if (cop && t.start < cop.start && kids(head).some(d => d.deprel === 'nsubj' && d.start > cop.end)) {
-          // A fronted question word is predicative.
-          if (/^(who|what|which)$/.test(surface(t))) add('complement', phrase(t));
-        }
+        const head = tokens[t.head - 1], subjects = kids(head).filter(d => d.deprel === 'nsubj');
+        const cop = be.test(surface(head)) ? head : [head, ...subjects].flatMap(kids).find(d => base(d) === 'cop');
+        // A fronted question word is predicative.
+        const asked = cop && t.start < cop.start && /^(who|what|which)$/.test(surface(t)) && subjects.some(d => d.start > cop.end);
+        if (asked || predicative(t)) add('complement', phrase(t));
       }
       // Is that your car?: the parser hangs the subject on the noun, so that noun is what is said of it.
       if (t.deprel === 'nsubj' && kids(t).some(d => d.deprel === 'nsubj' && d.upos === 'PRON')) {
@@ -161,7 +188,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
       if (surface(t) === "n't") continue;
       const aux = dependents.filter(d => ['aux', 'cop'].includes(base(d)) ||
         d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to'));
-      if (dependents.some(d => base(d) === 'cop')) {
+      if (!be.test(surface(t)) && dependents.some(d => base(d) === 'cop')) {
         const cases = dependents.filter(d => base(d) === 'case');
         add('complement', [...cases.flatMap(d => subtree(d, c => base(c) === 'fixed')), ...phrase(t)]);
       } else if (base(t) === 'xcomp' && /^(ADJ|NOUN|PROPN)$/.test(t.upos)) {
@@ -169,7 +196,10 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
       }
       const verbs = t.upos === 'VERB' || t.upos === 'AUX' && !['aux', 'cop'].includes(base(t));
       if (verbs || aux.length) {
-        const group = verbs ? [t, ...aux] : aux;
+        // I'm here, you're there: one be is no auxiliary of another.
+        const others = verbs && be.test(surface(t)) ? aux.filter(d => base(d) === 'cop') : [];
+        for (const d of others) add('verb', [d]);
+        const group = verbs ? [t, ...aux.filter(d => !others.includes(d))] : aux;
         // Negative clitics can attach to the predicate or even its subject.
         for (const v of [...group]) {
           const next = tokens[v.id];

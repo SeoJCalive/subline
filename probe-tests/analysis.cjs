@@ -300,6 +300,10 @@ async function integration() {
   assert.deepEqual(only("My son-in-law's a cop.", [['My', 'PRON', 2, 'nmod:poss'], ['son', 'NOUN', 6, 'nsubj'], ['-', 'PUNCT', 6, 'punct'], ['in', 'ADP', 6, 'case'], ['-', 'PUNCT', 4, 'punct'],
     ['law', 'NOUN', 9, 'nmod'], ["'s", 'PUNCT', 6, 'punct'], ['a', 'DET', 9, 'det'], ['cop', 'NOUN', 0, 'root']], 'role'), [['subject', [[0, 13]]], ['complement', [[16, 21]]]]);
   // A question has one subject; the rest is what is said of it.
+  assert.deepEqual(only("No, it's no problem.", [['No', 'INTJ', 4, 'discourse'], [',', 'PUNCT', 1, 'punct'], ['it', 'PRON', 4, 'nsubj'], ["'s", 'VERB', 0, 'root'], ['no', 'DET', 6, 'det'], ['problem', 'NOUN', 4, 'nsubj']], 'role'),
+    [['subject', [[4, 6]]], ['complement', [[9, 19]]]]);
+  assert.deepEqual(only('Is that why you ran?', [['Is', 'AUX', 5, 'cop'], ['that', 'PRON', 5, 'mark'], ['why', 'ADV', 5, 'advmod'], ['you', 'PRON', 5, 'nsubj'], ['ran', 'VERB', 0, 'root']], 'role').filter(([name]) => name === 'subject'),
+    [['subject', [[3, 7]]], ['subject', [[12, 15]]]]);
   assert.deepEqual(only('Are you there?', [['Are', 'AUX', 0, 'root'], ['you', 'PRON', 1, 'nsubj'], ['there', 'ADV', 1, 'expl']], 'role'), [['subject', [[4, 7]]]]);
   assert.deepEqual(only('Is that your car?', [['Is', 'AUX', 0, 'root'], ['that', 'PRON', 4, 'nsubj'], ['your', 'PRON', 4, 'nmod:poss'], ['car', 'NOUN', 1, 'nsubj']], 'role'),
     [['subject', [[3, 7]]], ['complement', [[8, 16]]]]);
