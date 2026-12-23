@@ -83,6 +83,12 @@ def check(context, url):
     player.evaluate("show('She has given up coffee.')")
     layer = player.locator('.sl-layer')
     expect(layer.locator('.above').filter(has_text='현재완료')).to_be_visible()
+    # The status speaks of the open video, whichever tab was in front before the settings.
+    other = context.new_page()
+    ui.bring_to_front()
+    expect(ui.locator('#status')).to_have_text('영어 자막 표시 중')
+    other.close()
+    expect(ui.locator('#status')).to_have_text('영어 자막 표시 중')
     old = layer.locator('.below').filter(has_text='포기하다')
     # The sense that the words beside it pick leads, and the others follow.
     player.evaluate("show('I am sick of waiting.')")
@@ -334,7 +340,7 @@ def check_preview(ui,worker):
         expect(box).not_to_be_visible()
     # The first English word has no gloss. Both demos should still open coffee.
     ui.locator('nav button').first.click()
-    expect(ui.locator('#preview .sl-row')).to_contain_text('letter')
+    expect(ui.locator('#preview .sl-row').first).to_contain_text('letter')
     for demo in ['#demoShift','#demoMeaning']:
         ui.locator(demo).click()
         expect(box.locator('strong')).to_have_text('coffee')
@@ -358,7 +364,7 @@ def check_preview(ui,worker):
         expect(ui.locator('#demoMeaning')).to_be_disabled()
         if i in (0,2):
             # With every gloss hidden, practice still takes a word that has one.
-            word = ui.get_by_role('button',name=['Books','','watched'][i],exact=True)
+            word = ui.get_by_role('button',name=['Books','','Waves'][i],exact=True)
             for pressed in ['true','false']:
                 ui.locator('#demoSave').click()
                 expect(word).to_have_attribute('aria-pressed',pressed)
@@ -548,6 +554,12 @@ def check_theme(ui,player,worker):
     ui.locator('#revertSystem').click()
     expect(ui.locator('#theme')).to_have_value('auto')
     ui.locator('#theme').select_option('dark')
+    expect(ui.locator('#saveSystem')).to_be_enabled()
+    worker.evaluate('() => chrome.storage.local.set({"option:theme":"dark"})')
+    expect(ui.locator('#saveSystem')).to_be_disabled()
+    worker.evaluate('() => chrome.storage.local.remove("option:theme")')
+    expect(ui.locator('#theme')).to_have_value('auto')
+    ui.locator('#theme').select_option('dark')
     ui.locator('#saveSystem').click()
     assert worker.evaluate('() => chrome.storage.local.get("option:theme")') == {'option:theme':'dark'}
     expect(player.locator('subline-view')).to_have_attribute('data-theme','dark')
@@ -609,12 +621,17 @@ def check_lists(ui,worker,saved):
         ui.locator('#anki').click()
     with download.value.path().open(encoding='utf-8') as stream:
         rows = list(csv.reader(stream,delimiter='\t'))[2:]
-        assert len(rows) == 5 and all(len(row) == 2 for row in rows)
+        assert [row[0] for row in rows] == ['apple','bear','bee','give up','zoo'] and all(len(row) == 2 for row in rows)
     expect(ui.locator('#selected')).to_have_text('1개 선택')
     ui.locator('#stopChoosing').click()
     search.fill('')
     sort.select_option('new')
     expect(words).to_have_text(['give up','apple','bear','bee','zoo'])
+    # The file keeps the order of the list.
+    with ui.expect_download() as download:
+        ui.locator('#csv').click()
+    with download.value.path().open(encoding='utf-8-sig',newline='') as stream:
+        assert [row[0] for row in csv.reader(stream)][1:] == ['give up','apple','bear','bee','zoo']
     search.fill('BE')
     mine = ui.locator('#list .line:not(.new) b')
     expect(mine).to_have_text(['bee','bear'])
@@ -627,7 +644,21 @@ def check_lists(ui,worker,saved):
     ui.keyboard.press('Escape')
     expect(words).to_have_count(4)
     expect(sort).to_be_visible()
+    # The row that was taken out is gone, so the word comes back without its old sentence and date.
+    search.fill('bear')
+    ui.locator('#list').get_by_role('button',name='bear 담기',exact=True).click()
+    expect(ui.locator('#list').get_by_role('button',name='bear 빼기',exact=True)).to_be_visible()
+    assert worker.evaluate('() => chrome.storage.local.get("saved:bear")')['saved:bear']['sentence'] == ''
+    ui.locator('#list').get_by_role('button',name='bear 빼기',exact=True).click()
+    # Escape ends one thing at a time. Ask nothing in between, for that counts as a click to Chrome.
+    ui.locator('#choose').click()
     ui.keyboard.press('Escape')
+    ui.keyboard.press('Escape')
+    expect(search).to_have_value('')
+    expect(ui.locator('#listWindow')).to_be_visible()
+    expect(ui.locator('#bulk')).to_be_hidden()
+    ui.keyboard.press('Escape')
+    expect(ui.locator('#listWindow')).to_be_hidden()
     # The tab previews the five newest words, then undated rows alphabetically.
     worker.evaluate('data => chrome.storage.local.set(data)',{'saved:'+w:{**legacy,'word':w,'addedAt':i+2} for i,w in enumerate(['cat','dog','eel'])})
     ui.locator('nav button').last.click()
@@ -765,6 +796,17 @@ def check_save(ui,player,worker):
     ui.locator('#revert').click()
     expect(marked).to_have_count(0)
     expect(save).to_be_disabled()
+    # A choice that another view stores is no longer unsaved. One it leaves alone stays.
+    ui.locator('#topColor').fill('#225588')
+    worker.evaluate('() => chrome.storage.local.set({"option:verbColor":"#00ff00"})')
+    expect(ui.locator('#verbColor')).to_have_value('#00ff00')
+    expect(ui.locator('#topColor')).to_have_value('#225588')
+    expect(marked).to_have_count(1)
+    worker.evaluate('() => chrome.storage.local.set({"option:topColor":"#225588"})')
+    expect(marked).to_have_count(0)
+    expect(save).to_be_disabled()
+    worker.evaluate('() => chrome.storage.local.remove(["option:topColor","option:verbColor"])')
+    expect(ui.locator('#topColor')).to_have_value('#8ed6ff')
     expect(ui.locator('#levels input[value="1"]')).to_be_checked()
     expect(ui.locator('#roles')).to_be_checked()
     expect(ui.locator('#count')).to_have_value('2')
@@ -944,11 +986,20 @@ def check_toggles(ui,worker):
     # The kinds of words to choose from are greyed out, next to the reason.
     ui.locator('nav button').nth(2).click()
     expect(ui.locator('#noun')).to_be_disabled()
-    expect(ui.locator('#words h2 small')).to_be_visible()
+    expect(ui.locator('#words h2 small')).to_have_text('모든 뜻 안 띄움')
     expect(ui.locator('#count')).to_be_enabled()
     # The switches of earlier versions move to the scale once, and do not come back.
     ui.locator('#revert').click()
-    expect(ui.locator('#words h2 small')).to_be_hidden()
+    expect(ui.locator('#words h2 small')).to_have_text('')
+    # Without the kinds of words in the example, every level looks the same and says why.
+    reason = ui.locator('#levels + .reason')
+    worker.evaluate('() => chrome.storage.local.remove("rule:coffee")')
+    ui.locator('#noun').uncheck()
+    ui.locator('nav button').first.click()
+    expect(ui.locator('#preview .below')).to_have_count(0)
+    expect(reason).to_have_text('명사 뜻 안 띄움')
+    ui.locator('#revert').click()
+    expect(reason).to_have_text('')
     # A word that was saved under another one gets its name back from its sentence, and the other meaning goes.
     artistic = {'word':'autistic','meaning':'자폐증적','sentence':'She is artistic.','title':'Test','addedAt':1}
     worker.evaluate('row => chrome.storage.local.set({"saved:autistic":row,"rule:autistic":"show"})',artistic)
@@ -1010,6 +1061,17 @@ def check_list_meanings(ui,worker):
     for query, word in [('lap t','laptop'),("darlin'",'darling')]:
         search.fill(query)
         expect(row(word)).to_be_visible()
+    # A line that is cut off opens too, and only then.
+    search.fill('let the cat')
+    expect(row('let the cat out of the bag')).to_be_visible()
+    expect(row('let the cat out of the bag').locator('summary')).to_have_count(0)
+    viewport = ui.viewport_size
+    ui.set_viewport_size({'width':320,'height':700})
+    cut = row('let the cat out of the bag').locator('summary')
+    cut.click()
+    expect(row('let the cat out of the bag').locator('details')).to_have_attribute('open','')
+    assert cut.evaluate('e => e.scrollWidth <= e.clientWidth')
+    ui.set_viewport_size(viewport)
     ui.locator('#closeList').click()
 
     # The number of glosses in subtitles limits neither new saves nor rows from versions that stored only the first senses.
@@ -1035,7 +1097,10 @@ def check_list_meanings(ui,worker):
     search.fill('trellis')
     expect(row('trellis')).to_contain_text('등록된 한국어 뜻이 없습니다.')
     ui.locator('#closeList').click()
-    expect(ui.locator('#recent .row').filter(has_text='close')).to_contain_text('닫다')
+    recent = ui.locator('#recent .row').filter(has_text='close')
+    expect(recent.locator('.reading-rest')).to_be_hidden()
+    recent.locator('summary').click()
+    expect(recent.locator('.reading-rest')).to_contain_text('끝내다')
     saved = worker.evaluate('chrome.storage.local.get(["saved:close","saved:trellis"])')
     assert {'닫다','가까운','끝내다','친한'} <= set(saved['saved:close']['meaning'].split(' · '))
     assert saved['saved:trellis']['meaning'] == ''

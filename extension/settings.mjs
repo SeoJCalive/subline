@@ -1,6 +1,6 @@
-import {appearance, complete, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
+import {appearance, complete, forget, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
 import {draw, readings, rulePicker} from './overlay.mjs';
-import {resolve} from './meanings.mjs';
+import {automatic, resolve} from './meanings.mjs';
 import {prepare, wordSearch, wordSenses} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, loadMeanings, packURL, readAsset, readLanguages} from './locale.mjs';
 
@@ -22,13 +22,14 @@ document.title = title;
 document.body.innerHTML = markup;
 const popup = chrome.extension.getViews({type:'popup'}).includes(window);
 if (popup) document.body.classList.add('popup');
-// Each toggle jumps to an example in which it changes something (see fieldSamples).
+// Each toggle jumps to an example in which it changes something (see fieldSamples). In the popup and beside the
+// settings each fits its preview at the default size, or the slashes would go.
 const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'They made fun of him.', 'In the end, we won.',
-  'Books, letters, coffee, shadows, thrones.', 'I watched the waves crash against the shore.',
+  'Books, letters, coffee,\na shadow, the throne.', 'Waves crash on a shore.',
   'Her sharp voice echoed softly.', 'They abandoned the castle.',
   'She stood beside him.', 'She knows everyone.'];
 const samples = [5,0,6,0,0];
-const fieldSamples = {feeling:0,slash:0,phrasal:0,pair:3,idiom:4,chunks:6,count:6,posName:6,noun:6,adj:7,adv:7,verb:8,prep:9,other:10};
+const fieldSamples = {tense:0,feeling:0,verbs:0,roles:0,slash:0,phrasal:0,pair:3,idiom:4,chunks:6,count:6,posName:6,noun:6,adj:7,adv:7,verb:8,prep:9,other:10};
 let cue, analyze, selection = 0, activeTab;
 function el(tag, text = '', cls = '') {
   const element = document.createElement(tag);
@@ -64,8 +65,8 @@ const demoActions = {
 function preview() {
   if (!cue) return;
   // Every tab previews the same draft. Only the last one marks saved words.
-  const data = {level:draft.level};
-  for (const {id} of fields) data['option:'+id] = draft['option:'+id];
+  const opts = chosen(), data = {level:opts.level};
+  for (const {id} of fields) data['option:'+id] = opts[id];
   for (const {word} of cue.words) data['rule:'+word] = store['rule:'+word];
   if (activeTab === 4) {
     for (const {word} of cue.words) data['saved:'+word] = store['saved:'+word];
@@ -75,7 +76,13 @@ function preview() {
   // In the popup, leave space for both positions even when two rows fill the preview.
   const height = popup ? parseFloat(getComputedStyle(area).minHeight)-22 : innerHeight;
   const layer = draw(area,cue,Object.assign(data,practice),area.clientWidth-10,locale,demoActions,height);
-  $('#demoMeaning').disabled = !layer.querySelector('.below');
+  const glossed = layer.querySelector('.below');
+  $('#demoMeaning').disabled = !glossed;
+  // Kinds of words that are off can leave every level looking the same.
+  const {partsOfSpeech} = groups, every = Object.fromEntries(partsOfSpeech.map(key => [key,true]));
+  const off = glossed ? [] : [...automatic(resolve(cue.words,opts,data),cue.ranks,{...opts,...every},data)].map(w => w.pos);
+  levelOff.textContent = off.length ? format(copy.fieldOff,{field:partsOfSpeech.some(key => opts[key])
+    ? [...new Set(off)].map(key => preferencesText.fields[key]).join(separator) : copy.everyPart}) : '';
   $('#demoSave').disabled = $('#demoShift').disabled = !layer.querySelector('[aria-pressed]');
   const remove = demoWord()?.getAttribute('aria-pressed') === 'true';
   $('#demoSave b').textContent = remove ? '− '+copy.remove : '+ '+copy.save;
@@ -140,21 +147,17 @@ $('#enabled').onchange = e => apply(() => local.set({enabled:e.target.checked}))
 // Only edited keys shadow the live store. A word action or another view can still update everything else.
 let draft;
 const defaults = settings({});
-function stage(field,value) {
-  if (field === 'topColor' || field === 'verbColor') {
-    const saved = settings(store), next = settings(draft);
-    next[field] = value;
-    const unchanged = next.topColor === saved.topColor && next.verbColor === saved.verbColor;
-    for (const color of ['topColor','verbColor']) {
-      if (unchanged) delete draft['option:'+color];
-      else draft['option:'+color] = next[color];
-    }
-    return;
+const verbColor = 'option:verbColor';
+const stage = (field,value) => { draft[field === 'level' ? field : 'option:'+field] = value; };
+// A choice is unsaved only while it differs from what is stored now, whoever stored it.
+function settle() {
+  for (const key of Object.keys(draft)) {
+    const stored = key === verbColor ? settings(store).verbColor : store[key] ?? defaults[key.replace('option:','')];
+    if (draft[key] === stored) delete draft[key];
   }
-  const key = field === 'level' ? field : 'option:'+field;
-  if ((store[key] ?? defaults[field]) === value) delete draft[key];
-  else draft[key] = value;
 }
+// Legacy profiles keep one colour for both marks. Choosing the grammar colour leaves the verbs as they were.
+const chosen = () => ({...settings(draft),verbColor:draft[verbColor] === store[verbColor] ? settings(store).verbColor : draft[verbColor]});
 $('#revert').onclick = () => {
   draft = Object.create(store);
   $('#applied').textContent = '';
@@ -163,6 +166,7 @@ $('#revert').onclick = () => {
 $('#done').onclick = $('#save').onclick = async e => {
   const finish = e.currentTarget.id === 'done';
   const changes = {...draft};
+  if ('option:topColor' in changes) changes[verbColor] = chosen().verbColor;
   if (finish) changes.configured = true;
   $('main').inert = true;
   try {
@@ -198,10 +202,12 @@ for (const [i,[key,,word]] of levels.entries()) {
   label.append(radio,preferencesText.levelNames[i],el('span',word ? format(copy.levelFrom,{word}) : copy.levelNone));
   $('#levels').append(label);
 }
-const partsOff = el('small',copy.allOff);
+const partsOff = el('small'), levelOff = el('p','','reason');
+levelOff.id = 'levelReason';
+$('#levels').after(levelOff);
 for (const [group,fields] of Object.entries(groups)) {
   const title = preferencesText.groupTitles[group];
-  const grid = el('div','','checks');
+  const heading = el('h2',title+' '), grid = el('div','','checks');
   for (const key of fields) {
     const input = el('input'), label = el('label');
     input.type = 'checkbox'; input.id = key;
@@ -209,16 +215,18 @@ for (const [group,fields] of Object.entries(groups)) {
     const hint = copy.examples[key];
     if (hint) {
       input.setAttribute('aria-description',hint);
-      label.append(el('small',hint));
+      (grid.firstChild ? label : heading).append(el('small',hint));
     }
     grid.append(label);
   }
   if (group === 'partsOfSpeech') {
-    const heading = el('h2',title+' ');
+    heading.id = 'partsTitle';
     heading.append(partsOff);
+    grid.setAttribute('role','group');
+    grid.setAttribute('aria-labelledby',heading.id);
     $('#pause').before(heading,grid);
   }
-  else $('#grammar').append(el('h2',title),grid);
+  else $('#grammar').append(heading,grid);
 }
 for (const [key,name] of Object.entries(copy.rowNames)) {
   const line = el('div',name,'line');
@@ -253,7 +261,9 @@ for (const input of fields) {
     const value = input.type === 'checkbox' ? input.checked : key.endsWith('Size') || key === 'count' ? Number(input.value) : input.value;
     stage(key,value);
     updateControls();
-    const sample = fieldSamples[key];
+    // The look of a mark stays in the example at hand while that has one.
+    const mark = key.match(/^(?:top|verb|below)(?=[A-Z])/)?.[0];
+    const sample = !mark ? fieldSamples[key] : area.querySelector(mark === 'below' ? '.below' : '.above') ? null : 0;
     if (sample != null && $('#sample').selectedIndex !== sample) example(sample);
   };
 }
@@ -292,6 +302,10 @@ const removed = new Map();
 function withRemoved(rows) {
   return rows.concat([...removed].filter(([key]) => !store[key]).map(([,row]) => row));
 }
+function clearRemoved() {
+  removed.clear();
+  forget();
+}
 function wordAction(row,remove,run) {
   const {word} = row;
   const button = el('button',remove ? '−' : '+',remove ? 'remove' : 'add');
@@ -309,21 +323,38 @@ const previewSenses = 2;
 function missingMeaning() {
   return dictionary === null ? locale.lookupText.unavailable : dictionary ? locale.lookupText.missing : copy.loading;
 }
-function meaningLine(word, senses, expandable) {
+const sensesOf = row => row.meaning.split(separator).filter(Boolean);
+const opened = rows => new Set([...rows.querySelectorAll('details[open] b')].map(name => name.textContent));
+function meaningLine(word, senses, open) {
   const label = el('span',senses.slice(0,previewSenses).join(separator) || missingMeaning());
-  return readings([el('b',word),' ',label],expandable ? senses.slice(previewSenses) : []);
+  const reading = readings([el('b',word),' ',label],senses.slice(previewSenses),open);
+  if (open) reading.open = true;
+  return reading;
 }
+// Every list gives a word one line. Whether that is enough depends on the window and the font.
+function foldLines(rows) {
+  for (const line of rows.querySelectorAll('.reading-summary')) {
+    const details = line.closest('details');
+    if (details?.open || details?.querySelector('.reading-rest')) continue;
+    const cut = line.scrollWidth > line.clientWidth;
+    if (cut !== !!details) (details || line).replaceWith(readings([...line.childNodes],[],cut));
+  }
+}
+const widths = new ResizeObserver(entries => { for (const {target} of entries) foldLines(target); });
+widths.observe($('#recent'));
+widths.observe(list);
 function renderRecent() {
   const recent = $('#recent');
   const rows = sortRows(dialog.open ? saved : withRemoved(saved),'new').slice(0,recentRows);
-  const focused = [...recent.children].indexOf(document.activeElement.parentElement);
+  const active = document.activeElement, focused = [...recent.children].indexOf(active.closest('#recent > *'));
+  const open = opened(recent);
   recent.replaceChildren(...rows.map(item => {
-    const {word,meaning} = item, mine = !!store['saved:'+word];
+    const {word} = item, mine = !!store['saved:'+word];
     const row = el('div','',mine ? 'row' : 'row new');
-    const gloss = el('span',meaning.split(separator,previewSenses).join(separator) || missingMeaning());
-    row.append(el('b',word),gloss,wordAction(item,mine,() => setSaved(store,item,listed,!mine)));
+    row.append(meaningLine(word,sensesOf(item),open.has(word)),wordAction(item,mine,() => setSaved(store,item,listed,!mine)));
     return row;
   }));
+  foldLines(recent);
   if (!rows.length) {
     const hint = el('p'), link = el('button',copy.recentSearch), [before,after] = copy.recentHint.split('{search}');
     // The list button stays when the first word replaces this hint, so it takes the focus back.
@@ -331,13 +362,14 @@ function renderRecent() {
     hint.append(before,link,after);
     recent.append(hint);
   }
-  recent.children[focused]?.querySelector('button').focus();
+  const next = recent.children[focused];
+  (active.matches('summary') && next?.querySelector('summary') || next?.querySelector('button'))?.focus();
 }
 let dictionarySenses = () => [];
 const listed = {language:tag,sensesOf:word => dictionarySenses(word)};
 // No dictionary entry under any part of speech: no exception can make a meaning appear.
 const meaningless = word => dictionary !== null && !dictionarySenses(word).length;
-const resultLimit = 40;
+const resultLimit = 40, arrowRoom = 28;
 const control = line => line?.querySelector('input,select,.add,.remove');
 const bulk = $('#bulk'), all = $('#chooseAll'), changeRule = rulePicker(options($('#changeRule'),ruleOptions));
 const selected = new Set();
@@ -351,7 +383,7 @@ function selectionState() {
   changeRule.querySelector('[value=show]').disabled = [...selected].some(meaningless);
 }
 function choose(active) {
-  removed.clear();
+  clearRemoved();
   selected.clear();
   bulk.hidden = $('#stopChoosing').hidden = !active;
   $('#choose').hidden = active;
@@ -415,17 +447,15 @@ function renderList() {
   };
   const focused = document.activeElement;
   const focusedWord = focused.closest('#list .line')?.querySelector('b').textContent;
-  const expanded = new Set([...list.querySelectorAll('details[open] b')].map(name => name.textContent));
+  const open = opened(list);
   list.replaceChildren();
   if (query && shown.length) list.append(el('small',format(more ? copy.filteredMore : copy.filtered,{count:shown.length})));
   for (const {word,item,row} of shown) {
     const mine = !!store[(editingRules ? 'rule:' : 'saved:')+word];
     const line = el('div','',mine ? 'line' : 'line new'), details = el('div');
     // A saved gloss belongs to the language and context it was captured in.
-    const senses = !editingRules && row ? row.meaning.split(separator).filter(Boolean) : item?.senses || dictionarySenses(word);
-    const reading = meaningLine(word,senses,bulk.hidden);
-    if (expanded.has(word) && reading.tagName === 'DETAILS') reading.open = true;
-    details.append(reading);
+    const senses = !editingRules && row ? sensesOf(row) : item?.senses || dictionarySenses(word);
+    details.append(meaningLine(word,senses,open.has(word)));
     if (!editingRules && row?.sentence) details.append(el('p',row.sentence),el('small',row.title || copy.untitled));
     line.append(details);
     if (!bulk.hidden) {
@@ -440,7 +470,15 @@ function renderList() {
         selectionState();
       };
       line.prepend(box);
-      line.onclick = e => { if (e.target !== box) box.click(); };
+      line.onclick = e => {
+        const summary = e.target.closest('summary');
+        if (summary) {
+          // The arrow and the keyboard open the line. The rest of it chooses the word, as on every other line.
+          if (!e.detail || e.clientX > summary.getBoundingClientRect().right-arrowRoom) return;
+          e.preventDefault();
+        }
+        if (e.target !== box) box.click();
+      };
       if (editingRules) line.append(el('span',rules[store['rule:'+word]]));
     } else if (editingRules) {
       const select = rulePicker(options(el('select'),mine ? ruleOptions : Object.entries(rules)));
@@ -453,6 +491,7 @@ function renderList() {
     } else line.append(wordAction(row || item,mine,() => setSaved(store,item || row,listed,!mine)));
     list.append(line);
   }
+  foldLines(list);
   if (!bulk.hidden) selectionState();
   if (focusedWord) {
     const row = [...list.querySelectorAll('.line')].find(line => line.querySelector('b').textContent === focusedWord);
@@ -480,28 +519,32 @@ function openList(isRule) {
 $('#rules').onclick = () => openList(true);
 $('#saved').onclick = () => openList(false);
 $('#closeList').onclick = () => dialog.close();
-dialog.onclose = () => { removed.clear(); renderRecent(); };
+dialog.onclose = () => { clearRemoved(); renderRecent(); };
+// Like the draft, only what was chosen here and differs from what is in use.
+let display = {};
 function displaySettings() {
-  const dirty = picker.value !== tag || theme.value !== settings(store).theme;
+  const used = {language:tag,'option:theme':settings(store).theme};
+  for (const [select,key] of [[picker,'language'],[theme,'option:theme']]) {
+    if (display[key] === used[key]) delete display[key];
+    select.value = display[key] ?? used[key];
+  }
+  const dirty = Object.keys(display).length > 0;
   document.documentElement.dataset.theme = theme.value;
   $('#saveSystem').disabled = $('#revertSystem').hidden = !dirty;
-  $('#systemStatus').textContent = '';
+  if (dirty) $('#systemStatus').textContent = '';
 }
 function resetDisplay() {
-  picker.value = tag;
-  theme.value = settings(store).theme;
+  display = {};
+  $('#systemStatus').textContent = '';
   displaySettings();
 }
-picker.onchange = theme.onchange = displaySettings;
+picker.onchange = () => { display.language = picker.value; displaySettings(); };
+theme.onchange = () => { display['option:theme'] = theme.value; displaySettings(); };
 $('#revertSystem').onclick = resetDisplay;
 $('#saveSystem').onclick = async () => {
-  const changes = {};
-  if (picker.value !== tag) changes.language = picker.value;
-  if (theme.value !== settings(store).theme) changes['option:theme'] = theme.value;
   $('#saveSystem').disabled = true;
   try {
-    await local.set(changes);
-    $('#revertSystem').hidden = true;
+    await local.set({...display});
     flashApplied($('#systemStatus'));
   } catch {
     failure($('#systemStatus'),copy.saveError);
@@ -543,23 +586,23 @@ $('#confirm').onclick = async () => {
   }
 };
 search.oninput = sort.onchange = e => {
-  removed.clear();
+  clearRemoved();
   if (!e || e.target === search) selected.clear();
   renderList();
   results.scrollTop = 0;
 };
-dialog.oncancel = e => {
-  if (!bulk.hidden) {
-    e.preventDefault();
-    choose(false);
-    return;
-  }
-  if (!search.value) return;
+// One step for each Escape. Without a click in between, Chrome closes a window on the second one whatever its cancel
+// event says, so the key is taken before it gets there. The last step is Chrome's own.
+addEventListener('keydown',e => {
+  if (e.key !== 'Escape' || e.isComposing || !dialog.open || confirmation.open) return;
+  if (!bulk.hidden) choose(false);
+  else if (search.value) {
+    search.value = '';
+    search.oninput();
+    search.focus();
+  } else return;
   e.preventDefault();
-  search.value = '';
-  search.oninput();
-  search.focus();
-};
+});
 dialog.onkeydown = e => {
   if (e.isComposing || e.altKey || e.target !== search && !list.contains(e.target)) return;
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -574,28 +617,28 @@ for (const id of ['csv','anki']) {
   button.setAttribute('aria-label',button.title);
   $('#'+id).onclick = () => {
     const link = el('a');
-    link.href = URL.createObjectURL(new Blob([serialize(saved,id === 'anki',preferencesText)],{type:'text/plain;charset=utf-8'}));
+    link.href = URL.createObjectURL(new Blob([serialize(sortRows(saved,sort.value),id === 'anki',preferencesText)],{type:'text/plain;charset=utf-8'}));
     link.download = id === 'anki' ? copy.ankiFilename : copy.csvFilename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href),1000);
   };
 }
 const failures = ['startupFailed','readFailed','dictionaryFailed'];
-const ownTab = chrome.tabs.getCurrent();
 let statusRequest = 0;
 async function status() {
   const request = ++statusRequest;
-  const own = await ownTab;
-  let [target] = await chrome.tabs.query({active:true,currentWindow:true});
-  if (own && target?.id === own.id) {
-    const previous = await chrome.runtime.sendMessage('previousStatusTab');
-    target = previous == null ? null : await chrome.tabs.get(previous).catch(() => null);
-  }
-  const state = target && await chrome.tabs.sendMessage(target.id,'status').catch(() => null);
+  const [[here],{netflix = []},tabs] = await Promise.all([
+    chrome.tabs.query({active:true,currentWindow:true}), chrome.storage.session.get('netflix'), chrome.tabs.query({}),
+  ]);
+  // The Netflix tab under the popup, or else the one seen last in any window. Chrome dates tabs from 121 on.
+  const found = await Promise.all(tabs.filter(({id}) => netflix.includes(id)).sort((a,b) => b.lastAccessed-a.lastAccessed)
+    .map(async ({id}) => ({id,state:await chrome.tabs.sendMessage(id,'status').catch(() => null)})));
   if (request !== statusRequest) return;
+  const {state} = found.find(({id}) => id === here?.id) || found.find(({state}) => state && state !== 'waitingPlayback') ||
+    found.find(({state}) => state) || {};
   const off = store.enabled === false;
-  const lost = !state && target && await chrome.runtime.sendMessage({isNetflixTab:target.id});
-  if (request !== statusRequest) return;
+  // On another site, a tab elsewhere that lost its script is not this one.
+  const lost = popup ? found.some(({id}) => id === here?.id) : found.length > 0;
   const fallback = lost ? copy.statusReload : copy.statusFallback;
   $('#status').textContent = off ? copy.disabled : statusText[state] || fallback;
   $('#status').classList.toggle('failed',!off && failures.includes(state));
@@ -603,7 +646,8 @@ async function status() {
   $('#status').classList.toggle('off',off);
 }
 function updateControls() {
-  const opts = settings(draft);
+  settle();
+  const opts = chosen();
   const changed = new Set(Object.keys(draft).map(key =>
     (key === 'level' ? $('#levels') : document.getElementById(key.slice(7))).closest('section')));
   tabs.forEach((button,i) => {
@@ -621,7 +665,7 @@ function updateControls() {
   // Turning SubLine off greys out everything that only shapes the subtitles. Showing no meanings greys out
   // which of them to show. How a meaning looks still matters to the words that have a rule.
   const on = store.enabled !== false, none = opts.level === 'none';
-  partsOff.hidden = !none;
+  partsOff.textContent = none ? copy.allOff : '';
   for (const field of fields) {
     if (field.type === 'checkbox') field.checked = opts[field.id];
     else field.value = opts[field.id];
@@ -632,13 +676,14 @@ function updateControls() {
   preview();
 }
 function update() {
-  if (!system.open) resetDisplay();
+  if (system.open) displaySettings();
+  else resetDisplay();
   lists(); updateControls(); status();
 }
 function reloadLanguage() {
   if (chooseLanguage(languages,store.language,browser).tag === tag) return false;
   history.replaceState({tab:tabs.findIndex(button => button.getAttribute('aria-pressed') === 'true'),
-    sample:$('#sample').selectedIndex, system:system.open, focus:document.activeElement === picker, draft:{...draft}},'');
+    sample:$('#sample').selectedIndex, system:system.open, focus:document.activeElement === picker, draft:{...draft}, display},'');
   location.reload();
   return true;
 }
@@ -648,7 +693,8 @@ draft = Object.assign(Object.create(store),restored?.draft);
 tab(restored?.tab ?? 0);
 if (restored) $('#sample').selectedIndex = restored.sample;
 if (restored?.system) {
-  resetDisplay();
+  display = restored.display;
+  displaySettings();
   system.showModal();
   if (restored.focus) picker.focus();
 }

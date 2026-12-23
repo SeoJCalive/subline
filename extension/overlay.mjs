@@ -58,12 +58,15 @@ function node(tag, text, cls) {
 }
 
 // One line of a word's meanings. The rest opens below it, in the lookup and the lists alike.
-export function readings(line, rest) {
-  const summary = node(rest.length ? 'summary' : 'div','','reading-summary');
+// So does a line that is cut off.
+export function readings(line, rest, cut = false) {
+  const more = cut || rest.length > 0;
+  const summary = node(more ? 'summary' : 'div','','reading-summary');
   summary.append(...line);
-  if (!rest.length) return summary;
+  if (!more) return summary;
   const details = node('details','','readings');
-  details.append(summary,node('div',rest.join(separator),'reading-rest'));
+  details.append(summary);
+  if (rest.length) details.append(node('div',rest.join(separator),'reading-rest'));
   return details;
 }
 
@@ -81,7 +84,7 @@ async function apply(root, run, message) {
       const top = root.querySelector('.sl-layer')?.getBoundingClientRect().top ?? innerHeight/2;
       note.style.bottom = innerHeight-top+8+'px';
     }
-    (box || root).append(note);
+    (box?.querySelector('.actions') || root).append(note);
     box?.refresh();
     box?.place();
     setTimeout(() => { note.remove(); box?.place(); },5000);
@@ -93,6 +96,8 @@ function again(layer, el) {
   return [...layer.querySelectorAll(`[data-at="${el.dataset.at}"]`)].at(el.matches('.below') ? -1 : 0);
 }
 
+// Two lines of meanings above the buttons, at the spacing of a low picture.
+const lookupRoom = 180;
 // The player may take focus while a lookup remains open in its shadow tree.
 let lookupRoot;
 addEventListener('keydown',e => {
@@ -186,11 +191,14 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
     }
     const above = Math.min(1,top)*innerHeight-12;
     const below = innerHeight-Math.max(0,bottom)*innerHeight-12;
-    box.style.maxHeight = Math.min(innerHeight*.42,Math.max(above,below))+'px';
+    // On a low picture two meanings and the buttons matter more than the share of it they cover.
+    box.style.maxHeight = Math.min(Math.max(innerHeight*.42,lookupRoom),Math.max(above,below))+'px';
     box.style.left = Math.max(4, Math.min(center*innerWidth-box.offsetWidth/2, innerWidth-box.offsetWidth-4))+'px';
     const y = above >= box.offsetHeight || above >= below ? above+4-box.offsetHeight : innerHeight-below-4;
     box.style.top = Math.max(4,y)+'px';
+    box.onscroll();
   };
+  box.onscroll = () => controls.classList.toggle('more',box.scrollHeight-box.scrollTop-box.clientHeight > 1);
   box.place();
   close.focus({preventScroll:true});
 }
@@ -407,7 +415,8 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
       const previous = spans.at(-1);
       const cut = breaks.has(a-gap.length+edge) && gap !== '-';
       if (previous?.item === item && !cut && /^(?:\s*|-)$/.test(gap)) {
-        previous.el.append(gap,match[0]);
+        // One piece of text: the shadow of another would cut the underline.
+        previous.el.textContent += gap+match[0];
         previous.range[1] = range[1];
         continue;
       }

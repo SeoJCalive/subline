@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {appearance, formerLevel, settings, setSaved, showMeaning, serialize, sortRows} from '../preferences.mjs';
+import {appearance, forget, formerLevel, settings, setSaved, showMeaning, serialize, sortRows} from '../preferences.mjs';
 import {chooseLanguage} from '../locale.mjs';
 const noun = {pos:'noun'};
 const preset = settings({level:0});
@@ -58,6 +58,12 @@ assert.ok(!showMeaning(idiom,0,settings({configured:true,'option:idiom':false}))
 const rows = [{word:'give up',meaning:'포기하다',sentence:'"Yes, I\ngave it up."',title:'한국어'},
   {word:'zz',meaning:'',sentence:'=123',title:'A\tB'}];
 assert.ok(serialize(rows,false).includes(`"zz","","'=123","A\tB"`));
+// A spreadsheet would take a line of dialogue for a formula. Anki shows it as it is.
+for (const sentence of ['- Are you there?','-Are you there?','+1','@home']) {
+  const row = {word:'w',meaning:'',sentence,title:''};
+  assert.ok(serialize([row],false).endsWith(`"w","","'${sentence}",""`));
+  assert.ok(serialize([row],true).endsWith(`"w"\t"${sentence}"`));
+}
 // Anki matches `#columns:` names to the note's fields and sends the unmatched column to the tags.
 assert.ok(serialize(rows,true).startsWith('#separator:tab\n#html:false\n"give up"'));
 assert.ok(serialize(rows,true).endsWith('"give up"\t"포기하다\n""Yes, I\ngave it up.""\n한국어"\r\n"zz"\t"=123\nA\tB"'));
@@ -81,6 +87,11 @@ for (const [i,{item,cue}] of saves.entries()) {
   await setSaved(stored,item,place,true);
   assert.deepEqual([stored['saved:'+item.word].sentence,stored['saved:'+item.word].title],[cue.text,'달빛 항구']);
 }
+// Once the row is off the screen, the word starts anew.
+await setSaved(stored,saves[0].item,{language:'ko'},false);
+forget();
+await setSaved(stored,saves[0].item,{language:'ko',sensesOf:() => []},true);
+assert.equal(stored['saved:castle'].sentence,'');
 // The sense read in the sentence leads, and no other is lost, not even one of another part of speech.
 const safe = {word:'safe',senses:['안전한','무사한']};
 await setSaved(stored,safe,line('He opened the safe.'),true);

@@ -43,6 +43,8 @@ export function showMeaning(item, rank, options, rule) {
 
 // What this view took out. Adding a word back in the same place restores its original row.
 const removed = new Map();
+// Once the lists no longer show what was taken out, adding a word is a new start.
+export const forget = () => removed.clear();
 // The player can name the title after a word was saved. Its cue reads the name as it is now.
 const sources = new Map();
 export function setRule(store, word, rule) {
@@ -92,7 +94,8 @@ export function sortRows(rows, order) {
 }
 export function serialize(rows, anki, {columns} = korean) {
   const field = value => {
-    if (!anki && /^\s*(?:[=+@]|-(?!\s))/.test(value)) value = "'" + value;
+    // Excel takes these for a formula, "- Are you there?" too, and shows an error in place of the line.
+    if (!anki && /^\s*[=+@-]/.test(value)) value = "'" + value;
     return '"' + value.replaceAll('"', '""') + '"';
   };
   // Anki's text importer accepts quoted tabs and multiline fields, with HTML disabled. A `#columns:` line would

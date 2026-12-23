@@ -99,7 +99,7 @@ export const settingsText = {
     "feeling": "현재완료 → 지금과 이어진 일",
     "roles": "She → 주어, coffee → 목적어",
     "slash": "She / has given up / coffee.",
-    "chunks": "against the shore → 전치사구",
+    "chunks": "on a shore → 전치사구",
     "phrasal": "동사 + 부사 등 · give up",
     "pair": "자주 같이 쓰는 말 · make fun of",
     "idiom": "통째로 뜻이 달라지는 말 · spill the beans"
@@ -143,6 +143,7 @@ export const settingsText = {
   "levelNone": "없음",
   "allOff": "모든 뜻 안 띄움",
   "fieldOff": "{field} 뜻 안 띄움",
+  "everyPart": "모든 품사",
   "recentHint": "영상에서 단어를 클릭하거나 {search} 담으세요.",
   "recentSearch": "사전에서 찾아",
   "noResults": "사전에 없는 단어나 표현입니다.",

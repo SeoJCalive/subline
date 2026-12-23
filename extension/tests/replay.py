@@ -151,7 +151,7 @@ def check(ctx, url):
     expect(ui.locator('.below')).to_have_count(0)
     capture(ui,'21-첫설정-안띄움')
     tab(2)
-    expect(ui.locator('#preview .sl-row').first).to_contain_text('waves')
+    expect(ui.locator('#preview .sl-row').first).to_contain_text('Waves')
     expect(ui.locator('.below')).to_have_count(0)
     capture(ui,'18-안띄움-단어뜻')
     expect(ui.locator('#pauseOnLookup')).to_be_enabled()
