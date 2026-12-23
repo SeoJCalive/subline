@@ -113,7 +113,7 @@ assert.equal(sense("There's a queue.", 'There', 'other', {upos:'PRON',deprel:'ex
 assert.equal(sense('He left a will.', 'will', 'noun', {upos:'NOUN',deprel:'obj'}), '의지');
 assert.equal(sense('No, not my Will.', 'Will', 'noun', {upos:'NOUN',deprel:'root'}), undefined);
 assert.equal(sense('I will.', 'will', 'noun', {upos:'AUX',deprel:'aux'}), undefined);
-assert.equal(sense('I have to leave.', 'have', 'verb', {beforeInfinitive:true}), '해야 하다');
+assert.equal(sense('I have to leave.', 'have', 'verb', {beforeInfinitive:true}), '해야 한다');
 assert.equal(sense('All I have to my name.', 'have', 'verb'), '가지고 있다');
 assert.equal(sense('I used to dance.', 'used', 'verb', {lemma:'use',beforeInfinitive:true}), '하곤 했다');
 assert.equal(sense('It was used to cut paper.', 'used', 'verb', {lemma:'use',beforeInfinitive:true}), '쓰다');

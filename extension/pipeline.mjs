@@ -356,6 +356,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         (part === 'verb' ? upos === 'INTJ' || upos === 'NOUN' && /ing$/.test(key)
           : upos === 'NOUN' || /^(?:INTJ|ADJ|ADV)$/.test(upos) && /^(?:noun|adj|adv)$/.test(part));
       Object.assign(item,{word,uncertain:!sole,mixed,senses});
+      // Have you seen him? is what the perfect above it says, and nobody has anything there.
+      if (word === 'have' && upos === 'AUX' && !/^got$/i.test(tokens[i].parent?.surface) && items.some(({kind,label,ranges}) => kind === 'form' && label.includes('perfect') &&
+          ranges.some(([a,b]) => a <= tokens[i].ranges[0][0] && tokens[i].ranges[0][1] <= b))) item.senses = [lexical.context.havePerfect,...senses];
       // There is a problem says that it exists, not where.
       if (word === 'there' && deprel === 'expl' && /^(?:be|been|is|are|was|were|['’]s|['’]re)$/i.test(tokens[i].parent?.surface) &&
           !/^(?:I|you|he|she|it|we|they)$/i.test(tokens[i+1]?.surface)) Object.assign(item,{pos:'other',senses:[lexical.context.thereIs,...senses]});
