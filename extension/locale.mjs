@@ -11,6 +11,12 @@ export async function loadMeanings(tag) {
   const index = await readAsset(packURL(tag,'meanings.json')).then(response => response.json()).catch(() => null);
   if (index?.schemaVersion !== 1 || !index.entries || !index.forms) return null;
   index.verbs = new Set(index.verbs.split(' '));
+  // The tables are looked up by English words, and an ordinary object would answer to constructor by itself.
+  const tables = [index];
+  for (const table of tables) {
+    tables.push(...Object.values(table).filter(value => Object.getPrototypeOf(value) === Object.prototype));
+    Object.setPrototypeOf(table,null);
+  }
   return index;
 }
 

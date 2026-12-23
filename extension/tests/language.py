@@ -1117,7 +1117,7 @@ def check_list_meanings(ui,worker):
     expect(ui.locator('#list b').first).to_have_text('bore')
     expect(row('bore').locator('.reading-summary')).to_contain_text('지루하게 하다')
     expect(row('bear').locator('.reading-summary')).to_contain_text('곰')
-    for query, word in [('lap t','laptop'),("darlin'",'darling')]:
+    for query, word in [('lap t','laptop'),("darlin'",'darling'),('constr','construct'),('constructor','constructor')]:
         search.fill(query)
         expect(row(word)).to_be_visible()
     # A line that is cut off opens too, and only then.
