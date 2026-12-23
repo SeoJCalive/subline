@@ -359,7 +359,9 @@ def read_tenses(path):
         if next(rows) != ['kind', 'name', 'meaning']:
             raise ValueError(f'Invalid tense header: {path}')
         for kind, name, meaning in rows:
-            known = name in FORMS if kind == 'form' else kind == 'expression' and re.fullmatch(r"[a-z']+(?: [a-z']+)+", name)
+            if kind == 'expression' and name != 'used to' and not re.fullmatch(r"(?:be|have)(?: [a-z]+)+", name):
+                raise ValueError(f'Invalid tense expression: {name}; start with the base auxiliary be or have, or write used to')
+            known = name in FORMS if kind == 'form' else kind == 'expression'
             if not known or name in tenses[kind] or not meaning.strip():
                 raise ValueError(f'Invalid or duplicate tense: {kind},{name},{meaning}')
             tenses[kind][name] = meaning

@@ -22,18 +22,29 @@ export function tenseMeaning({label,ranges}, text, tokens, {form, expression}) {
   else if (being.test(first)) words[0] = 'be';
   // A preposition can finish the expression (have been to Paris). The to of has been to blame belongs to the
   // next verb, and that of got used to it to get.
-  let end = ranges.at(-1)[1];
+  const groupEnd = ranges.at(-1)[1];
+  let end = groupEnd;
   if (/^(?:have|be)$/.test(words[0])) for (const {surface,upos,ranges:[[a,b]]} of tokens) {
     if (a < end) continue;
-    if (upos === 'PART' || !/^\s+$/.test(text.slice(end,a))) break;
+    if (!/^\s+$/.test(text.slice(end,a))) break;
+    if (upos === 'PART') {
+      // Be about to leave: the infinitive marker follows be's separate predicate, not a participle in the group.
+      if (words[0] === 'be' && end > groupEnd && surface.toLowerCase() === 'to') words.push('to');
+      break;
+    }
     words.push(...split(surface));
     end = b;
   }
   const phrase = words.join(' ')+' ';
   const own = Object.keys(expression).filter(name => phrase.startsWith(name+' ')).sort((a,b) => b.length-a.length)[0];
-  if (!own) return form[label];
-  // Such a meaning says what is so. I haven't been to Paris and I should have been to Paris do not, and what
-  // the name alone means can be wrong for the expression.
+  // Passive and progressive glosses assert an event or state. An ordinary perfect only relates it to a time.
+  if (!own) {
+    const asserts = /^passive-/.test(label) || label.endsWith('-progressive');
+    const negated = asserts && ranges.some(([a,b]) => split(text.slice(a,b)).some((word,i,words) =>
+      negative.test(word) && !(/^(?:not|n't)$/.test(word) && /^(?:only|just|merely)$/.test(words[i+1]))));
+    return negated ? undefined : form[label];
+  }
+  // An expression says what is so. I haven't been to Paris and I should have been to Paris do not.
   const clause = split(text.slice(0,ranges[0][0]).match(/[^.,!?;:…—\n]*$/)[0]);
   return group.some(open) || clause.some(word => negative.test(word)) ? undefined : expression[own];
 }
