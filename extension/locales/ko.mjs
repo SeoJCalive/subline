@@ -56,10 +56,12 @@ export const lookupText = {
 
 export const preferencesText = {
   "levelNames": [
+    "모두",
     "초급",
     "중급",
     "고급",
-    "원어민"
+    "원어민",
+    "안 띄움"
   ],
   "groupTitles": {
     "grammar": "문장 구조",
@@ -87,7 +89,7 @@ export const preferencesText = {
   },
   "rules": {
     "show": "항상 뜻 보기",
-    "": "예외 없음",
+    "": "설정대로 뜻 보기",
     "hide": "뜻 숨기기"
   },
   "columns": [
@@ -145,8 +147,10 @@ export const settingsText = {
   "actionAria": "{word} {action}",
   "empty": "사전에서 영어 단어나 표현을 찾아 담으세요.",
   "emptyRules": "영어 단어나 표현을 찾아 단어 예외를 정하세요. 단어 수준을 바꿔도 유지됩니다.",
-  "autoOff": "뜻 자동 표시 꺼짐",
-  "fieldOff": "{field} 꺼짐",
+  "levelFrom": "{word}부터",
+  "levelNone": "없음",
+  "allOff": "모든 뜻 안 띄움",
+  "fieldOff": "{field} 뜻 안 띄움",
   "recentHint": "영상에서 단어를 클릭하거나 사전에서 찾아 담으세요.",
   "noResults": "사전에 없는 단어나 표현입니다.",
   "remove": "빼기",

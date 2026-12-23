@@ -1,6 +1,11 @@
 import {preferencesText as korean} from './locales/ko.mjs';
 
-export const levels = [[300,'letter'], [1000,'coffee'], [2000,'shadow'], [2809,'throne']];
+// How many meanings to show, from every one to none: the stored value, how many of the most common words
+// to leave out, and the easiest word left. The four levels keep the numbers they have always been stored under.
+export const everyday = 1000;
+export const levels = [['all',0,'book'], [0,300,'letter'], [1,everyday,'coffee'], [2,2000,'shadow'], [3,2809,'throne'], ['none',Infinity]];
+// Two switches used to answer the same question. This is what they showed, whatever the level.
+export const formerLevel = store => store['option:auto'] === false ? 'none' : store['option:extraMeanings'] ? 'all' : undefined;
 export const appearance = {
   topFont: 'sans-serif', topSize: 15, topColor: '#8ed6ff', verbColor: '#ffaac1',
   mainFont: 'Arial', mainSize: 32, mainColor: '#ffffff',
@@ -13,12 +18,12 @@ export const groups = {
   partsOfSpeech: ['noun','verb','adj','adv','prep','other'],
 };
 const parts = new Set([...groups.partsOfSpeech,'phrase','prep_phrase']);
-const defaults = {...appearance, auto:true, extraMeanings:false, count:2, posName:false, pauseOnLookup:false, theme:'auto',
+const defaults = {...appearance, count:2, posName:false, pauseOnLookup:false, theme:'auto',
   ...Object.fromEntries(Object.values(groups).flat().map(k => [k, !['prep','other'].includes(k)]))};
 
 export function settings(store) {
-  const level = store.level ?? 1;
-  const options = {...defaults, threshold:levels[level][0], level};
+  const [level,threshold] = levels.find(([key]) => key === (store.level ?? 1));
+  const options = {...defaults, threshold, level};
   for (const key in defaults) options[key] = store['option:'+key] ?? defaults[key];
   // Legacy profiles saved a single colour for both marks. New edits store the pair.
   if (store['option:verbColor'] == null) options.verbColor = store['option:topColor'] ?? defaults.verbColor;
@@ -26,12 +31,12 @@ export function settings(store) {
 }
 
 export function showMeaning(item, rank, options, rule) {
-  if (!options.auto) return false;
   if (rule) return rule === 'show';
+  if (options.level === 'none') return false;
   if (item.family) return options[item.family];
   // Nearly all of these are among the most common words, so a level would hide the whole group.
   if (item.pos === 'other') return options.other && item.senses.length > 0;
-  return (options.extraMeanings || (rank ?? Infinity) > options.threshold) && options[parts.has(item.pos) ? item.pos : 'other'];
+  return (rank ?? Infinity) > options.threshold && options[parts.has(item.pos) ? item.pos : 'other'];
 }
 
 // What this view took out. Adding a word back in the same place restores its original row.

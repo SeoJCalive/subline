@@ -1,9 +1,10 @@
 import {chooseLanguage, loadMeanings, readLanguages} from './locale.mjs';
 import {currentName} from './meanings.mjs';
+import {formerLevel} from './preferences.mjs';
 
 chrome.runtime.onInstalled.addListener(({reason}) => {
   if (reason === 'install') chrome.runtime.openOptionsPage();
-  if (reason === 'update') renameWords();
+  if (reason === 'update') carryOver();
 });
 
 // Options occupy a tab themselves. Remember the previous activation across worker suspensions.
@@ -43,12 +44,14 @@ chrome.runtime.onMessage.addListener((msg,{tab},reply) => {
   }
 });
 
-// Subtitles look a word up under its current name, so rows from earlier versions follow it.
-async function renameWords() {
+// Bring what earlier versions stored to its current form.
+async function carryOver() {
   const store = await chrome.storage.local.get();
   const {tag} = chooseLanguage(await readLanguages(),store.language,chrome.i18n.getUILanguage());
   const index = await loadMeanings(tag);
-  const changes = {}, old = [];
+  const changes = {}, old = ['option:auto','option:extraMeanings'].filter(key => key in store);
+  if (formerLevel(store)) changes.level = formerLevel(store);
+  // Subtitles look a word up under its current name, so its rows follow it.
   for (const [key,value] of Object.entries(store)) {
     const [,kind,before] = key.match(/^(saved|rule|ruleAdded):(.+)$/) || [];
     // A rule keeps no sentence of its own.

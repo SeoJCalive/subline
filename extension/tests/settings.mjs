@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {appearance, settings, setSaved, showMeaning, serialize, sortRows} from '../preferences.mjs';
+import {appearance, formerLevel, settings, setSaved, showMeaning, serialize, sortRows} from '../preferences.mjs';
 import {chooseLanguage} from '../locale.mjs';
 const noun = {pos:'noun'};
 const preset = settings({level:0});
 assert.deepEqual([preset.topSize,preset.mainSize,preset.belowSize],[15,32,16]);
 assert.deepEqual([preset.position,preset.background,preset.pauseOnLookup],['original',false,false]);
-const custom = {'option:position':'up','option:background':true,'option:pauseOnLookup':true,'option:auto':false,
+const custom = {'option:position':'up','option:background':true,'option:pauseOnLookup':true,level:'none',
   'option:topColor':'#123456','option:mainSize':48,'option:belowFont':'serif'};
 const opts = settings(custom);
 assert.deepEqual([opts.position,opts.background,opts.pauseOnLookup],['up',true,true]);
@@ -16,7 +16,7 @@ custom['option:verbColor'] = '#abcdef';
 assert.equal(settings(custom).verbColor,'#abcdef');
 assert.equal(settings(custom).topColor,'#123456');
 for (const key of Object.keys(appearance)) delete custom['option:'+key];
-assert.deepEqual(settings(custom),{...settings({}),pauseOnLookup:true,auto:false});
+assert.deepEqual(settings(custom),{...settings({level:'none'}),pauseOnLookup:true});
 // The screen theme follows the system until chosen, and "기본 모양으로" must not reset it.
 assert.equal(preset.theme,'auto');
 assert.equal(settings({'option:theme':'dark'}).theme,'dark');
@@ -28,14 +28,21 @@ assert.equal(settings({'option:pair':false}).pair,false);
 const changed = settings({level:3, 'option:noun':false});
 assert.ok(showMeaning(noun,400,preset));
 assert.ok(!showMeaning(noun,400,settings({level:1})));
-const extra = settings({'option:extraMeanings':true});
-assert.ok(showMeaning(noun,400,extra));
-assert.ok(!showMeaning(noun,400,extra,'hide'));
-assert.ok(!showMeaning(noun,400,{...extra,noun:false}));
-assert.ok(!showMeaning(noun,400,{...extra,auto:false}));
+// The two ends of the scale: every meaning of the kinds that are on, and none. A rule for the word comes first.
+const all = settings({level:'all'}), none = settings({level:'none'});
+assert.ok(showMeaning(noun,1,all));
+assert.ok(!showMeaning(noun,1,all,'hide'));
+assert.ok(!showMeaning(noun,1,{...all,noun:false}));
+for (const item of [noun,{pos:'other',senses:['우리']},{family:'idiom'}]) {
+  assert.ok(!showMeaning(item,undefined,{...none,other:true}));
+  assert.ok(showMeaning(item,1,none,'show'));
+}
+// What the two former switches showed. Without a rule for the word, meanings switched off stayed off.
+assert.deepEqual([{},{level:3},{'option:auto':true},{'option:extraMeanings':false},{'option:extraMeanings':true,level:3},
+  {'option:auto':false},{'option:auto':false,'option:extraMeanings':true,level:0}].map(formerLevel),
+  [undefined,undefined,undefined,undefined,'all','none','none']);
 assert.ok(!showMeaning(noun,400,preset,'hide'));
 assert.ok(showMeaning(noun,1,changed,'show'));
-assert.ok(!showMeaning(noun,1,{...changed,auto:false},'show'));
 assert.ok(!showMeaning(noun,9999,changed));
 const pronoun = {pos:'other',senses:['우리']};
 assert.ok(!showMeaning(pronoun,1,settings({})));

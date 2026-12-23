@@ -140,17 +140,17 @@ input:disabled { cursor:default; }
   input[type=checkbox]:disabled { filter:grayscale(1); opacity:.47; }
 }
 label:has(input:enabled):hover { color:var(--strong); }
-.hint { display:block; margin:-8px 0 12px; }
 #levels:has(:disabled) { opacity:.55; }
-#levels { margin-bottom:34px; background:var(--card); border-radius:var(--r-l); box-shadow:0 0 0 1px var(--card-edge); overflow:hidden; }
-#levels label { padding:14px 18px; }
+/* One scale: the further left, the more meanings. */
+#levels { display:grid; grid-template-columns:repeat(6,1fr); margin-bottom:34px; background:var(--card); border-radius:var(--r-l); box-shadow:0 0 0 1px var(--card-edge); overflow:hidden; }
+#levels label { flex-direction:column; gap:6px; padding:16px 2px 14px; white-space:nowrap; }
 #levels label:hover { background:var(--hover); }
 #levels label:has(:checked) { background:var(--accent-soft); font-weight:bold; }
 #levels label:has(:checked):hover { background:var(--accent-soft-hover); }
 #levels label:has(:focus-visible) { outline:2px solid var(--focus); outline-offset:-2px; }
 #levels input:focus-visible { outline:none; }
 #levels label:active { box-shadow:var(--press); }
-#levels span { margin-left:auto; font:var(--t-l) Arial; color:var(--muted); }
+#levels span { font:var(--t-s) Arial; color:var(--muted); }
 #levels label:has(:checked) span { color:var(--accent-text); }
 input[type=text] { flex:1; min-width:0; cursor:text; background:var(--field); border-color:var(--field-edge); }
 input[type=text]:hover { border-color:var(--check-edge); }
@@ -166,6 +166,7 @@ input[type=text]:focus-visible { outline:none; border-color:var(--accent); box-s
 }
 #grammar label:hover small,#grammar .checks:not(:hover) label:has(:focus-visible) small { display:block; }
 section > h2:not(:first-child) { margin:28px 0 16px; border-top:1px solid var(--line); padding-top:26px; }
+section > h2 small { font-weight:400; line-height:1; margin-left:5px; }
 #words .checks { grid-template-columns:repeat(3,1fr); }
 #style .line select:first-of-type { margin-left:auto; }
 #rows { display:grid; grid-template-columns:1fr repeat(4,max-content); align-items:center; gap:16px 12px; padding-block:8px; }
@@ -281,9 +282,8 @@ aside[inert] { opacity:.45; }
   #sample { padding:2px 4px; }
   label { gap:9px; min-height:34px; }
   #recent { --row:34px; }
-  .hint { margin:-4px 0 8px; }
-  #levels { display:grid; grid-template-columns:1fr 1fr; margin-bottom:18px; }
-  #levels label { padding:9px 14px; } #levels span { font-size:var(--t-m); }
+  #levels { margin-bottom:18px; }
+  #levels label { gap:4px; padding-block:10px 9px; }
   .checks { grid-template-columns:repeat(3,1fr); gap:4px 12px; }
   select,button,input { padding:5px 10px; }
   input[type=color] { height:36px; }
@@ -293,8 +293,6 @@ aside[inert] { opacity:.45; }
   section > h2:not(:first-child) { margin:14px 0 8px; padding:0; border:none; }
   #style .line { padding:2px 0; }
   #rows { row-gap:4px; padding-block:2px; }
-  #words { display:grid; grid-template-columns:repeat(3,auto); justify-content:space-between; }
-  #words .bar,#words h2,#words .checks,#pause { grid-column:1 / -1; }
   #words .line { padding:0; }
   #pause { margin-top:10px; padding-top:8px; }
   dialog { padding:16px 18px; }
@@ -341,7 +339,7 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
   .lookup-tips button { padding:0 0 4px; }
   .lookup-tips button + button::before { left:0; }
   .checks,#words .checks { grid-template-columns:1fr 1fr; }
-  #words { display:block; }
+  #levels { grid-template-columns:repeat(3,1fr); }
   .bar,#pause { flex-wrap:wrap; }
   dialog { padding:12px; }
   dialog .bar,#results .line { gap:6px; }
@@ -368,7 +366,5 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
   .bar:has(.view) { gap:6px; }
   .view { gap:6px; padding-inline:6px; font-size:var(--t-s); }
   .bar:has(.view) h2 { font-size:var(--t-m); }
-  #levels label { gap:6px; padding-inline:10px; white-space:nowrap; }
-  #levels span { font-size:var(--t-s); }
   #system span { position:absolute; clip-path:inset(50%); }
 }

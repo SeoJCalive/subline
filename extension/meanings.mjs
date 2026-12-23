@@ -1,5 +1,5 @@
 // Collect candidate spans during analysis. Resolve overlaps once per settings snapshot.
-import {showMeaning} from './preferences.mjs';
+import {everyday, showMeaning} from './preferences.mjs';
 import {ambiguous, bodily} from './phrasal.mjs';
 
 export const lexemes = /[\p{L}\d]+(?:['’][\p{L}\d]+)*/gu;
@@ -626,8 +626,8 @@ export function* automatic(words, ranks, options, store) {
     if (!rule) {
       if (w.family && !marked(w,store)) continue;
       // The reader asked for easy words: an expression that is off or has no meaning does not hide them.
-      const easy = options.extraMeanings && (ranks.get(w.level || w.word) ?? Infinity) <= options.threshold;
-      if (w.lookupOnly && !(w.rawPart && easy) || w.uncertain || w.covered || w.extra && !options.extraMeanings) continue;
+      const every = options.level === 'all', easy = every && (ranks.get(w.level || w.word) ?? Infinity) <= everyday;
+      if (w.lookupOnly && !(w.rawPart && easy) || w.uncertain || w.covered || w.extra && !every) continue;
       if (w.unitPart && !w.reviewed && !w.focus && !easy) continue;
     }
     yield w;

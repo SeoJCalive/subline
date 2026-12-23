@@ -140,8 +140,8 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
     select.value = store['rule:'+item.word] || '';
     const options = settings(store);
     const field = item.family || item.pos;
-    reason.textContent = !promised ? '' : !options.auto ? settingsText.autoOff :
-      !select.value && !options[field] && fields[field] ? format(settingsText.fieldOff,{field:fields[field]}) : '';
+    reason.textContent = !promised || select.value ? '' : options.level === 'none' ? settingsText.allOff :
+      !options[field] && fields[field] ? format(settingsText.fieldOff,{field:fields[field]}) : '';
     const saved = !!store['saved:'+item.word];
     save.textContent = saved ? '−' : '+';
     save.title = saved ? copy.unsave : copy.save;

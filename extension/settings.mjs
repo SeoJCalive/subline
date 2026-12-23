@@ -22,12 +22,12 @@ document.body.innerHTML = markup;
 const popup = chrome.extension.getViews({type:'popup'}).includes(window);
 if (popup) document.body.classList.add('popup');
 // Each toggle jumps to an example in which it changes something (see fieldSamples).
-const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'They made fun of him.', 'In the end, we won.', "He's reading a book.",
-  'A letter, coffee, a shadow, a throne.', 'I watched the waves crash against the shore.',
-  'Her sharp voice echoed softly.', 'They abandoned the castle.', 'She works here.',
+const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'They made fun of him.', 'In the end, we won.',
+  'Books, letters, coffee, shadows, thrones.', 'I watched the waves crash against the shore.',
+  'Her sharp voice echoed softly.', 'They abandoned the castle.',
   'She stood beside him.', 'She knows everyone.'];
-const samples = [6,0,7,0,0];
-const fieldSamples = {feeling:0,slash:0,phrasal:0,pair:3,idiom:4,extraMeanings:5,chunks:7,count:7,posName:7,noun:7,adj:8,adv:8,verb:9,prep:11,other:12};
+const samples = [5,0,6,0,0];
+const fieldSamples = {feeling:0,slash:0,phrasal:0,pair:3,idiom:4,chunks:6,count:6,posName:6,noun:6,adj:7,adv:7,verb:8,prep:9,other:10};
 let cue, analyze, selection = 0, activeTab;
 function el(tag, text = '', cls = '') {
   const element = document.createElement(tag);
@@ -189,20 +189,21 @@ function tab(i) {
   activeTab = i;
   tabs.forEach((button,n) => button.setAttribute('aria-pressed',n === i));
   sections.forEach((section,n) => section.hidden = n !== i);
-  example(i === 2 && settings(draft).extraMeanings ? fieldSamples.extraMeanings : samples[i]);
+  example(samples[i]);
 }
 tabs.forEach((button,i) => button.onclick = () => tab(i));
-for (const [i,[,word]] of levels.entries()) {
+for (const [i,[key,,word]] of levels.entries()) {
   const label = el('label'), radio = el('input');
-  radio.type = 'radio'; radio.name = 'level'; radio.value = i;
+  radio.type = 'radio'; radio.name = 'level'; radio.value = key;
   radio.onchange = () => {
-    stage('level',i);
+    stage('level',key);
     updateControls();
     if ($('#sample').selectedIndex !== samples[0]) example(samples[0]);
   };
-  label.append(radio,preferencesText.levelNames[i],el('span',word));
+  label.append(radio,preferencesText.levelNames[i],el('span',word ? format(copy.levelFrom,{word}) : copy.levelNone));
   $('#levels').append(label);
 }
+const partsOff = el('small',copy.allOff);
 for (const [group,fields] of Object.entries(groups)) {
   const title = preferencesText.groupTitles[group];
   const grid = el('div','','checks');
@@ -217,7 +218,11 @@ for (const [group,fields] of Object.entries(groups)) {
     }
     grid.append(label);
   }
-  if (group === 'partsOfSpeech') $('#pause').before(el('h2',title),grid);
+  if (group === 'partsOfSpeech') {
+    const heading = el('h2',title+' ');
+    heading.append(partsOff);
+    $('#pause').before(heading,grid);
+  }
   else $('#grammar').append(el('h2',title),grid);
 }
 for (const [key,name] of Object.entries(copy.rowNames)) {
@@ -391,7 +396,7 @@ function renderList() {
   const query = search.value.trim().toLowerCase().replace(/\s+/g,' ').replaceAll('’',"'");
   sort.disabled = !rows.length || !!query;
   $('#listStatus').className = '';
-  $('#listStatus').textContent = editingRules && !settings(store).auto ? copy.autoOff : '';
+  $('#listStatus').textContent = '';
   let shown = [], more = false;
   if (query) {
     if (dictionary) lookup ??= wordSearch(dictionary);
@@ -627,15 +632,14 @@ function updateControls() {
   $('#done').hidden = Boolean(store.configured);
   $('h1').textContent = store.configured ? copy.title : copy.firstTitle;
   $(`#levels input[value="${opts.level}"]`).checked = true;
-  // Without automatic meanings, every level shows the same subtitles.
-  $('#levelHint').hidden = !opts.auto;
-  $('#levelOff').hidden = opts.auto;
-  // Turning SubLine off greys out everything that only shapes the subtitles, like turning off the meanings does.
-  const on = store.enabled !== false;
+  // Turning SubLine off greys out everything that only shapes the subtitles. Showing no meanings greys out
+  // which of them to show. How a meaning looks still matters to the words that have a rule.
+  const on = store.enabled !== false, none = opts.level === 'none';
+  partsOff.hidden = !none;
   for (const field of fields) {
     if (field.type === 'checkbox') field.checked = opts[field.id];
     else field.value = opts[field.id];
-    field.disabled = !on || field.closest('#words') && !['auto','pauseOnLookup'].includes(field.id) && !opts.auto;
+    field.disabled = !on || none && groups.partsOfSpeech.includes(field.id);
   }
   for (const control of document.querySelectorAll('#levels input,#reset')) control.disabled = !on;
   $('aside').inert = !on;

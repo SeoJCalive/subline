@@ -330,7 +330,7 @@ def check_preview(ui,worker):
         ui.keyboard.press('Escape')
     assert worker.evaluate('chrome.storage.local.get()') == before
     data = {'saved:'+word:{'word':word,'meaning':word} for word in ['letter','coffee','shadow','throne','give up']}
-    data.update({'option:auto':False,'option:noun':False})
+    data.update({'level':'none','option:noun':False})
     worker.evaluate('d => chrome.storage.local.set(d)',data)
     expect(ui.locator('#recent b')).to_have_count(5)
     viewport = ui.viewport_size
@@ -346,7 +346,7 @@ def check_preview(ui,worker):
             expect(ui.locator('#demoMeaning')).to_be_disabled()
         if i in (0,2):
             # With every gloss hidden, practice still takes a word that has one.
-            word = ui.get_by_role('button',name=['letter','','watched'][i],exact=True)
+            word = ui.get_by_role('button',name=['Books','','watched'][i],exact=True)
             for pressed in ['true','false']:
                 ui.locator('#demoSave').click()
                 expect(word).to_have_attribute('aria-pressed',pressed)
@@ -840,7 +840,7 @@ def check_toggles(ui,worker):
     # Fun is no meaning of its own here, so looking it up opens the expression and says why it shows none.
     ui.locator('#preview').get_by_role('button',name='fun',exact=True).click(modifiers=['Shift'])
     expect(ui.locator('#preview .sl-lookup strong')).to_have_text('make fun of')
-    expect(ui.locator('#preview .sl-lookup small')).to_have_text('짝꿍 표현 꺼짐')
+    expect(ui.locator('#preview .sl-lookup small')).to_have_text('짝꿍 표현 뜻 안 띄움')
     ui.keyboard.press('Escape')
     # Without a change, the note is gone again after a moment.
     expect(applied).to_have_text('',timeout=8000)
@@ -864,13 +864,28 @@ def check_toggles(ui,worker):
     expect(ui.locator('#preview .sl-lookup p')).to_contain_text('그녀')
     ui.locator('#other').uncheck()
     expect(ui.locator('#preview .below')).to_have_count(0)
-    # Without automatic meanings every level is the same. The level tab says so before saving, too.
-    for auto in (False, True):
-        ui.locator('nav button').nth(2).click()
-        ui.locator('#auto').set_checked(auto)
-        ui.locator('nav button').first.click()
-        expect(ui.locator('#levelOff')).to_be_visible(visible=not auto)
-        expect(ui.locator('#levelHint')).to_be_visible(visible=auto)
+    # Each step to the right shows one meaning fewer, down to the words that have a rule of their own.
+    worker.evaluate('chrome.storage.local.remove("rule:book").then(() => chrome.storage.local.set({"rule:coffee":"show"}))')
+    ui.locator('nav button').first.click()
+    for level, count in [('all',5),('0',4),('1',3),('2',3),('3',2),('none',1)]:
+        ui.locator(f'#levels input[value="{level}"]').check()
+        expect(ui.locator('#preview .below')).to_have_count(count)
+    ui.locator('#preview').get_by_role('button',name='letters',exact=True).click(modifiers=['Shift'])
+    expect(ui.locator('#preview .sl-lookup small')).to_have_text('모든 뜻 안 띄움')
+    ui.keyboard.press('Escape')
+    # The kinds of words to choose from are greyed out, next to the reason.
+    ui.locator('nav button').nth(2).click()
+    expect(ui.locator('#noun')).to_be_disabled()
+    expect(ui.locator('#words h2 small')).to_be_visible()
+    expect(ui.locator('#count')).to_be_enabled()
+    # The switches of earlier versions move to the scale once, and do not come back.
+    ui.locator('#revert').click()
+    expect(ui.locator('#words h2 small')).to_be_hidden()
+    worker.evaluate('''() => chrome.storage.local.set({'option:auto':true,'option:extraMeanings':true,level:3})
+        .then(() => chrome.runtime.onInstalled.dispatch({reason:'update'}))''')
+    expect(ui.locator('#levels input[value="all"]')).to_be_checked()
+    assert worker.evaluate('chrome.storage.local.get(["option:auto","option:extraMeanings","level"])') == {'level':'all'}
+    worker.evaluate('chrome.storage.local.remove(["level","rule:coffee","ruleAdded:coffee"])')
     # The practice note says what the preview does not do. It never mentions saving settings.
     expect(ui.locator('aside h2 small')).to_have_text('연습용 · 목록에 안 담김')
     worker.evaluate('keys => chrome.storage.local.remove(keys)',['option:pair','option:feeling','option:prep','option:other'])

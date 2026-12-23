@@ -171,7 +171,7 @@ assert.deepEqual(cards('credit cards',true,{'rule:credit card':'hide'}),[]);
 // 신용카드 still says 신용 and 카드, so the words speak for themselves once compounds are off.
 assert.deepEqual(cards('credit cards',true,{'option:idiom':false}),separate);
 assert.deepEqual(cards('credit cards',true,{},new Map([['credit',500],['card',900]])),[['credit card',[[0,12]]]]);
-assert.deepEqual(cards('credit cards',true,{'option:auto':false,'rule:credit card':'show'}),[]);
+assert.deepEqual(cards('credit cards',true,{level:'none','rule:credit card':'show'}),cards('credit cards',true));
 
 function display(text, tags, units={}, groups=[], store={}) {
   const tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index},i) =>
@@ -212,7 +212,7 @@ assert.deepEqual(idiomNouns({'hit a lick':'verb'},lick),[]);
   markMeanings(text,tokens,singles,{},names,{},{},group);
   const words = [...singles,...group];
   const ranks = new Map([['door',900]]);
-  for (const [store,expected] of [[{},[]],[{'option:extraMeanings':true},['door']]]) {
+  for (const [store,expected] of [[{},[]],[{level:'all'},['door']]]) {
     const o = settings(store);
     assert.deepEqual([...glosses(resolve(words,o,store),ranks,o,store)].map(w => w.word),expected);
   }
@@ -259,7 +259,7 @@ assert.deepEqual(variants('ran out of steam',['VERB'],[prefix]),[['run out of st
 assert.deepEqual(variants('ran out of steam',['VERB'],[],{'option:idiom':false}),[]);
 assert.deepEqual(variants('ran completely out of steam',['VERB','ADV']),
   [['run out of steam',[[0,3],[15,27]]]]);
-assert.deepEqual(variants('ran completely out of steam',['VERB','ADV'],[],{'option:extraMeanings':true}),
+assert.deepEqual(variants('ran completely out of steam',['VERB','ADV'],[],{level:'all'}),
   [['run out of steam',[[0,3],[15,27]]],['completely',[[4,14]]]]);
 assert.deepEqual(variants('ran, completely out of steam',['VERB','ADV']).map(w=>w[0]),['ran','completely','out','of','steam']);
 assert.deepEqual(variants('cell-phones',[]),[['cell phone',[[0,11]]]]);
@@ -289,7 +289,8 @@ const visible = store => [...automatic(common,easy,settings(store),store)].map(w
 assert.deepEqual(visible({}),[empty]);
 assert.deepEqual(visible({'option:idiom':false}),[]);
 assert.deepEqual(visible({'rule:run out of ink':'hide'}),[]);
-assert.deepEqual(visible({'option:auto':false}),[]);
+assert.deepEqual(visible({level:'none'}),[]);
+assert.deepEqual(visible({level:'none','rule:run out of ink':'show'}),[empty]);
 // The whole idiom, not its familiar components, is the learning target.
 for (const level of [0,1,2,3]) {
   assert.deepEqual(idiom('bit by bit',['bit','by','bit'],'bit by bit',{level}),[[0,10]]);
@@ -332,7 +333,7 @@ function off(text, key, sense, parts) {
   const tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index}) => ({surface,upos:'NOUN',ranges:[[index,index+surface.length]]}));
   const words = tokens.map(({surface,ranges}) => ({word:surface,pos:'noun',ranges,senses:parts[surface] || []}));
   markMeanings(text,tokens,words,{},names,{},{},[{word:key,family:'pair',pos:'verb',ranges:[[0,text.length]],senses:sense}]);
-  const store = {'option:extraMeanings':true,'option:pair':false}, o = settings(store), chosen = resolve(words,o,store);
+  const store = {level:'all','option:pair':false}, o = settings(store), chosen = resolve(words,o,store);
   return [[...glosses(chosen,new Map(tokens.map(t => [t.surface,1])),o,store)].map(w => w.word),chosen.map(w => w.word)];
 }
 assert.deepEqual(off('poke fun','poke fun',['놀리다'],{poke:['찌르다'],fun:['재미']}),[[],['poke fun','poke fun']]);
