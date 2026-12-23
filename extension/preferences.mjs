@@ -36,6 +36,8 @@ export function showMeaning(item, rank, options, rule) {
 
 // What this view took out. Adding a word back in the same place restores its original row.
 const removed = new Map();
+// The player can name the title after a word was saved. Its cue reads the name as it is now.
+const sources = new Map();
 export function setRule(store, word, rule) {
   const key = 'rule:'+word, added = 'ruleAdded:'+word;
   if (!rule) {
@@ -52,8 +54,14 @@ export function setSaved(store, item, cue, count, saved) {
     if (store[key]) removed.set(place,store[key]);
     return chrome.storage.local.remove(key);
   }
-  const row = removed.get(place) ||
-    {word:item.word, meaning:item.senses.slice(0,count).join(' · '), sentence:cue?.text || '', title:cue?.title || '', addedAt:Date.now()};
+  let row = removed.get(place);
+  if (!row) {
+    row = {word:item.word, meaning:item.senses.slice(0,count).join(' · '), sentence:cue?.text || '', title:cue?.title || '', addedAt:Date.now()};
+    if (cue) sources.set(key,cue);
+  } else if (!row.title && row.sentence) {
+    const source = row.sentence === cue?.text ? cue : sources.get(key);
+    row = {...row,title:source?.title || ''};
+  }
   return chrome.storage.local.set({[key]:row});
 }
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {appearance, settings, showMeaning, serialize, sortRows} from '../preferences.mjs';
+import {appearance, settings, setSaved, showMeaning, serialize, sortRows} from '../preferences.mjs';
 import {chooseLanguage} from '../locale.mjs';
 const noun = {pos:'noun'};
 const preset = settings({level:0});
@@ -58,6 +58,19 @@ assert.deepEqual(sortRows(dated,'old').map(row => row.word),['a','b','c','old','
 assert.deepEqual(sortRows(dated,'word').map(row => row.word),['a','b','c','old','Zed']);
 assert.deepEqual(dated.map(row => row.word),['b','old','a','c','Zed']);
 assert.deepEqual(sortRows([],'new'),[]);
+// A title that arrives after a word was saved is there once the word is put back, from any sentence.
+const stored = {}, episode = {title:''};
+globalThis.chrome = {storage:{local:{set:async rows => { Object.assign(stored,rows); }, remove:async key => { delete stored[key]; }}}};
+const line = text => ({text, get title() { return episode.title; }});
+const saves = ['castle','lantern'].map(word => ({item:{word,senses:['뜻']},cue:line(`The ${word} fell.`)}));
+for (const {item,cue} of saves) await setSaved(stored,item,cue,2,true);
+episode.title = '달빛 항구';
+for (const [i,{item,cue}] of saves.entries()) {
+  const place = i ? {text:'Another line.',title:'다른 작품'} : cue;
+  await setSaved(stored,item,place,2,false);
+  await setSaved(stored,item,place,2,true);
+  assert.deepEqual([stored['saved:'+item.word].sentence,stored['saved:'+item.word].title],[cue.text,'달빛 항구']);
+}
 // Reserved test tags; no additional language pack is shipped.
 const languages = {ko:{tag:'ko'}, qaa:{tag:'qaa'}, 'qaa-za':{tag:'qaa-ZA'}};
 assert.equal(chooseLanguage(languages,undefined,'qaa-ZA').tag,'qaa-ZA');
