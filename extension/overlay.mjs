@@ -144,20 +144,22 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   controls.append(select,save,reason);
   box.append(close,node('strong',item.word),node('span',!item.mixed && fields[item.pos] || '','pos'),node('p',message),controls);
   root.append(box);
-  let center = .5;
+  let center = .5, top = 1, bottom = 1;
   box.place = () => {
     const bounds = root.querySelector('.sl-layer')?.getBoundingClientRect();
+    // Between subtitles, keep clear of where the last one was.
+    if (bounds) [top,bottom] = [bounds.top/innerHeight,bounds.bottom/innerHeight];
     // Every redraw replaces the word. Stay where it was instead of jumping sideways.
     if (anchor.isConnected) {
       const rect = anchor.getBoundingClientRect();
       center = (rect.left+rect.width/2)/innerWidth;
     }
-    const above = Math.min(innerHeight,bounds?.top ?? innerHeight)-12;
-    const below = innerHeight-Math.max(0,bounds?.bottom ?? 0)-12;
+    const above = Math.min(1,top)*innerHeight-12;
+    const below = innerHeight-Math.max(0,bottom)*innerHeight-12;
     box.style.maxHeight = Math.min(innerHeight*.42,Math.max(above,below))+'px';
     box.style.left = Math.max(4, Math.min(center*innerWidth-box.offsetWidth/2, innerWidth-box.offsetWidth-4))+'px';
-    const top = above >= box.offsetHeight || above >= below ? above+4-box.offsetHeight : innerHeight-below-4;
-    box.style.top = Math.max(4,top)+'px';
+    const y = above >= box.offsetHeight || above >= below ? above+4-box.offsetHeight : innerHeight-below-4;
+    box.style.top = Math.max(4,y)+'px';
   };
   box.place();
   close.focus({preventScroll:true});
