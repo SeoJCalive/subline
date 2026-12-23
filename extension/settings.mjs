@@ -1,5 +1,5 @@
 import {appearance, complete, forget, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
-import {draw, readings, rulePicker} from './overlay.mjs';
+import {draw, narrowVideo, readings, rulePicker} from './overlay.mjs';
 import {automatic, resolve} from './meanings.mjs';
 import {prepare, wordSearch, wordSenses} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, loadMeanings, packURL, readAsset, readLanguages} from './locale.mjs';
@@ -23,7 +23,7 @@ document.body.innerHTML = markup;
 const popup = chrome.extension.getViews({type:'popup'}).includes(window);
 if (popup) document.body.classList.add('popup');
 // Each toggle jumps to an example in which it changes something (see fieldSamples). In the popup and beside the
-// settings each fits its preview at the default size, or the slashes would go. No level hides the words that the
+// settings each fits its preview at the default size, or it would shrink. No level hides the words that the
 // last five are about.
 const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'They made fun of him.', 'In the end, we won.',
   'Books, letters, coffee,\na shadow, the throne.', 'Beasts crawl on a shore.',
@@ -63,6 +63,7 @@ const demoActions = {
     preview();
   },
 };
+const usualVideo = {width:1366,height:768};
 function preview() {
   if (!cue) return;
   // Every tab previews the same draft. Only the last one marks saved words.
@@ -75,8 +76,12 @@ function preview() {
     if (saved.length && !resolve(cue.words,settings(data),data).some(w => data['saved:'+w.word])) data['saved:coffee'] = true;
   }
   // In the popup, leave space for both positions even when two rows fill the preview.
-  const height = popup ? parseFloat(getComputedStyle(area).minHeight)-22 : innerHeight;
-  const layer = draw(area,cue,Object.assign(data,practice),area.clientWidth-10,locale,demoActions,height);
+  const width = area.clientWidth-10, height = popup ? parseFloat(getComputedStyle(area).minHeight)-22 : innerHeight;
+  Object.assign(data,practice);
+  // The small box takes no mark away. Only a window as narrow as a narrow video previews one.
+  const layer = popup || innerWidth >= narrowVideo ?
+    draw(area,cue,data,usualVideo.width-24,locale,demoActions,usualVideo.height,{width,height}) :
+    draw(area,cue,data,width,locale,demoActions,height);
   const glossed = layer.querySelector('.below');
   $('#demoMeaning').disabled = !glossed;
   // Kinds of words that are off can leave every level looking the same.

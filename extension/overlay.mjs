@@ -297,6 +297,8 @@ function annotate(row, notes, spans, {family,size:full,grow}, above, open, width
       el.onclick = e => { e.stopPropagation(); open(el,item); };
     }
     row.append(el);
+    item.choices = [label];
+    item.meaning = '';
     extent = Math.max(extent,2*Math.abs(x-width/2)+w);
   }
   return extent;
@@ -380,7 +382,10 @@ function wrap(rows, edges, share, maxWidth, maxHeight, o) {
 
 const lanes = own => own.map(row => row.map(notes => notes.length > 0));
 const liveActions = {setRule,setSaved};
-export function draw(root, cue, store, maxWidth, locale, actions = liveActions, maxHeight = innerHeight) {
+// A video narrower than this drops the slashes of a line that does not fit and breaks it.
+export const narrowVideo = 800;
+// With a box, everything a video of the given size shows is made to fit the box.
+export function draw(root, cue, store, maxWidth, locale, actions = liveActions, maxHeight = innerHeight, box) {
   const {lookupText:copy, preferencesText:{fields}} = locale;
   const o = settings(store);
   root.host?.setAttribute('data-theme',o.theme);
@@ -460,10 +465,11 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
   const old = root.querySelector('.sl-layer');
   const kept = old?.querySelector('button:focus-visible');
   old?.remove();
+  // Chrome sizes the popup to its page, even to a line that is not shrunk yet, and a new size draws the preview again.
+  if (box) layer.style.position = 'fixed';
   root.append(layer);
-  // A video reserves 12px on each edge. Keep its original lines from 800px up.
-  // Below that, slashes go first.
-  const narrow = maxWidth < 800-rowPadding;
+  // A video reserves 12px on each edge.
+  const narrow = maxWidth < narrowVideo-rowPadding;
   for (const {spans} of rows) for (const s of spans) s.width = s.el.offsetWidth;
   const touches = (note,{range}) => note.ranges.some(r => intersects(r,range));
   // A phrase can span rows. Name it once, over its widest part. A meaning goes where it begins.
@@ -491,16 +497,26 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
   // Rows keep room on both sides of the English, unless that room would cost its size.
   const natural = layer.offsetWidth, used = lanes(own);
   const spaced = used.map(row => row.includes(true) ? [true,true] : row);
-  const [loose,tight] = [spaced,used].map(lines => ({lines,...fit(lines,natural,maxWidth,maxHeight,narrow,o)}));
-  const {lines,scale,grow} = narrow && tight.scale > loose.scale ? tight : loose;
-  const width = maxWidth/scale;
-  let extent = natural;
-  for (const [i,{row,spans}] of rows.entries()) {
-    row.style.setProperty('--top', (lines[i][0] ? o.topSize*1.2*grow+2 : 3)+'px');
-    row.style.setProperty('--below', (lines[i][1] ? o.belowSize*1.2*grow+3 : 3)+'px');
-    extent = Math.max(extent,
-      annotate(row,own[i][0],spans,{family:o.topFont,size:o.topSize,grow},true,open,width),
-      annotate(row,own[i][1],spans,{family:o.belowFont,size:o.belowSize,grow},false,open,width));
+  let scale, extent = natural;
+  const place = (maxWidth, maxHeight, small) => {
+    const [loose,tight] = [spaced,used].map(lines => ({lines,...fit(lines,extent,maxWidth,maxHeight,small,o)}));
+    const fitted = small && tight.scale > loose.scale ? tight : loose, {lines,grow} = fitted;
+    ({scale} = fitted);
+    const width = Math.max(extent,maxWidth/scale);
+    for (const [i,{row,spans}] of rows.entries()) {
+      row.style.setProperty('--top', (lines[i][0] ? o.topSize*1.2*grow+2 : 3)+'px');
+      row.style.setProperty('--below', (lines[i][1] ? o.belowSize*1.2*grow+3 : 3)+'px');
+      extent = Math.max(extent,
+        annotate(row,own[i][0],spans,{family:o.topFont,size:o.topSize,grow},true,open,width),
+        annotate(row,own[i][1],spans,{family:o.belowFont,size:o.belowSize,grow},false,open,width));
+    }
+  };
+  place(maxWidth,maxHeight,narrow);
+  if (box) {
+    // The names and meanings are chosen by now. Only their size gives way.
+    for (const note of layer.querySelectorAll('.sl-note')) note.remove();
+    place(box.width,box.height,true);
+    layer.style.position = '';
   }
   if (extent > natural) layer.style.minWidth = extent+'px';
   layer.style.zoom = scale;

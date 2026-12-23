@@ -261,6 +261,11 @@ def check(context, url):
         sample.dispatchEvent(new Event('change'));
         await wait(() => doc.querySelectorAll('.sl-row').length === 2);
         if (doc.querySelector('.sl-layer').style.zoom*32 < 20) throw Error('Popup shrank the dialogue');
+        // A preview that pushes the size of the popup would draw itself without end.
+        let sizes = 0;
+        popup.addEventListener('resize',() => sizes++);
+        for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame);
+        if (sizes) throw Error(`Popup changed its size ${sizes} times`);
         doc.querySelector('#levels input[value="2"]').click();
         await wait(() => !doc.querySelector('#save').disabled);
         for (const tab of doc.querySelectorAll('nav button')) {
@@ -1018,6 +1023,16 @@ def check_toggles(ui,worker):
     expect(ui.locator('#preview .sl-lookup .meaning')).to_contain_text('그녀')
     ui.locator('#other').uncheck()
     expect(ui.locator('#preview .below')).to_have_count(0)
+    # The preview keeps the marks of a video of the usual size, however large the letters. A narrow window has a narrow video.
+    viewport = ui.viewport_size
+    ui.locator('nav button').nth(3).click()
+    ui.locator('#mainSize').select_option('48')
+    for width, slashes in [(1000,2),(360,0),(viewport['width'],2)]:
+        ui.set_viewport_size({'width':width,'height':viewport['height']})
+        ui.wait_for_function('''width => innerWidth === width &&
+          document.querySelector('.sl-layer').getBoundingClientRect().width <= document.querySelector('#preview').clientWidth''',arg=width)
+        expect(ui.locator('#preview .sl-slash')).to_have_count(slashes)
+    ui.locator('#revert').click()
     # Even at the level that hides the most words, each kind has a meaning to turn off.
     ui.locator('nav button').first.click()
     ui.locator('#levels input[value="3"]').check()
