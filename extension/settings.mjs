@@ -1,6 +1,6 @@
 import {appearance, complete, forget, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
-import {draw, narrowVideo, readings, rulePicker} from './overlay.mjs';
-import {automatic, resolve} from './meanings.mjs';
+import {draw, glossed, narrowVideo, readings, rulePicker} from './overlay.mjs';
+import {resolve} from './meanings.mjs';
 import {prepare, wordSearch, wordSenses} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, loadMeanings, packURL, readAsset, readLanguages} from './locale.mjs';
 
@@ -82,11 +82,11 @@ function preview() {
   const layer = popup || innerWidth >= narrowVideo ?
     draw(area,cue,data,usualVideo.width-24,locale,demoActions,usualVideo.height,{width,height}) :
     draw(area,cue,data,width,locale,demoActions,height);
-  const glossed = layer.querySelector('.below');
-  $('#demoMeaning').disabled = !glossed;
+  const gloss = layer.querySelector('.below');
+  $('#demoMeaning').disabled = !gloss;
   // Kinds of words that are off can leave every level looking the same.
   const {partsOfSpeech} = groups, every = Object.fromEntries(partsOfSpeech.map(key => [key,true]));
-  const off = glossed ? [] : [...automatic(resolve(cue.words,opts,data),cue.ranks,{...opts,...every},data)].map(w => w.pos);
+  const off = gloss ? [] : glossed(cue,{...opts,...every},data).map(w => w.pos);
   levelOff.textContent = off.length ? format(copy.fieldOff,{field:partsOfSpeech.some(key => opts[key])
     ? [...new Set(off)].map(key => preferencesText.fields[key]).join(separator) : copy.everyPart}) : '';
   $('#demoSave').disabled = $('#demoShift').disabled = !layer.querySelector('[aria-pressed]');

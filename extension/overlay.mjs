@@ -15,6 +15,8 @@ export function rulePicker(select) {
 
 const intersects = ([a,b], [x,y]) => a < y && x < b;
 const overlaps = (a,b) => a.ranges.some(r => b.ranges.some(s => intersects(r,s)));
+// The words with a meaning below a subtitle under these settings.
+export const glossed = (cue, options, store) => [...automatic(resolve(cue.words,options,store),cue.ranks,options,store)];
 
 function grammar(cue, o, {labels, formSeparator}) {
   const formName = label => labels[label] || label.split('-').map(part => labels[part]).join(formSeparator);
@@ -155,9 +157,12 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
     store = data;
     select.value = store['rule:'+item.word] || '';
     const options = settings(store);
-    const field = item.family || item.pos;
-    reason.textContent = !promised || select.value ? '' : options.level === 'none' ? settingsText.allOff :
-      !options[field] && fields[field] ? format(settingsText.fieldOff,{field:fields[field]}) : '';
+    const field = item.family || item.pos, none = options.level === 'none';
+    // Name a setting only if changing it alone puts the meaning below this word.
+    const change = none ? {level:'all',threshold:0} : options[field] === false && {[field]:true};
+    const helps = promised && !select.value && change &&
+      glossed(cue,{...options,...change},store).some(w => w.word === item.word && overlaps(w,item));
+    reason.textContent = !helps ? '' : none ? settingsText.allOff : format(settingsText.fieldOff,{field:fields[field]});
     const saved = !!store['saved:'+item.word];
     save.textContent = saved ? '−' : '+';
     save.title = saved ? copy.unsave : copy.save;

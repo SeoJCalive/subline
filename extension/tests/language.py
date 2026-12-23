@@ -1068,6 +1068,11 @@ def check_toggles(ui,worker):
     ui.locator('nav button').first.click()
     expect(ui.locator('#preview .below')).to_have_count(0)
     expect(reason).to_have_text('명사 뜻 안 띄움')
+    # A lookup names the switch only if that alone brings the meaning back. Letters are too common for this level.
+    for word, why in [('coffee','명사 뜻 안 띄움'),('letters','')]:
+        ui.locator('#preview').get_by_role('button',name=word,exact=True).click(modifiers=['Shift'])
+        expect(ui.locator('#preview .sl-lookup small')).to_have_text(why)
+        ui.keyboard.press('Escape')
     ui.locator('#revert').click()
     expect(reason).to_have_text('')
     # A word that was saved under another one gets its name back from its sentence, and the other meaning goes.
