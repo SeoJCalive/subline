@@ -14,7 +14,7 @@
 
 ## 주요 기능
 
-<img src="docs/images/phrases.svg" align="absmiddle" alt=""> &nbsp;**끊어 읽기** — 문장이 끝나는 자막에 문장 구조와 구문 경계 `/` 표시 · 묶음 표현 밑줄
+<img src="docs/images/phrases.svg" align="absmiddle" alt=""> &nbsp;**끊어 읽기** — 문장이 끝나는 자막에 문장 구조와 구문 경계 `/` 표시 · 묶음 표현(구동사·짝꿍 표현·관용구) 밑줄
 
 <img src="docs/images/bookmark.svg" align="absmiddle" alt=""> &nbsp;**외울 단어** — 단어나 밑줄 친 표현 클릭 · `+` 담기 / `−` 빼기 (바로 적용)
 

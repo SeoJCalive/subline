@@ -113,10 +113,36 @@ export const spoken = (word, t, tokens) => t.surface.toLowerCase() === word.spli
 const misquoted = (word, senses, t, tokens, {predicate, modifier}) => t.upos === 'VERB' &&
   !new RegExp(predicate+'|'+modifier).test(senses[0]) && !spoken(word,t,tokens);
 
+// Some expressions are several in one spelling: All right, let's go. Let's go, all right? She did it, all right.
+// Where one stands tells them apart: said by itself, asked for consent, stressing a statement, or part of a clause.
+function useOf(g, text, tokens, singles, uses, cooked) {
+  const [a] = g.ranges[0], b = g.ranges.at(-1)[1], before = text.slice(0,a).trimEnd(), after = text.slice(b);
+  const within = (from, to) => tokens.filter(t => t.ranges[0][0] >= from && t.ranges[0][0] < to);
+  const span = within(a,b), previous = within(0,a).at(-1);
+  const joined = /[\p{L}\p{N}]['’]?$/u.test(before) && !/^(?:INTJ|CCONJ)$/.test(previous?.upos) && !before.toLowerCase().endsWith(g.word);
+  if (joined || /^\s+(?:with|by|if)\b/i.test(after) || tokens.some(t => t.deprel === 'cop' && span.includes(t.parent))) {
+    // I like it well done says how it should be made.
+    const verb = span.at(-1).parent;
+    return uses.cooked && (singles.some(w => w.pos === 'noun' && w.senses.slice(0,2).some(s => cooked.test(s))) ||
+      verb && within(0,a).some(t => t.deprel === 'obj' && t.parent === verb)) ? 'cooked' : 'part';
+  }
+  // Nothing but an address may come before the question mark: All right, Mom? but not All right, what now?
+  const question = after.match(/^[^.!?…]*\?/);
+  if (question && !/\n\s*[-‐–—]/.test(question[0]) && within(b,b+question[0].length).every(t =>
+    t.deprel === 'vocative' || /^(?:INTJ|PROPN)$/.test(t.upos) || /^(?:you|guys|every(?:one|body))$/i.test(t.surface))) return 'asked';
+  if (uses.stressed && /[,–—-]$/.test(before) && /^[.!](?!\.)/.test(after)) {
+    // After an order, or I'm coming, all right! it is still a reply.
+    const edge = [...before.matchAll(/[.!?…\])]|(?:^|\n)\s*[-‐–—]/g)].at(-1);
+    const subject = within(edge ? edge.index+edge[0].length : 0,a).find(t => /^nsubj/.test(t.deprel));
+    if (subject && !(/^(?:I|we)$/i.test(subject.surface) && after.startsWith('!'))) return 'stressed';
+  }
+  return 'said';
+}
+
 // An expression may keep the sense of a part (close the door) or replace it (make fun of). The part keeps
 // its sense only if the expression's own gloss still says it. A reading taken from context has to match in full.
-function keeps({senses, focus}, whole, {predicate, light, noun}) {
-  const verb = new RegExp(predicate);
+function keeps({senses, focus}, expression, {predicate, light, noun}) {
+  const verb = new RegExp(predicate), whole = expression.senses.slice(0,expression.focus);
   const says = (gloss, sense) => {
     if (sense.includes(' ')) return gloss.includes(sense);
     const stem = sense.replace(verb,''), words = gloss.split(' ');
@@ -273,7 +299,7 @@ const nameRun = /(?<=[a-z] )([A-Z][a-z]+)(?:[ \t]+[A-Z][a-z]+)+\b/g;
 const combining = /(?<=[\p{L}\d]-)(?:proof|wise|free|like|style|esque|ish|based|sized)(?![\p{L}\d'’-])/giu;
 
 // Collect every candidate expression and note which readings it makes unsafe.
-export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[], variants, dictionary, {gloss, objectKinds}) {
+export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[], variants, dictionary, {gloss, objectKinds, expressionUses}) {
   for (const m of text.matchAll(combining)) {
     for (const w of singles) if (w.ranges[0][0] === m.index) w.lookupOnly = true;
   }
@@ -351,7 +377,13 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
     else if (!same) groups.push(span);
     else if (!same.senses.length) Object.assign(same,{senses:span.senses,pos:span.pos,family:span.family});
   }
+  const cooked = new RegExp(objectKinds.cooked);
   for (const g of groups) {
+    const uses = expressionUses[g.word];
+    if (uses) {
+      const senses = uses[useOf(g,text,tokens,singles,uses,cooked)];
+      Object.assign(g,{senses:[...new Set([...senses,...g.senses])],focus:senses.length});
+    }
     const parts = singles.filter(w => g.ranges.some(([a,b]) => a <= w.ranges[0][0] && b >= w.ranges[0][1]));
     // Go back to is go back with a complement marker.
     if (g.family === 'phrasal' && !g.senses.length) {
@@ -366,14 +398,14 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       // part, looking up that part finds the whole. A pair with a literal use is only a candidate.
       const motion = g.registeredOnly && !g.said && ambiguous.has(head);
       // Come in and walk away still move in and away. Have a way in and have it in here are hardly have in.
-      if (!parts.length || motion && (bodily.has(head) || head === 'have' && g.ranges.length > 1 || keeps(parts[0],g.senses,gloss))) continue;
+      if (!parts.length || motion && (bodily.has(head) || head === 'have' && g.ranges.length > 1 || keeps(parts[0],g,gloss))) continue;
       const certain = !g.lookupOnly && !(motion && g.loose) && (!g.registeredOnly || g.said || !literal);
       for (const part of parts) {
         const {surface, upos} = tokens[singles.indexOf(part)];
         // Get says little in get out, but out is out.
         if (motion && part !== parts[0] && g.senses.some(s => movement.test(s))) continue;
         // Her in changed her mind fills a slot.
-        if (/^(?:PRON|DET)$/.test(upos) && !g.word.split(' ').includes(surface.toLowerCase()) || keeps(part,g.senses,gloss)) continue;
+        if (/^(?:PRON|DET)$/.test(upos) && !g.word.split(' ').includes(surface.toLowerCase()) || keeps(part,g,gloss)) continue;
         part.covered = true;
         if ((certain || part.bare) && !(part.whole?.word.length > g.word.length)) part.whole = g;
       }

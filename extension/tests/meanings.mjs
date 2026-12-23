@@ -111,8 +111,9 @@ const phrases = [{word:'turn out',family:'phrasal',ranges:[[0,8]],senses:['드�
 // A complement marker does not make another expression, so the listed one wins.
 const taken = [{word:'take part',family:'idiom',ranges:[[0,9]],senses:['참가하다'],registeredOnly:true},
   {word:'take part in',family:'pair',ranges:[[0,12]],senses:['참여하다']}];
-assert.deepEqual(resolve(taken,settings({}),{}),[]);
-assert.deepEqual(resolve(taken,settings({}),{'rule:take part':'show'}).map(w=>w.word),['take part']);
+assert.deepEqual(resolve(taken,settings({}),{}).map(w=>w.word),['take part in']);
+assert.deepEqual(resolve(taken,settings({'option:pair':false}),{}),[]);
+assert.deepEqual(resolve(taken,settings({'option:pair':false}),{'rule:take part':'show'}).map(w=>w.word),['take part']);
 // Listing run out must not break up an idiom with words of its own.
 const steam = [{word:'run out',family:'phrasal',ranges:[[0,7]],senses:['떨어지다']},
   {word:'run out of steam',family:'idiom',ranges:[[0,16]],senses:['기운이 다하다']}];
@@ -331,7 +332,7 @@ function off(text, key, sense, parts) {
   const tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index}) => ({surface,upos:'NOUN',ranges:[[index,index+surface.length]]}));
   const words = tokens.map(({surface,ranges}) => ({word:surface,pos:'noun',ranges,senses:parts[surface] || []}));
   markMeanings(text,tokens,words,{},names,{},{},[{word:key,family:'pair',pos:'verb',ranges:[[0,text.length]],senses:sense}]);
-  const store = {'option:extraMeanings':true}, o = settings(store), chosen = resolve(words,o,store);
+  const store = {'option:extraMeanings':true,'option:pair':false}, o = settings(store), chosen = resolve(words,o,store);
   return [[...glosses(chosen,new Map(tokens.map(t => [t.surface,1])),o,store)].map(w => w.word),chosen.map(w => w.word)];
 }
 assert.deepEqual(off('poke fun','poke fun',['놀리다'],{poke:['찌르다'],fun:['재미']}),[[],['poke fun','poke fun']]);
@@ -339,7 +340,7 @@ assert.deepEqual(off('pay heed','pay heed',['주의를 기울이다'],{pay:['지
 // One syllable is no evidence inside another word (문 / 문제).
 assert.deepEqual(off('door case','door case',['문제를 풀다'],{door:['문'],case:['풀다']})[0],['case']);
 // The parse decides whether the words are the phrase or parts of a larger clause.
-function clause(text, key, rows, sense = '표현') {
+function glossed(text, key, rows, sense = '표현', senses = {}) {
   let end = 0;
   const tokens = rows.map(([surface,upos,,deprel]) => {
     const start = text.indexOf(surface,end);
@@ -347,10 +348,31 @@ function clause(text, key, rows, sense = '표현') {
     return {surface,upos,deprel,ranges:[[start,end]]};
   });
   tokens.forEach((t,i) => { t.parent = tokens[rows[i][2]-1]; });
-  const words = tokens.map(({surface,ranges}) => ({word:surface.toLowerCase(),pos:'other',ranges,senses:[]}));
+  const words = tokens.map(({surface,ranges,upos}) => ({word:surface.toLowerCase(),pos:upos === 'NOUN' ? 'noun' : 'other',ranges,senses:senses[surface] || []}));
   markMeanings(text,tokens,words,{[key+'|phrase']:[sense]},names,{[key]:'phrase'});
-  return [...automatic(words,new Map(),settings({}),{})].map(w => w.word);
+  return [...automatic(words,new Map(),settings({}),{})];
 }
+const clause = (...args) => glossed(...args).map(w => w.word);
+// All right and well done mean different things by where they stand, whatever the dictionary lists first.
+const used = (...args) => glossed(...args).filter(w => w.focus).map(w => w.senses.slice(0,w.focus).join(' · '));
+const allRight = (text, rows) => used(text,'all right',rows,'괜찮은');
+const pairOf = (id, head, deprel, upos = 'ADV') => [['all','ADV',id+1,'advmod'],['right',upos,head,deprel]];
+const she = [['She','PRON',2,'nsubj'],['left','VERB',0,'root']];
+assert.deepEqual(allRight('She left, all right.',[...she,...pairOf(3,2,'parataxis')]),['정말로']);
+assert.deepEqual(allRight('She left, all right?',[...she,...pairOf(3,2,'parataxis')]),['알겠지']);
+assert.deepEqual(allRight('- She left.\n- all right.',[...she,...pairOf(3,2,'parataxis')]),['좋아 · 알았어']);
+assert.deepEqual(allRight('We left, all right!',[['We','PRON',2,'nsubj'],['left','VERB',0,'root'],...pairOf(3,2,'parataxis')]),['좋아 · 알았어']);
+assert.deepEqual(allRight('Leave, all right.',[['Leave','VERB',0,'root'],...pairOf(2,1,'parataxis')]),['좋아 · 알았어']);
+assert.deepEqual(allRight('Leave, all right, Ruth?',[['Leave','VERB',0,'root'],...pairOf(2,1,'parataxis'),['Ruth','PROPN',1,'vocative']]),['알겠지']);
+assert.deepEqual(allRight('Oh, all right, who left?',[['Oh','INTJ',5,'discourse'],...pairOf(2,5,'advmod'),['who','PRON',5,'nsubj'],['left','VERB',0,'root']]),['좋아 · 알았어']);
+assert.deepEqual(allRight('Is she all right?',[['Is','AUX',4,'cop'],['she','PRON',4,'nsubj'],...pairOf(3,0,'root','ADJ')]),['괜찮은']);
+const wellDone = (text, rows, senses) => used(text,'well done',rows,'잘했어',senses);
+const done = (id, head, deprel) => [['well','ADV',id+1,'advmod'],['done','VERB',head,deprel]];
+assert.deepEqual(wellDone('Ruth, well done!',[['Ruth','PROPN',3,'nsubj'],...done(2,0,'root')]),['잘했어']);
+const cut = [['The','DET',2,'det'],['cut','NOUN',5,'nsubj:pass'],['is','AUX',5,'aux:pass'],...done(4,0,'root')];
+assert.deepEqual(wellDone('The cut is well done.',cut),['잘된']);
+assert.deepEqual(wellDone('The cut is well done.',cut,{cut:['돼지고기']}).at(-1),'완전히 익힌');
+assert.deepEqual(wellDone('They like it well done.',[['They','PRON',2,'nsubj'],['like','VERB',0,'root'],['it','PRON',2,'obj'],...done(4,2,'xcomp')]),['완전히 익힌']);
 // Something to say is only said: with a subject the same words are literal.
 const leg3 = (...rows) => [...rows,['a','DET',rows.length+2,'det'],['leg','NOUN',rows.length,'obj']];
 assert.deepEqual(clause('Break a leg!','break a leg',leg3(['Break','VERB',0,'root']),'행운을 빌어'),['break a leg']);
