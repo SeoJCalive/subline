@@ -388,7 +388,7 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
 }
 @media (max-width:374px) {
   #listTitle,#systemTitle { font-size:var(--t-m); }
-  #choose,#revertSystem { font-size:var(--t-s); padding-inline:2px; }
+  #choose,#stopChoosing,#revertSystem { font-size:var(--t-s); padding-inline:2px; }
   #export { gap:0; padding-inline:0; font-size:var(--t-s); white-space:nowrap; }
   #export .actions { gap:0; }
   .bar:has(.view) { gap:6px; }
