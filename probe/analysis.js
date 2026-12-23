@@ -819,9 +819,9 @@
   const isThing = t => t.upos === 'PRON' ? /^(?:it|this|that|these|those|what|which|(?:some|any|every|no)thing)$/.test(word(t.form)) : !isPerson(t);
   // It's relaxing describes, although nothing but the verb tells it from It's raining: what it does to people is
   // left without an object. Either Compromise or the parser takes these for verbs. Somebody who is missing misses nothing.
-  const describing = /^(?:alarm|appall|concern|convinc|damn|daunt|degrad|demoraliz|disconcert|discourag|distress|enlighten|entertain|exasperat|exhaust|fascinat|fulfill|harrow|haunt|heartbreak|humbl|infuriat|invigorat|miss|mortify|nauseat|patroniz|perplex|pleas|puzzl|relax|reward|sicken|traumatiz|unsettl|upsett)ing$/;
-  // He's worrying and he's tiring of it are about himself. Of a thing they describe as well: It's worrying.
-  const describingThings = /^(?:suffocat|tir|worry)ing$/;
+  const describing = /^(?:alarm|appall|concern|convinc|damn|daunt|degrad|demoraliz|disconcert|discourag|distress|enlighten|entertain|exasperat|exhaust|fascinat|fulfill|harrow|haunt|heartbreak|humbl|infuriat|invigorat|miss|mortify|nauseat|patroniz|perplex|pleas|puzzl|reward|sicken|traumatiz|unsettl|upsett)ing$/;
+  // He's relaxing and he's tiring of it are about himself. Of a thing they describe as well: It's worrying.
+  const describingThings = /^(?:relax|suffocat|tir|worry)ing$/;
   const doing = form => /ing$/.test(form) && !describing.test(form) && tag(nlp("it's " + form).json()[0]?.terms.at(-1), 'Gerund');
 
   // Compromise knows these only as adjectives.

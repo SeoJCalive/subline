@@ -410,6 +410,9 @@ async function integration() {
   agree('These are sleeping pills.', goods('These', 'pills', 'sleeping'), 'These / are / sleeping pills.', ['simple-present', 'are'], ['subject', 'These'], ['complement', 'sleeping pills']);
   // Nothing but its object tells what somebody does from what he is like.
   agree('She is exhausting.', said('exhausting', 'VERB'), 'She / is / exhausting.', ['simple-present', 'is'], ['subject', 'She'], ['complement', 'exhausting']);
+  // Somebody relaxes, and a thing is relaxing.
+  agree('She is relaxing.', said('relaxing', 'VERB'), 'She / is relaxing.', ['present-progressive', 'is relaxing'], ['subject', 'She']);
+  agree('It is relaxing.', [['It', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], ['relaxing', 'VERB', 0, 'root']], 'It / is / relaxing.', ['simple-present', 'is'], ['subject', 'It'], ['complement', 'relaxing']);
   agree('She is annoying him.', said('annoying', 'ADJ', [['him', 'PRON', 3, 'obj']]), 'She / is annoying / him.', ['present-progressive', 'is annoying'], ['subject', 'She'], ['object', 'him']);
   agree("Nora's driving.", [['Nora', 'PROPN', 3, 'nmod:poss'], ["'s", 'PART', 1, 'case'], ['driving', 'VERB', 0, 'root']], "Nora's driving.", ['present-progressive', "'s driving"], ['subject', 'Nora']);
   // One place and one adverb, however their words hang from the verb. But wound up is a verb.
