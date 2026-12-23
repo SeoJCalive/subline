@@ -89,8 +89,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     const reviewed = index?.fixed?.[word];
     // Take out the trash is not a takeout, and Let me go is not Let go!
     const pos = reviewed && !(part === 'verb' && (reviewed === 'noun' || ranges.length > 1 && index.entries[word+'|verb'])) ? reviewed : part;
-    const senses = index?.entries[word+'|'+pos] || index?.entries[word+'|phrase'] || [];
-    return {word,pos,ranges,family:family(dictionary,word,part,senses),senses};
+    const name = pos === 'noun' && index?.variants.closed[word] || word;
+    const senses = index?.entries[name+'|'+pos] || index?.entries[name+'|phrase'] || [];
+    return {word:name,pos,ranges,family:family(dictionary,word,part,senses),senses};
   }
   // Ran out of the house, went through the door and came across the street only move. Out of also moves
   // out of any one thing: a supply that runs out is a mass or a plural (ran out of milk, of the pills).
@@ -153,7 +154,8 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         if (full && full.pos !== partOf(upos)) upos = tagOf[full.pos];
         // No fuckin' idea: beside a noun it describes, whatever the parser makes of the rest.
         else if (full && t.deprel === 'compound' && readings(index,full.word,['adj']).length) upos = 'ADJ';
-        else if (/^like$/i.test(t.form) && /^(?:INTJ|ADJ|ADV|AUX)$/.test(upos)) upos = pausing(text,a,b) ? 'INTJ' : upos === 'ADJ' ? upos : 'ADP';
+        else if (/^like$/i.test(t.form) && (/^(?:INTJ|ADJ|ADV|AUX)$/.test(upos) || upos === 'VERB' && /(?:['’]s|\b(?:is|are|was|were|be|been))\s+$/i.test(text.slice(0,a))))
+          upos = pausing(text,a,b) ? 'INTJ' : upos === 'ADJ' ? upos : 'ADP';
         const object = upos === 'VERB' && taken;
         const surface = !full ? text.slice(a,b) : capital.test(t.form) ? full.word[0].toUpperCase()+full.word.slice(1) : full.word;
         const token = {surface,cut:!!full,pos:pos[upos] || 'other',ranges:[[a,b]],upos,deprel:t.deprel,parent:head,
@@ -214,10 +216,14 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         if (t.ranges.length === 1 && t.ranges[0][1] === token.ranges[0][1]) token.lexical = true;
         return t.pos === token.pos && t.surface === token.surface;
       });
+      const form = surfaceKey(token);
       if (token.root) token.lemma = token.root;
       else if (target?.lemma && !target.lemma.includes(' ')) token.lemma = target.lemma;
-      // Came up is grouped as one verb, and came alone has two roots in the dictionary.
-      else if (token.upos === 'VERB' && !index?.forms[surfaceKey(token)+'|verb']) token.lemma = api.headword(token.surface,'verb');
+      // Came up is grouped as one verb, and hoed alone has two roots in the dictionary.
+      else if (token.upos === 'VERB' && !index?.forms[form+'|verb']) token.lemma = api.headword(token.surface,'verb');
+      // A root guessed for a verb that the dictionary lists as written has to have that form: tuck is none of tick.
+      if (usable && token.pos === 'verb' && token.lemma && token.lemma !== form && (index.entries[form+'|verb'] || index.verbs.has(form)) &&
+          !dictionary.roots.get(form)?.includes(token.lemma)) token.lemma = form;
       if (usable && token.pos === 'adv') addAdverb(index,token.surface.toLowerCase());
     }
     const hits = usable ? api.lookup(tokens,dictionary,index,text,3,lexical).hits : [];

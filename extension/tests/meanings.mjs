@@ -276,15 +276,15 @@ assert.deepEqual(display('river of light',['NOUN','ADP','NOUN'],{'river of light
 // A slot may change at the same time as tense, number or spelling.
 const fixed = {"give someone a piece of one's mind":'phrase',"break one's heart":'phrase',
   'take a chance':'phrase','scare the hell out of':'phrase','run out of steam':'phrase',
-  'cell phone':'noun','drive through':'noun'};
-const entries = Object.fromEntries(Object.entries(fixed).map(([word,pos])=>[word+'|'+pos,['표현하다']]));
+  'cell phone':'noun','dining room':'noun','drive through':'noun'};
+const entries = Object.fromEntries(Object.entries(fixed).map(([word,pos])=>[(word === 'cell phone' ? 'cellphone' : word)+'|'+pos,['표현하다']]));
 function variants(text, tags, groups=[], store={}) {
   const tokens = [...text.matchAll(/[a-z]+|'s/g)].map(({0:surface,index},i) =>
     ({surface,upos:tags[i],ranges:[[index,index+surface.length]]}));
   const words = tokens.map(({ranges,upos,surface})=>({ranges,word:surface,
     pos:upos === 'VERB' ? 'verb' : 'noun',senses:['낱뜻']}));
   markMeanings(text,tokens,words,entries,names,fixed,{'give someone grief':'verb'},groups,
-    {verbs:{gave:'give',broke:'break',took:'take',ran:'run',scared:'scare'},joined:{cellphone:'cell phone'}});
+    {verbs:{gave:'give',broke:'break',took:'take',ran:'run',scared:'scare'},joined:{diningroom:'dining room'},closed:{'cell phone':'cellphone'}});
   return [...automatic(words,new Map(),settings(store),store)].map(w=>[w.word,w.ranges]);
 }
 assert.deepEqual(variants('gave her a piece of my mind',['VERB']),[["give someone a piece of one's mind",[[0,27]]]]);
@@ -302,10 +302,12 @@ assert.deepEqual(variants('ran completely out of steam',['VERB','ADV']),
 assert.deepEqual(variants('ran completely out of steam',['VERB','ADV'],[],{level:'all'}),
   [['run out of steam',[[0,3],[15,27]]],['completely',[[4,14]]]]);
 assert.deepEqual(variants('ran, completely out of steam',['VERB','ADV']).map(w=>w[0]),['ran','completely','out','of','steam']);
-assert.deepEqual(variants('cell-phones',[]),[['cell phone',[[0,11]]]]);
-assert.deepEqual(variants('cellphones',[]),[['cell phone',[[0,10]]]]);
-assert.deepEqual(variants('cellphones',[],[],{'rule:cell phone':'hide'}),[]);
-assert.deepEqual(variants('cell phones',[],[],{'rule:cell phone':'hide'}),[]);
+// A compound has one name however it is spelled: one word unless its right spelling is open.
+assert.deepEqual(variants('cell-phones',[]),[['cellphone',[[0,11]]]]);
+assert.deepEqual(variants('cell phones',[]),[['cellphone',[[0,11]]]]);
+assert.deepEqual(variants('diningrooms',[]),[['dining room',[[0,11]]]]);
+assert.deepEqual(variants('cell phones',[],[],{'rule:cellphone':'hide'}),[]);
+assert.deepEqual(variants('diningrooms',[],[],{'rule:dining room':'hide'}),[]);
 assert.deepEqual(variants('drive through',['VERB','ADP']).map(w=>w[0]),['drive','through']);
 assert.deepEqual(variants('cell — phones',[]).map(w=>w[0]),['cell','phones']);
 // An empty outer entry must not consume the shorter unit, even at the same start.
@@ -574,6 +576,16 @@ for (const [before,sentence,now] of [['cause','He quit ’cause he was tired.','
   ['cause',"She calls it 'cause and effect'.",'cause'],['cause',"He quit 'cause he was singin' badly.",'because'],['em',"'Get 'em,' he said.",'them'],
   ['singin','She’s singin’ again.','sing'],['nothin','Nothin’ here.','nothing'],["darlin'",'','darling'],['n','Rock ’n’ roll.','and'],['round',"They said 'round' twice.",'round'],['win','He said ‘win’ twice.','win'],['erin','Erin’s here.','erin']])
   assert.equal(currentName(short(),before,sentence),now,before+': '+sentence);
+// A name follows what the subtitles call the word, where the sentence leaves no doubt.
+const later = () => ({entries:{'being|noun':['존재'],'elect|verb':['선출하다'],'elected|adj':['선출된'],'laptop|noun':['노트북'],'dining room|noun':['식당'],'french horn|noun':['호른'],
+  'draw|verb':['그리다'],'fell|verb':['베다'],'morning|noun':['아침']},
+  forms:{'been|verb':'be','being|verb':'be','elected|verb':'elect','lap top|noun':'laptop','drew|verb':'draw','felled|verb':'fell'},
+  variants:{joined:{diningroom:'dining room'},closed:{'lap top':'laptop'}},renamed:{},verbs:new Set()});
+for (const [before,sentence,now] of [['been','I have been ill.','be'],['being','I’m just being kind.','be'],['being','A human being.','being'],['being','','being'],
+  ['elect','Our elected leaders.','elected'],['elect','They were elected.','elect'],['elect','They elect him.','elect'],['lap top','','laptop'],['laptop','My laptop.','laptop'],
+  ['diningroom','','dining room'],['French horn','A French horn.','french horn'],['drew','Will you help Drew?','drew'],['drew','She drew it.','draw'],['fel','They felled it.','fell'],
+  ['croutons','With croutons, please.','crouton'],['croutons','','croutons'],['croutons','croutons','croutons'],['teagues','Ms. Teagues!','teagues'],['mornin','Each mornin’, I wake.','morning']])
+  assert.equal(currentName(later(),before,sentence),now,before+': '+sentence);
 // An expression has its own tense meaning wherever its verb form, its adverbs and a contraction leave it in place.
 const tenses = {form:{'present-perfect':'이름','past-perfect':'이름','modal-perfect':'이름','passive-present':'이름'},
   expression:{'have been to':'가 봄','used to':'예전','be used to':'익숙'}};

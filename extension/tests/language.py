@@ -958,9 +958,12 @@ def check_toggles(ui,worker):
     # A short form moves to its whole word: with its sentence, without one, by its rule alone, and never over a row already there.
     row = lambda word, meaning, sentence: {'word':word,'meaning':meaning,'sentence':sentence,'title':'Test','addedAt':1}
     before = {'saved:cause':row('cause','원인 · 일으키다',"He quit 'cause he was tired."),'saved:em':row('em','그들을 · 그것들을',''),'saved:them':row('them','그들을','I saw them.'),
-              'saved:bout':row('bout','','The bout lasted an hour.'),'saved:round':row('round','라운드',"'Round two,' he said."),'saved:til':row('til','',''),'rule:shoulda':'hide','rule:cause':'show'}
+              'saved:bout':row('bout','','The bout lasted an hour.'),'saved:round':row('round','라운드',"'Round two,' he said."),'saved:til':row('til','',''),'rule:shoulda':'hide','rule:cause':'show',
+              'saved:lap top':row('lap top','노트북','My lap top.'),'saved:diningroom':row('diningroom','','In the diningroom.'),'rule:cell phone':'hide','ruleAdded:cell phone':3}
     after = {'saved:because':{**before['saved:cause'],'word':'because','meaning':''},'saved:them':before['saved:them'],'saved:bout':before['saved:bout'],
-             'saved:round':before['saved:round'],'saved:until':{**before['saved:til'],'word':'until'},"rule:should've":'hide','rule:because':'show'}
+             'saved:round':before['saved:round'],'saved:until':{**before['saved:til'],'word':'until'},"rule:should've":'hide','rule:because':'show',
+             'saved:laptop':{**before['saved:lap top'],'word':'laptop'},'saved:dining room':{**before['saved:diningroom'],'word':'dining room'},
+             'rule:cellphone':'hide','ruleAdded:cellphone':3}
     # The old rows go last.
     worker.evaluate('''async rows => {
       await chrome.storage.local.set(rows);
@@ -1054,6 +1057,7 @@ def check_readings(ui):
          'They were all hopped up on caffeine.','The boy hopped up on the couch.','[rock music plays]','He threw a rock.','Goal!','I work at Apple.',
          "He quit 'cause he was tired.","He's 'round the corner.",'One more round.','The bout lasted an hour.',"Lots o' luck.","I'm doin' fine.","You got no fuckin' idea.","'Round two,' he said.",
          'I was, like, obsessed with her.',"It's like you have superpowers.",'Give it back.','Later on we can talk.','I need to leave.','There is a spider.','There they are.',
+         'My laptop broke.','My lap top broke.','The diningroom is dark.','They tuck away at the bottom.','You came home.',"I know what it's like to be alone.",
          'Wait, you read Italian?','Thanks for coming.','[door closes]','[train whistle]','[man on radio]','[sighs]'])
     # A noun is no reading of a verb that lacks one.
     assert not words['They bandage it.|bandage']['senses'] and words['They object to it.|object']['senses'][0] == '반대하다'
@@ -1073,8 +1077,10 @@ def check_readings(ui):
     for key, sense in {"He quit 'cause he was tired.|because":'왜냐하면',"He's 'round the corner.|around":'주위에','One more round.|round':'차례',"'Round two,' he said.|round":'차례','The bout lasted an hour.|bout':'한바탕',
                        "Lots o' luck.|of":'의',"I'm doin' fine.|do":'하다',"You got no fuckin' idea.|fucking":'빌어먹을','I was, like, obsessed with her.|like':'음',
                        "It's like you have superpowers.|like":'처럼','Give it back.|back':'뒤로','Later on we can talk.|on':'계속','I need to leave.|to':'하는 것','There is a spider.|there':'있다',
-                       'There they are.|there':'거기에','Wait, you read Italian?|wait':'기다리다','Thanks for coming.|thanks':'고마워','[door closes]|close':'닫다','[train whistle]|train':'열차','[man on radio]|on':'위에'}.items():
+                       'There they are.|there':'거기에','My laptop broke.|laptop':'노트북','They tuck away at the bottom.|tuck':'밀어 넣다','You came home.|come':'오다',
+                       "I know what it's like to be alone.|like":'처럼','The diningroom is dark.|dining room':'식당','Wait, you read Italian?|wait':'기다리다','Thanks for coming.|thanks':'고마워','[door closes]|close':'닫다','[train whistle]|train':'열차','[man on radio]|on':'위에'}.items():
         assert words[key]['senses'][0] == sense, (key,words[key]['senses'])
+    assert words['My lap top broke.']['groups'] == ['laptop']
     for line, sense in {'It freaked him out.':'기겁하게 하다','I freaked out.':'기겁하다'}.items():
         assert words[line]['phrases']['freak out'] == sense, line
     assert words['They were all hopped up on caffeine.']['groups'] == ['hopped up'] and words['The boy hopped up on the couch.']['groups'] == []

@@ -19,8 +19,9 @@ const title = /^(?:mr|mrs|ms|miss|sir|madam|lady|lord|king|queen|prince|princess
 export const capital = /^[A-Z][a-z]/;
 
 // Every sentence begins with a capital. Inside one, or on a proper noun, it marks a name: Byers is no plural of byer.
+const midway = /[a-z\d,;]['"’”]?\s+["“‘]?$/;
 export const nameCue = (t, text) => capital.test(t.surface) &&
-  (t.upos === 'PROPN' || /[a-z\d,;]['"’”]?\s+["“‘]?$/.test(text.slice(0,t.ranges[0][0])));
+  (t.upos === 'PROPN' || midway.test(text.slice(0,t.ranges[0][0])));
 
 function personal(t, before, after, names) {
   if (!capital.test(t.surface) || title.test(t.surface) || /^(?:God|Jesus|Christ|Heaven)$/.test(t.surface)) return false;
@@ -175,7 +176,7 @@ export const doing = (text, t) => /ing$/i.test(t.surface) && progressive.test(te
 // offsets for lookup and manual rules, even when a spelling changes length.
 function fixedReading(text, tokens, singles, i, entries, fixed, units, variants, groups, dictionary, gloss) {
   const first = singles[i], start = first.ranges[0][0];
-  const verb = first.pos === 'verb' || tokens[i].upos === 'VERB';
+  const verb = first.pos === 'verb' || tokens[i].upos === 'VERB', named = (key, pos) => pos === 'noun' && variants?.closed?.[key] || key;
   let prefix = '', rooted = '', match, count = 0, hyphen = false, insert;
   for (let j=i; j<singles.length; j++) {
     const t = singles[j], [a,b] = t.ranges[0];
@@ -193,7 +194,7 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
         if (first.pos !== 'noun' || !variants) continue;
         const word = variants.joined[part] || variants.joined[first.word] ||
           (part.endsWith('s') && variants.joined[part.slice(0,-1)]);
-        // cellphones is a spelling of one headword, not an expression.
+        // Diningrooms is a spelling of one headword, not an expression.
         if (word && fixed[word] === 'noun') Object.assign(first,{word,senses:entries[word+'|noun']});
         continue;
       }
@@ -219,9 +220,9 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
     for (const key of keys) {
       const pos = fixed[key] && !(fixed[key] === 'noun' && verb) ? fixed[key]
         : entries[key+'|verb'] ? 'verb' : entries[key+'|noun'] ? 'noun' : 'phrase';
-      const senses = entries[key+'|'+pos];
-      if (!senses || groups.some(g => g.word === key && g.ranges[0][0] === start && g.ranges.at(-1)[1] === b)) continue;
-      groups.push({word:key,pos,senses,ranges:[[start,b]],registeredOnly:true,adjacent:true,
+      const word = named(key,pos), senses = entries[word+'|'+pos];
+      if (!senses || groups.some(g => g.word === word && g.ranges[0][0] === start && g.ranges.at(-1)[1] === b)) continue;
+      groups.push({word,pos,senses,ranges:[[start,b]],registeredOnly:true,adjacent:true,
         family:family(dictionary,key,pos,senses)});
     }
     const literal = keys.length;
@@ -240,7 +241,7 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
     }
     // Flexible determiners and adverb gaps require a reviewed expression.
     // A translated, shorter particle verb must not defeat a full idiom.
-    const meaning = k => fixed[k] === 'phrase' ? phrasing(k,entries,tokens[i],tokens,gloss,k !== prefix) : entries[k+'|'+(fixed[k] || units[k])] || [];
+    const meaning = k => fixed[k] === 'phrase' ? phrasing(k,entries,tokens[i],tokens,gloss,k !== prefix) : entries[named(k,fixed[k])+'|'+(fixed[k] || units[k])] || [];
     const usable = k => fixed[k] && (fixed[k] !== 'phrase' || meaning(k).length);
     const word = keys.find(usable) || keys.find(k => !fixed[k] && units?.[k] &&
       (k === prefix || k === rooted || units[k] === 'noun' || slot.test(k)));
@@ -258,10 +259,10 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
     }
     if (pos === 'name' && !(capital.test(tokens[i].surface) && capital.test(tokens[j].surface) &&
         (institution.test(tokens[j].surface) || tokens[i].upos === 'PROPN' && tokens[j].upos === 'PROPN'))) continue;
-    if (!constituent(text,tokens,i,j,entries[word+'|noun'])) continue;
+    if (!constituent(text,tokens,i,j,entries[named(word,'noun')+'|noun'])) continue;
     // An untranslated extension is not a better reading of a translated prefix.
     if (!senses.length && match?.senses.length) continue;
-    match = {word,pos,ranges:[[start,b]],senses,size:j-i+1};
+    match = {word:named(word,pos),pos,ranges:[[start,b]],senses,size:j-i+1};
     if (keys.indexOf(word) >= contiguous) {
       const n = insert.token;
       match.ranges = [[start,singles[n-1].ranges[0][1]],[singles[n+1].ranges[0][0],b]];
@@ -379,7 +380,7 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
     if (!span && t.modifiesNext && /^[ \t]+$/.test(text.slice(b,singles[i+1].ranges[0][0])) && !doing(text,t)) {
       // A dining table is listed as such: dining is neither the headword dine nor a verb here.
       const next = singles[i+1], word = [t.surface.toLowerCase(),item.word].flatMap(w =>
-        [next.word,tokens[i+1].surface.toLowerCase()].map(noun => w+' '+noun)).find(w => entries[w+'|noun']);
+        [next.word,tokens[i+1].surface.toLowerCase()].map(noun => variants?.closed?.[w+' '+noun] || w+' '+noun)).find(w => entries[w+'|noun']);
       if (word) span = {word,pos:'noun',senses:entries[word+'|noun'],ranges:[[a,next.ranges[0][1]]],size:2};
     }
     if (!span) continue;
@@ -501,7 +502,8 @@ export function cutWord(index, text, a, b) {
   if (!leads && !trails) return word;
   // Between two marks stands a quoted word, or rock 'n' roll.
   if (leads && trails) return "'"+word+"'";
-  const own = readings(index,word).length > 0;
+  // Nor is it a quoted noun or verb in front of I or we: 'Cause I said so.
+  const own = readings(index,word).length > 0 && !(leads && /^\s+(?:I|we|he|she|they)\b/.test(text.slice(b)));
   if (trails) {
     const opened = [...text.slice(0,a).matchAll(/(?:^|[^\p{L}\d])['‘]([\p{L}\d]+)/gu)].some(([,first]) => !fullWord(index,"'"+first.toLowerCase()));
     return own && opened ? word : word+"'";
@@ -541,6 +543,7 @@ export function verbRoot(index, form) {
   const known = word => index.verbs.has(word) || !!index.entries[word+'|verb'];
   const [,stem,ending] = form.match(/^(.+?)(ies|ied|es|ed|ing|s)$/) || [];
   if (!stem || known(form)) return;
+  if (/^[dltv]ying$/.test(form)) return form[0]+'ie';
   if (/^ie[sd]$/.test(ending)) return [stem+'y',stem+'ie',stem+'i'].find(known);
   if (ending === 's') return known(stem) ? stem : undefined;
   // Prefer the usual spelling of a variant: schmooze and teethe, not schmooz and teeth.
@@ -568,15 +571,38 @@ export function currentName(index, word, sentence = '') {
   const said = sentence || word, cuts = index && /^[a-z]+'?$/.test(word) ? [...said.matchAll(lexemes)]
     .filter(([form]) => form.toLowerCase() === word.replace("'",'')).map(m => cutWord(index,said,m.index,m.index+m[0].length)) : [];
   const full = cuts.length && cuts.every(cut => cut.includes("'")) && fullWord(index,cuts[0])?.word;
-  if (full) return dictionaryParts.map(pos => index.forms[full+'|'+pos]).find(Boolean) || (readings(index,full).length ? full : verbRoot(index,full));
+  if (full) {
+    const root = dictionaryParts.map(pos => index.forms[full+'|'+pos]).find(Boolean) || !readings(index,full).length && verbRoot(index,full);
+    // Whether fuckin' describes or does something is for the sentence to say.
+    return root && reading(index,full,'adj') ? word : root || full;
+  }
   const own = index && mistaken(index,word,sentence);
   if (own) return own;
-  if (!index || !/^[a-z]+$/.test(word) || readings(index,word,dictionaryParts,true).length) return word;
-  const roots = new Set(dictionaryParts.map(pos => index.forms[word+'|'+pos]).filter(Boolean));
+  if (!index) return word;
+  const seen = [...sentence.matchAll(lexemes)].map(m => ({form:m[0],before:sentence.slice(0,m.index),after:sentence.slice(m.index+m[0].length)}));
+  const same = seen.filter(({form}) => form.toLowerCase() === word), {forms} = index;
+  // Inside a sentence a capital marks a name: Drew, Hong Kong.
+  if (same.length && same.every(({form,before}) => capital.test(form) && midway.test(before))) return word;
+  if (readings(index,word,dictionaryParts,true).length) {
+    // I'm just being realistic is no being. An adjective, as in She is charming, would stand there too.
+    if (same.length) return !reading(index,word,'adj') && same.every(({before}) => progressive.test(before)) && /ing$/.test(word) && forms[word+'|verb'] || word;
+    // Our elected leaders and so depressed were filed under elect and depress, before they had a meaning of their own.
+    const described = seen.filter(({form}) => forms[form.toLowerCase()+'|verb'] === word), [{form,before,after} = {}] = described;
+    return described.length === 1 && reading(index,form.toLowerCase(),'adj') && (/\b(?:very|so|too|quite|more|most|pretty)\s+$/i.test(before) ||
+      /\b(?:an?|the|my|your|his|its|our|their)\s+$/i.test(before) && /^\s+[a-z]/i.test(after)) ? form.toLowerCase() : word;
+  }
+  // French horn and lap top have one spelling now.
+  if (reading(index,word.toLowerCase(),'noun')) return word.toLowerCase();
+  const roots = new Set([...dictionaryParts.map(pos => forms[word+'|'+pos]),index.variants?.joined[word]].filter(Boolean));
   if (roots.size) return roots.size === 1 ? [...roots][0] : word;
-  // A capital may belong to a name, such as Harding.
-  const [form] = sentence.match(new RegExp(`\\b${word}d?\\b`)) || [];
-  return form && verbRoot(index,form) || word;
+  if (!/^[a-z]+$/.test(word) || !sentence) return word;
+  // A capital may belong to a name, such as Harding. Grovele and fel were guessed from groveled and felled.
+  const at = seen.filter(({form}) => form === word || form.startsWith(word) && /^[a-z]?(?:d|ed|ing)$/.test(form.slice(word.length)));
+  const root = at.length && (forms[at[0].form+'|verb'] || verbRoot(index,at[0].form));
+  if (root?.length > 2) return root;
+  // A plural that no list has still names one of them, if the sentence and not only its rule has it. Pancreas is none.
+  return same.length && sentence !== word && same.every(({form}) => form === word) && word.length > 4 && /[^aiosuv]s$|[^v]es$/.test(word)
+    ? word.replace(/ies$/,'y').replace(/(ch|sh|x|z|s)es$/,'$1').replace(/s$/,'') : word;
 }
 
 // The rest of a contraction whose host has the meaning: she's, they'd've.

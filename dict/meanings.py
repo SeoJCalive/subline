@@ -80,6 +80,24 @@ mighta might've verb
 """.strip().split('\n')]
 
 
+# Compounds whose right spelling is open. The others that the source also lists as one word (laptop) are one.
+OPEN = {name.strip() for name in """
+air conditioner, air conditioning, air force, air fryer, back door, belly button, black eye, black market, blood test,
+body bag, body spray, body wash, book club, break room, cab driver, car park, car wash, cash flow, cling film,
+coffee shop, cotton ball, day job, dining room, dish soap, dog food, down payment, dress code, dressing room,
+drive through, dry cleaner, face mask, face wash, fairy tale, field trip, fire truck, floor plan, food chain, gift card,
+gift shop, ground floor, half brother, half sister, hand soap, heart attack, high school, home run, hot dog, hot sauce,
+hot spring, ice cream, ice cube, ice pack, junk food, life jacket, light bulb, lip balm, lip gloss, living room,
+locker room, lunch break, middle class, middle school, movie star, nail polish, night shift, peanut butter, phone call,
+post office, power bank, power plant, road trip, school bus, school year, seat belt, soda water, soft drink,
+stock market, sun cream, taxi driver, teddy bear, time zone, toilet paper, tow truck, trash bag, trash can, video game,
+wine glass, zip code""".split(',')}
+
+# Of two roots with a meaning, the everyday one: came belongs to come rather than to cum.
+EVERYDAY_ROOTS = {'came|verb': 'come', 'dying|verb': 'die', 'flown|verb': 'fly', 'laid|verb': 'lay', 'ridden|verb': 'ride',
+                  'singing|verb': 'sing', 'leaves|noun': 'leaf', 'stories|noun': 'story', 'corpses|noun': 'corpse'}
+
+
 def lookup_forms(db, entries):
     # Multiple possible roots are unsafe without a contextual lemmatizer.
     forms = {}
@@ -171,7 +189,14 @@ def unit_index(db):
     return units
 
 
-def unit_variants(db, fixed, units):
+def joined_spellings(db, fixed):
+    # Only collapse reviewed compounds with evidence for the joined spelling.
+    nouns = {w for w, in db.execute("SELECT DISTINCT lemma FROM form WHERE pos='noun'")}
+    return {key.replace(' ', ''): key for key, pos in fixed.items()
+            if pos == 'noun' and ' ' in key and key.replace(' ', '') in nouns}
+
+
+def unit_variants(db, fixed, units, joined):
     # Some verb heads have no translated entry of their own. Resolve their forms
     # independently so a new idiom never changes single-word lookup or level.
     heads = {key.split()[0] for index in (fixed, units) for key, pos in index.items()
@@ -181,11 +206,8 @@ def unit_variants(db, fixed, units):
         if lemma in heads and surface not in heads:
             roots[surface] = None if surface in roots else lemma
 
-    # Only collapse reviewed compounds with evidence for the joined spelling.
-    # Conversely, retain product nouns indexed only with a hyphen or as one word.
+    # Retain product nouns indexed only with a hyphen or as one word.
     nouns = {w for w, in db.execute("SELECT DISTINCT lemma FROM form WHERE pos='noun'")}
-    joined = {key.replace(' ', ''): key for key, pos in fixed.items()
-              if pos == 'noun' and key.replace(' ', '') in nouns}
     for word in sorted(w for w in nouns if w.count('-') == 1):
         left, right = word.split('-')
         if left.isalpha() and right in PRODUCTS:
@@ -197,7 +219,8 @@ def unit_variants(db, fixed, units):
         for head in heads:
             if word.endswith(head) and len(word) >= len(head) + 3 and word[:-len(head)] in translated:
                 units.setdefault(word[:-len(head)] + ' ' + head, 'noun')
-    return dict(verbs={s: v for s, v in roots.items() if v}, joined=joined)
+    return dict(verbs={s: v for s, v in roots.items() if v}, joined={c: o for c, o in joined.items() if o in OPEN},
+                closed={o: c for c, o in joined.items() if o not in OPEN})
 
 
 def build_meanings(db, corrections, general=None, language=None):
@@ -273,10 +296,23 @@ def build_meanings(db, corrections, general=None, language=None):
                         if alternative:
                             senses.append(alternative)
                 entries[key] = senses
+    # Lap top is reviewed as an expression, but laptop is the word. It takes the meaning and leaves the other spelling as a form.
+    joined = joined_spellings(db, fixed) if general else {}
+    for closed, spaced in joined.items():
+        if spaced not in OPEN:
+            key = closed + '|noun'
+            entries[key] = reviewed[key] = entries.pop(spaced + '|noun')
+            corrected.add(key)
+            established.add(key)
+            established.discard(spaced + '|noun')
     forms = lookup_forms(db, entries)
     if not general:
         return dict(schemaVersion=1, source=source, entries=entries, forms=forms)
     forms.update(lookup_forms(db, {key: entries[key] for key in established}))
+    forms.update({key: root for key, root in EVERYDAY_ROOTS.items() if key not in entries and root + key[-5:] in entries})
+    # The plural of bee is long gone.
+    forms.pop('been|noun', None)
+    forms.update({spaced + '|noun': closed for closed, spaced in joined.items() if spaced not in OPEN})
     for short, word, *parts in SHORTENED:
         forms.update({f'{short}|{pos}': word for pos in parts if f'{word}|{pos}' in entries})
     nouns = {key[:-5] for key in entries.keys() | forms.keys() if key.endswith('|noun')}
@@ -294,7 +330,7 @@ def build_meanings(db, corrections, general=None, language=None):
     source['changes'] += ' Indexed multiword names, idiomatic verb frames and product/service compounds.'
     source['changes'] += ' Added pronoun frames, compound spelling variants and unit-only verb roots.'
     units = unit_index(db)
-    variants = unit_variants(db, fixed, units)
+    variants = unit_variants(db, fixed, units, joined)
     # Display evidence only; keep sense order, level and the lookup index independent.
     reviewed_words = [key for key in reviewed if ' ' not in key]
     interjections = [w for w, in db.execute("""SELECT DISTINCT lemma FROM gloss
