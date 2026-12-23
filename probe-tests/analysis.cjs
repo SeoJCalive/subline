@@ -282,6 +282,10 @@ async function integration() {
   assert.deepEqual(only("He's put on weight.", clipped('put', [['on', 'ADP', 5, 'case'], ['weight', 'NOUN', 3, 'obl']]), 'form'), []);
   assert.deepEqual(only("I'd been waiting.", [['I', 'PRON', 4, 'nsubj'], ["'d", 'AUX', 4, 'aux'], ['been', 'AUX', 4, 'aux'], ['waiting', 'VERB', 0, 'root']], 'form'),
     [['past-perfect-progressive', [[1, 16]]]]);
+  const everybody = (verb, more) => [['Everybody', 'PRON', 2, 'nsubj'], [verb, 'VERB', 0, 'root'], ...more];
+  assert.deepEqual(only('Everybody put your hands up!', everybody('put', [['your', 'PRON', 4, 'nmod:poss'], ['hands', 'NOUN', 2, 'obj'], ['up', 'ADP', 2, 'compound:prt'], ['!', 'PUNCT', 2, 'punct']]), 'form'), []);
+  assert.deepEqual(only('Everybody get down!', everybody('get', [['down', 'ADV', 2, 'advmod'], ['!', 'PUNCT', 2, 'punct']]), 'form'), [['imperative', [[10, 18]]]]);
+  assert.deepEqual(only('Everybody quit.', everybody('quit', [['.', 'PUNCT', 2, 'punct']]), 'form'), [['simple-past', [[10, 14]]]]);
   assert.deepEqual(only("We'd better be going.", [['We', 'PRON', 5, 'nsubj'], ["'d", 'AUX', 5, 'aux'], ['better', 'ADV', 5, 'advmod'], ['be', 'AUX', 5, 'aux'], ['going', 'VERB', 0, 'root']], 'form'),
     [['modal-progressive', [[2, 4], [12, 20]]]]);
   assert.deepEqual(only('When was the last time you heard it?', [['When', 'ADV', 0, 'root'], ['was', 'AUX', 1, 'cop'], ['the', 'DET', 5, 'det'], ['last', 'ADJ', 5, 'amod'],

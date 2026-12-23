@@ -422,6 +422,13 @@
       return /^(?:NOUN|PROPN)$/.test(s.upos) && /Singular|Uncountable|ProperNoun/.test(tags) && !/Plural/.test(tags) && word(s.form) !== 'police'
         && !tokens.some(v => v.head === s.id && v.deprel === 'conj');
     };
+    // A clause about everybody or somebody can also be a command to them, and a question can leave its verb out:
+    // Everybody put your hands up!, Everyone set? But Someone cut the wire. only reports.
+    const anyone = (s, tokens) => /^(?:no|some|any|every)(?:one|body)$/.test(word(s.form)) || /^no one$/.test(word(text.slice(tokens[s.id - 2]?.start, s.end)));
+    const mainClause = t => /^(?:root|parataxis|conj)$/.test(t.deprel);
+    const ambiguous = (s, t, tokens) => anyone(s, tokens) && mainClause(t)
+      && (/^[!?]/.test(tokens.at(-1).form) || tokens.some(v => /^your(?:self|selves)?$/.test(word(v.form)))
+        || /^every/.test(word(s.form)) && kids(tokens, t).some(v => /^(?:obj|compound:prt|xcomp)$/.test(v.deprel)));
     const settled = new Map();
     const pastOrPresent = (t, tokens) => {
       const children = kids(tokens, t), lead = tokens[t.head - 1];
@@ -431,7 +438,7 @@
       if (!subject) return t.deprel === 'conj' && /^(?:simple-|imperative)/.test(settled.get(lead)) ? settled.get(lead) : null;
       // She demands that he cut it: a subjunctive has no agreement either.
       if (t.deprel === 'ccomp' && /^(?:suggest|insist|demand|recommend|propose|request|require)/.test(word(lead.form))) return null;
-      return singular(subject, t) ? 'simple-past' : null;
+      return singular(subject, t) && !ambiguous(subject, t, tokens) ? 'simple-past' : null;
     };
     // undefined: not a verb group. null: a verb whose tense the sentence leaves open.
     const settle = (label, ranges) => {
@@ -469,6 +476,10 @@
           && kids(tokens, t).some(v => v.end <= start && !(be.test(word(v.form)) && inverted(tokens, v, t) && !text.includes('?')) && (v.deprel === 'aux:pass' || v.deprel === 'aux'
             && (/^(?:did|having|'.+)$/.test(word(v.form)) || modal.test(word(v.form)) || be.test(word(v.form)) || have.test(word(v.form)))))) return;
       if (/^simple-(?:present|past)$/.test(label) && samePast.test(word(t.form))) return pastOrPresent(t, tokens);
+      // Everybody get down!: a singular subject without -s takes no present.
+      const clause = t.deprel === 'cop' ? head : t;
+      if (label === 'simple-present' && /^\w/.test(t.form) && mainClause(clause) && !/^\?/.test(tokens.at(-1).form) && headword(t.form, 'verb') === word(t.form)
+          && kids(tokens, clause).some(v => v.deprel === 'nsubj' && anyone(v, tokens)) && !kids(tokens, clause).some(v => v !== t && auxiliary(v))) return 'imperative';
       // 'd come is would come or had come.
       if (label === 'modal-infinitive' && word(t.form) === "'d" && (samePast.test(word(head.form)) || sameParticiple.test(word(head.form)))
           && !tokens.some(v => /^(?:if|rather|better)$/.test(word(v.form)))) return null;
