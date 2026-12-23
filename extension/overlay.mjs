@@ -115,7 +115,7 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   };
   box.onkeydown = e => e.stopPropagation();
   box.onclick = e => e.stopPropagation();
-  const select = node('select');
+  const select = rulePicker(node('select'));
   select.setAttribute('aria-label',copy.rule);
   for (const [key,value] of Object.entries(rules)) select.add(new Option(value,key));
   select.onchange = () => apply(root,() => actions.setRule(store,item.word,select.value),settingsText.saveError);

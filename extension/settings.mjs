@@ -356,7 +356,7 @@ function dictionarySenses(word) {
 const meaningless = word => dictionary !== null && !dictionarySenses(word).length;
 const resultLimit = 40;
 const control = line => line?.querySelector('input,select,.add,.remove');
-const bulk = $('#bulk'), all = $('#chooseAll'), changeRule = options($('#changeRule'),ruleOptions);
+const bulk = $('#bulk'), all = $('#chooseAll'), changeRule = rulePicker(options($('#changeRule'),ruleOptions));
 const selected = new Set();
 function selectionState() {
   const total = list.querySelectorAll('input').length;
@@ -365,6 +365,7 @@ function selectionState() {
   all.indeterminate = selected.size > 0 && !all.checked;
   $('#selected').textContent = format(copy.selected,{count:selected.size});
   $('#removeSelected').disabled = changeRule.disabled = !selected.size;
+  changeRule.querySelector('[value=show]').disabled = [...selected].some(meaningless);
 }
 function choose(active) {
   removed.clear();
@@ -389,12 +390,7 @@ all.onchange = () => {
 changeRule.onchange = async () => {
   const changes = Object.fromEntries([...selected].map(word => ['rule:'+word,changeRule.value]));
   changeRule.value = '';
-  try {
-    await local.set(changes);
-    choose(false);
-  } catch {
-    $('#selected').textContent = copy.saveError;
-  }
+  await apply(() => local.set(changes));
 };
 // One row shape for the whole dictionary: words already in the list and new ones differ only in their state.
 function renderList() {
@@ -580,12 +576,11 @@ dialog.oncancel = e => {
   search.focus();
 };
 dialog.onkeydown = e => {
-  // A focused select keeps the arrow keys for its own options.
-  if (e.isComposing || e.target !== search && (!list.contains(e.target) || e.target.tagName === 'SELECT')) return;
+  if (e.isComposing || e.altKey || e.target !== search && !list.contains(e.target)) return;
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
   e.preventDefault();
   const choices = [search,...[...list.querySelectorAll('.line')].map(control)];
-  const next = choices.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
+  const next = choices.indexOf(control(e.target.closest('.line')) ?? search) + (e.key === 'ArrowDown' ? 1 : -1);
   choices.at(next % choices.length).focus();
 };
 for (const id of ['csv','anki']) {

@@ -488,6 +488,10 @@ def check_lists(ui,worker,saved):
     search.fill('Coffee')
     expect(words.first).to_have_text('coffee')
     expect(ui.locator('#list select').first).to_have_value('')
+    search.press('ArrowDown')
+    ui.keyboard.press('ArrowDown')
+    expect(ui.locator('#list select').nth(1)).to_be_focused()
+    assert worker.evaluate('chrome.storage.local.get("rule:coffee")') == {}
     search.press('Enter')
     expect(ui.get_by_role('combobox',name='coffee 단어 예외',exact=True)).to_be_focused()
     ui.get_by_role('combobox',name='coffee 단어 예외',exact=True).select_option('show')
@@ -545,11 +549,12 @@ def check_bulk(ui,worker):
         if rules:
             assert 'tea' in words and 'ruleAdded:tea' in before
             expect(ui.locator('#changeRule')).to_have_value('')
+            ui.locator('#changeRule').press('ArrowDown')
+            expect(ui.locator('#changeRule')).to_have_value('')
             ui.locator('#changeRule').select_option('show')
-            expect(ui.locator('#bulk')).to_be_hidden()
+            expect(ui.locator('#list input:checked')).to_have_count(len(words))
+            expect(ui.locator('#list .line > span')).to_have_text(['항상 뜻 보기']*len(words))
             assert worker.evaluate('chrome.storage.local.get()') == {**before,**{'rule:'+w:'show' for w in words}}
-            ui.locator('#choose').click()
-            ui.locator('#chooseAll').check()
         else:
             expect(ui.locator('#changeRule')).to_be_hidden()
         state = worker.evaluate('chrome.storage.local.get()')
