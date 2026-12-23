@@ -11,11 +11,11 @@ function interpret(text,token,item,entries={}) {
 }
 
 const names = new Set(['grant']);
-function markMeanings(text,tokens,words,entries,names,fixed,units,groups=[],variants) {
+function markMeanings(text,tokens,words,entries,names,fixed,units,groups=[],variants,dictionary) {
   for (const g of groups) g.senses ||= [];
   // Unless a case gives its own parse, hang each word on the previous one.
   tokens.forEach((t,i) => { if (!t.deprel) Object.assign(t,{deprel:'dep',parent:tokens[i-1]}); });
-  mark(text,tokens,words,entries,names,fixed,units,groups,variants);
+  mark(text,tokens,words,entries,names,fixed,units,groups,variants,dictionary);
   words.push(...groups);
 }
 function automatic(words,ranks,options,store) {
@@ -170,6 +170,21 @@ for (const [word,family] of [['chronic disease','pair'],['secondary education','
   assert.deepEqual(display(word,['ADJ','NOUN'],{},[{word,family,pos:'noun',ranges:[[0,word.length]]}]),word.split(' '));
 }
 assert.deepEqual(display('Good Morning',['PROPN','PROPN']),['good','morning']);
+// After a hyphen, proof is a suffix of the word before it.
+assert.deepEqual(display('Nut-proof',['NOUN','NOUN']),['nut']);
+assert.deepEqual(display('She is idiot-proof, not proof',['PRON','AUX','NOUN','NOUN','PART','NOUN']),['she','is','idiot','not','proof']);
+// An idiom the dictionary lists without a literal sense leaves no reading of its nouns to show.
+const lick = {heads:new Map([['hit',new Map([['a',[{lemma:'hit a lick',frame:'verb',literal:false}]]])]])};
+function idiomNouns(units, dictionary) {
+  const text = 'He did not hit a lick', tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index},i) =>
+    ({surface,upos:['PRON','AUX','PART','VERB','DET','NOUN'][i],ranges:[[index,index+surface.length]]}));
+  const singles = tokens.map(({surface,ranges,upos}) => ({word:surface,pos:upos === 'VERB' ? 'verb' : 'noun',ranges,senses:surface === 'lick' ? ['핥음'] : []}));
+  markMeanings(text,tokens,singles,{},names,{},units,[],undefined,dictionary);
+  return [...automatic(singles,new Map(),settings({}),{})].map(w => w.word);
+}
+assert.deepEqual(idiomNouns({'hit a lick':'verb'},lick),[]);
+assert.deepEqual(idiomNouns({'hit a lick':'verb'},{heads:new Map([['hit',new Map([['a',[{lemma:'hit a lick',frame:'verb',literal:true}]]])]])}),['lick']);
+assert.deepEqual(idiomNouns({},lick),['lick']);
 assert.deepEqual(display('blue bottle',['ADJ','NOUN'],{'blue bottle':'noun'}),['blue','bottle']);
 assert.deepEqual(display('Old Faithful',['ADJ','PROPN'],{'old faithful':'name'}),['old','faithful']);
 assert.deepEqual(display('Old Faithful',['PROPN','PROPN'],{'old faithful':'name'}),[]);
@@ -290,6 +305,11 @@ function clause(text, key, rows) {
   markMeanings(text,tokens,words,{[key+'|phrase']:['표현']},names,{[key]:'phrase'});
   return [...automatic(words,new Map(),settings({}),{})].map(w => w.word);
 }
+// Any more before an adjective is two degree words; at the end of a clause it is one adverb.
+assert.deepEqual(clause('It gets any more exciting.','any more',[['It','PRON',2,'nsubj'],['gets','VERB',0,'root'],
+  ['any','ADV',4,'advmod'],['more','ADV',5,'advmod'],['exciting','ADJ',2,'xcomp']]),[]);
+assert.deepEqual(clause('He does not care any more.','any more',[['He','PRON',4,'nsubj'],['does','AUX',4,'aux'],
+  ['not','PART',4,'advmod'],['care','VERB',0,'root'],['any','ADV',6,'advmod'],['more','ADV',4,'advmod']]),['any more']);
 const knows = [['You','PRON',2,'nsubj'],['know','VERB',0,'root']];
 assert.deepEqual(clause('You know, it works.','you know',[['You','PRON',2,'nsubj'],['know','VERB',4,'parataxis'],
   ['it','PRON',4,'nsubj'],['works','VERB',0,'root']]),['you know']);

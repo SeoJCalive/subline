@@ -34,6 +34,13 @@ function personal(t, before, after, names) {
 // For untranslated expressions require a lexical anchor, not just adjacency.
 const anchor = /\b(?:arms?|backs?|blood|bones?|brains?|breath|brows?|butts?|chest|ears?|elbows?|eyes?|face|feet|fingers?|fists?|foot|guts?|hair|hands?|heads?|heart|heels?|hips?|knees?|legs?|lips?|mouth|neck|nerves?|nose|shoulders?|skin|stomach|teeth|throat|thumbs?|toes?|tongue|tooth|wrist|ass|balls?|beans?|belt|boat|book|box|bridge|bucket|cards?|cat|chair|clock|corner|door|fire|floor|glass|ice|knife|line|mask|nail|needle|page|paper|plate|pot|road|rope|shoe|stick|stone|table|towel|wall|water|wheel|window|hell|heck|damn|shit|fuck)\b/;
 
+// The dictionary lists some verb idioms with no literal sense at all (hit a lick): no reading of their
+// words can mislead, whatever the nouns are.
+function idiomatic(dictionary, word) {
+  const [head,tail] = word.split(' ');
+  return !!dictionary?.heads.get(head)?.get(tail)?.some(e => e.frame === 'verb' && !e.literal && e.lemma.toLowerCase() === word);
+}
+
 // Try literal readings first. Combine slots on the same path, e.g. gave her
 // a piece of my mind. Never treat an arbitrary noun phrase as a wildcard.
 const possessive = / (?:my|your|his|her|its|our|their|[a-z]+'s) /;
@@ -73,6 +80,9 @@ function constituent(text, tokens, from, to, nominal) {
       !outer.every(t => /^(?:case|mark|fixed|advmod|det|aux)$/.test(t.deprel)) &&
       !outer.every(t => t.deprel === 'discourse'))) return false;
   const root = outer[0];
+  // More or less in front of an adjective is a degree word of its own (any more exciting), not the end of a phrase.
+  if (/^(?:more|less)$/i.test(last.surface) && last.parent && /^(?:ADJ|ADV)$/.test(last.parent.upos) &&
+      !span.includes(last.parent) && last.parent.ranges[0][0] > last.ranges[0][0]) return false;
   const own = (deprel, parent) => span.some(t => t.parent === parent && deprel.test(t.deprel));
   if (root && /^acl/.test(root.deprel) && own(/^nsubj/,root)) return false;
   return !tokens.some(t => {
@@ -161,7 +171,7 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
     const pos = fixed[word] || units[word];
     if (pos === 'phrase' && !verb && /\b(?:someone|something|oneself)\b/.test(word)) continue;
     if (hyphen && pos !== 'noun') continue;
-    if (pos === 'verb' && (!verb || !(anchor.test(word) || slot.test(word)))) continue;
+    if (pos === 'verb' && (!verb || !(anchor.test(word) || slot.test(word) || idiomatic(dictionary,word)))) continue;
     if (pos === 'noun' && verb && /^(?:in|out|through|off|up|on|over|down|back)$/.test(part)) continue;
     const senses = entries[word+'|'+pos] || [];
     if (pos === 'noun' && !fixed[word]) {
@@ -227,8 +237,14 @@ function uncertain(t, item, before, after, names) {
 const caption = /(?:^|[-‐‑–—])[ \t]*[A-Z][A-Z0-9 .'’\-]*:(?=\s|$)|\((?:[A-Z][a-z]+ )?[a-z]+(?:[ \t]+[a-z]+){0,4}\)/gm;
 const nameRun = /(?<=[a-z] )([A-Z][a-z]+)(?:[ \t]+[A-Z][a-z]+)+\b/g;
 
+// After a hyphen these are suffixes, not words: Nut-proof is not nut and evidence.
+const combining = /(?<=[\p{L}\d]-)(?:proof|wise|free|like|style|esque|ish|based|sized)(?![\p{L}\d'’-])/giu;
+
 // Collect every candidate expression and note which readings it makes unsafe.
 export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[], variants, dictionary) {
+  for (const m of text.matchAll(combining)) {
+    for (const w of singles) if (w.ranges[0][0] === m.index) w.lookupOnly = true;
+  }
   for (const m of text.matchAll(caption)) {
     const end = m.index + m[0].length;
     for (const items of [singles, groups]) for (const w of items) {

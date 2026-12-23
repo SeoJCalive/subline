@@ -113,6 +113,9 @@
       const inside = part => part && start <= part.start && part.end <= end;
       if (matched.some(term => /^(?:discourse|vocative)$/.test(token(term)?.deprel)
         || token(term)?.upos === 'INTJ')) return false;
+      // More or less in front of an adjective is a degree word, not the end of a phrase (no more difficult).
+      const degreed = above(last);
+      if (/^(?:more|less)$/.test(word(last.form)) && /^(?:ADJ|ADV)$/.test(degreed?.upos) && !inside(degreed) && degreed.start > last.start) return false;
       if (hasParticle(frame) || hasPreposition(frame)) {
         if (!verbal(matched[0]) || valency === 'no-object' && objects.has(first)) return false;
         const host = first.deprel === 'cop' || first.deprel === 'aux:pass' ? above(first) : first;
