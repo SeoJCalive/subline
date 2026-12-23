@@ -341,10 +341,10 @@ export function readings(index, key, parts = dictionaryParts, literal = false) {
 }
 
 // No sentence chooses a part of speech here. Prefer fixed expressions, function
-// readings and reviewed entries, then take one sense per POS before taking seconds.
-export function headwordSenses(index, word, corrected) {
+// readings, the dialogue review and then local corrections, and take one sense per POS before taking seconds.
+export function headwordSenses(index, word, corrected, reviewed) {
   const priority = ({pos}) => pos === index.fixed?.[word] ? 0
-    : functional.has(pos) ? 1 : corrected.has(word+'|'+pos) ? 2 : 3;
+    : functional.has(pos) ? 1 : reviewed.has(word+'|'+pos) ? 2 : corrected.has(word+'|'+pos) ? 3 : 4;
   const matches = readings(index,word,dictionaryParts,true);
   if (matches.length < 2) return matches[0]?.senses || [];
   matches.sort((a,b) => priority(a)-priority(b));

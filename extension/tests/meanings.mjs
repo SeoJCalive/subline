@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {automatic as glosses, joinWords, markMeanings as mark, marked, resolve} from '../meanings.mjs';
+import {automatic as glosses, headwordSenses, joinWords, markMeanings as mark, marked, resolve} from '../meanings.mjs';
 import {settings} from '../preferences.mjs';
 import analysis from '../../probe/analysis.js';
 import {readFileSync} from 'node:fs';
@@ -353,4 +353,8 @@ assert.deepEqual(masked('Bye-bye, co-conspirator on D-Day'),['Bye-bye, co-conspi
 for (const form of ['squelch','squelches','squelched','squelching']) assert.equal(analysis.headword(form,'verb'),'squelch');
 assert.equal(analysis.headword('doohickeys','noun'),'doohickey');
 assert.equal(analysis.headword('chaos','noun'),'chaos');
+// A list has no sentence, so the dialogue review leads, then local corrections, then the rest.
+const please = {entries:{'please|verb':['기쁘게 하다'],'please|adv':['제발'],'bore|noun':['구멍']},forms:{}};
+assert.equal(headwordSenses(please,'please',new Set(['please|verb']),new Set())[0],'기쁘게 하다');
+assert.equal(headwordSenses(please,'please',new Set(['please|verb','please|adv']),new Set(['please|adv']))[0],'제발');
 console.log('Meaning spans, discourse, names and manual overrides passed');

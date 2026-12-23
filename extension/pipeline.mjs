@@ -21,7 +21,7 @@ export async function loadMeanings(tag) {
 export function wordSearch(index) {
   const headwords = new Set(Object.keys(index.entries).map(key => key.split('|')[0]));
   const words = [...headwords].sort((a,b) => a.length-b.length || (a < b ? -1 : Number(a > b)));
-  const corrected = new Set(index.corrected);
+  const corrected = new Set(index.corrected), reviewed = new Set(index.reviewed);
   return (query, limit = 0) => {
     const matches = new Map();
     function add(word, tier) {
@@ -63,7 +63,7 @@ export function wordSearch(index) {
       more = tiers.some((list,i) => list.length > taken[i].length);
       for (const [i,list] of taken.entries()) for (const word of list) add(word,i+2);
     }
-    return {more,matches:[...matches].map(([word,tier]) => ({word,tier,senses:headwordSenses(index,word,corrected)}))};
+    return {more,matches:[...matches].map(([word,tier]) => ({word,tier,senses:headwordSenses(index,word,corrected,reviewed)}))};
   };
 }
 
