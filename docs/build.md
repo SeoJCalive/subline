@@ -15,7 +15,7 @@ git clone https://github.com/SeoJCalive/subline.git
 cd subline
 bash experiments/skeleton/fetch-extension.sh
 archive=$(flock .git/subline-zip.lock python3 extension/build.py dist) &&
-  unzip -q "$archive" -d dist/subline
+  unzip -qo "$archive" -d dist/subline
 ```
 
 ## 크롬에 불러오기
@@ -23,5 +23,12 @@ archive=$(flock .git/subline-zip.lock python3 extension/build.py dist) &&
 1. Chrome에서 `chrome://extensions`를 열고 **개발자 모드**를 켭니다.
 2. **압축해제된 확장 프로그램을 로드합니다**를 눌러 `subline/dist/subline` 폴더를 선택합니다.
 3. 넷플릭스 웹 플레이어에서 영어 자막을 켭니다. 확장을 설치하거나 다시 켜기 전에 이미 열어 둔 영상 탭은 새로고침합니다.
+
+## 새 버전으로 바꾸기
+
+1. 처음 내려받은 `subline` 폴더에서 `git pull`을 하고, 위의 `bash …`부터 끝까지 다시 실행합니다.
+2. `chrome://extensions`의 SubLine에서 새로고침(`↻`)을 누르고, 열어 둔 영상 탭도 새로고침합니다.
+
+담은 단어와 설정은 그대로 남습니다. 확장을 삭제하거나 다른 폴더에서 불러오면 남지 않습니다.
 
 [자막과 설정](settings.md) · [로컬 검사 실행](../CONTRIBUTING.md#로컬-검사-실행)
