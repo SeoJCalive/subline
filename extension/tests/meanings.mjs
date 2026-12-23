@@ -373,3 +373,4 @@ const please = {entries:{'please|verb':['기쁘게 하다'],'please|adv':['제�
 assert.equal(headwordSenses(please,'please',new Set(['please|verb']),new Set())[0],'기쁘게 하다');
 assert.equal(headwordSenses(please,'please',new Set(['please|verb','please|adv']),new Set(['please|adv']))[0],'제발');
 console.log('Meaning spans, discourse, names and manual overrides passed');
+assert.deepEqual(masked("Well, I-I know. We-we'll see the-the door. A so-so no-no"),["Well,   I know.    we'll see     the door. A so-so no-no"]);

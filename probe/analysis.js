@@ -590,11 +590,12 @@
   const terminal = /[.!?…]+["”’')\]]*(?=\s|$)/g;
   const captions = /\[[^\]\r\n]*\]|\([^()\r\n.!?]{1,40}\)/g;
   // A stammered onset repeats the start of the next word (C-coffee, th-that). A prefix
-  // has its own vowel (co-conspirator), and an exact repetition is a word (bye-bye).
-  const stammer = /(?<![\p{L}\d'’-])(?:(\p{L}|[^\P{L}aeiou]{2,3})-(?=\1(?:\p{L}|-\1)))+/giu;
+  // has its own vowel (co-conspirator), and an exact repetition is a word (bye-bye)
+  // unless it only holds the sentence together (I-I love you, the-the doctor).
+  const stammer = /(?<![\p{L}\d'’-])(?:(?:(i|you|he|she|it|we|they|my|your|his|her|our|their|this|that|there|a|the|and|but|if|to|in|of|is|are|was|were|do|did|can|what|who|where|when|why|how|just)-(?=\1(?:-\1|['’]\p{L}|\s+\p{L})))+|(?:(\p{L}|[^\P{L}aeiou]{2,3})-(?=\2(?:\p{L}|-\2)))+)/giu;
   const mask = text => text.replace(speaker, match => ' '.repeat(match.length))
     .replace(captions, match => ' '.repeat(match.length)).replace(/[♩♪♫♬]/g, ' ')
-    .replace(stammer, (match, onset, at) => /\p{Lu}/u.test(text[at]) && /\p{Lu}/u.test(text[at + match.length])
+    .replace(stammer, (match, repeated, onset, at) => !repeated && /\p{Lu}/u.test(text[at]) && /\p{Lu}/u.test(text[at + match.length])
       && /[\p{L}\d,][ \t]+$/u.test(text.slice(0, at)) ? match : ' '.repeat(match.length));
 
   function* speakerTurns(text) {

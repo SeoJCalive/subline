@@ -11,7 +11,9 @@ function ranges(tokens, text) {
   const result = [];
   for (const { start, end } of [...tokens].sort((a, b) => a.start - b.start)) {
     const last = result.at(-1);
-    if (last && /^(?:\s*|[-‐‑])$/.test(text.slice(last[1], start))) last[1] = end;
+    const gap = last && text.slice(last[1], start), onset = gap?.match(/^\s+((\p{L}+)-)+$/u)?.[2];
+    // The b-bomb is one phrase, although the parser never sees the stammer.
+    if (last && (/^(?:\s*|[-‐‑])$/.test(gap) || onset && text.slice(start).toLowerCase().startsWith(onset.toLowerCase()))) last[1] = end;
     else result.push([start, end]);
   }
   return result;
@@ -87,7 +89,9 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
         const listed = kids(t).some(d => /^(?:conj|appos)$/.test(base(d)));
         const initial = (carried || duplicate && start === tokens[0].start) && !listed && /^\s*,/.test(text.slice(t.end));
         const final = duplicate && text.slice(0, start).trimEnd().endsWith(',') && /^\s*(?:[,.!?]|$)/.test(text.slice(t.end));
-        if (initial || final) add(null, parts);
+        // MAN 1: on a line of its own names the speaker, even after an unfinished line.
+        const cue = /\n[ \t]*$/.test(text.slice(0, start)) && /^:(?=\s|$)/.test(text.slice(Math.max(...parts.map(p => p.end))));
+        if (initial || final || cue) add(null, parts);
       }
     }
     // Where the hell is he: the intensifier stands between the question word and its verb.
