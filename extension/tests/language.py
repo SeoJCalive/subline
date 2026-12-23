@@ -341,7 +341,8 @@ def check_preview(ui,worker):
     expect(ui.locator('#recent b')).to_have_count(5)
     viewport = ui.viewport_size
     ui.set_viewport_size({'width':320,'height':700})
-    ui.wait_for_function('innerWidth === 320 && document.documentElement.scrollWidth <= innerWidth')
+    # As a function: the extension's page may not evaluate a string again once the first look comes too early.
+    ui.wait_for_function('() => innerWidth === 320 && document.documentElement.scrollWidth <= innerWidth')
     for i, sample in enumerate(['단어 수준','커피 끊기','단어 뜻','커피 끊기']):
         ui.locator('nav button').nth(i).click()
         expect(ui.locator('#sample option:checked')).to_have_text(sample)
@@ -403,7 +404,7 @@ def check_keyboard(ui,player,worker):
     ui.locator('#choose').click()
     ui.locator('#chooseAll').check()
     ui.locator('#changeRule').press('Enter')
-    ui.wait_for_function('document.querySelector("#changeRule").matches(":open")')
+    ui.wait_for_function('() => document.querySelector("#changeRule").matches(":open")')
     ui.keyboard.press('ArrowDown')
     ui.keyboard.press('Enter')
     expect(ui.locator('#list .line > span')).to_have_text(['항상 뜻 보기'])
