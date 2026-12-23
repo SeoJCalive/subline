@@ -424,7 +424,11 @@
       // Stand up and fight: a verb behind another one that opens the sentence is one, although compromise knows a noun.
       const joined = t.deprel === 'conj' && verb.upos === 'VERB' && /^(?:root|parataxis)$/.test(verb.deprel) && !kids(tokens, verb).some(v => /^(?:nsubj|mark|aux)/.test(v.deprel)) &&
         !kids(tokens, t).some(v => /^(?:nsubj|mark|aux)/.test(v.deprel)) && !progressive(t) && headword(t.form, 'verb') === form;
-      return (samePast.test(form) || joined) && !tag(term, 'Verb') ? {...term, tags: ['Verb', 'Infinitive']} : term;
+      // Play music. and Call security. begin with one for the same reason, while Play music? offers some.
+      const opens = /^(?:root|parataxis)$/.test(t.deprel) && kids(tokens, t).some(v => /^i?obj$/.test(v.deprel)) && !kids(tokens, t).some(v => /^(?:nsubj|mark|aux)/.test(v.deprel)) &&
+        tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|ADV)$/.test(v.upos) || v.deprel === 'vocative') && tokens.at(-1).form !== '?' && !progressive(t) &&
+        headword(t.form, 'verb') === form && !roots?.get(form)?.some(root => root !== form);
+      return (samePast.test(form) || joined || opens) && !tag(term, 'Verb') ? {...term, tags: ['Verb', 'Infinitive']} : term;
     };
     const clitics = new Set();
     const align = terms => {
@@ -575,6 +579,8 @@
       // But Come here, you and Stay away, you fink call somebody.
       if (form === 'imperative' && t && kids(tokens, t).some(v => /^i?obj$/.test(v.deprel) && v.id === t.id + 1 && word(v.form) === 'you'))
         form = /^(?:believe|hate|know|like|love|miss|need|thank|trust|want)$/.test(word(t.form)) ? 'simple-present' : null;
+      // Need money. and Hope so. leave out I as well.
+      else if (form === 'imperative' && t?.upos === 'VERB' && word(t.form) !== 'feel' && !/^(?:please|then|do)$/.test(word(tokens[t.id - 2]?.form ?? '')) && states(t, tokens)) form = 'simple-present';
       settled.set(t, form);
       return form;
     };
@@ -604,7 +610,7 @@
     const gap = (left, right) => !text.slice(left.end, right.start).trim();
     const before = (i, pattern) => pattern.test(terms[i - 1]?.word || '') && gap(terms[i - 1], terms[i]);
     const base = term => term && (/^(?:be|have|do)$/.test(term.word)
-      || verbTagged(term) && (tag(term, 'Infinitive') && !tag(term, 'PastTense') || samePast.test(term.word)) && !gerund(term));
+      || verbTagged(term) && ((tag(term, 'Infinitive') || tag(term, 'Imperative') && headword(term.word, 'verb') === term.word) && !tag(term, 'PastTense') || samePast.test(term.word)) && !gerund(term));
     const follows = (aux, next) => modal.test(aux) || support.test(aux) ? base(next)
       : have.test(aux) ? participle(next) : be.test(aux) && (next.verbal !== false && gerund(next) || participle(next));
     // An adverb right before a word of the verb belongs to it, in every tense: just wanted, 'm not taking, might just say.
@@ -626,7 +632,7 @@
     let previousVerb = -1;
     for (let i = 0; i < terms.length; i++) {
       const first = terms[i];
-      const clauseStart = i === 0 || /^[,;:–—-]/.test(text.slice(terms[i - 1].end, first.start).trim());
+      const clauseStart = i === 0 || /^[,;:‐–—-]/.test(text.slice(terms[i - 1].end, first.start).trim());
       const imperativeCue = clauseStart || before(i, /^(?:please|then)$/);
       const command = imperativeCue && /^(?:thank|remember|come|bugger)$/.test(first.word);
       if (!predicate(first) && !command) {
@@ -939,6 +945,8 @@
     const ofKind = (noun, ...names) => names.some(name => isKind(noun.form, index, ...index.kinds[name]));
     for (const t of tokens) {
       const next = tokens[t.id], after = next && tokens[next.id], noun = next && tokens[next.head - 1];
+      // Back off! What the dictionary lists with the particle that belongs to it is that verb.
+      if (t.upos !== 'VERB' && t.deprel === 'root' && next?.head === t.id && (next.deprel === 'compound:prt' || t.upos === 'ADV' && next.deprel === 'advmod') && index.entries[word(t.form) + ' ' + word(next.form) + '|verb']) t.upos = 'VERB';
       // Table the motion. Hand over the money: nothing but a verb stands right before an article at the start.
       if (t.upos !== 'NOUN' || t.deprel !== 'root' || t.id > 1 && tokens[t.id - 2].upos !== 'PUNCT' || !index.entries[word(t.form) + '|verb']) continue;
       const bare = /^(?:DET|PRON)$/.test(next?.upos) && noun?.head === t.id;

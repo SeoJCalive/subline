@@ -135,7 +135,8 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   const {settleParticles} = require('../probe/analysis.js');
   const index = {schemaVersion:1, forms:{}, kinds:conversation.kinds, entries:{'head|verb':['향하다'],'head|noun':['머리'],'matter|verb':['중요하다'],'leave|noun':['휴가'],'leave|verb':['떠나다'],
     'put on|verb':['입다'],'coat|noun':['외투'],'table|noun':['테이블'],'weight|noun':['무게'],'come on|verb':['시작되다'],'come on|intj':['어서'],'hold on|verb':['기다리다'],
-    'minute|noun':['분'],'rope|noun':['밧줄'],'end up|verb':['결국 되다'],'turn out|verb':['판명되다'],'move in|verb':['이사 오다']}};
+    'minute|noun':['분'],'rope|noun':['밧줄'],'end up|verb':['결국 되다'],'turn out|verb':['판명되다'],'move in|verb':['이사 오다'],'back off|verb':['물러서다']},
+    choices:{'lost|adj':[['be ~','잃어버린']],'paid|adj':[['~ leave','유급']]}};
   const settle = (...rows) => {
     const tokens = rows.map(([form,upos,deprel,head], i) => ({id:i+1,form,upos,deprel,head}));
     settleParticles(tokens, {roots:new Map(), heads:new Map()}, index);
@@ -143,6 +144,8 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   };
   assert.equal(settle(['Head','NOUN','root',0],['home','ADV','advmod',1])[0].upos, 'VERB');
   assert.equal(settle(['Head','NOUN','root',0],['home','ADV','advmod',1],['?','PUNCT','punct',1])[0].upos, 'NOUN');
+  // Back off! is what the dictionary lists, and the dictionary tells what be makes a state of.
+  assert.deepEqual([['off','compound:prt'],['home','advmod']].map(([form,deprel]) => settle(['Back','ADV','root',0],[form,'ADV',deprel,1])[0].upos), ['VERB','ADV']);
   assert.equal(settle(['It','PRON','nsubj',4],['does','AUX','aux',4],["n't",'PART','advmod',4],['matter','NOUN','root',0])[3].upos, 'VERB');
   assert.equal(settle(['It','PRON','nsubj',4],['will','AUX','aux',4],['be','AUX','cop',4],['matter','NOUN','root',0])[3].upos, 'NOUN');
   assert.equal(settle(['He','PRON','nsubj',2],["'s",'AUX','root',0],['on','PART','case',4],['leave','VERB','xcomp',2])[3].upos, 'NOUN');
@@ -426,6 +429,9 @@ async function integration() {
   // Nobody is told to do something to you.
   const toYou = (verb, more = []) => [[verb, 'VERB', 0, 'root'], ['you', 'PRON', 1, 'obj'], ...more];
   assert.deepEqual(only('Thank you.', toYou('Thank'), 'form'), [['simple-present', [[0, 5]]]]);
+  // A bare noun behind the verb leaves it a command, and who needs something is told nothing.
+  const bare = (verb, noun) => only(`${verb} ${noun}.`, [[verb, 'VERB', 0, 'root'], [noun, 'NOUN', 1, 'obj']], 'form').map(([name]) => name);
+  assert.deepEqual([bare('Answer', 'letters'), bare('Play', 'chess'), bare('Need', 'money'), bare('Found', 'letters')], [['imperative'], ['imperative'], ['simple-present'], ['simple-past']]);
   assert.deepEqual(only('See you tomorrow.', toYou('See', [['tomorrow', 'NOUN', 1, 'obl:tmod']]), 'form'), []);
   assert.deepEqual(only('Thank him.', [['Thank', 'VERB', 0, 'root'], ['him', 'PRON', 1, 'obj']], 'form'), [['imperative', [[0, 5]]]]);
   // Somebody relaxes, and a thing is relaxing.
