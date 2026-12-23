@@ -2,15 +2,13 @@ import {settings, setRule, setSaved} from './preferences.mjs';
 import {automatic, lexemes, marked, resolve} from './meanings.mjs';
 import {format} from './locale.mjs';
 
-// Closed native selects commit on arrow and type-ahead in Chrome. Open the picker
-// with Space or Enter; only a choice inside it should write a rule.
+// Closed native selects commit on arrow and type-ahead in Chrome. Only a choice inside
+// the picker should write a rule. Leave Space and Enter to the browser: a picker opened by
+// showPicker() in a content script never returns the choice or closes.
 export function rulePicker(select) {
   select.onkeydown = e => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
-    if (e.key === 'Enter' && select.showPicker) {
-      e.preventDefault();
-      select.showPicker();
-    } else if (/^(Arrow|Home|End|Page)/.test(e.key) || e.key.length === 1 && e.key !== ' ') e.preventDefault();
+    if (/^(Arrow|Home|End|Page)/.test(e.key) || e.key.length === 1 && e.key !== ' ') e.preventDefault();
   };
   return select;
 }
