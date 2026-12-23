@@ -155,7 +155,7 @@ export const settingsText = {
   "exportAria": "{format}로 내보내기",
   "disabled": "학습 자막 꺼짐",
   "statusFallback": "넷플릭스 영상을 열거나 새로고침",
-  "statusReload": "이 넷플릭스 탭을 새로고침하세요",
+  "statusReload": "넷플릭스 탭을 새로고침하세요",
   "title": "자막 설정",
   "firstTitle": "내게 맞는 자막 고르기",
   "unsaved": "저장 전",

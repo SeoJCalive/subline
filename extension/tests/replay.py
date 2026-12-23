@@ -534,10 +534,10 @@ def check(ctx, url):
     status_tab.goto(settings)
     page.bring_to_front(); status_tab.bring_to_front()
     status = status_tab.locator('#status')
-    expect(status).to_have_text('이 넷플릭스 탭을 새로고침하세요')
+    expect(status).to_have_text('넷플릭스 탭을 새로고침하세요')
     page.evaluate('history.pushState(null,"","/watch/3")')
     status_tab.reload()
-    expect(status).to_have_text('이 넷플릭스 탭을 새로고침하세요')
+    expect(status).to_have_text('넷플릭스 탭을 새로고침하세요')
     page.goto('about:blank')
     expect(status).to_have_text('넷플릭스 영상을 열거나 새로고침')
 
