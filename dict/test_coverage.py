@@ -103,26 +103,33 @@ with TemporaryDirectory() as directory:
         ('snatch', 'verb', ('take', '채가다'), ('take', '납치하다')), ('snatcher', 'noun', ('person', '납치범')),
         ('telly', 'noun', ('set', '티브이'), ('set', '텔레비'), ('set', '텔레비전')), ('telly show', 'noun', ('show', '텔레비전 쇼')),
         ('hand', 'adj', ('part', '손으로 하는'), ('part', '-손')), ('eleventh', 'adj', ('ordinal', '11번째')), ('oled', 'noun', ('display', 'OLED (olledeu)')),
+        # The source marks only some regional spellings. The standard one beside them settles the rest, not a loanword.
+        ('coop', 'noun', ('work', '노동'), ('work', '로동'), ('work', '협동')), ('lobby', 'noun', ('hall', '로비')),
+        ('german', 'noun', ('person', '독일인'), ('person', '독일 사람'), ('tongue', '독일어')),
+        ('shall', 'verb', ('future', '-을/ㄹ 것이다')), ('mope', 'verb'), ('stray', 'verb', ('wander', '길을 잃다')),
     ]]
     with gzip.open(source, 'wt', encoding='utf-8') as file:
         for entry in entries:
             file.write(json.dumps(entry) + '\n')
-    assert call('build', '--source', source, '--index', index) == dict(entry=37, gloss=31, form=4)
+    assert call('build', '--source', source, '--index', index) == dict(entry=43, gloss=40, form=4)
     with sqlite3.connect(index) as db:
         display = build_meanings(db, [])
         assert display['forms']['letters|noun'] == 'letter'
         for key, senses in {
                 'blaze|noun': ['화염', '불길', '표지'], 'spade|noun': ['삽'], 'gay|adj': ['동성애의', '명랑한'],
-                'courser|noun': ['준마'], 'pin|noun': ['핀', '비밀번호'], 'from|prep': ['~에서', '부터'],
-                'neither|conj': ['~도 ~도 아니다'], 'hurrah|intj': ['만세'], 'eleventh|adj': ['11번째'],
+                'courser|noun': ['준마'], 'pin|noun': ['핀', '비밀번호'], 'from|prep': ['에서', '부터'],
+                'coop|noun': ['노동', '협동'], 'lobby|noun': ['로비'], 'german|noun': ['독일인', '독일어'],
+                'hurrah|intj': ['만세'], 'eleventh|adj': ['11번째'],
                 'snatch|verb': ['납치하다', '채가다'], 'telly|noun': ['텔레비전', '티브이', '텔레비'],
                 'hand|adj': ['손으로 하는']}.items():
             assert display['entries'][key] == senses, (key, display['entries'][key])
-        assert 'oled|noun' not in display['entries']
+        # A gloss stands alone below a subtitle: no slots, slashes or loose letters.
+        assert not {'oled|noun', 'neither|conj', 'shall|verb'} & display['entries'].keys()
         db.execute('SAVEPOINT test_review')
         db.execute("INSERT INTO entry VALUES ('light','name')")
         db.execute("INSERT INTO form VALUES ('letters','noun','aunt')")
-        db.executemany('INSERT INTO form VALUES (?,?,?)', [('them', 'pron', 'it'), ('willed', 'verb', 'will')])
+        db.executemany('INSERT INTO form VALUES (?,?,?)', [('them', 'pron', 'it'), ('willed', 'verb', 'will'),
+                                                           ('moping', 'verb', 'mope'), ('strayed', 'verb', 'stray')])
         db.executemany('INSERT INTO entry VALUES (?,?)', [
             ('spill the beans', 'verb'), ('shaving cream', 'noun'), ('wooden chair', 'noun')])
         db.execute("INSERT INTO entry VALUES ('cut someone loose','verb')")
@@ -131,7 +138,7 @@ with TemporaryDirectory() as directory:
             ('tea-cups', 'noun', 'tea-cup')])
         add_glosses(db, [('cheers', 'intj', '건배'), ('we', 'pron', '우리'), ('it', 'pron', '그것'), ('will', 'verb', '-을 것이다'),
                          ('three', 'num', '셋'),
-                         ('my', 'det', '나의'), ('yes', 'particle', '네'), ('for', 'prep', '를/을 위해서'),
+                         ('my', 'det', '나의'), ('yes', 'particle', '네'), ('for', 'prep', '-위해서'), ('for', 'prep', '를/을 위해서'),
                          ('of', 'prep', '...의'), ('of', 'prep', '...')])
         reviewed = build_meanings(db, [], Path(__file__).with_name('general.csv'))
         assert 'light' in reviewed['names'] and 'blue moon' not in reviewed['names']
@@ -141,8 +148,10 @@ with TemporaryDirectory() as directory:
         assert 'absent|adj' in reviewed['reviewed'] and 'good grief|phrase' not in reviewed['reviewed']
         assert reviewed['interjections'] == ['cheers', 'hurrah']
         for key, sense in [('cheers|intj', '건배'), ('we|pron', '우리'), ('three|num', '셋'), ('my|det', '나의'),
-                           ('yes|particle', '네'), ('for|prep', '를/을 위해서'), ('of|prep', '~의')]:
+                           ('yes|particle', '네'), ('for|prep', '위해서'), ('of|prep', '의')]:
             assert reviewed['entries'][key] == [sense]
+        # Inflections of a verb without a meaning need its headword.
+        assert 'mope' in reviewed['verbs'].split() and 'stray' not in reviewed['verbs'].split()
         assert reviewed['units']['blue moon'] == 'name'
         assert reviewed['units']['shaving cream'] == 'noun' and 'wooden chair' not in reviewed['units']
         assert reviewed['units']['spill the beans'] == 'verb'
@@ -154,9 +163,10 @@ with TemporaryDirectory() as directory:
         assert json.dumps(build_meanings(db, [], Path(__file__).with_name('general.csv'))) == json.dumps(reviewed)
         db.execute('PRAGMA reverse_unordered_selects=OFF')
         correction = index.with_name('local.csv')
-        correction.write_text('pos,lemma,first,second,third\nnoun,charge,요금,,\n', encoding='utf-8')
+        # An empty row takes a misleading part of speech out.
+        correction.write_text('pos,lemma,first,second,third\nnoun,charge,요금,,\nnoun,pin,,,\n', encoding='utf-8')
         local = build_meanings(db, [correction], Path(__file__).with_name('general.csv'))
-        assert local['entries']['charge|noun'] == ['요금', '혐의']
+        assert local['entries']['charge|noun'] == ['요금', '혐의'] and 'pin|noun' not in local['entries']
         # The release corrections must override source order for an inflected
         # verb without changing the lookup of its noun homograph.
         add_glosses(db, [('boil', 'verb', '비등하다'), ('boil', 'noun', '종기')])

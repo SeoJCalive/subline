@@ -18,8 +18,8 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 
 ## 사전 기여하기
 
-- 짧은 뜻은 한국어 보정 파일 `meanings.csv`, `supplement.csv`, `general.csv`에서 수정합니다. 영어 위키낱말사전 원본의 오류는 위키낱말사전에, 추출 오류는 Wiktextract에 제보해 주세요.
-- 세 CSV는 `pos,lemma,first,second,third` 순서입니다. 품사와 영어 표제어 뒤에 짧은 뜻을 순서대로 넣고, 사용하지 않는 뜻 칸은 비웁니다. 기존 행을 참고해 주세요.
+- 짧은 뜻은 한국어 보정 파일 `meanings.csv`, `supplement.csv`, `general.csv`, `everyday.csv`에서 수정합니다. 단어 목록에서는 앞의 세 파일에 있는 품사를 먼저 보여 줍니다. `air`(방송하다)처럼 덜 쓰는 품사를 채울 때는 순서를 바꾸지 않는 `everyday.csv`에 넣습니다(`locales/ko.json`의 `unordered`). 영어 위키낱말사전 원본의 오류는 위키낱말사전에, 추출 오류는 Wiktextract에 제보해 주세요.
+- 네 CSV는 `pos,lemma,first,second,third` 순서입니다. 품사와 영어 표제어 뒤에 짧은 뜻을 순서대로 넣고, 사용하지 않는 뜻 칸은 비웁니다. 세 칸을 모두 비우면 그 품사의 원본 뜻을 쓰지 않습니다. 기존 행을 참고해 주세요.
 - 사전 자료를 제안할 때 출처 링크, 작성자, 판본, 라이선스와 변경 사항을 적어 주세요. 출처나 이용 허락이 불명확한 자료는 받지 않습니다. 사전 데이터의 저작자 표시와 CC BY-SA 4.0 조건은 [DATA-LICENSE.md](DATA-LICENSE.md)를 따릅니다.
 - 로컬에서 `python3 test_coverage.py`를 실행하고, `python3 meanings.py --language ko --bundle /출력/경로`로 생성된 뜻과 표현을 확인해 주세요. 실행한 검사와 결과를 PR에 적어 주세요.
 - 검토와 시험 자료 건의 등 공통 규칙은 [SubLine 기여 안내](../CONTRIBUTING.md)를 참고해 주세요.
@@ -30,8 +30,11 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 
 `meanings.py`는 원본 번역표의 순서를 지키면서 다음 규칙으로 뜻을 최대 세 개 고릅니다. 보정 CSV가 있는 단어는 CSV가 우선합니다.
 
-- `glossCleanup`: `...의`, `-에서`, `(기쁨의) 만세!` 같은 표기를 `~의`, `~에서`, `만세`로 맞춥니다. `~`만으로 된 뜻은 전치사·접속사 같은 기능어에만 씁니다.
+- `glossCleanup`: `...의`, `-에서`, `(기쁨의) 만세!` 같은 표기를 `~의`, `~에서`, `만세`로 맞춥니다. `~`가 붙은 뜻은 전치사·접속사 같은 기능어에만 쓰고, 결과에는 `~`를 뺀 `의`, `에서`를 넣습니다.
+- `shortGlossPattern`: 한글이 든 짧은 뜻만 남기고 `/`, `~`, 낱자모가 섞인 뜻은 뺍니다.
 - `omitTags`: 북한·연변 표기, 방언, 옛말, 비하 표시가 있는 뜻은 표시 없는 뜻이 하나도 없을 때만 씁니다.
+- `regionalSpelling`: `련속`처럼 표시 없이 섞인 북한식 표기는 같은 단어에 표준 표기 `연속`이 있을 때 `omitTags`와 똑같이 다룹니다. 짝이 없으면 CSV로 고칩니다.
+- `sameGloss`: 띄어쓰기나 `독일 사람`·`독일인`처럼 표기만 다른 뜻은 하나로 합칩니다.
 - `laterTags`: 드문 말, 속어, 조동사 쓰임 같은 뜻은 뒤로 보냅니다.
 - 한 뜻의 셋째 동의어는 다른 뜻보다 뒤에 둡니다.
 - 명사는 그 단어가 든 복합어의 번역, 동사·형용사·부사는 같은 뿌리의 다른 표제어 번역(`kidnapper` 납치범 → `kidnap` 납치하다)과 보정 CSV에 쓰인 말을 근거로 앞에 둡니다.

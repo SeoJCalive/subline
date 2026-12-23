@@ -6,8 +6,10 @@
   "general": "general.csv",
   "corrections": [
     "meanings.csv",
-    "supplement.csv"
+    "supplement.csv",
+    "everyday.csv"
   ],
+  "unordered": ["everyday.csv"],
   "glossColumn": "korean",
   "glossCleanup": [
     ["\\([^()]*\\)", ""],
@@ -16,10 +18,19 @@
     ["[ᄅᆯ]", "ㄹ"],
     ["ᆫ", "ㄴ"]
   ],
+  "regionalSpelling": [
+    ["(^| )ᄅ(?=[ᅣᅤᅧᅨᅭᅲᅵ])|(^| )ᄂ(?=[ᅧᅭᅲᅵ])", "\\1\\2ᄋ"],
+    ["(^| )ᄅ", "\\1ᄂ"]
+  ],
+  "sameGloss": [
+    ["^~| ", ""],
+    ["사람$", "인"]
+  ],
   "omitTags": ["North-Korea", "Yanbian", "China", "Koryo-mar", "dialectal", "regional", "Gyeongsang", "Jeolla", "Gangwon", "Yukjin", "nonstandard", "misspelling", "obsolete", "archaic", "slur", "derogatory", "pejorative", "offensive"],
   "laterTags": ["auxiliary", "dated", "historical", "rare", "uncommon", "literary", "vulgar", "slang", "neologism", "humorous", "abbreviation", "in-compounds", "prefix", "suffix"],
   "stemPattern": "(.{2,}?)(?:하다|시키다|되다|한|된|하는|의|적|적인)",
-  "shortGlossPattern": "(?=.{1,14}$)(?=.*[가-힣ㅋㅎ])~?[가-힣ㄱ-ㅎA-Z0-9]+(?:(?:,? ~?|[/~])[가-힣ㄱ-ㅎA-Z0-9]+)*\\??",
+  "shortGlossPattern": "(?=.{1,14}$)(?=.*[가-힣ㅋㅎ])~?[가-힣ㅋㅎA-Z0-9]+(?:,? [가-힣ㅋㅎA-Z0-9]+)*\\??",
+  "adverbEndings": [["한", "하게"], ["적인", "적으로"]],
   "missingGloss": "missing_korean",
   "translatedExpressions": "with_korean",
   "meaningChanges": "Short Korean senses in source order, regional, obsolete and offensive renderings set aside, noun ranking by multiword translations, conversational edits and unambiguous inflections.",

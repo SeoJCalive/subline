@@ -20,15 +20,16 @@ POSITIONS = {'noun', 'verb', 'adj', 'adv', 'prep_phrase', 'phrase', 'prep',
              'pron', 'conj', 'intj', 'num', 'det', 'particle'}
 # "~행" or "~씨" attaches to another word, so it does not explain a content word on its own.
 CONTENT = {'noun', 'adj', 'adv'}
+# These verbs do not inflect: "willed" and "canned" belong to other entries.
+MODALS = {'can', 'may', 'must', 'shall', 'will'}
 
 
 def lookup_forms(db, entries):
     # Multiple possible roots are unsafe without a contextual lemmatizer.
     forms = {}
-    # An ending such as "~을 것이다" belongs to the auxiliary, not to "willed" or "canned".
     # The plural of a pronoun is another word: "them" is listed under "it".
-    roots = [(k,) for k, senses in entries.items() if ' ' not in k and not k.endswith('|pron')
-             and not all(s.startswith('~') for s in senses)]
+    roots = [(k,) for k in entries if ' ' not in k and not k.endswith('|pron')
+             and not (k.endswith('|verb') and k[:-5] in MODALS)]
     db.execute('CREATE TEMP TABLE lookup_root (key TEXT PRIMARY KEY) WITHOUT ROWID')
     db.executemany('INSERT INTO lookup_root VALUES (?)', roots)
     for surface, pos, lemma in db.execute("""
@@ -168,12 +169,13 @@ def build_meanings(db, corrections, general=None, language=None):
             evidence, siblings = contexts.get(lemma, ()), [gloss for gloss, _ in senses]
             # Marked uses stay last however often their spelling occurs.
             senses.sort(key=lambda sense: (sense[1], -votes(sense[0], siblings, evidence)))
-        entries[lemma + '|' + pos] = [gloss for gloss, _ in senses[:3]]
+        # The gloss stands alone below a subtitle, so the mark for "attaches to another word" goes.
+        entries[lemma + '|' + pos] = [gloss.lstrip('~') for gloss, _ in senses[:3]]
     # Add the general review before local corrections. A new homograph must not
     # steal an inflection from an established entry, or change its level.
     established = set(entries) if general else None
     reviewed = {}
-    corrected = set()
+    corrected, unordered = set(), language.get('unordered', ())
     fixed = {}
     for path in tables:
         seen = set()
@@ -185,11 +187,19 @@ def build_meanings(db, corrections, general=None, language=None):
             for pos, lemma, first, second, third in rows:
                 key = lemma + '|' + pos
                 senses = [s for s in (first, second, third) if s]
-                if (pos not in POSITIONS or not lemma or not first or key in seen
+                if (pos not in POSITIONS or not lemma or (senses and not first) or key in seen
                         or len(senses) != len(set(senses)) or (third and not second)):
                     raise ValueError(f'Invalid or duplicate correction: {key}')
                 seen.add(key)
-                corrected.add(key)
+                if not senses:
+                    # A reviewer found no use of this part of speech worth showing.
+                    entries.pop(key, None)
+                    if general:
+                        established.discard(key)
+                    continue
+                # Filling in a minor part of speech (to air) does not make it the main one.
+                if path.name not in unordered:
+                    corrected.add(key)
                 if path == general:
                     reviewed[key] = senses
                     if pos in ('noun', 'phrase') and ' ' in lemma:
@@ -224,9 +234,15 @@ def build_meanings(db, corrections, general=None, language=None):
     interjections = [w for w, in db.execute("""SELECT DISTINCT lemma FROM gloss
         WHERE pos='intj' AND instr(lemma,' ')=0 ORDER BY lemma""")]
     source['changes'] += ' Marked general word reviews and interjection homographs.'
+    # Inflections of a verb without a meaning still share one headword, unless it is one itself (grovelling).
+    verbs = [w for w, in db.execute("""SELECT DISTINCT lemma FROM form AS own WHERE pos='verb'
+                 AND NOT ((lemma GLOB '*ing' OR lemma GLOB '*ed') AND EXISTS (SELECT 1 FROM form
+                     WHERE surface=own.lemma AND pos='verb' AND lemma<>own.lemma)) ORDER BY lemma""")
+             if w.isalpha() and w + '|verb' not in entries]
+    source['changes'] += ' Listed verbs without a translation.'
     return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names, fixed=fixed,
                 units=units, variants=variants, reviewed=reviewed_words, corrected=sorted(corrected),
-                interjections=interjections)
+                interjections=interjections, verbs=' '.join(verbs), adverbEndings=language['adverbEndings'])
 
 
 def unpack(source, destination):

@@ -23,10 +23,10 @@ adj,attentive,주의 깊은,세심한,
 adj,attractive,매력적인,,
 adj,awake,깨어 있는,,
 adj,aware,알고 있는,,
-adj,awkward,어색한,곤란한,서투르다
+adj,awkward,어색한,곤란한,
 adj,baked,구운,약에 취한,
 adj,bent,구부러진,부패한,
-adj,better,더 나은,호전된,하는 게 좋은
+adj,better,더 나은,회복된,하는 게 좋은
 adj,bitter,쓴,쓰라린,
 adj,bloody,빌어먹을,피투성이인,피투성이의
 adj,brief,짧은,간단한,
@@ -36,7 +36,7 @@ adj,broad,넓은,폭넓은,
 adj,broken,고장 난,깨진,
 adj,brutal,잔인한,혹독한,
 adj,bullshit,말도 안 되는,,
-adj,buried,묻힌,파묻힌,
+adj,buried,묻힌,,
 adj,burmese,미얀마의,버마의,
 adj,busted,들통난,고장 난,
 adj,busy,바쁜,통화 중인,
@@ -64,7 +64,7 @@ adj,critical,결정적인,비판적인,위독한
 adj,crucial,결정적인,아주 중요한,
 adj,crushed,으스러진,상심한,
 adj,cumbersome,다루기 힘든,번거로운,
-adj,curious,궁금한,호기심 많은,궁금하다
+adj,curious,궁금한,호기심 많은,
 adj,curly,곱슬곱슬한,,
 adj,cute,귀여운,매력적인,
 adj,damned,빌어먹을,,
@@ -92,10 +92,10 @@ adj,effective,효과적인,유효한,
 adj,elder,손위의,,
 adj,elderly,나이가 든,,
 adj,elusive,잡기 힘든,,
-adj,embarrassed,당황한,창피한,부끄럽다
+adj,embarrassed,당황한,창피한,
 adj,embarrassing,민망한,창피한,
 adj,emotional,감정적인,,
-adj,enormous,거대한,엄청난,거대하다
+adj,enormous,거대한,엄청난,
 adj,enough,충분한,,
 adj,entire,전체의,온전한,
 adj,environmental,환경의,,
@@ -122,7 +122,7 @@ adj,finished,끝난,,
 adj,fired,해고된,,
 adj,fit,건강한,적합한,
 adj,foreign,외국의,외래의,낯선
-adj,formal,공식적인,격식 있는,형식적
+adj,formal,공식적인,격식 있는,
 adj,former,이전의,전직의,
 adj,fortunate,운 좋은,,
 adj,freaked,겁에 질린,,
@@ -132,7 +132,7 @@ adj,fucking,빌어먹을,엄청난,
 adj,full,가득 찬,전체의,배부른
 adj,functional,기능적인,작동하는,
 adj,furious,몹시 화난,,
-adj,gay,동성애자인,,
+adj,gay,게이인,동성애자인,
 adj,genetic,유전적인,,
 adj,goddamn,망할,,
 adj,golden,금빛의,금으로 된,
@@ -149,15 +149,15 @@ adj,handsome,잘생긴,,
 adj,heavy,무거운,심한,
 adj,helpful,도움이 되는,친절한,
 adj,hip,유행에 밝은,,
-adj,honest,정직한,솔직한,정직하다
+adj,honest,정직한,솔직한,
 adj,honored,영광스러운,,
 adj,honoured,영광스러운,,
 adj,hooked,푹 빠진,중독된,
 adj,horny,성적으로 흥분한,,
-adj,horrible,끔찍한,지독한,끔찍하다
+adj,horrible,끔찍한,지독한,
 adj,hung,걸린,결론이 안 난,
-adj,hurt,다친,마음이 상한,아픈
-adj,ill,아픈,병든,병들다
+adj,hurt,다친,마음 상한,아픈
+adj,ill,아픈,병든,
 adj,immediate,즉각적인,가장 가까운,
 adj,imperial,제국의,황실의,
 adj,impressed,감명받은,감탄한,
@@ -166,7 +166,7 @@ adj,incredible,믿기 힘든,굉장한,
 adj,industrial,산업의,,
 adj,inner,내부의,내면의,
 adj,innocent,무고한,순진한,무죄인
-adj,insane,제정신이 아닌,엄청난,제정신이 아니다
+adj,insane,제정신이 아닌,엄청난,
 adj,institutional,기관의,제도적인,
 adj,intense,강렬한,심한,
 adj,internal,내부의,내적인,
@@ -192,7 +192,7 @@ adj,maximum,최대의,,
 adj,mean,못된,인색한,
 adj,medical,의학의,의료의,
 adj,mental,정신의,제정신이 아닌,
-adj,mere,단지,불과한,
+adj,mere,단순한,겨우 그 정도의,
 adj,minimum,최소의,,
 adj,missing,실종된,없어진,사라진
 adj,multiple,다수의,,
@@ -203,7 +203,7 @@ adj,native,토박이의,타고난,
 adj,naval,해군의,,
 adj,negative,부정적인,음성인,
 adj,nocturnal,야행성의,밤의,
-adj,obvious,분명한,뻔한,당연하다
+adj,obvious,분명한,뻔한,
 adj,odd,이상한,홀수의,기수의
 adj,old school,옛날 방식의,,
 adj,over,끝난,,
@@ -219,7 +219,7 @@ adj,promising,유망한,,
 adj,proper,제대로 된,적절한,
 adj,psychological,심리적인,,
 adj,queer,이상한,동성애자인,
-adj,quick,빠른,잠깐의,빠르다
+adj,quick,빠른,잠깐의,
 adj,racial,인종의,,
 adj,rare,드문,살짝 익힌,
 adj,rash,성급한,,
@@ -231,7 +231,7 @@ adj,relieved,안심한,,
 adj,remaining,남은,,
 adj,remarkable,눈에 띄는,놀라운,
 adj,retired,은퇴한,,
-adj,ridiculous,말도 안 되는,우스꽝스러운,웃으운
+adj,ridiculous,말도 안 되는,우스꽝스러운,
 adj,royal,왕실의,국왕의,왕의
 adj,safe,안전한,무사한,
 adj,satisfied,만족한,,
@@ -249,7 +249,7 @@ adj,sheer,순전한,엄청난,
 adj,shit,형편없는,,
 adj,shitty,형편없는,,
 adj,shocked,충격을 받은,,
-adj,silly,바보 같은,우스운,어리석다
+adj,silly,바보 같은,우스운,
 adj,social,사회의,사교적인,
 adj,solemn,엄숙한,,
 adj,solid,단단한,확실한,
@@ -260,7 +260,7 @@ adj,spoilt,버릇없는,상한,
 adj,steady,꾸준한,안정된,
 adj,sticky,끈적한,까다로운,
 adj,stoned,약에 취한,,
-adj,straight,곧은,이성애자인,똑바르다
+adj,straight,곧은,이성애자인,솔직한
 adj,structural,구조적인,,
 adj,stuck,꼼짝 못 하는,갇힌,
 adj,stunned,깜짝 놀란,멍한,
@@ -471,7 +471,7 @@ noun,approval,승인,찬성,시제품
 noun,army,군대,육군,
 noun,arrangement,준비,합의,
 noun,asian,아시아인,남아시아인,
-noun,ass,엉덩이,멍청이,당나귀
+noun,ass,엉덩이,멍청이,
 noun,assembly,조회,집회,모임
 noun,asshole,개자식,항문,머저리
 noun,assignment,과제,임무,숙제
@@ -481,7 +481,7 @@ noun,atmosphere,분위기,대기,
 noun,attitude,태도,,
 noun,attraction,매력,명소,
 noun,audience,청중,알현,관객
-noun,aunt,이모,고모,구모
+noun,aunt,이모,고모,숙모
 noun,auntie,이모,아줌마,
 noun,aura,분위기,아우라,기운
 noun,authority,권한,당국,권능
@@ -491,7 +491,7 @@ noun,ball,공,무도회,
 noun,band,밴드,무리,띠
 noun,baroness,남작부인,여남작,
 noun,basketball shoes,농구화,,
-noun,bastard,자식,사생아,개자식
+noun,bastard,개자식,사생아,
 noun,beanstalk,콩나무,,
 noun,bearing,방위,태도,베어링
 noun,beast,짐승,괴물,야수
@@ -510,7 +510,7 @@ noun,blood,피,혈액,
 noun,blue screen of death,블루스크린,,
 noun,boiling point,끓는점,한계점,
 noun,bond,유대,채권,
-noun,boom,쾅,호황,붐
+noun,boom,쾅,호황,
 noun,boost,격려,증가,
 noun,boot,부츠,장화,
 noun,bother,수고,골칫거리,
@@ -523,8 +523,8 @@ noun,bridge,다리,가교,
 noun,brief,개요,지시,
 noun,bro,형제,친구,
 noun,bronchoscopy,기관지 내시경,,
-noun,buddy,친구,친구야,
-noun,building,건물,건축,건설
+noun,buddy,친구,단짝,
+noun,building,건물,건축,
 noun,bullshit,헛소리,말도 안 돼,엉터리
 noun,bully,괴롭히는 애,,
 noun,bum,빈둥거리는 사람,부랑자,엉덩이
@@ -554,7 +554,7 @@ noun,charm,매력,부적,
 noun,check,확인,수표,계산서
 noun,chemistry,화학,궁합,
 noun,chest,가슴,상자,서랍장
-noun,chick,병아리,새끼 새,
+noun,chick,새끼 새,아가씨,병아리
 noun,chief,책임자,서장,
 noun,christ,맙소사,그리스도,
 noun,cigar,시가,엽궐련,
@@ -565,7 +565,7 @@ noun,citizen,시민,국민,
 noun,classic,고전,명작,전형
 noun,classmate,반 친구,,
 noun,clause,조항,절,
-noun,club,동아리,클럽,
+noun,club,클럽,동아리,
 noun,clue,단서,,
 noun,cluster,무리,송이,
 noun,coach,코치,감독,객차
@@ -576,7 +576,7 @@ noun,coincidence,우연,우연의 일치,
 noun,collaboration,협업,협력,합작
 noun,colon,대장,쌍점,콜론
 noun,comfort,위로,편안함,
-noun,commander,지휘관,중령,사령
+noun,commander,지휘관,사령관,
 noun,commission,위원회,수수료,사명
 noun,commitment,약속,헌신,
 noun,commonwealth,연방,영연방,
@@ -584,7 +584,7 @@ noun,companion,동반자,말벗,동행인
 noun,compensation,보상,배상,
 noun,complexity,복잡성,,
 noun,concern,걱정,관심사,
-noun,conclusion,결론,결말,결과
+noun,conclusion,결론,결말,
 noun,condom,콘돔,,
 noun,conduct,행동,행실,
 noun,confidence,자신감,신임,비밀
@@ -597,7 +597,7 @@ noun,constraint,제약,,
 noun,contemplation,숙고,응시,
 noun,contest,대회,경연,경쟁
 noun,cook,요리사,,
-noun,cop,경찰관,,
+noun,cop,경찰,경찰관,
 noun,core,핵심,중심부,
 noun,corner,모퉁이,구석,
 noun,coronation,대관식,,
@@ -617,7 +617,7 @@ noun,crime,범죄,,
 noun,cripple,장애인,몸이 불편한 사람,
 noun,critic,비평가,비판자,
 noun,criticism,비판,비평,비난
-noun,crown,왕관,왕실,두정
+noun,crown,왕관,왕실,
 noun,crush,짝사랑,반한 사람,호감
 noun,cum,정액,,
 noun,curse,저주,욕,비어
@@ -626,7 +626,7 @@ noun,cycle,주기,순환,
 noun,daddy,아빠,,
 noun,daily,일간지,일간신문,
 noun,damn,젠장,저주,
-noun,darling,얘야,자기야,사랑하는 사람
+noun,darling,자기야,여보,
 noun,daytime,낮,낮 시간,
 noun,dear,얘야,여보,
 noun,decade,십 년,,
@@ -720,7 +720,7 @@ noun,flashlight,손전등,,
 noun,flat,아파트,펑크 난 타이어,
 noun,flavor,맛,풍미,향료
 noun,fleet,함대,,
-noun,flight,비행,항공편,
+noun,flight,항공편,비행,
 noun,float,부표,행렬 차량,
 noun,flood,홍수,쇄도,
 noun,flow chart,순서도,흐름도,
@@ -732,7 +732,7 @@ noun,food chain,먹이 사슬,,
 noun,fork,포크,갈림길,쇠스랑
 noun,form,형식,양식,형태
 noun,formality,형식,격식,
-noun,fortune,재산,운명,
+noun,fortune,재산,큰돈,운
 noun,foundation,기초,재단,
 noun,framework,체계,틀,
 noun,freak,괴짜,별종,괴물
@@ -764,7 +764,7 @@ noun,groom,신랑,마부,말꾼
 noun,guard,경비원,경계,
 noun,gym,체육관,운동,헬스장
 noun,hairstyle,머리 모양,헤어스타일,
-noun,hall,강당,복도,홀
+noun,hall,복도,홀,강당
 noun,hallway,복도,,
 noun,hand cream,핸드크림,,
 noun,handbook,안내서,편람,
@@ -853,7 +853,7 @@ noun,mail,우편,메일,
 noun,majesty,폐하,위엄,
 noun,maker,제작자,제조사,
 noun,margin,차이,여백,이윤
-noun,marriage,결혼,결혼 생활,결혼식
+noun,marriage,결혼,결혼 생활,
 noun,marshal,원수,보안관,
 noun,martial art,무술,무예,
 noun,master,주인,대가,달인
@@ -908,13 +908,13 @@ noun,outline,개요,윤곽,
 noun,overdose,과다 복용,,
 noun,overtime,초과 근무,연장전,
 noun,pace,속도,걸음,
-noun,pacifier,공갈젖꼭지,노리개 젖꼭지,
+noun,pacifier,공갈 젖꼭지,,
 noun,package,소포,꾸러미,
 noun,pager,호출기,,
 noun,painting,그림,회화,페인트칠
 noun,pair,한 쌍,두 사람,
 noun,pajamas,잠옷,파자마,
-noun,pal,친구,친구야,
+noun,pal,친구,단짝,
 noun,palace,궁전,왕실,궁
 noun,papa,아빠,,
 noun,partner,짝,연인,파트너
@@ -937,7 +937,7 @@ noun,pimp,포주,뚜쟁이,
 noun,pirate,해적,불법 복제자,해적선
 noun,pity,유감,동정,
 noun,pizzeria,피자집,,
-noun,plane,비행기,평면,
+noun,plane,비행기,,
 noun,pleasure,즐거움,기쁨,쾌감
 noun,plot,줄거리,음모,
 noun,polar bear,북극곰,흰곰,
@@ -946,7 +946,7 @@ noun,pop,대중음악,아빠,펑 소리
 noun,porch,현관,,
 noun,port,항구,포트,
 noun,portrait,초상화,,
-noun,post,게시물,우편,기둥
+noun,post,게시물,직책,기둥
 noun,pot,냄비,항아리,
 noun,potato chip,감자칩,,
 noun,prank,장난,,
@@ -957,7 +957,7 @@ noun,presentation,발표,수여,
 noun,pride,자부심,자존심,
 noun,prime minister,총리,,
 noun,prince,왕자,공,대공
-noun,princess,공주,왕자비,왕녀
+noun,princess,공주,왕자비,
 noun,privilege,특권,영광,
 noun,procedure,절차,시술,
 noun,process,과정,절차,프로세스
@@ -1073,7 +1073,7 @@ noun,static,잡음,정전기,
 noun,stationery,문구류,편지지,
 noun,statistic,통계 수치,,
 noun,statistics,통계,통계학,
-noun,stomach,배,위,위장
+noun,stomach,배,위,
 noun,storage,보관,저장 공간,
 noun,stove,가스레인지,난로,스토브
 noun,strip,가늘고 긴 조각,,
@@ -1086,7 +1086,7 @@ noun,suit,정장,소송,무늬
 noun,summit,정상,절정,정상회담
 noun,surgeon,외과 의사,,
 noun,surgery,수술,진료실,외과
-noun,sweetheart,얘야,자기야,여보
+noun,sweetheart,자기야,애인,
 noun,sweetie,얘야,자기야,자기
 noun,symptom,증상,징후,
 noun,take,견해,해석,촬영 분량
@@ -1124,7 +1124,7 @@ noun,trick,속임수,요령,묘기
 noun,tumour,종양,,
 noun,tutor,개인 교사,지도교수,
 noun,tutorial,사용 안내,튜토리얼,개별 수업
-noun,tv,텔레비전,TV,
+noun,tv,텔레비전,티브이,
 noun,tyranny,폭정,전제 정치,
 noun,unconscious,무의식,,
 noun,uniform,교복,제복,유니폼
@@ -1151,7 +1151,7 @@ noun,weirdo,괴짜,이상한 사람,
 noun,wet dream,몽정,,
 noun,wheel,바퀴,운전대,
 noun,wheels,바퀴,자동차,
-noun,widow,미망인,과부,홀어미
+noun,widow,과부,미망인,
 noun,wind,바람,방귀,
 noun,wine,와인,포도주,
 noun,wing,날개,건물의 한쪽,
@@ -1164,14 +1164,14 @@ noun,worksheet,학습지,,
 noun,worth,가치,값어치,
 noun,wrench,렌치,스패너,비틀기
 noun,wrestling,레슬링,몸싸움,
-noun,yard,마당,야드,마
+noun,yard,마당,야드,
 noun,younger brother,남동생,아우,
 noun,youth,젊음,청년,
 phrase,it can't be helped,어쩔 수 없어,어쩔 수 없습니다,
 phrase,let's go,가자,갑시다,힘내자
 phrase,please say that again,다시 말해 주세요,한 번 더 말씀해 주세요,
-prep,as opposed to,~와 달리,~와 비교해,
-prep,in,~에,~안에,~중에
+prep,as opposed to,와 달리,대신에,
+prep,in,안에,에서,에
 prep_phrase,after all,결국,어쨌든,
 prep_phrase,as a matter of fact,사실은,,
 prep_phrase,at home,집에서,편안히,
@@ -1183,7 +1183,7 @@ prep_phrase,in that case,그렇다면,,
 prep_phrase,in the bag,확실히 손에 넣은,,
 prep_phrase,in the dark,모르는 채로,어둠 속에서,
 prep_phrase,in the meantime,그동안,,
-prep_phrase,on end,잇달아,,
+prep_phrase,on end,잇달아,꼬박,
 prep_phrase,on one's own,혼자서,,
 prep_phrase,on second thought,다시 생각해 보니,,
 prep_phrase,to date,지금까지,,
@@ -1221,7 +1221,7 @@ verb,appreciate,고마워하다,이해하다,가격을 올리다
 verb,apprehend,붙잡다,이해하다,
 verb,argue,말다툼하다,주장하다,논쟁하다
 verb,arrange,준비하다,주선하다,조정하다
-verb,arrest,체포하다,막다,
+verb,arrest,체포하다,,
 verb,ask around,여기저기 묻다,,
 verb,ask out,데이트를 신청하다,,
 verb,assess,평가하다,가늠하다,
@@ -1269,12 +1269,12 @@ verb,break off,중단하다,떼어 내다,
 verb,break out of,탈출하다,,
 verb,break out,발생하다,탈출하다,발발하다
 verb,break up with,헤어지다,,
-verb,break up,헤어지다,해산하다,해체하다
+verb,break up,헤어지다,해산하다,
 verb,breathe,숨 쉬다,,
 verb,breed,번식하다,기르다,
 verb,brief,요점을 알리다,,
 verb,bring back,되돌려 놓다,떠올리게 하다,
-verb,bring up,얘기를 꺼내다,키우다,꺼내다
+verb,bring up,얘기를 꺼내다,키우다,
 verb,brush off,무시하다,털어내다,
 verb,bugger off,꺼지다,,
 verb,build up,쌓이다,키우다,
@@ -1301,7 +1301,7 @@ verb,catch on,눈치채다,유행하다,
 verb,catch up with,따라잡다,밀린 얘기를 하다,
 verb,catch up,따라잡다,밀린 얘기를 하다,
 verb,celebrate,축하하다,기념하다,
-verb,change one's mind,마음을 바꾸다,,
+verb,change one's mind,마음을 바꾸다,생각을 바꾸다,
 verb,characterize,특징짓다,묘사하다,
 verb,charge,청구하다,기소하다,
 verb,charm,매혹하다,,
@@ -1337,7 +1337,7 @@ verb,come off,떨어지다,성공하다,
 verb,come over,놀러 오다,밀려오다,
 verb,come up against,맞닥뜨리다,,
 verb,come up with,생각해 내다,마련하다,
-verb,come,오다,생기다,절정에 이르다
+verb,come,오다,가다,생기다
 verb,comfort,위로하다,,
 verb,command,명령하다,지휘하다,
 verb,commit,저지르다,전념하다,
@@ -1353,7 +1353,7 @@ verb,comprise,이루다,포함하다,
 verb,compute,계산하다,,
 verb,concern,관련되다,걱정시키다,
 verb,conduct,수행하다,지휘하다,
-verb,confess,고백하다,자백하다,고해
+verb,confess,고백하다,자백하다,
 verb,confirm,확인하다,확정하다,
 verb,confuse,헷갈리게 하다,혼동하다,
 verb,consist,이루어지다,,
@@ -1378,7 +1378,7 @@ verb,count,세다,중요하다,인정되다
 verb,cover up,감추다,덮다,덮어버리다
 verb,craft,공들여 만들다,,
 verb,cram,벼락치기하다,쑤셔 넣다,
-verb,crash,충돌하다,자고 가다,깨지다
+verb,crash,충돌하다,추락하다,고장 나다
 verb,criticize,비판하다,,
 verb,crush on,짝사랑하다,,
 verb,curse,저주하다,욕하다,
@@ -1498,7 +1498,7 @@ verb,float,뜨다,떠다니다,
 verb,follow up on,후속 조치를 하다,더 알아보다,
 verb,follow up with,다시 연락하다,이어서 하다,
 verb,form,형성하다,만들다,
-verb,freak out,기겁하다,당황하게 하다,당황하다
+verb,freak out,기겁하다,당황하다,
 verb,freak,기겁하다,당황하게 하다,
 verb,fuck off,꺼지다,,
 verb,fuck up,망치다,실수하다,
@@ -1519,7 +1519,7 @@ verb,get down,엎드리다,내려가다,
 verb,get on with,계속하다,사이좋게 지내다,
 verb,get on,타다,잘 지내다,
 verb,get out of,빠져나가다,피하다,
-verb,get rid of,없애다,제거하다,벗어나다
+verb,get rid of,없애다,제거하다,
 verb,get sick of,진절머리가 나다,,
 verb,get someone started,시작하도록 하다,,
 verb,get through,통과하다,견뎌내다,
@@ -1614,7 +1614,7 @@ verb,kick out of,쫓아내다,,
 verb,kick out,쫓아내다,,
 verb,kid,농담하다,,
 verb,knock off,그만두다,떨어뜨리다,
-verb,knock out,기절시키다,탈락시키다,
+verb,knock out,기절시키다,탈락시키다,고장 내다
 verb,knock,두드리다,치다,노크하다
 verb,labor,노동하다,애쓰다,
 verb,laugh off,웃어넘기다,,
@@ -1690,7 +1690,7 @@ verb,pace,서성이다,속도를 조절하다,
 verb,pack,짐을 싸다,채우다,
 verb,panic,당황하다,겁먹다,
 verb,pardon,용서하다,,
-verb,pass away,세상을 떠나다,,
+verb,pass away,세상을 떠나다,돌아가시다,
 verb,pass off as,인 척하다,속여 넘기다,으로 가장하다
 verb,pass out,기절하다,나눠 주다,
 verb,pass through,통과하다,,
@@ -1800,7 +1800,7 @@ verb,show up,나타나다,창피를 주다,
 verb,shut down,폐쇄하다,멈추다,
 verb,shut off,차단하다,끄다,
 verb,shut the fuck up,입 닥치다,,
-verb,shut up,입 다물다,조용히 시키다,입을 다물다
+verb,shut up,입 다물다,조용히 시키다,
 verb,sign away,서명해 넘기다,,
 verb,sign in,서명하다,로그인하다,
 verb,sign up for,신청하다,등록하다,
@@ -1900,7 +1900,7 @@ verb,tip,팁을 주다,기울이다,
 verb,tire,지치다,지치게 하다,
 verb,trace,추적하다,찾아내다,
 verb,train,훈련하다,가르치다,
-verb,treat,대하다,병을 치료하다,대접하다
+verb,treat,대하다,치료하다,대접하다
 verb,trick,속이다,,
 verb,trigger,촉발하다,일으키다,
 verb,trip,발이 걸리다,넘어뜨리다,
