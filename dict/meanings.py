@@ -352,7 +352,8 @@ def build_meanings(db, corrections, general=None, language=None):
 
 
 def read_tenses(path):
-    """One meaning for each tense name, and one for each expression whose own meaning replaces it."""
+    """One meaning for each tense name, and one for each expression whose own meaning replaces it.
+    An expression without a meaning gets none, as no single one holds for it."""
     tenses = dict(form={}, expression={})
     with path.open(encoding='utf-8', newline='') as f:
         rows = csv.reader(f)
@@ -362,9 +363,9 @@ def read_tenses(path):
             if kind == 'expression' and name != 'used to' and not re.fullmatch(r"(?:be|have)(?: [a-z]+)+", name):
                 raise ValueError(f'Invalid tense expression: {name}; start with the base auxiliary be or have, or write used to')
             known = name in FORMS if kind == 'form' else kind == 'expression'
-            if not known or name in tenses[kind] or not meaning.strip():
+            if not known or name in tenses[kind] or kind == 'form' and not meaning.strip():
                 raise ValueError(f'Invalid or duplicate tense: {kind},{name},{meaning}')
-            tenses[kind][name] = meaning
+            tenses[kind][name] = meaning.strip()
     return tenses
 
 

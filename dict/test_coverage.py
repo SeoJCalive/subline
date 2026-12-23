@@ -199,7 +199,7 @@ with TemporaryDirectory() as directory:
         # A row that no verb group can use stops the build.
         tenses = index.with_name('tenses.csv')
         for row, valid in [('form,past-perfect,뜻', True), ('expression,have been to,뜻', True), ('form,past-prefect,뜻', False),
-                           ('form,used to,뜻', False), ('tense,past-perfect,뜻', False), ('expression,used to,', False),
+                           ('form,used to,뜻', False), ('tense,past-perfect,뜻', False), ('expression,used to,', True),
                            ('expression,be about to,뜻', True), ('expression,am done,뜻', False),
                            ('form,past-perfect, ', False), ('expression,used to,뜻\nexpression,used to,말', False)]:
             tenses.write_text(f'kind,name,meaning\n{row}\n', encoding='utf-8')

@@ -44,7 +44,8 @@ export function tenseMeaning({label,ranges}, text, tokens, {form, expression}) {
       negative.test(word) && !(/^(?:not|n't)$/.test(word) && /^(?:only|just|merely)$/.test(words[i+1]))));
     return negated ? undefined : form[label];
   }
-  // An expression says what is so. I haven't been to Paris and I should have been to Paris do not.
+  // An expression says what is so. I haven't been to Paris and I should have been to Paris do not. One without
+  // a meaning in the table gets none: what its name means does not fit I've got a gun or I'm supposed to go.
   const clause = split(text.slice(0,ranges[0][0]).match(/[^.,!?;:…—\n]*$/)[0]);
-  return group.some(open) || clause.some(word => negative.test(word)) ? undefined : expression[own];
+  return group.some(open) || clause.some(word => negative.test(word)) ? undefined : expression[own] || undefined;
 }
