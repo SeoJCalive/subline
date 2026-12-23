@@ -1181,7 +1181,8 @@ def check_readings(ui):
          'She looked up at the sky.','Turn down the music.','He turned down the offer.','I slept like a log.',"We're all in the same boat.","I'm all ears.",'They played hide and seek.',
          'He ran right away.','Go over the plan.','He was put in prison.',"I've got your back.",'Check, please.','Ring the bell.','He ran into the wall.','They ran into the house.',
          'Boys, come on.','Come on, we have to go.','The boys come on at six.','What are you looking for?','The bill went through.','This place brings back memories.','He brought back a map.',
-         'She let her guard down.',"Wasn't that Kevin?",'I know that he lied.','Mr. Raikes is here.','The computer charged me twice.','He served in Iraq.','Dinner is served in the hall.'])
+         'She let her guard down.',"Wasn't that Kevin?",'I know that he lied.','Mr. Raikes is here.','The computer charged me twice.','He served in Iraq.','Dinner is served in the hall.',
+         'Turn the lamp out.','It turned out a disaster.','They hid the map.','They hid in the barn.','Ugh, gross!','Oh, sweet.','Oh, honey.','His Majesty left.'])
     # A noun is no reading of a verb that lacks one.
     assert not words['They bandage it.|bandage']['senses'] and words['They object to it.|object']['senses'][0] == '반대하다'
     # The name of a verb group and the word say one part of speech. What a hobby is stays a noun, and willing an adjective.
@@ -1215,8 +1216,11 @@ def check_readings(ui):
     assert words['The bill went through.']['groups'] == words['He brought back a map.']['groups'] == []
     assert words['The car turned down a narrow road.']['groups'] == words['She looked up at the sky.']['groups'] == words['Go over the plan.']['groups'] == words['He was put in prison.']['groups'] == []
     assert words['They ran into the house.']['groups'] == [] and 'Mr. Raikes is here.|raikes' in words and "let one's guard down" in words['She let her guard down.']['groups']
-    for key, sense in {"Wasn't that Kevin?|that":'그것','I know that he lied.|that':'라고','The computer charged me twice.|charge':'청구하다','He served in Iraq.|serve':'복무하다','Dinner is served in the hall.|serve':'제공하다'}.items():
-        assert words[key]['senses'][0] == sense, (key,words[key]['senses'])
+    for key, sense in {"Wasn't that Kevin?|that":'그것','I know that he lied.|that':'라고','The computer charged me twice.|charge':'청구하다','He served in Iraq.|serve':'복무하다','Dinner is served in the hall.|serve':'제공하다',
+                       'They hid the map.|hide':'숨기다','They hid in the barn.|hide':'숨다','Ugh, gross!|gross':'역겨운','Oh, sweet.|sweet':'다정한','Oh, honey.|honey':'자기야'}.items():
+        assert words[key]['senses'][0] == sense and not words[key].get('uncertain'), (key,words[key]['senses'])
+    assert words['Turn the lamp out.']['phrases']['turn out'] == '끄다' and words['It turned out a disaster.']['phrases']['turn out'] == '판명되다'
+    assert words['His Majesty left.']['phrases'] == {'majesty':'폐하'}
     assert 'turn down' not in words['The car turned down a narrow road.']['phrases']
     assert words['Turn down the music.']['phrases']['turn down'] == '줄이다' and words['He turned down the offer.']['phrases']['turn down'] == '거절하다'
     assert words['Go over the plan.|go']['also']['word'] == 'go over'

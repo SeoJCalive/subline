@@ -167,6 +167,9 @@ assert.deepEqual([called('Be right back, Pop.','Pop'),called('Pop, wait!','Pop')
 // An object asks for the sense that makes somebody do it, and only for the causative of the first one.
 assert.deepEqual(analysis.withObject(['진정하다','진정시키다'],language.context.causative),['진정시키다','진정하다']);
 assert.deepEqual(analysis.withObject(['미루다','정떨어지게 하다'],language.context.causative),['미루다','정떨어지게 하다']);
+// What hides something puts it there, while what is stacked is only the passive of a verb that has an object already.
+assert.deepEqual(analysis.withObject(['숨다','숨기다'],language.context.causative),['숨기다','숨다']);
+assert.deepEqual(analysis.withObject(['쌓다','쌓이다'],language.context.causative),['쌓다','쌓이다']);
 // The longer row wins: charging an invoice is billing, charging it with something is not.
 assert.deepEqual(beside('Charge the invoice with fraud.','Charge','verb','charge',['청구하다','기소하다'],{object:'invoice',objectPos:'NOUN',objectDet:'det'}),['기소하다']);
 

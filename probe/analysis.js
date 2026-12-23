@@ -1376,9 +1376,10 @@
     return (next ? !isKind(next,index,'') || nlp(next).has('#Person') : after.startsWith(',') || !!before && /^(?:[.!?…]|$)/.test(after)) &&
       capital.test(t.surface) && nlp(t.surface + ' Smith').has('^#Honorific');
   }
-  // Worry and freak out feel something or make somebody feel it. An object asks for the second.
+  // Worry and freak out feel something or make somebody feel it, and hide goes out of sight or puts something there.
+  // An object asks for the second.
   function withObject(senses, endings) {
-    const made = senses.find(sense => endings.some(([own,done]) => senses[0].endsWith(own) && sense === senses[0].slice(0,-own.length)+done));
+    const made = senses.find(sense => endings.some(([own,done]) => sense !== senses[0] && sense === senses[0].replace(new RegExp(own+'$'),done)));
     return made ? [...new Set([made,...senses])] : senses;
   }
   const clauseEnd = /[.,!?;:…—–"“”()[\]♪]|\n\s*[-‐]/;
