@@ -1,5 +1,5 @@
-import {appearance, groups, levels, settings, setRule, saveWord, serialize, sortRows} from './preferences.mjs';
-import {draw} from './overlay.mjs';
+import {appearance, groups, levels, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
+import {draw, rulePicker} from './overlay.mjs';
 import {loadMeanings, prepare, wordSearch} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, packURL, readAsset, readLanguages} from './locale.mjs';
 
@@ -52,9 +52,8 @@ $('#lookupLabel').textContent = locale.lookupText.panel;
 const narrow = matchMedia('(max-width: 610px)');
 let practice;
 const demoActions = {
-  toggle(data,item) {
-    const key = 'saved:'+item.word;
-    practice[key] = !data[key];
+  setSaved(data,item,cue,count,saved) {
+    practice['saved:'+item.word] = saved;
     preview();
   },
   setRule(data,word,rule) {
@@ -64,7 +63,6 @@ const demoActions = {
 };
 function preview() {
   if (!cue) return;
-  area.querySelector('.sl-lookup')?.remove();
   // The reading tabs share one draft. Style and saved words use independent examples.
   const data = {};
   if (activeTab < 3) {
@@ -89,7 +87,9 @@ function preview() {
     const height = parseFloat(getComputedStyle(area).minHeight);
     layer.style.zoom = Math.min(Number(layer.style.zoom),(height-24)/layer.offsetHeight);
   }
+  area.querySelector('.sl-lookup')?.place();
 }
+addEventListener('scroll',() => area.querySelector('.sl-lookup')?.place());
 async function example(index) {
   $('#sample').selectedIndex = index;
   if (!analyze) return;
@@ -116,7 +116,6 @@ for (const button of document.querySelectorAll('.tips button')) {
       target = shiftKey ? gloss?.wordButton || target : gloss;
     }
     if (!target || $('.tips .playing')) return;
-    area.querySelector('.sl-lookup')?.remove();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       button.classList.add('playing');
       const cursor = el('span','','pointer');
@@ -293,11 +292,23 @@ function lists() {
   renderRecent();
   if (dialog.open) renderList();
 }
-function wordAction(word,remove,run) {
+// A row taken out here keeps its place, so that nothing moves under the pointer and the same
+// button brings it back. Counts, exports and bulk actions never include it.
+const removed = new Map();
+function withRemoved(rows) {
+  return rows.concat([...removed].filter(([key]) => !store[key]).map(([,row]) => row));
+}
+function wordAction(row,remove,run) {
+  const {word} = row;
   const button = el('button',remove ? '−' : '+',remove ? 'remove' : 'add');
   button.title = format(copy.actionAria,{word,action:remove ? copy.remove : copy.save});
   button.setAttribute('aria-label',button.title);
-  button.onclick = run;
+  button.onclick = e => {
+    // The second half of a double click would undo the first.
+    if (e.detail > 1) return;
+    if (remove) removed.set((dialog.open && editingRules ? 'rule:' : 'saved:')+word,row);
+    apply(run,remove);
+  };
   return button;
 }
 const separator = ' · ';
@@ -319,14 +330,18 @@ function meaningLine(word, senses, expandable) {
   return details;
 }
 function renderRecent() {
-  const rows = sortRows(saved,'new').slice(0,recentRows);
-  $('#recent').replaceChildren(...rows.map(({word,meaning}) => {
-    const row = el('div','','row');
+  const recent = $('#recent');
+  const rows = sortRows(dialog.open ? saved : withRemoved(saved),'new').slice(0,recentRows);
+  const focused = [...recent.children].indexOf(document.activeElement.parentElement);
+  recent.replaceChildren(...rows.map(item => {
+    const {word,meaning} = item, mine = !!store['saved:'+word];
+    const row = el('div','',mine ? 'row' : 'row new');
     const gloss = el('span',meaning.split(separator,previewSenses).join(separator) || missingMeaning());
-    row.append(el('b',word),gloss,wordAction(word,true,() => local.remove('saved:'+word)));
+    row.append(el('b',word),gloss,wordAction(item,mine,() => setSaved(store,item,null,undefined,!mine)));
     return row;
   }));
-  if (!rows.length) $('#recent').append(el('p',copy.recentHint));
+  recent.children[focused]?.querySelector('button').focus();
+  if (!rows.length) recent.append(el('p',copy.recentHint));
 }
 const glosses = new Map();
 function dictionarySenses(word) {
@@ -337,6 +352,8 @@ function dictionarySenses(word) {
   }
   return glosses.get(word);
 }
+// No dictionary entry under any part of speech: no exception can make a meaning appear.
+const meaningless = word => dictionary !== null && !dictionarySenses(word).length;
 const resultLimit = 40;
 const control = line => line?.querySelector('input,select,.add,.remove');
 const bulk = $('#bulk'), all = $('#chooseAll'), changeRule = options($('#changeRule'),ruleOptions);
@@ -350,6 +367,7 @@ function selectionState() {
   $('#removeSelected').disabled = changeRule.disabled = !selected.size;
 }
 function choose(active) {
+  removed.clear();
   selected.clear();
   bulk.hidden = $('#stopChoosing').hidden = !active;
   $('#choose').hidden = active;
@@ -380,9 +398,11 @@ changeRule.onchange = async () => {
 };
 // One row shape for the whole dictionary: words already in the list and new ones differ only in their state.
 function renderList() {
-  const rows = editingRules ? exceptions : saved;
+  const current = editingRules ? exceptions : saved;
+  const rows = withRemoved(current);
   const query = search.value.trim().toLowerCase().replace(/\s+/g,' ').replaceAll('’',"'");
   sort.disabled = !rows.length || !!query;
+  $('#listStatus').textContent = editingRules && !settings(store).auto ? copy.autoOff : '';
   let shown = [], more = false;
   if (query) {
     if (dictionary) lookup ??= wordSearch(dictionary);
@@ -399,7 +419,7 @@ function renderList() {
     }
     shown.sort((a,b) => a.tier-b.tier || a.word.length-b.word.length || a.word.localeCompare(b.word,'en'));
   } else shown = sortRows(rows,sort.value).map(row => ({word:row.word,row}));
-  $('#choose').disabled = !rows.length;
+  $('#choose').disabled = !current.length;
   if (!bulk.hidden) {
     shown = shown.filter(entry => entry.row);
     more = false;
@@ -414,12 +434,13 @@ function renderList() {
     if (!e.repeat && first && !first.classList.contains('remove')) first.focus();
   };
   const focused = document.activeElement;
-  const index = [...list.children].indexOf(focused.closest('.line'));
+  const focusedWord = focused.closest('#list .line')?.querySelector('b').textContent;
   const expanded = new Set([...list.querySelectorAll('details[open] b')].map(name => name.textContent));
   list.replaceChildren();
   if (query && shown.length) list.append(el('small',format(more ? copy.filteredMore : copy.filtered,{count:shown.length})));
   for (const {word,item,row} of shown) {
-    const line = el('div','',row ? 'line' : 'line new'), details = el('div');
+    const mine = !!store[(editingRules ? 'rule:' : 'saved:')+word];
+    const line = el('div','',mine ? 'line' : 'line new'), details = el('div');
     // A saved gloss belongs to the language and context it was captured in.
     const senses = !editingRules && row ? row.meaning.split(separator).filter(Boolean) : item?.senses || dictionarySenses(word);
     const reading = meaningLine(word,senses,bulk.hidden);
@@ -442,21 +463,22 @@ function renderList() {
       line.onclick = e => { if (e.target !== box) box.click(); };
       if (editingRules) line.append(el('span',rules[store['rule:'+word]]));
     } else if (editingRules) {
-      // A word with no exception reads as "follows the level" and registers as soon as a rule is picked.
-      const select = options(el('select'),row ? ruleOptions : Object.entries(rules));
-      select.value = row ? store['rule:'+word] : '';
+      const select = rulePicker(options(el('select'),mine ? ruleOptions : Object.entries(rules)));
+      select.value = store['rule:'+word] || '';
+      select.querySelector('[value=show]').disabled = meaningless(word);
       select.setAttribute('aria-label',format(copy.ruleAria,{word}));
-      select.onchange = () => setRule(store,word,select.value);
+      select.onchange = () => apply(() => setRule(store,word,select.value));
       line.append(select);
-      if (row) line.append(wordAction(word,true,() => setRule(store,word,'')));
-    } else if (row) line.append(wordAction(word,true,() => local.remove('saved:'+word)));
-    else line.append(wordAction(word,false,() => saveWord(item)));
+      if (mine) line.append(wordAction(row,true,() => setRule(store,word,'')));
+    } else line.append(wordAction(row || item,mine,() => setSaved(store,item || row,null,undefined,!mine)));
     list.append(line);
   }
   if (!bulk.hidden) selectionState();
-  if (index >= 0) {
-    const row = list.children[index] || list.lastElementChild;
-    (row?.querySelector(focused.tagName) || search).focus({preventScroll:true});
+  if (focusedWord) {
+    const row = [...list.querySelectorAll('.line')].find(line => line.querySelector('b').textContent === focusedWord);
+    const next = focused.matches('summary') ? row?.querySelector('summary') : control(row);
+    // Enter pressed again right after adding must not take the word out.
+    (next && (!next.matches('.remove') || focused.matches('.remove')) ? next : search).focus({preventScroll:true});
   }
   $('#empty').hidden = !!shown.length;
   $('#empty').classList.toggle('plain',!!query);
@@ -477,6 +499,7 @@ function openList(isRule) {
 $('#rules').onclick = () => openList(true);
 $('#saved').onclick = () => openList(false);
 $('#closeList').onclick = () => dialog.close();
+dialog.onclose = () => { removed.clear(); renderRecent(); };
 function displaySettings() {
   const dirty = picker.value !== tag || theme.value !== settings(store).theme;
   document.documentElement.dataset.theme = theme.value;
@@ -539,6 +562,7 @@ $('#confirm').onclick = async () => {
   }
 };
 search.oninput = sort.onchange = e => {
+  removed.clear();
   if (!e || e.target === search) selected.clear();
   renderList();
   results.scrollTop = 0;
@@ -655,6 +679,8 @@ function flashApplied(note) {
 chrome.storage.onChanged.addListener((changes,area) => {
   if (area !== 'local') return;
   for (const [key,{newValue}] of Object.entries(changes)) {
+    if (practice) delete practice[key];
+    if (newValue !== undefined) removed.delete(key);
     if (newValue === undefined) delete store[key];
     else store[key] = newValue;
   }

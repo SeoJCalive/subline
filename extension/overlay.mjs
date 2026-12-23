@@ -1,6 +1,19 @@
-import {settings, setRule, toggle} from './preferences.mjs';
+import {settings, setRule, setSaved} from './preferences.mjs';
 import {automatic, lexemes, marked, resolve} from './meanings.mjs';
 import {format} from './locale.mjs';
+
+// Closed native selects commit on arrow and type-ahead in Chrome. Open the picker
+// with Space or Enter; only a choice inside it should write a rule.
+export function rulePicker(select) {
+  select.onkeydown = e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+    if (e.key === 'Enter' && select.showPicker) {
+      e.preventDefault();
+      select.showPicker();
+    } else if (/^(Arrow|Home|End|Page)/.test(e.key) || e.key.length === 1 && e.key !== ' ') e.preventDefault();
+  };
+  return select;
+}
 
 const intersects = ([a,b], [x,y]) => a < y && x < b;
 const overlaps = (a,b) => a.ranges.some(r => b.ranges.some(s => intersects(r,s)));
@@ -54,35 +67,101 @@ function node(tag, text, cls) {
   return el;
 }
 
-function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesText:{rules, fields}}, actions) {
+// Success shows in the word and the lookup themselves, through storage. Only a failure
+// needs words, next to where the reader acted.
+async function apply(root, run, message) {
+  root.querySelector('.sl-result')?.remove();
+  try {
+    await run();
+  } catch {
+    const box = root.querySelector('.sl-lookup');
+    const note = node('div',message,'sl-result');
+    note.setAttribute('role','alert');
+    if (!box) {
+      const top = root.querySelector('.sl-layer')?.getBoundingClientRect().top ?? innerHeight/2;
+      note.style.bottom = innerHeight-top+8+'px';
+    }
+    (box || root).append(note);
+    box?.refresh();
+    box?.place();
+    setTimeout(() => { note.remove(); box?.place(); },5000);
+  }
+}
+
+// The player may take focus while a lookup remains open in its shadow tree.
+let lookupRoot;
+addEventListener('keydown',e => {
+  if (e.key !== 'Escape' || e.isComposing || document.querySelector('dialog[open]')) return;
+  const close = lookupRoot?.querySelector('.sl-lookup .close');
+  if (!close?.isConnected) return;
+  e.preventDefault();
+  e.stopPropagation();
+  close.click();
+},true);
+
+function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesText:{rules, fields}, settingsText}, actions) {
   root.querySelector('.sl-lookup')?.remove();
   const box = node('section', '', 'sl-lookup');
   box.setAttribute('aria-label', copy.panel);
   const close = node('button','×','close');
   close.title = copy.close;
   close.setAttribute('aria-label',copy.close);
-  close.onclick = () => { box.remove(); anchor.focus({preventScroll:true}); };
-  box.onkeydown = e => { if (e.key === 'Escape') close.click(); e.stopPropagation(); };
+  lookupRoot = root;
+  close.onclick = () => {
+    box.remove();
+    const target = root.querySelector('.sl-layer') || root.host || root;
+    target.tabIndex = -1;
+    target.focus({preventScroll:true});
+  };
+  box.onkeydown = e => e.stopPropagation();
   box.onclick = e => e.stopPropagation();
   const select = node('select');
   select.setAttribute('aria-label',copy.rule);
   for (const [key,value] of Object.entries(rules)) select.add(new Option(value,key));
-  select.value = store['rule:'+item.word] || '';
-  select.onchange = async () => { await actions.setRule(store,item.word,select.value); box.remove(); };
-  const saved = store['saved:'+item.word];
-  const save = node('button',saved ? '−' : '+','save');
-  save.title = saved ? copy.unsave : copy.save;
-  save.setAttribute('aria-label',save.title);
-  save.onclick = async () => { await actions.toggle(store,item,cue,settings(store).count); box.remove(); };
+  select.onchange = () => apply(root,() => actions.setRule(store,item.word,select.value),settingsText.saveError);
+  const save = node('button','','save');
+  const reason = node('small');
+  const promised = item.senses.length > 0;
+  select.querySelector('[value=show]').disabled = !promised && !cue.unavailable;
+  box.refresh = (data = store) => {
+    store = data;
+    select.value = store['rule:'+item.word] || '';
+    const options = settings(store);
+    const field = item.family || item.pos;
+    reason.textContent = !promised ? '' : !options.auto ? settingsText.autoOff :
+      !select.value && !options[field] && fields[field] ? format(settingsText.fieldOff,{field:fields[field]}) : '';
+    const saved = !!store['saved:'+item.word];
+    save.textContent = saved ? '−' : '+';
+    save.title = saved ? copy.unsave : copy.save;
+    save.setAttribute('aria-label',save.title);
+    save.onclick = e => {
+      // The second half of a double click would undo the first.
+      if (e.detail < 2) apply(root,() => actions.setSaved(store,item,cue,settings(store).count,!saved),
+        saved ? settingsText.removeError : settingsText.saveError);
+    };
+  };
+  box.refresh();
   const message = cue.unavailable ? copy.unavailable : item.senses.join(' · ') || copy.missing;
   const controls = node('div','','actions');
-  controls.append(select,save);
+  controls.append(select,save,reason);
   box.append(close,node('strong',item.word),node('span',!item.mixed && fields[item.pos] || '','pos'),node('p',message),controls);
-  const rect = anchor.getBoundingClientRect();
-  const bounds = root.querySelector('.sl-layer').getBoundingClientRect();
   root.append(box);
-  box.style.left = Math.max(4, Math.min(rect.left+rect.width/2-box.offsetWidth/2, innerWidth-box.offsetWidth-4))+'px';
-  box.style.top = (bounds.top > box.offsetHeight+10 ? bounds.top-box.offsetHeight-8 : Math.min(innerHeight-box.offsetHeight-4,bounds.bottom+8))+'px';
+  let center = .5;
+  box.place = () => {
+    const bounds = root.querySelector('.sl-layer')?.getBoundingClientRect();
+    // Every redraw replaces the word. Stay where it was instead of jumping sideways.
+    if (anchor.isConnected) {
+      const rect = anchor.getBoundingClientRect();
+      center = (rect.left+rect.width/2)/innerWidth;
+    }
+    const above = Math.min(innerHeight,bounds?.top ?? innerHeight)-12;
+    const below = innerHeight-Math.max(0,bounds?.bottom ?? 0)-12;
+    box.style.maxHeight = Math.min(innerHeight*.42,Math.max(above,below))+'px';
+    box.style.left = Math.max(4, Math.min(center*innerWidth-box.offsetWidth/2, innerWidth-box.offsetWidth-4))+'px';
+    const top = above >= box.offsetHeight || above >= below ? above+4-box.offsetHeight : innerHeight-below-4;
+    box.style.top = Math.max(4,top)+'px';
+  };
+  box.place();
   close.focus({preventScroll:true});
 }
 
@@ -114,7 +193,7 @@ function annotate(row, notes, spans, font, above, open) {
   }
 }
 
-const liveActions = {setRule,toggle};
+const liveActions = {setRule,setSaved};
 export function draw(root, cue, store, maxWidth, locale, actions = liveActions) {
   const {lookupText:copy, preferencesText:{fields}} = locale;
   const o = settings(store);
@@ -167,7 +246,8 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
       el.onclick = e => {
         e.stopPropagation();
         if (e.shiftKey) open(el,item);
-        else actions.toggle(store,item,cue,o.count);
+        else if (e.detail < 2) apply(root,() => actions.setSaved(store,item,cue,o.count,!saved),
+          saved ? locale.settingsText.removeError : locale.settingsText.saveError);
       };
       spans.push({range,el,item});
       row.append(el);
@@ -177,8 +257,12 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
     rows.push({row,spans});
     offset += line.length+1;
   }
-  root.querySelector('.sl-layer')?.remove();
+  // Keep a keyboard user on the word. After a click, keys belong to the player again.
+  const old = root.querySelector('.sl-layer');
+  const kept = old ? [...old.querySelectorAll('[aria-pressed]')].findIndex(el => el.matches(':focus-visible')) : -1;
+  old?.remove();
   root.append(layer);
+  layer.querySelectorAll('[aria-pressed]')[kept]?.focus({preventScroll:true});
   for (const {spans} of rows) for (const s of spans) {
     s.left = s.el.offsetLeft;
     s.right = s.left+s.el.offsetWidth;
@@ -190,5 +274,6 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
   }
   const scale = Math.min(1,maxWidth/layer.offsetWidth);
   layer.style.zoom = scale;
+  root.querySelector('.sl-lookup')?.refresh(store);
   return layer;
 }

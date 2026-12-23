@@ -156,7 +156,12 @@ def check(context, url):
     # Nothing left to export: the buttons switch off and the tab explains how to save.
     expect(ui.locator('#csv')).to_be_disabled()
     expect(ui.locator('#anki')).to_be_disabled()
-    expect(ui.locator('#empty')).to_be_visible()
+    # The row keeps its place, and its own button brings back the sentence, title and date.
+    ui.locator('#list .add').click()
+    expect(ui.locator('#list .remove')).to_be_visible()
+    assert worker.evaluate('key => chrome.storage.local.get(key)','saved:'+saved['word']) == {'saved:'+saved['word']:saved}
+    ui.locator('#list button').dblclick()
+    expect(ui.locator('#list .add')).to_be_visible()
     ui.locator('#closeList').click()
     expect(ui.locator('#recent p')).to_be_visible()
     expect(ui.locator('#recent .row')).to_have_count(0)
@@ -188,7 +193,8 @@ def check(context, url):
     ui.keyboard.press('Enter')
     # The same row stays in place and now offers to take the word out.
     remove = ui.locator('#list').get_by_role('button',name='give 빼기',exact=True)
-    expect(remove).to_be_focused()
+    expect(search).to_be_focused()
+    ui.keyboard.press('Enter')
     expect(remove).to_have_text('−')
     expect(remove).to_have_attribute('title','give 빼기')
     expect(ui.locator('#list b').first).to_have_text('give')
@@ -201,10 +207,12 @@ def check(context, url):
     search.press('Enter')
     expect(search).to_be_focused()
     remove.click()
-    expect(ui.get_by_role('button',name='give 담기',exact=True)).to_be_visible()
+    undo = ui.get_by_role('button',name='give 담기',exact=True)
+    expect(undo).to_be_visible()
     assert worker.evaluate("chrome.storage.local.get('saved:give')") == {}
-    ui.get_by_role('button',name='give 담기',exact=True).click()
+    undo.click()
     expect(remove).to_be_visible()
+    assert worker.evaluate("chrome.storage.local.get('saved:give')") == {'saved:give':row}
     ui.keyboard.press('Escape')
     expect(search).to_have_value('')
     ui.keyboard.press('Escape')
@@ -218,7 +226,7 @@ def check(context, url):
     ui.keyboard.press('Escape')
     ui.locator('#saved').click()
     ui.locator('#list button').click()
-    expect(ui.locator('#empty')).to_be_visible()
+    expect(ui.locator('#list .add')).to_be_visible()
     ui.keyboard.press('Escape')
     check_preview(ui,worker)
     check_lists(ui,worker,saved)
@@ -284,6 +292,10 @@ def check_preview(ui,worker):
     expect(coffee).to_have_attribute('aria-pressed','false')
     coffee.click(modifiers=['Shift'])
     expect(box.locator('strong')).to_have_text('coffee')
+    coffee.click()
+    expect(box.locator('.save')).to_have_text('−')
+    coffee.click()
+    expect(box.locator('.save')).to_have_text('+')
     box.locator('.save').click()
     expect(coffee).to_have_attribute('aria-pressed','true')
     assert worker.evaluate('chrome.storage.local.get()') == before
@@ -498,7 +510,7 @@ def check_lists(ui,worker,saved):
     expect(rule).to_have_value('hide')
     assert worker.evaluate('key => chrome.storage.local.get(key)',key) == stamp
     ui.get_by_role('button',name='coffee 빼기',exact=True).click()
-    # Taking the exception out leaves the dictionary row where it was, with no exception.
+    # Taking the exception out leaves the row where it was, with no exception.
     expect(rule).to_have_value('')
     expect(ui.get_by_role('button',name='coffee 빼기',exact=True)).to_have_count(0)
     assert worker.evaluate('key => chrome.storage.local.get(key)',key) == {}
@@ -556,9 +568,12 @@ def check_bulk(ui,worker):
         ui.locator('#closeList').click()
         worker.evaluate('data => chrome.storage.local.set(data)',before)
     ui.locator('#recent').get_by_role('button',name='give up 빼기',exact=True).click()
-    expect(ui.locator('#recent b')).not_to_contain_text(['give up'])
+    undo = ui.locator('#recent').get_by_role('button',name='give up 담기',exact=True)
+    expect(undo).to_be_visible()
     assert worker.evaluate('chrome.storage.local.get("saved:give up")') == {}
-    worker.evaluate('data => chrome.storage.local.set(data)',before)
+    undo.click()
+    expect(ui.locator('#recent .add')).to_have_count(0)
+    assert worker.evaluate('chrome.storage.local.get()') == before
 
 
 def check_save(ui,player,worker):
@@ -629,6 +644,49 @@ def check_save(ui,player,worker):
     expect(save).to_be_disabled()
     assert worker.evaluate('chrome.storage.local.get()') == {**before,**legacy,'option:topColor':'#ab4321','option:verbColor':'#ffaac1'}
     worker.evaluate('keys => chrome.storage.local.remove(keys)',[*legacy,'option:verbColor'])
+    check_full(ui,player,worker)
+
+
+def check_full(ui,player,worker):
+    # Fill the real storage. Every failed write is announced, and nothing already saved is lost.
+    worker.evaluate('data => chrome.storage.local.set(data)',{'option:mainSize':48,'option:topColor':'#123456'})
+    expect(ui.locator('#mainSize')).to_have_value('48')
+    worker.evaluate('''async () => {
+        const local = chrome.storage.local;
+        await local.set({pad:'x'.repeat(local.QUOTA_BYTES-await local.getBytesInUse()-5)});
+    }''')
+    before = worker.evaluate('chrome.storage.local.get()')
+    applied, status = ui.locator('#applied'), ui.locator('#listStatus')
+    ui.locator('#reset').click()
+    ui.locator('nav button').nth(2).click()
+    ui.locator('#pauseOnLookup').check()
+    ui.locator('#save').click()
+    expect(applied).to_have_text('저장 실패')
+    ui.locator('#revert').click()
+    expect(applied).to_have_text('')
+    ui.locator('#enabled').click()
+    expect(applied).to_have_text('저장 실패')
+    expect(ui.locator('#enabled')).to_be_checked()
+    ui.locator('nav button').first.click()
+    ui.locator('#rules').click()
+    ui.locator('#search').fill('castle')
+    ui.locator('#list select').first.select_option('hide')
+    expect(status).to_have_text('저장 실패')
+    expect(ui.locator('#list select').first).to_have_value('')
+    ui.locator('#closeList').click()
+    word = player.locator('.sl-layer').get_by_role('button',name='coffee',exact=True)
+    word.click()
+    expect(player.locator('.sl-result')).to_have_text('저장 실패')
+    word.click(modifiers=['Shift'])
+    player.locator('.sl-lookup select').select_option('hide')
+    expect(player.locator('.sl-lookup .sl-result')).to_have_text('저장 실패')
+    expect(player.locator('.sl-lookup select')).to_have_value('')
+    player.locator('.sl-lookup .save').click()
+    expect(player.locator('.sl-lookup .save')).to_have_text('+')
+    expect(word).to_have_attribute('aria-pressed','false')
+    player.locator('.sl-lookup .close').click()
+    assert worker.evaluate('chrome.storage.local.get()') == before
+    worker.evaluate("chrome.storage.local.remove(['pad','option:mainSize','option:topColor'])")
 
 
 def check_toggles(ui,worker):

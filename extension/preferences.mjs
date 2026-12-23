@@ -34,21 +34,27 @@ export function showMeaning(item, rank, options, rule) {
   return (rank ?? Infinity) > options.threshold && options[parts.has(item.pos) ? item.pos : 'other'];
 }
 
+// What this view took out. Adding a word back in the same place restores its original row.
+const removed = new Map();
 export function setRule(store, word, rule) {
   const key = 'rule:'+word, added = 'ruleAdded:'+word;
-  if (!rule) return chrome.storage.local.remove([key,added]);
+  if (!rule) {
+    if (store[added]) removed.set(added,store[added]);
+    return chrome.storage.local.remove([key,added]);
+  }
   const changes = {[key]:rule};
-  if (!store[key]) changes[added] = Date.now();
+  if (!store[key]) changes[added] = removed.get(added) ?? Date.now();
   return chrome.storage.local.set(changes);
 }
-export function toggle(store, item, cue, count) {
-  const key = 'saved:'+item.word;
-  if (store[key]) return chrome.storage.local.remove(key);
-  return saveWord(item,count,cue);
-}
-export function saveWord(item, count, cue) {
-  const row = {word:item.word, meaning:item.senses.slice(0,count).join(' · '), sentence:cue?.text || '', title:cue?.title || '', addedAt:Date.now()};
-  return chrome.storage.local.set({['saved:'+item.word]:row});
+export function setSaved(store, item, cue, count, saved) {
+  const key = 'saved:'+item.word, place = [key,cue?.title,cue?.text].join('\n');
+  if (!saved) {
+    if (store[key]) removed.set(place,store[key]);
+    return chrome.storage.local.remove(key);
+  }
+  const row = removed.get(place) ||
+    {word:item.word, meaning:item.senses.slice(0,count).join(' · '), sentence:cue?.text || '', title:cue?.title || '', addedAt:Date.now()};
+  return chrome.storage.local.set({[key]:row});
 }
 
 // 'new' and 'old' put rows without a timestamp last; ties and 'word' sort alphabetically.

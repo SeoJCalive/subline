@@ -49,6 +49,7 @@
     // zoom affects CSS offsets too; position in the unscaled parent's coordinates.
     layer.style.left = (x-frame.left)/Number(layer.style.zoom)+'px';
     layer.style.top = (y-frame.top)/Number(layer.style.zoom)+'px';
+    root.querySelector('.sl-lookup')?.place();
     for (const node of nodes) {
       node.setAttribute('data-subline-covered','');
       covered.add(node);
@@ -125,8 +126,16 @@
   observer.observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,
     attributeFilter:['class','style','hidden','aria-checked','aria-selected','lang']});
   const timer = setInterval(sample,250);
-  addEventListener('resize',() => sample(true));
-  document.addEventListener('fullscreenchange',() => sample(true));
+  function reposition() {
+    sample(true);
+    if (!result && host.isConnected) {
+      const parent = document.fullscreenElement || document.body;
+      if (host.parentNode !== parent) parent.append(host);
+      root.querySelector('.sl-lookup')?.place();
+    }
+  }
+  addEventListener('resize',reposition);
+  document.addEventListener('fullscreenchange',reposition);
   for (const event of ['seeking','seeked','ended']) document.addEventListener(event,() => sample(),true);
   const announce = netflixTab => chrome.runtime.id && chrome.runtime.sendMessage({netflixTab});
   announce(true);
@@ -142,6 +151,7 @@
       else pending[key] = value.newValue;
     }
     if (changes.language) selectLanguage?.();
+    root.querySelector('.sl-lookup')?.refresh(store);
     sample(true);
   });
   const pending = {};
