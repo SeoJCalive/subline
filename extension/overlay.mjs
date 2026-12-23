@@ -191,11 +191,16 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
     }
     const above = Math.min(1,top)*innerHeight-12;
     const below = innerHeight-Math.max(0,bottom)*innerHeight-12;
-    // On a low picture two meanings and the buttons matter more than the share of it they cover.
-    box.style.maxHeight = Math.min(Math.max(innerHeight*.42,lookupRoom),Math.max(above,below))+'px';
+    // On a low picture two meanings and the buttons matter more than the share of it they cover. The name and the
+    // first line of meanings come before even the subtitle.
+    const first = meaning.offsetTop+parseFloat(getComputedStyle(meaning).lineHeight);
+    const least = first+parseFloat(getComputedStyle(box).paddingBottom)+2*box.clientTop;
+    box.style.maxHeight = Math.max(least,Math.min(Math.max(innerHeight*.42,lookupRoom),Math.max(above,below)))+'px';
     box.style.left = Math.max(4, Math.min(center*innerWidth-box.offsetWidth/2, innerWidth-box.offsetWidth-4))+'px';
     const y = above >= box.offsetHeight || above >= below ? above+4-box.offsetHeight : innerHeight-below-4;
-    box.style.top = Math.max(4,y)+'px';
+    box.style.top = Math.max(4,Math.min(y,innerHeight-box.offsetHeight-4))+'px';
+    // Where the buttons would stand in front of its letters, 2px short of the line, they scroll with the rest.
+    controls.classList.toggle('last',first-2 > box.clientHeight-controls.offsetHeight);
     box.onscroll();
   };
   box.onscroll = () => controls.classList.toggle('more',box.scrollHeight-box.scrollTop-box.clientHeight > 1);

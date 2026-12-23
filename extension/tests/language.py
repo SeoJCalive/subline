@@ -496,8 +496,19 @@ def check_keyboard(ui,player,worker):
           const box = document.querySelector('subline-view').shadowRoot.querySelector('.sl-lookup').getBoundingClientRect();
           return innerWidth === width && box.left >= 0 && box.right <= width && box.top >= 0 && Math.abs(box.bottom-(top*height-8)) < 1;
         }''',arg=[width,height,top])
-    player.set_viewport_size(viewport)
     player.keyboard.press('Escape')
+    # On the lowest pictures the name and the first meaning come before the buttons.
+    player.evaluate("show('We saw a ferry.\\n- They took it.')")
+    for width, height in [(500,281),(380,214)]:
+        player.set_viewport_size({'width':width,'height':height})
+        player.wait_for_function('([width,height]) => innerWidth === width && innerHeight === height',arg=[width,height])
+        ferry.click(modifiers=['Shift'])
+        assert box.evaluate('''box => [box.querySelector('strong'),box.querySelector('.reading-summary')].every(e => {
+          const {left,top,bottom} = e.getBoundingClientRect();
+          return [top+2,bottom-2].every(y => e.contains(box.getRootNode().elementFromPoint(left+2,y)));
+        })'''), (width,height)
+        player.keyboard.press('Escape')
+    player.set_viewport_size(viewport)
     player.evaluate("visible.style.cssText = ''; show('She has given up coffee.')")
     expect(layer).to_be_visible()
     # Closed between subtitles, the lookup leaves the next words within reach of Tab.
