@@ -1399,6 +1399,7 @@
       if (name === "one's") return possessive(w);
       if (name === '[number]') return /^\d/.test(w) || quantity.test(w);
       const object = related && form === t.object;
+      if (name === '[object]' || name === '[none]') return name === '[object]' && object;
       if (name === '[thing]') return object && /^(?:NOUN|PROPN)$/.test(t.objectPos) && (!!t.objectDet || /s$/.test(w)) &&
         !personObject(t,index) && !ofKind('time',form);
       const person = object ? personObject(t,index) : personObject({object:noun},index) ||
@@ -1411,6 +1412,8 @@
       let at = 0;
       return names.every((name,i) => {
         if (name === '.') return at === words.length && (words !== left || begins);
+        // Keep out breaks off where the next subtitle can still name whom.
+        if (name === '[none]') return t.objectless && !!after;
         if (!i && related && fits(name,related,true)) {
           at = words.indexOf(related)+1;
           return true;
@@ -1431,14 +1434,15 @@
     let best, most = 0;
     for (const [beside,sense] of index.choices[key]) {
       const [head,tail] = beside.split('~').map(side => side.split(' ').filter(Boolean));
-      // The longer row is the closer one, a word is closer than a kind, and [thing] is only what is left.
-      const weight = [...head,...tail].reduce((n,name) => n+(name === '[thing]' ? 1 : name[0] === '[' ? 3 : 4),0);
+      // The longer row is the closer one, a word is closer than a kind, and [thing] is only what is left. Whether there
+      // is an object at all says the least.
+      const weight = [...head,...tail].reduce((n,name) => n+(/^\[(?:object|none)\]$/.test(name) ? .5 : name === '[thing]' ? 1 : name[0] === '[' ? 3 : 4),0);
       const demonstrativeObject = t.pos === 'verb' && tail.length === 1 && /^(?:this|that)$/.test(tail[0]);
       if (weight > most && (!demonstrativeObject || t.object && fits(tail[0],t.object,true)) &&
           !elsewhere(tail) && stands(head.reverse(),left,near) && stands(tail,right,t.object)) {
         most = weight;
         const senses = sense.split('|');
-        best = {senses,focus:senses.length};
+        best = {senses,focus:senses.length,loose:weight < 1};
       } else if (!head.length && tail.length > 1 && tail[0][0] === '[') {
         const senses = begun.get(tail[0]) || new Set();
         for (const option of sense.split('|')) senses.add(option);
@@ -1453,7 +1457,7 @@
   function beside(t, lemma, index, text) {
     const key = lemma + '|' + t.pos, chosen = index.choices?.[key] &&
       chosenSense(t,text.slice(0,t.ranges[0][0]).trimEnd(),text.slice(t.ranges.at(-1)[1]).trimStart(),key,index);
-    return chosen && {senses:[...new Set([...chosen.senses,...index.entries[key]])],focus:chosen.focus,open:true};
+    return chosen && {senses:[...new Set([...chosen.senses,...index.entries[key]])],focus:chosen.focus,loose:chosen.loose,open:true};
   }
   const start = '(?:^|[.!?,;—-]\\s*|\\b(?:and|but|so|because|that|if|how)\\s+)', somebody = '(?:i|you|we|they|he|she)';
   const always = '(?:\\s+(?:really|still|just|do|also|kinda|so|already|always|never))*$';

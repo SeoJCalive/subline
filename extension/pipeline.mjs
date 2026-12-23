@@ -15,7 +15,6 @@ const tagOf = {conj:'SCONJ', prep:'ADP', pron:'PRON', adv:'ADV', adj:'ADJ', det:
 // Where a word has no meaning for its part of speech, these mean the most like it: back in give it back is the adverb.
 const closest = {ADP:['adv'], SCONJ:['prep','adv'], CCONJ:['prep','adv'], ADJ:['det','adv'], ADV:['conj','prep','adj'], DET:['adj','pron'],
   PRON:['det'], PART:['adv'], AUX:['adv'], INTJ:['conj','prep'], NOUN:['noun'], PROPN:['noun']};
-const transitiveReading = new Map([['get together','gather'], ['break in','train'], ['piss off','anger'], ['stand up','standUp']]);
 
 // Everything the dictionary lists for a word, in the order of the lists.
 export function wordSenses(index) {
@@ -170,6 +169,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         const next = sentence.tokens[i+1];
         const head = sentence.tokens[t.head-1];
         const kids = sentence.tokens.filter(child => child.head === t.id), taken = kids.find(child => child.deprel === 'obj');
+        const be = kids.some(child => /^(?:aux|cop)/.test(child.deprel) && /^(?:['’](?:m|re|s)|am|is|are|was|were|be|been|being|get|gets|got|getting)$/i.test(child.form));
         // I'll sweeten the pot, Don't baby me: what takes an object, and is no such adjective or preposition, is a verb.
         let upos = taken && /^(?:NOUN|ADJ|ADP)$/.test(t.upos) && usable && index.entries[t.form.toLowerCase()+'|verb'] &&
           !readings(index,t.form.toLowerCase(),[pos[t.upos]]).length ? 'VERB' : t.upos;
@@ -185,6 +185,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         else if (upos === 'VERB' && capital.test(t.form) && !taken && !/(?:ing|ed|en|ne)$/.test(t.form) && nameCue({surface:t.form,upos,ranges:[[a]]},text) &&
           kids.some(child => child.id < t.id && /^(?:aux|cop)$/.test(child.deprel) && /^(?:['’](?:m|re|s)|am|is|are|was|were)$/i.test(child.form))) upos = 'NOUN';
         const object = upos === 'VERB' && taken;
+        // The sky cleared up. An object may have gone ahead (the mess I cleared up, It was cleared up), or stand there with another name.
+        const objectless = upos === 'VERB' && !taken && !/^acl/.test(t.deprel) && !(be && !/in[g'’]?$/i.test(t.form)) && !(head?.upos === 'ADJ' && kids.some(child => child.deprel === 'mark')) &&
+          !kids.some(child => child.deprel === 'ccomp' || /^(?:iobj|obl)$/.test(child.deprel) && !sentence.tokens.some(c => c.head === child.id && c.deprel === 'case'));
         const surface = !full ? text.slice(a,b) : capital.test(t.form) ? full.word[0].toUpperCase()+full.word.slice(1) : full.word;
         const token = {surface,cut:!!full,pos:pos[upos] || 'other',ranges:[[a,b]],upos,deprel:t.deprel,parent:head,literal:t.literal,
           namePart:(head?.upos === 'PROPN' && t.deprel === 'compound') ||
@@ -194,7 +197,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
           actor:capital.test(t.form) && globalThis.nlp('the '+t.form.toLowerCase()).has('#Actor'),
           modifiesNext:/^(?:NOUN|PROPN)$/.test(next?.upos) && head === next && /^(?:compound|amod)$/.test(t.deprel),
           subject:kids.find(child => /^(?:nsubj|expl)/.test(child.deprel))?.form,
-          determined:kids.some(child => /^(?:det|nmod:poss)$/.test(child.deprel)),passive:kids.some(child => /^(?:aux|cop)/.test(child.deprel) && /^(?:['’](?:m|re|s)|am|is|are|was|were|be|been|being|get|gets|got|getting)$/i.test(child.form)),named:kids.some(child => child.id < t.id && /^(?:compound|flat)$/.test(child.deprel)),
+          determined:kids.some(child => /^(?:det|nmod:poss)$/.test(child.deprel)),passive:be,objectless,named:kids.some(child => child.id < t.id && /^(?:compound|flat)$/.test(child.deprel)),
           root:upos === 'VERB' ? homograph(t,kids,sentence.tokens) : undefined,
           verb:t.deprel === 'obj' ? head?.form : undefined,
           object:object?.form,objectPos:object?.upos,
@@ -278,18 +281,15 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
           continue;
         }
       }
-      // Come on! is not The lights come on.
-      const cry = index?.entries[word+'|intj'];
-      if (cry && verb && !verb.object && spoken(word,verb,tokens,text)) Object.assign(item,{said:true,senses:[...new Set([...cry,...item.senses])]});
-      Object.assign(item,{ranges,registeredOnly,loose,maybe,family:'phrasal'});
-      // A direct object changes the reading, not the detected verb or its spans.
-      const transitive = locale.transitiveSenses[transitiveReading.get(word)];
       // The words around it choose the sense of a verb with its particle as they do for a word alone, and leave no
-      // literal one to doubt: what brings back memories carries nothing.
-      const beside = !cry && context(word,ranges,verb);
-      if (beside) Object.assign(item,{senses:beside.senses,registeredOnly:registeredOnly && !!maybe});
-      else if (transitive && item.senses.includes(transitive) && verb?.object)
-        item.senses = [transitive, ...item.senses.filter(s => s !== transitive)];
+      // literal one to doubt: what brings back memories carries nothing. An object by itself, or none, only picks a sense.
+      const beside = context(word,ranges,verb), cry = index?.entries[word+'|intj'], end = ranges.at(-1)[1];
+      // Come on! is not The lights come on, and nothing else can be meant by it. Look out at the sea and Look out that hatch look.
+      const said = cry && verb && (!verb.object || text[end] === ',') && !(beside && !beside.loose) && spoken(word,verb,tokens,text) &&
+        !tokens.some(t => t.parent === verb && t.deprel === 'obl' && /^\s/.test(text.slice(end,t.ranges[0][0])) && !tokens.some(c => c.parent === t && c.deprel === 'case'));
+      Object.assign(item,{ranges,registeredOnly:registeredOnly && !said,loose,maybe,family:'phrasal'});
+      if (said) Object.assign(item,{said:true,senses:[...new Set([...cry,...item.senses])]});
+      else if (beside) Object.assign(item,{senses:beside.senses,registeredOnly:registeredOnly && (!!maybe || beside.loose)});
       else if (verb?.object) item.senses = api.withObject(item.senses,lexical.context.causative);
       if (!known) groups.push(item);
     }

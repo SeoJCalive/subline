@@ -1,10 +1,3 @@
-export const transitiveSenses = {
-  "gather": "모으다",
-  "train": "길들이다",
-  "anger": "화나게 하다",
-  "standUp": "바람맞히다"
-};
-
 export const grammarText = {
   "labels": {
     "subject": "주어",

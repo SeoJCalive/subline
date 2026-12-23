@@ -139,6 +139,11 @@ assert.deepEqual(beside('She served in Canada.','served','verb','serve',service,
   assert.equal(analysis.beside(take,'take back',index,'Take it back to the store.').senses[0],'반품하다');
   const person = analysis.beside({...take,ranges:[[0,4],[9,13]],object:'him'},'take back',index,'Take him back.');
   assert.deepEqual(person.senses.slice(0,person.focus),['데려다주다','받아 주다']);
+  // An object by itself, or none, picks a sense too, but a subtitle that breaks off leaves open whether one follows.
+  Object.assign(entries,{'hang up|verb':['전화를 끊다','걸어 두다'],'clear up|verb':['해결하다','개다','맑아지다']});
+  const particle = (text, word, parts) => analysis.beside({pos:'verb',ranges:[[0,text.indexOf(' up')+3]],...parts},word,index,text)?.senses[0];
+  assert.deepEqual([particle('Hang up the towel.','hang up',{object:'towel',objectPos:'NOUN'}),particle('Hang up the phone.','hang up',{object:'phone',objectPos:'NOUN'}),
+    particle('Cleared up.','clear up',{objectless:true}),particle('Cleared up','clear up',{objectless:true}),particle('Cleared up.','clear up',{})],['걸어 두다','전화를 끊다','개다',undefined,undefined]);
   entries['pass|verb'] = ['지나가다','건네다','통과하다'];
   assert.equal(analysis.beside({pos:'verb',ranges:[[0,4]],object:'envelopes',objectPos:'NOUN',objectDet:'det'},
     'pass',index,'Pass these envelopes to Alice.').senses[0],'건네다');
