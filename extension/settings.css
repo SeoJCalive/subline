@@ -141,16 +141,16 @@ input:disabled { cursor:default; }
 }
 label:has(input:enabled):hover { color:var(--strong); }
 #levels:has(:disabled) { opacity:.55; }
-/* One scale: the further left, the more meanings. */
-#levels { display:grid; grid-template-columns:repeat(6,1fr); margin-bottom:34px; background:var(--card); border-radius:var(--r-l); box-shadow:0 0 0 1px var(--card-edge); overflow:hidden; }
-#levels label { flex-direction:column; gap:6px; padding:16px 2px 14px; white-space:nowrap; }
+/* One scale: the further up, the more meanings. */
+#levels { margin-bottom:34px; background:var(--card); border-radius:var(--r-l); box-shadow:0 0 0 1px var(--card-edge); overflow:hidden; }
+#levels label { padding:12px 18px; white-space:nowrap; }
 #levels label:hover { background:var(--hover); }
 #levels label:has(:checked) { background:var(--accent-soft); font-weight:bold; }
 #levels label:has(:checked):hover { background:var(--accent-soft-hover); }
 #levels label:has(:focus-visible) { outline:2px solid var(--focus); outline-offset:-2px; }
 #levels input:focus-visible { outline:none; }
 #levels label:active { box-shadow:var(--press); }
-#levels span { font:var(--t-s) Arial; color:var(--muted); }
+#levels span { margin-left:auto; font:var(--t-l) Arial; color:var(--muted); }
 #levels label:has(:checked) span { color:var(--accent-text); }
 input[type=text] { flex:1; min-width:0; cursor:text; background:var(--field); border-color:var(--field-edge); }
 input[type=text]:hover { border-color:var(--check-edge); }
@@ -175,7 +175,7 @@ section > h2 small { font-weight:400; line-height:1; margin-left:5px; }
 #rows .line { display:contents; }
 #rows .line > input { grid-column:4; }
 #rows .line > input:last-child { grid-column:4 / span 2; justify-self:start; }
-#rows label { min-height:0; gap:5px; white-space:nowrap; }
+#rows label { min-height:0; gap:12px; white-space:nowrap; }
 #pause { margin-top:20px; border-top:1px solid var(--line); padding-top:14px; }
 input[type=color] { width:46px; height:45px; padding:4px; }
 input::-webkit-color-swatch { border:none; border-radius:var(--r-s); box-shadow:inset 0 0 0 1px #00000029; }
@@ -284,8 +284,8 @@ aside[inert] { opacity:.45; }
   #sample { padding:2px 4px; }
   label { gap:9px; min-height:34px; }
   #recent { --row:34px; }
-  #levels { margin-bottom:18px; }
-  #levels label { gap:4px; padding-block:10px 9px; }
+  #levels { display:grid; grid:repeat(3,auto) / auto-flow 1fr; margin-bottom:18px; }
+  #levels label { padding:8px 14px; } #levels span { font-size:var(--t-m); }
   .checks { grid-template-columns:repeat(3,1fr); gap:4px 12px; }
   select,button,input { padding:5px 10px; }
   input[type=color] { height:36px; }
@@ -341,7 +341,7 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
   .lookup-tips button { padding:0 0 4px; }
   .lookup-tips button + button::before { left:0; }
   .checks,#words .checks { grid-template-columns:1fr 1fr; }
-  #levels { grid-template-columns:repeat(3,1fr); }
+  #levels label { gap:6px; padding-inline:10px; } #levels span { font-size:var(--t-s); }
   .bar,#pause { flex-wrap:wrap; }
   dialog { padding:12px; }
   dialog .bar,#results .line { gap:6px; }
@@ -358,7 +358,7 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
   #style .line { gap:5px; }
   #style select { padding-inline:4px; }
   #rows input[type=color] { width:34px; }
-  #rows { column-gap:5px; }
+  #rows,#rows label { column-gap:5px; }
 }
 @media (max-width:374px) {
   #listTitle,#systemTitle { font-size:var(--t-m); }
