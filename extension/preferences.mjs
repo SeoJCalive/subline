@@ -43,6 +43,8 @@ export function showMeaning(item, rank, options, rule) {
 
 // What this view took out. Adding a word back in the same place restores its original row.
 const removed = new Map();
+// Once the lists no longer show what was taken out, adding a word is a new start.
+export const forget = () => removed.clear();
 // The player can name the title after a word was saved. Its cue reads the name as it is now.
 const sources = new Map();
 export function setRule(store, word, rule) {

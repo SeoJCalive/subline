@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {appearance, formerLevel, settings, setSaved, showMeaning, serialize, sortRows} from '../preferences.mjs';
+import {appearance, forget, formerLevel, settings, setSaved, showMeaning, serialize, sortRows} from '../preferences.mjs';
 import {chooseLanguage} from '../locale.mjs';
 const noun = {pos:'noun'};
 const preset = settings({level:0});
@@ -87,6 +87,11 @@ for (const [i,{item,cue}] of saves.entries()) {
   await setSaved(stored,item,place,true);
   assert.deepEqual([stored['saved:'+item.word].sentence,stored['saved:'+item.word].title],[cue.text,'달빛 항구']);
 }
+// Once the row is off the screen, the word starts anew.
+await setSaved(stored,saves[0].item,{language:'ko'},false);
+forget();
+await setSaved(stored,saves[0].item,{language:'ko',sensesOf:() => []},true);
+assert.equal(stored['saved:castle'].sentence,'');
 // The sense read in the sentence leads, and no other is lost, not even one of another part of speech.
 const safe = {word:'safe',senses:['안전한','무사한']};
 await setSaved(stored,safe,line('He opened the safe.'),true);

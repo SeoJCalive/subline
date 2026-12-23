@@ -628,7 +628,21 @@ def check_lists(ui,worker,saved):
     ui.keyboard.press('Escape')
     expect(words).to_have_count(4)
     expect(sort).to_be_visible()
+    # The row that was taken out is gone, so the word comes back without its old sentence and date.
+    search.fill('bear')
+    ui.locator('#list').get_by_role('button',name='bear 담기',exact=True).click()
+    expect(ui.locator('#list').get_by_role('button',name='bear 빼기',exact=True)).to_be_visible()
+    assert worker.evaluate('() => chrome.storage.local.get("saved:bear")')['saved:bear']['sentence'] == ''
+    ui.locator('#list').get_by_role('button',name='bear 빼기',exact=True).click()
+    # Escape ends one thing at a time. Ask nothing in between, for that counts as a click to Chrome.
+    ui.locator('#choose').click()
     ui.keyboard.press('Escape')
+    ui.keyboard.press('Escape')
+    expect(search).to_have_value('')
+    expect(ui.locator('#listWindow')).to_be_visible()
+    expect(ui.locator('#bulk')).to_be_hidden()
+    ui.keyboard.press('Escape')
+    expect(ui.locator('#listWindow')).to_be_hidden()
     # The tab previews the five newest words, then undated rows alphabetically.
     worker.evaluate('data => chrome.storage.local.set(data)',{'saved:'+w:{**legacy,'word':w,'addedAt':i+2} for i,w in enumerate(['cat','dog','eel'])})
     ui.locator('nav button').last.click()

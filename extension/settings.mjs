@@ -1,4 +1,4 @@
-import {appearance, complete, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
+import {appearance, complete, forget, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
 import {draw, readings, rulePicker} from './overlay.mjs';
 import {resolve} from './meanings.mjs';
 import {prepare, wordSearch, wordSenses} from './pipeline.mjs';
@@ -292,6 +292,10 @@ const removed = new Map();
 function withRemoved(rows) {
   return rows.concat([...removed].filter(([key]) => !store[key]).map(([,row]) => row));
 }
+function clearRemoved() {
+  removed.clear();
+  forget();
+}
 function wordAction(row,remove,run) {
   const {word} = row;
   const button = el('button',remove ? '−' : '+',remove ? 'remove' : 'add');
@@ -369,7 +373,7 @@ function selectionState() {
   changeRule.querySelector('[value=show]').disabled = [...selected].some(meaningless);
 }
 function choose(active) {
-  removed.clear();
+  clearRemoved();
   selected.clear();
   bulk.hidden = $('#stopChoosing').hidden = !active;
   $('#choose').hidden = active;
@@ -505,7 +509,9 @@ function openList(isRule) {
 $('#rules').onclick = () => openList(true);
 $('#saved').onclick = () => openList(false);
 $('#closeList').onclick = () => dialog.close();
-dialog.onclose = () => { removed.clear(); renderRecent(); };
+dialog.onclose = () => { clearRemoved(); renderRecent(); };
+// Like the draft, only what was chosen here and differs from what is in use.
+let display = {};
 function displaySettings() {
   const dirty = picker.value !== tag || theme.value !== settings(store).theme;
   document.documentElement.dataset.theme = theme.value;
@@ -568,7 +574,7 @@ $('#confirm').onclick = async () => {
   }
 };
 search.oninput = sort.onchange = e => {
-  removed.clear();
+  clearRemoved();
   if (!e || e.target === search) selected.clear();
   renderList();
   results.scrollTop = 0;
