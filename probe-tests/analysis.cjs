@@ -426,6 +426,9 @@ async function integration() {
   agree("Nora's gone.", gone(), "Nora's / gone.", ['simple-present', "'s"], ['subject', 'Nora'], ['complement', 'gone']);
   agree("Nora's gone home.", gone(['home', 'ADV', 3, 'advmod']), "Nora's gone / home.", ['present-perfect', "'s gone"], ['subject', 'Nora']);
   agree('She is outnumbered.', said('outnumbered', 'VERB'), 'She / is outnumbered.', ['passive-present', 'is outnumbered'], ['subject', 'She']);
+  // What stands behind this is has no tense of its own.
+  agree('Her job is guard them.', [['Her', 'PRON', 2, 'nmod:poss'], ['job', 'NOUN', 4, 'nsubj'], ['is', 'AUX', 4, 'aux'], ['guard', 'VERB', 0, 'root'], ['them', 'PRON', 4, 'obj']],
+    'Her job / is / guard / them.', ['simple-present', 'is'], ['bare-infinitive', 'guard'], ['subject', 'Her job'], ['object', 'them']);
   const goods = (subject, noun, verb) => [[subject, 'PRON', 4, 'nsubj'], ['are', 'AUX', 4, 'cop'], [verb, 'NOUN', 4, 'compound'], [noun, 'NOUN', 0, 'root']];
   agree('We are painting fences.', goods('We', 'fences', 'painting'), 'We / are painting / fences.', ['present-progressive', 'are painting'], ['subject', 'We'], ['object', 'fences']);
   agree('These are sleeping pills.', goods('These', 'pills', 'sleeping'), 'These / are / sleeping pills.', ['simple-present', 'are'], ['subject', 'These'], ['complement', 'sleeping pills']);

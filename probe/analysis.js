@@ -525,6 +525,9 @@
       }
       if (single && t.upos === 'VERB' && prev?.deprel === 'obj' && t.deprel === 'xcomp' && /ed$/i.test(t.form)) return;
       if (single && label === 'simple-present' && t.upos === 'VERB' && prev && word(prev.form) === 'wanna') return 'bare-infinitive';
+      // What we need to do is find him. But What they do is they lie.
+      if (single && /^(?:simple-present|imperative)$/.test(label) && t.upos === 'VERB' && headword(t.form, 'verb') === word(t.form) &&
+          kids(tokens, t).some(v => v.deprel === 'cop' && v.end <= start && !kids(tokens, t).some(s => /^nsubj/.test(s.deprel) && s.start > v.start))) return 'bare-infinitive';
       if (single && t.upos === 'VERB' && label === 'simple-present' && t.deprel === 'root' && prev?.form === ','
           && !tokens.some(v => v.head === t.id && /^(?:nsubj|aux)/.test(v.deprel)) && text.endsWith('?')) return 'imperative';
       // Is there a man called Tom: a participle after its noun is not a past tense.
@@ -905,6 +908,8 @@
       } else if (t.upos === 'VERB' && !samePast.test(form) && !irregular.test(form) && headword(form, 'verb') === form) {
         // You're obstinate and I'm Bear, but All we can do is wait: nobody is a bare verb.
         const name = /^[A-Z][a-z]/.test(t.form);
+        // All he does is watch TV: is stands by itself. What's he do? has a does in it, He's come home a has.
+        if (between.every(v => v.upos === 'ADV') && !(sameParticiple.test(form) && (word(aux.form) === "'s" || aux.deprel === 'aux:pass'))) aux.deprel = 'cop';
         if ((aux.deprel === 'cop' || name) && subject && isPerson(subject) && !own.some(v => v.deprel === 'obj')) Object.assign(t, {upos: name ? 'PROPN' : 'ADJ'}), aux.deprel = 'cop';
       } else if (t.upos === 'VERB') {
         // Nobody goes a person, and the dictionary marks what else be turns into a state: They were gone, I'm done and
