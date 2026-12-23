@@ -268,7 +268,7 @@ function lists() {
       exceptions.push({word,addedAt:store['ruleAdded:'+word]});
     } else if (key.startsWith('saved:')) {
       const row = store[key];
-      saved.push(row.meaning ? row : {...row,meaning:meaning(row.word)});
+      saved.push(row.meaning ? row : {...row,meaning:dictionarySenses(row.word).join(separator)});
     }
   }
   for (const [id,title,rows] of [['rules',copy.rulesCount,exceptions],['saved',copy.savedCount,saved]]) {
@@ -288,24 +288,42 @@ function wordAction(word,remove,run) {
   button.onclick = run;
   return button;
 }
+const separator = ' · ';
+const previewSenses = 2;
+function missingMeaning() {
+  return dictionary === null ? locale.lookupText.unavailable : dictionary ? locale.lookupText.missing : copy.loading;
+}
+function meaningLine(word, senses, expandable) {
+  const name = el('b',word);
+  const label = el('span',senses.slice(0,previewSenses).join(separator) || missingMeaning());
+  if (!expandable || senses.length <= previewSenses) {
+    const summary = el('div','','reading-summary');
+    summary.append(name,' ',label);
+    return summary;
+  }
+  const details = el('details','','readings'), summary = el('summary','','reading-summary');
+  summary.append(name,' ',label);
+  details.append(summary,el('div',senses.slice(previewSenses).join(separator),'reading-rest'));
+  return details;
+}
 function renderRecent() {
   const rows = sortRows(saved,'new').slice(0,recentRows);
   $('#recent').replaceChildren(...rows.map(({word,meaning}) => {
     const row = el('div','','row');
-    row.append(el('b',word),el('span',meaning),wordAction(word,true,() => local.remove('saved:'+word)));
+    const gloss = el('span',meaning.split(separator,previewSenses).join(separator) || missingMeaning());
+    row.append(el('b',word),gloss,wordAction(word,true,() => local.remove('saved:'+word)));
     return row;
   }));
   if (!rows.length) $('#recent').append(el('p',copy.recentHint));
 }
 const glosses = new Map();
-function meaning(word) {
-  if (!dictionary) return '';
-  const count = settings(store).count, key = count+'|'+word;
-  if (!glosses.has(key)) {
+function dictionarySenses(word) {
+  if (!dictionary) return [];
+  if (!glosses.has(word)) {
     lookup ??= wordSearch(dictionary);
-    glosses.set(key,lookup(word).matches.find(item => item.word === word)?.senses.slice(0,count).join(' · ') ?? '');
+    glosses.set(word,lookup(word).matches.find(item => item.word === word)?.senses || []);
   }
-  return glosses.get(key);
+  return glosses.get(word);
 }
 const resultLimit = 40;
 const control = line => line?.querySelector('input,select,.add,.remove');
@@ -353,7 +371,6 @@ function renderList() {
   const rows = editingRules ? exceptions : saved;
   const query = search.value.trim().toLowerCase().replace(/\s+/g,' ').replaceAll('’',"'");
   sort.disabled = !rows.length || !!query;
-  const count = settings(store).count;
   let shown = [], more = false;
   if (query) {
     if (dictionary) lookup ??= wordSearch(dictionary);
@@ -385,15 +402,17 @@ function renderList() {
     if (!e.repeat && first && !first.classList.contains('remove')) first.focus();
   };
   const focused = document.activeElement;
-  const index = [...list.children].indexOf(focused.parentElement);
+  const index = [...list.children].indexOf(focused.closest('.line'));
+  const expanded = new Set([...list.querySelectorAll('details[open] b')].map(name => name.textContent));
   list.replaceChildren();
   if (query && shown.length) list.append(el('small',format(more ? copy.filteredMore : copy.filtered,{count:shown.length})));
   for (const {word,item,row} of shown) {
     const line = el('div','',row ? 'line' : 'line new'), details = el('div');
-    const senses = item ? item.senses.slice(0,count).join(' · ') : editingRules ? meaning(word) : '';
-    details.append(el('b',word));
-    const gloss = !editingRules && row ? row.meaning : senses;
-    if (gloss) details.append('  '+gloss);
+    // A saved gloss belongs to the language and context it was captured in.
+    const senses = !editingRules && row ? row.meaning.split(separator).filter(Boolean) : item?.senses || dictionarySenses(word);
+    const reading = meaningLine(word,senses,bulk.hidden);
+    if (expanded.has(word) && reading.tagName === 'DETAILS') reading.open = true;
+    details.append(reading);
     if (!editingRules && row?.sentence) details.append(el('p',row.sentence),el('small',row.title || copy.untitled));
     line.append(details);
     if (!bulk.hidden) {
@@ -419,7 +438,7 @@ function renderList() {
       line.append(select);
       if (row) line.append(wordAction(word,true,() => setRule(store,word,'')));
     } else if (row) line.append(wordAction(word,true,() => local.remove('saved:'+word)));
-    else line.append(wordAction(word,false,() => saveWord(item,count)));
+    else line.append(wordAction(word,false,() => saveWord(item)));
     list.append(line);
   }
   if (!bulk.hidden) selectionState();

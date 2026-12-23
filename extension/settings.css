@@ -203,7 +203,11 @@ dialog .bar { flex:none; justify-content:flex-end; }
 #results .line > div { text-wrap:pretty; }
 #results > div > small { display:block; padding:12px 6px 0; font-weight:600; }
 #results button { flex-shrink:0; }
-#list .line > div { margin-right:auto; }
+#list .line > div { margin-right:auto; min-width:0; }
+#list .reading-summary { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#list summary.reading-summary { cursor:pointer; }
+#list .readings[open] .reading-summary { white-space:normal; }
+#list .reading-rest { margin:4px 0 0; color:var(--muted); overflow-wrap:anywhere; }
 #list select { margin-left:auto; }
 #list .new b { color:var(--text); }
 #list .new select { color:var(--muted); margin-right:calc(34px + 12px); }

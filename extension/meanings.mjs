@@ -306,9 +306,41 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
 }
 
 const lexical = ['noun','adj','verb','adv','prep','pron','conj','intj','num','det','particle','phrase'];
+const dictionaryParts = ['noun','verb','adj','adv','prep','phrase','prep_phrase','pron','conj','intj','num','det','particle'];
+const functional = new Set(['prep','pron','conj','num','det','particle','prep_phrase']);
+
+function reading({entries}, word, pos) {
+  const senses = word && entries[word+'|'+pos];
+  if (senses?.length) return {word,pos,senses};
+}
+
+export function readings(index, key, parts = dictionaryParts, literal = false) {
+  const matches = [];
+  for (const pos of parts) {
+    const word = literal ? key : index.forms[key+'|'+pos] || key;
+    const item = reading(index,word,pos);
+    if (item) matches.push(item);
+  }
+  return matches;
+}
+
+// No sentence chooses a part of speech here. Prefer fixed expressions, function
+// readings and reviewed entries, then take one sense per POS before taking seconds.
+export function headwordSenses(index, word, corrected) {
+  const priority = ({pos}) => pos === index.fixed?.[word] ? 0
+    : functional.has(pos) ? 1 : corrected.has(word+'|'+pos) ? 2 : 3;
+  const matches = readings(index,word,dictionaryParts,true);
+  if (matches.length < 2) return matches[0]?.senses || [];
+  matches.sort((a,b) => priority(a)-priority(b));
+  const senses = new Set();
+  for (let i = 0, depth = Math.max(...matches.map(item => item.senses.length)); i < depth; i++) {
+    for (const item of matches) if (i < item.senses.length) senses.add(item.senses[i]);
+  }
+  return [...senses];
+}
 const clitic = /^['’](?:s|d|m|re|ve|ll)?$/i;
 // What the reader sees as one word is one entry. The parser splits can't and mother-in-law.
-export function joinWords(text, tokens, singles, {entries, forms}) {
+export function joinWords(text, tokens, singles, index) {
   const words = [];
   let i = 0;
   const take = end => {
@@ -318,8 +350,8 @@ export function joinWords(text, tokens, singles, {entries, forms}) {
   };
   function whole(key, ranges, parts) {
     for (const pos of new Set([parts.at(-1).pos,parts[0].pos,...lexical])) {
-      const word = entries[key+'|'+pos] ? key : forms[key+'|'+pos];
-      if (word) return {word,pos:lexical.indexOf(pos) < 4 ? pos : 'other',ranges,senses:entries[word+'|'+pos],
+      const item = reading(index,key,pos) || reading(index,index.forms[key+'|'+pos],pos);
+      if (item) return {...item,pos:lexical.indexOf(pos) < 4 ? pos : 'other',ranges,
         lookupOnly:parts.every(w => w.lookupOnly),covered:parts.every(w => w.covered)};
     }
   }

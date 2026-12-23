@@ -1,7 +1,7 @@
 import {loadParser, loadExpressions} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
-import {markMeanings, joinWords, lexemes, hyphenated, family} from './meanings.mjs';
+import {markMeanings, joinWords, lexemes, hyphenated, family, readings, headwordSenses} from './meanings.mjs';
 import {packURL, readAsset} from './locale.mjs';
 
 const json = async url => (await readAsset(url)).json();
@@ -9,7 +9,6 @@ let ranksLoading, warmup;
 const pos = {NOUN:'noun', PROPN:'noun', VERB:'verb', ADJ:'adj', ADV:'adv', ADP:'prep'};
 // The display keeps one opt-in group for these, but each has its own dictionary entry.
 const otherParts = {PRON:'pron', CCONJ:'conj', SCONJ:'conj', INTJ:'intj', NUM:'num', DET:'det', PART:'particle', AUX:'verb'};
-const dictionaryParts = [...new Set([...Object.values(pos), 'phrase','prep_phrase', ...Object.values(otherParts)])];
 const transitiveReading = new Map([['get together','gather'], ['break in','train'], ['piss off','anger']]);
 
 export async function loadMeanings(tag) {
@@ -17,37 +16,25 @@ export async function loadMeanings(tag) {
   return index?.schemaVersion === 1 && index.entries && index.forms ? index : null;
 }
 
-// Without sentence context, keep each possible headword rather than guessing a part of speech.
-function readings(index, key, parts = dictionaryParts) {
-  const matches = [];
-  for (const pos of parts) {
-    const word = index.forms[key+'|'+pos] || key;
-    const senses = index.entries[word+'|'+pos];
-    if (senses) matches.push({word,pos,senses});
-  }
-  return matches;
-}
-
 // Tiers: 0 the word itself, 1 a word it inflects (bee / be), 2 begins with the query,
 // 3 has a word that begins with it (give up / up), 4 contains it.
 export function wordSearch(index) {
-  const words = [...new Set(Object.keys(index.entries).map(key => key.split('|')[0]))]
-    .sort((a,b) => a.length-b.length || (a < b ? -1 : Number(a > b)));
+  const headwords = new Set(Object.keys(index.entries).map(key => key.split('|')[0]));
+  const words = [...headwords].sort((a,b) => a.length-b.length || (a < b ? -1 : Number(a > b)));
+  const corrected = new Set(index.corrected);
   return (query, limit = 0) => {
     const matches = new Map();
-    function add({word,senses}, tier) {
-      if (!matches.has(word)) matches.set(word,{senses:new Set(),tier});
-      for (const sense of senses) matches.get(word).senses.add(sense);
+    function add(word, tier) {
+      if (!matches.has(word)) matches.set(word,tier);
     }
     const [head,...rest] = query.split(' ');
     const root = index.forms[head+'|verb'];
     const prefix = root && rest.length ? [root,...rest].join(' ') : query;
-    // A literal headword can also be another word's inflection (bee / be).
-    const direct = readings(index,query);
-    direct.sort((a,b) => Number(b.word === query) - Number(a.word === query));
-    direct.forEach(item => add(item,item.word === query ? 0 : 1));
-    if (prefix !== query) readings(index,prefix).forEach(item => add(item,item.word === prefix ? 0 : 1));
-    const exact = [...matches.keys()];
+    // A literal headword can also be another word's inflection (bore / bear).
+    for (const key of prefix === query ? [query] : [query,prefix]) {
+      if (headwords.has(key)) add(key,0);
+      for (const {word} of readings(index,key)) add(word,word === key ? 0 : 1);
+    }
     const slots = limit - matches.size;
     let more = false;
     if (slots > 0) {
@@ -74,11 +61,9 @@ export function wordSearch(index) {
         room -= extra.length;
       }
       more = tiers.some((list,i) => list.length > taken[i].length);
-      for (const [i,list] of taken.entries()) for (const word of list) {
-        for (const item of readings(index,word)) if (item.word === word) add(item,i+2);
-      }
+      for (const [i,list] of taken.entries()) for (const word of list) add(word,i+2);
     }
-    return {exact,more,matches:[...matches].map(([word,{senses,tier}]) => ({word,tier,senses:[...senses]}))};
+    return {more,matches:[...matches].map(([word,tier]) => ({word,tier,senses:headwordSenses(index,word,corrected)}))};
   };
 }
 

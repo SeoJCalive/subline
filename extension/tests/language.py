@@ -222,6 +222,7 @@ def check(context, url):
     ui.keyboard.press('Escape')
     check_preview(ui,worker)
     check_lists(ui,worker,saved)
+    check_list_meanings(ui,worker)
     check_bulk(ui,worker)
     check_save(ui,player,worker)
     check_toggles(ui,worker)
@@ -676,6 +677,45 @@ def check_toggles(ui,worker):
     expect(ui.locator('aside h2 small')).to_have_text('연습용 · 목록에 안 담김')
     worker.evaluate('keys => chrome.storage.local.remove(keys)',['option:pair','option:feeling','option:prep','option:other'])
     ui.locator('nav button').first.click()
+
+
+def check_list_meanings(ui,worker):
+    def row(word):
+        return ui.locator('#list .line').filter(has=ui.locator('b',has_text=re.compile(f'^{word}$')))
+
+    search = ui.locator('#search')
+    ui.locator('#rules').click()
+    search.fill('on')
+    expect(row('on').locator('summary')).to_contain_text('~위에')
+    search.fill('run')
+    expect(row('run').locator('.reading-rest')).to_be_hidden()
+    row('run').locator('summary').press('Enter')
+    expect(row('run').locator('.reading-rest')).to_be_visible()
+    expect(row('run').locator('.reading-rest')).to_contain_text('운영하다')
+    search.fill('bore')
+    expect(ui.locator('#list b').first).to_have_text('bore')
+    expect(row('bore').locator('.reading-summary')).to_contain_text('지루하게 하다')
+    expect(row('bear').locator('.reading-summary')).to_contain_text('곰')
+    ui.locator('#closeList').click()
+
+    # The subtitle limit does not truncate manual saves or existing contextual glosses.
+    worker.evaluate('''() => chrome.storage.local.set({'option:count':1,
+      'saved:valet':{word:'valet',meaning:'',sentence:'Ask the valet.',title:'Test',addedAt:1}})''')
+    ui.locator('nav button').last.click()
+    ui.locator('#saved').click()
+    search.fill('close')
+    expect(row('close').locator('summary')).to_contain_text('닫다')
+    expect(row('close').locator('summary')).to_contain_text('가까운')
+    row('close').locator('.add').click()
+    expect(row('close').locator('.remove')).to_be_visible()
+    search.fill('valet')
+    expect(row('valet')).to_contain_text('등록된 한국어 뜻이 없습니다.')
+    ui.locator('#closeList').click()
+    expect(ui.locator('#recent .row').filter(has_text='close')).to_contain_text('닫다')
+    saved = worker.evaluate('chrome.storage.local.get(["saved:close","saved:valet"])')
+    assert {'닫다','가까운','끝내다','친한'} <= set(saved['saved:close']['meaning'].split(' · '))
+    assert saved['saved:valet']['meaning'] == ''
+    worker.evaluate('chrome.storage.local.remove(["saved:close","saved:valet","option:count"])')
 
 
 def check_readings(ui):

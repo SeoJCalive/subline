@@ -173,6 +173,7 @@ def build_meanings(db, corrections, general=None, language=None):
     # steal an inflection from an established entry, or change its level.
     established = set(entries) if general else None
     reviewed = {}
+    corrected = set()
     fixed = {}
     for path in tables:
         seen = set()
@@ -188,6 +189,7 @@ def build_meanings(db, corrections, general=None, language=None):
                         or len(senses) != len(set(senses)) or (third and not second)):
                     raise ValueError(f'Invalid or duplicate correction: {key}')
                 seen.add(key)
+                corrected.add(key)
                 if path == general:
                     reviewed[key] = senses
                     if pos in ('noun', 'phrase') and ' ' in lemma:
@@ -218,7 +220,8 @@ def build_meanings(db, corrections, general=None, language=None):
         WHERE pos='intj' AND instr(lemma,' ')=0 ORDER BY lemma""")]
     source['changes'] += ' Marked general word reviews and interjection homographs.'
     return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names, fixed=fixed,
-                units=units, variants=variants, reviewed=reviewed_words, interjections=interjections)
+                units=units, variants=variants, reviewed=reviewed_words, corrected=sorted(corrected),
+                interjections=interjections)
 
 
 def unpack(source, destination):
