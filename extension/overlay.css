@@ -9,8 +9,9 @@
 .sl-backdrop .sl-row:not(:has(.sl-note))::before { inset-block:3px; }
 .sl-backdrop .sl-note { background:rgb(0 0 0 / 55%); padding:0 3px; border-radius:var(--r-s); }
 .sl-row button { border-radius:var(--r-m); }
-.sl-row button:hover, .sl-row button:focus-visible { background:var(--chip-hover); color:white; outline:1px solid var(--chip-ring); }
-.sl-row [aria-pressed=true] { background:var(--accent); color:var(--on-accent); text-shadow:none; box-shadow:0 0 0 1px #0000004d; }
+.sl-row button:hover, .sl-row button:focus-visible { background:#2c3139; color:white; outline:1px solid #ffffffb3; }
+.sl-row button[aria-pressed=true] { background:#ffd279; color:#17191d; text-shadow:none; box-shadow:0 0 0 1px #0000004d; }
+.sl-row button:focus-visible { outline:2px solid white; outline-offset:2px; }
 .sl-row .sl-group { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:.14em; text-decoration-skip-ink:none; }
 .sl-slash { opacity:.68; font-weight:400; margin-right:.25em; }
 .sl-note { position:absolute; transform:translateX(-50%); white-space:pre; }
