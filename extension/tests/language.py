@@ -289,7 +289,7 @@ def check(context, url):
     base = worker.url.rsplit('/',1)[0]
     for path in ('settings.mjs', 'assets/WritingLint.LICENSE', 'assets/model/tokenizer/tokenizer_config.json'):
         assert not player.evaluate('url => fetch(url).then(r => r.ok, () => false)', f'{base}/{path}'), path
-    check_reset(ui,worker)
+    check_reset(ui,player,worker)
 
 
 def check_preview(ui,worker):
@@ -528,7 +528,17 @@ def check_keyboard(ui,player,worker):
     ui.locator('nav button').last.click()
 
 
-def check_reset(ui,worker):
+def check_reset(ui,player,worker):
+    worker.evaluate("chrome.storage.local.remove('saved:coffee')")
+    player.bring_to_front()
+    player.evaluate("show('She has given up coffee.')")
+    word = player.get_by_role('button',name='coffee',exact=True)
+    word.click()
+    expect(word).to_have_attribute('aria-pressed','true')
+    first = worker.evaluate("chrome.storage.local.get('saved:coffee')")['saved:coffee']
+    word.click()
+    expect(word).to_have_attribute('aria-pressed','false')
+    ui.bring_to_front()
     worker.evaluate('chrome.storage.local.set({configured:true,level:3,"option:count":1,enabled:false,unrelated:1})')
     expect(ui.locator('#done')).to_be_hidden()
     before = worker.evaluate('chrome.storage.local.get()')
@@ -550,6 +560,11 @@ def check_reset(ui,worker):
     expect(ui.locator('#levels input[value="1"]')).to_be_checked()
     expect(ui.locator('#csv')).to_be_disabled()
     assert worker.evaluate('chrome.storage.local.get()') == {'unrelated':1}
+    # A word taken out before the reset starts anew.
+    player.bring_to_front()
+    word.click()
+    expect(word).to_have_attribute('aria-pressed','true')
+    assert worker.evaluate("chrome.storage.local.get('saved:coffee')")['saved:coffee']['addedAt'] > first['addedAt']
 
 
 def check_theme(ui,player,worker):

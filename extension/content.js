@@ -200,6 +200,8 @@
       else pending[key] = value.newValue;
     }
     if (changes.language) selectLanguage?.();
+    // Only a full reset takes this key away. What was removed before it must not come back.
+    if (changes.configured && !changes.configured.newValue) import(url('preferences.mjs')).then(m => m.forget());
     root.querySelector('.sl-lookup')?.refresh(store);
     sample(true);
   });
