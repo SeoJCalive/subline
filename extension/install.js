@@ -1,6 +1,6 @@
 import {chooseLanguage, loadMeanings, readLanguages} from './locale.mjs';
-import {currentName, readings} from './meanings.mjs';
-import {formerLevel} from './preferences.mjs';
+import {currentName, headwordSenses, readings} from './meanings.mjs';
+import {formerLevel, separator} from './preferences.mjs';
 
 chrome.runtime.onInstalled.addListener(({reason}) => {
   if (reason === 'install') chrome.runtime.openOptionsPage();
@@ -52,11 +52,13 @@ async function carryOver() {
     // The meaning of another word goes. The lists fill in the word's own.
     const other = index?.renamed[word]?.includes(before) || index && readings(index,before).some(r => r.word === before);
     if (!(name in store) && !(name in changes)) changes[name] = kind === 'saved' ? {...value,word,...other && {meaning:''}} : value;
-    // Two rows of one word keep a sentence each.
-    else if (kind === 'saved' && value.sentence) continue;
+    // Two rows of one word keep a sentence each. Was has no meaning under its own name, and takes that of be.
+    else if (kind === 'saved' && value.sentence) {
+      if (index && !value.meaning) changes[key] = {...value,meaning:headwordSenses(index,word,new Set(index.corrected),new Set(index.reviewed)).join(separator)};
+      continue;
+    }
     old.push(key);
   }
-  if (!old.length) return;
   await chrome.storage.local.set(changes);
   await chrome.storage.local.remove(old);
 }
