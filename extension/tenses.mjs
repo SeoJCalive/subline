@@ -42,7 +42,11 @@ export function tenseMeaning({label,ranges}, text, tokens, {form, expression}) {
     const asserts = /^passive-/.test(label) || label.endsWith('-progressive');
     const negated = asserts && ranges.some(([a,b]) => split(text.slice(a,b)).some((word,i,words) =>
       negative.test(word) && !(/^(?:not|n't)$/.test(word) && /^(?:only|just|merely)$/.test(words[i+1]))));
-    return negated ? undefined : form[label];
+    // No one's following, None of us are sleeping: a subject that is nobody denies it as well.
+    const denies = t => negative.test(t.surface.toLowerCase());
+    const nobody = asserts && tokens.some(t => /^nsubj/.test(t.deprel) && t.parent && ranges.some(([a,b]) => a <= t.parent.ranges[0][0] && t.parent.ranges[0][1] <= b) &&
+      (denies(t) || tokens.some(c => c.parent === t && c.ranges[0][0] < t.ranges[0][0] && denies(c))));
+    return negated || nobody ? undefined : form[label];
   }
   // An expression says what is so. I haven't been to Paris and I should have been to Paris do not. One without
   // a meaning in the table gets none: what its name means does not fit I've got a gun or I'm supposed to go.
