@@ -364,7 +364,7 @@ def check_preview(ui,worker):
         expect(ui.locator('#demoMeaning')).to_be_disabled()
         if i in (0,2):
             # With every gloss hidden, practice still takes a word that has one.
-            word = ui.get_by_role('button',name=['Books','','Waves'][i],exact=True)
+            word = ui.get_by_role('button',name=['Books','','Beasts'][i],exact=True)
             for pressed in ['true','false']:
                 ui.locator('#demoSave').click()
                 expect(word).to_have_attribute('aria-pressed',pressed)
@@ -975,7 +975,7 @@ def check_toggles(ui,worker):
     ui.locator('nav button').nth(2).click()
     ui.locator('#prep').check()
     expect(sample).to_have_text('전치사')
-    expect(ui.locator('#preview .below')).to_have_text(['옆에'])
+    expect(ui.locator('#preview .below')).to_have_text(['밑에 · 아래에'])
     ui.locator('#prep').uncheck()
     expect(ui.locator('#preview .below')).to_have_count(0)
     ui.locator('#other').check()
@@ -985,6 +985,17 @@ def check_toggles(ui,worker):
     expect(ui.locator('#preview .sl-lookup .meaning')).to_contain_text('그녀')
     ui.locator('#other').uncheck()
     expect(ui.locator('#preview .below')).to_have_count(0)
+    # Even at the level that hides the most words, each kind has a meaning to turn off.
+    ui.locator('nav button').first.click()
+    ui.locator('#levels input[value="3"]').check()
+    ui.locator('nav button').nth(2).click()
+    for kind, meaning in [('noun','짐승 · 괴물'),('verb','포위하다'),('adj','으스스한 · 섬뜩한'),('adv','부드럽게'),('prep','밑에 · 아래에')]:
+        for shown in (False, True):
+            ui.locator('#'+kind).set_checked(shown)
+            expect(ui.locator('#preview .below').filter(has_text=meaning)).to_have_count(int(shown))
+    ui.locator('#count').select_option('3')
+    expect(ui.locator('#preview .below').filter(has_text='짐승 · 괴물 · 야수')).to_be_visible()
+    ui.locator('#revert').click()
     # Each step to the right shows one meaning fewer, down to the words that have a rule of their own.
     worker.evaluate('chrome.storage.local.remove("rule:book").then(() => chrome.storage.local.set({"rule:coffee":"show"}))')
     ui.locator('nav button').first.click()
