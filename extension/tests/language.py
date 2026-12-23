@@ -605,12 +605,17 @@ def check_lists(ui,worker,saved):
         ui.locator('#anki').click()
     with download.value.path().open(encoding='utf-8') as stream:
         rows = list(csv.reader(stream,delimiter='\t'))[2:]
-        assert len(rows) == 5 and all(len(row) == 2 for row in rows)
+        assert [row[0] for row in rows] == ['apple','bear','bee','give up','zoo'] and all(len(row) == 2 for row in rows)
     expect(ui.locator('#selected')).to_have_text('1개 선택')
     ui.locator('#stopChoosing').click()
     search.fill('')
     sort.select_option('new')
     expect(words).to_have_text(['give up','apple','bear','bee','zoo'])
+    # The file keeps the order of the list.
+    with ui.expect_download() as download:
+        ui.locator('#csv').click()
+    with download.value.path().open(encoding='utf-8-sig',newline='') as stream:
+        assert [row[0] for row in csv.reader(stream)][1:] == ['give up','apple','bear','bee','zoo']
     search.fill('BE')
     mine = ui.locator('#list .line:not(.new) b')
     expect(mine).to_have_text(['bee','bear'])

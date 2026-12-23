@@ -599,7 +599,7 @@ for (const id of ['csv','anki']) {
   button.setAttribute('aria-label',button.title);
   $('#'+id).onclick = () => {
     const link = el('a');
-    link.href = URL.createObjectURL(new Blob([serialize(saved,id === 'anki',preferencesText)],{type:'text/plain;charset=utf-8'}));
+    link.href = URL.createObjectURL(new Blob([serialize(sortRows(saved,sort.value),id === 'anki',preferencesText)],{type:'text/plain;charset=utf-8'}));
     link.download = id === 'anki' ? copy.ankiFilename : copy.csvFilename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href),1000);

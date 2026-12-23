@@ -92,7 +92,8 @@ export function sortRows(rows, order) {
 }
 export function serialize(rows, anki, {columns} = korean) {
   const field = value => {
-    if (!anki && /^\s*(?:[=+@]|-(?!\s))/.test(value)) value = "'" + value;
+    // Excel takes these for a formula, "- Are you there?" too, and shows an error in place of the line.
+    if (!anki && /^\s*[=+@-]/.test(value)) value = "'" + value;
     return '"' + value.replaceAll('"', '""') + '"';
   };
   // Anki's text importer accepts quoted tabs and multiline fields, with HTML disabled. A `#columns:` line would
