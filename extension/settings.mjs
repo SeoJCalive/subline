@@ -388,7 +388,11 @@ function selectionState() {
   all.indeterminate = selected.size > 0 && !all.checked;
   $('#selected').textContent = format(copy.selected,{count:selected.size});
   $('#removeSelected').disabled = changeRule.disabled = !selected.size;
-  changeRule.querySelector('[value=show]').disabled = [...selected].some(meaningless);
+  // A word without a meaning keeps its rule. Say which before the choice, not after it.
+  const show = changeRule.querySelector('[value=show]'), [word,...more] = [...selected].filter(meaningless);
+  show.disabled = more.length+!!word === selected.size;
+  show.textContent = dictionary && word ? format(copy.showExcept,{rule:rules.show,
+    word:more.length ? format(copy.wordAndMore,{word,count:more.length}) : word}) : rules.show;
 }
 function choose(active) {
   clearRemoved();
@@ -411,7 +415,8 @@ all.onchange = () => {
   selectionState();
 };
 changeRule.onchange = async () => {
-  const changes = Object.fromEntries([...selected].map(word => ['rule:'+word,changeRule.value]));
+  const words = [...selected].filter(word => changeRule.value !== 'show' || !meaningless(word));
+  const changes = Object.fromEntries(words.map(word => ['rule:'+word,changeRule.value]));
   changeRule.value = '';
   await apply(() => local.set(changes));
 };

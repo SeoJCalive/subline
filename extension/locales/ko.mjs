@@ -133,6 +133,8 @@ export const settingsText = {
   "saveError": "저장 실패",
   "removeError": "빼기 실패",
   "selected": "{count}개 선택",
+  "showExcept": "{rule} · 뜻 없는 {word} 제외",
+  "wordAndMore": "{word} 외 {count}개",
   "searchEnglish": "영어 단어나 표현으로 찾아보세요.",
   "noMatches": "목록에 없는 단어입니다.",
   "chooseWord": "{word} 선택",

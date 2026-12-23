@@ -216,6 +216,8 @@ dialog .bar { flex:none; justify-content:flex-end; }
 #bulk { margin-top:10px; flex-wrap:wrap; }
 #bulk label { margin-right:auto; }
 #bulk span { white-space:nowrap; }
+/* The choice that names a word must not widen the picker. */
+#changeRule { field-sizing:content; }
 #selected { color:var(--accent-text); font-weight:600; }
 #removeSelected:enabled { color:var(--danger); }
 #removeSelected span { font:22px/0 Arial; vertical-align:-2px; }
