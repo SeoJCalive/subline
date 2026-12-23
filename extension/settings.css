@@ -160,6 +160,8 @@ input[type=text]:focus-visible { outline:none; border-color:var(--accent); box-s
 .line select { flex-shrink:0; }
 .checks { display:grid; grid-template-columns:1fr 1fr; gap:10px 16px; }
 #grammar label { position:relative; }
+/* The meaning of a tense belongs to its name, the switch on its left. */
+#grammar label:has(#feeling)::before { content:''; flex:none; width:9px; height:9px; margin-top:-9px; border:solid var(--check-edge); border-width:0 0 1px 1px; }
 #grammar small {
   display:none; position:absolute; left:0; bottom:100%; width:max-content; max-width:100%; color:var(--text); background:var(--card);
   border-radius:var(--r-s); padding:3px 8px; box-shadow:var(--lift); pointer-events:none; z-index:1;

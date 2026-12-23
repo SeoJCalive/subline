@@ -544,7 +544,8 @@
           j = k + 2;
           break;
         }
-        if ((have.test(current) || current === 'used' || current === 'ought'
+        // He used to smoke, but It is used to cut paper.
+        if ((have.test(current) || current === 'used' && chain.length === 1 || current === 'ought'
           || current === 'going' && be.test(chain.at(-2)?.word)) && next.word === 'to' && base(to) && gap(next, to)) {
           chain.push(next, to);
           included.push(next, to);

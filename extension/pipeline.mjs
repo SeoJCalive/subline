@@ -2,6 +2,7 @@ import {loadParser, loadExpressions} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
 import {markMeanings, joinWords, spoken, lexemes, hyphenated, hosted, family, readings, headwordSenses, merge, addAdverb, verbRoot} from './meanings.mjs';
+import {tenseMeaning} from './tenses.mjs';
 import {loadMeanings, packURL, readAsset} from './locale.mjs';
 
 const json = async url => (await readAsset(url)).json();
@@ -137,6 +138,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     }
     for (const token of tokens) token.parent = nodes.get(token.parent);
     const {items, targets} = api.analyze(text, dictionary, {parse, previousCue, mapDependencies});
+    if (usable) for (const item of items) if (item.kind === 'form') item.meaning = tenseMeaning(item,text,tokens,index.tenses);
     const groups = [];
     for (const {kind,label,ranges} of items) {
       if (kind !== 'expression') continue;

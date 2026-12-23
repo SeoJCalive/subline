@@ -45,7 +45,7 @@ export const preferencesText = {...prefs, columns:['[TEST HEADER]', ...prefs.col
     for name in ('meanings.py','language.py'):
         copy2(dictionary / name,data / name)
     for path in [dictionary / 'release',
-                 *(dictionary / name for name in [profile['notice'], profile['general'], *profile['corrections']])]:
+                 *(dictionary / name for name in [profile['notice'], profile['general'], profile['tenses'], *profile['corrections']])]:
         (data / path.name).symlink_to(path)
     correction = data / 'fixture.csv'
     correction.write_text('pos,lemma,first,second,third\nverb,give up,[TEST MEANING],[TEST ALTERNATIVE],\n')
@@ -848,9 +848,19 @@ def check_toggles(ui,worker):
     ui.locator('#feeling').uncheck()
     expect(sample).to_have_text('커피 끊기')
     expect(ui.locator('.above').filter(has_text='현재완료')).to_be_visible()
-    expect(ui.locator('.above').filter(has_text='지금은 안 마심')).to_have_count(0)
+    expect(ui.locator('.above').filter(has_text='지금까지 이어짐')).to_have_count(0)
     ui.locator('#feeling').check()
-    expect(ui.locator('.above').filter(has_text='지금은 안 마심')).to_be_visible()
+    expect(ui.locator('.above').filter(has_text='동사 · 현재완료 · 지금까지 이어짐')).to_be_visible()
+    # The meaning goes with the name of the tense, and comes back with it as it was.
+    for chosen in (False, True):
+        ui.locator('#feeling').set_checked(chosen)
+        ui.locator('#tense').uncheck()
+        expect(ui.locator('#feeling')).to_be_disabled()
+        expect(ui.locator('#feeling')).not_to_be_checked()
+        expect(ui.locator('.above').filter(has_text='지금까지 이어짐')).to_have_count(0)
+        ui.locator('#tense').check()
+        expect(ui.locator('#feeling')).to_be_checked(checked=chosen)
+        expect(ui.locator('.above').filter(has_text='지금까지 이어짐')).to_have_count(int(chosen))
     ui.locator('nav button').nth(2).click()
     ui.locator('#prep').check()
     expect(sample).to_have_text('전치사')

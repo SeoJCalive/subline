@@ -13,7 +13,7 @@ export const appearance = {
   position: 'original', background: false,
 };
 export const groups = {
-  grammar: ['verbs','tense','feeling','roles','slash','chunks'],
+  grammar: ['tense','feeling','verbs','roles','slash','chunks'],
   underlines: ['phrasal','pair','idiom'],
   partsOfSpeech: ['noun','verb','adj','adv','prep','other'],
 };
@@ -27,6 +27,8 @@ export function settings(store) {
   for (const key in defaults) options[key] = store['option:'+key] ?? defaults[key];
   // Legacy profiles saved a single colour for both marks. New edits store the pair.
   if (store['option:verbColor'] == null) options.verbColor = store['option:topColor'] ?? defaults.verbColor;
+  // The meaning of a tense stands beside its name. The stored choice waits until the name is back.
+  options.feeling &&= options.tense;
   return options;
 }
 

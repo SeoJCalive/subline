@@ -633,7 +633,7 @@ function updateControls() {
   for (const field of fields) {
     if (field.type === 'checkbox') field.checked = opts[field.id];
     else field.value = opts[field.id];
-    field.disabled = !on || none && groups.partsOfSpeech.includes(field.id);
+    field.disabled = !on || none && groups.partsOfSpeech.includes(field.id) || field.id === 'feeling' && !opts.tense;
   }
   for (const control of document.querySelectorAll('#levels input,#reset')) control.disabled = !on;
   $('aside').inert = !on;

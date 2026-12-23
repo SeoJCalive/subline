@@ -25,6 +25,8 @@ for (const key of ['roles','slash','chunks','verbs','tense']) assert.ok(preset[k
 assert.equal(preset.phrasal,true);
 assert.equal(preset.pair,true);
 assert.equal(settings({'option:pair':false}).pair,false);
+// The meaning of a tense needs its name, and a stored choice survives while the name is off.
+assert.deepEqual([{},{'option:tense':false},{'option:feeling':false}].map(store => settings(store).feeling),[true,false,false]);
 const changed = settings({level:3, 'option:noun':false});
 assert.ok(showMeaning(noun,400,preset));
 assert.ok(!showMeaning(noun,400,settings({level:1})));

@@ -31,15 +31,7 @@ export const grammarText = {
     "progressive": "진행",
     "passive": "수동"
   },
-  "formSeparator": "",
-  "notes": {
-    "habitual-past": "하곤 했음"
-  },
-  "examples": {
-    "she has given up coffee.": {
-      "present-perfect": "지금은 안 마심"
-    }
-  }
+  "formSeparator": ""
 };
 
 export const lookupText = {
@@ -71,7 +63,7 @@ export const preferencesText = {
   "fields": {
     "verbs": "‘동사’ 표시",
     "tense": "시제·문법 이름",
-    "feeling": "짧은 느낌",
+    "feeling": "시제 뜻",
     "roles": "주어·목적어 등",
     "slash": "끊어 읽기 /",
     "chunks": "전치사구 등",
@@ -104,7 +96,7 @@ export const settingsText = {
   "examples": {
     "verbs": "has given up 위의 ‘동사’",
     "tense": "현재완료 · 수동 등",
-    "feeling": "지금은 안 마심",
+    "feeling": "현재완료 → 지금까지 이어짐",
     "roles": "She → 주어, coffee → 목적어",
     "slash": "She / has given up / coffee.",
     "chunks": "against the shore → 전치사구",

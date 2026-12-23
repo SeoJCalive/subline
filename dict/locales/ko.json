@@ -10,6 +10,7 @@
     "everyday.csv"
   ],
   "unordered": ["everyday.csv"],
+  "tenses": "tenses.csv",
   "glossColumn": "korean",
   "glossCleanup": [
     ["\\([^()]*\\)", ""],

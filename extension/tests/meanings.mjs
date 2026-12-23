@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {addAdverb, automatic as glosses, currentName, headwordSenses, joinWords, markMeanings as mark, marked, resolve, verbRoot} from '../meanings.mjs';
 import {settings} from '../preferences.mjs';
+import {tenseMeaning} from '../tenses.mjs';
 import analysis from '../../probe/analysis.js';
 import {readFileSync} from 'node:fs';
 const language = JSON.parse(readFileSync(new URL('../../probe/locales/ko.json',import.meta.url)));
@@ -467,4 +468,26 @@ for (const [before,sentence,now] of [['ca','I can’t.',"can't"],['stops','',"st
   ['moped','He moped.','moped'],['bore','A bore.','bore'],['moping','Mr. Moping left.','moping'],['moping','','moping'],['give up','I gave up.','give up']])
   assert.equal(currentName(lookupIndex(),before,sentence),now,before);
 assert.equal(currentName(null,'wo'),"won't");
+// An expression has its own tense meaning wherever its verb form, its adverbs and a contraction leave it in place.
+const tenses = {form:{'present-perfect':'이름','past-perfect':'이름','modal-perfect':'이름','passive-present':'이름'},
+  expression:{'have been to':'가 봄','used to':'예전','be used to':'익숙'}};
+function tense(label, text, verb, to = 'ADP') {
+  const tokens = [...text.matchAll(/[A-Za-z]+(?=n't)|n't|'?[A-Za-z]+/g)].map(({0:surface,index}) =>
+    ({surface,upos:surface === 'to' ? to : 'X',ranges:[[index,index+surface.length]]}));
+  let at = 0;
+  const ranges = verb.split('…').map(part => [at = text.indexOf(part,at),at += part.length]);
+  return tenseMeaning({label,ranges},text,tokens,tenses);
+}
+for (const [text,verb,label = 'present-perfect'] of [["I've been to Oslo.","'ve been"],["She's already been to Oslo.","'s…been"],['He had been to Oslo.','had been','past-perfect'],
+  ['Have you been to Oslo?','Have…been'],['No, we have been to Oslo.','have been']]) assert.equal(tense(label,text,verb),'가 봄',text);
+assert.equal(tense('present-perfect','He has been to blame.','has been','PART'),'이름');
+assert.equal(tense('present-perfect','She has been ill.','has been'),'이름');
+assert.equal(tense('habitual-past','He used to smoke.','used to smoke','PART'),'예전');
+assert.equal(tense('passive-present',"I'm used to it.","'m used"),'익숙');
+assert.equal(tense('simple-past','I got used to it.','used'),undefined);
+// It says what is so. A negation, before the verb as well, and a modal do not.
+for (const [text,verb,label = 'present-perfect'] of [["I haven't been to Oslo.","haven't been"],['He has never been to Oslo.','has never been'],['None of us have been to Oslo.','have been'],
+  ['She could have been to Oslo.','could have been','modal-perfect'],["I'd have been to Oslo.","'d have been",'modal-perfect'],['I never used to smoke.','used to smoke','habitual-past']])
+  assert.equal(tense(label,text,verb,label === 'habitual-past' ? 'PART' : 'ADP'),undefined,text);
+assert.equal(tense('present-perfect',"I haven't seen it.","haven't seen"),'이름');
 console.log('Meaning spans, discourse, names and manual overrides passed');

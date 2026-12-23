@@ -10,7 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from association import build as build_association, count
-from meanings import build_meanings
+from meanings import build_meanings, read_tenses
 from frames import compile_frames
 
 
@@ -159,6 +159,18 @@ with TemporaryDirectory() as directory:
         assert reviewed['variants']['verbs']['twisted'] == 'twist'
         assert reviewed['variants']['joined']['cellphone'] == 'cell phone'
         assert reviewed['units']['tea cup'] == 'noun'
+        assert reviewed['tenses']['form']['present-perfect'] and reviewed['tenses']['expression']['used to']
+        # A row that no verb group can use stops the build.
+        tenses = index.with_name('tenses.csv')
+        for row, valid in [('form,past-perfect,뜻', True), ('expression,have been to,뜻', True), ('form,past-prefect,뜻', False),
+                           ('form,used to,뜻', False), ('tense,past-perfect,뜻', False), ('expression,used to,', False),
+                           ('form,past-perfect, ', False), ('expression,used to,뜻\nexpression,used to,말', False)]:
+            tenses.write_text(f'kind,name,meaning\n{row}\n', encoding='utf-8')
+            try:
+                read_tenses(tenses)
+                assert valid, row
+            except ValueError:
+                assert not valid, row
         db.execute('PRAGMA reverse_unordered_selects=ON')
         assert json.dumps(build_meanings(db, [], Path(__file__).with_name('general.csv'))) == json.dumps(reviewed)
         db.execute('PRAGMA reverse_unordered_selects=OFF')

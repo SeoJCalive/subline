@@ -20,6 +20,11 @@ POSITIONS = {'noun', 'verb', 'adj', 'adv', 'prep_phrase', 'phrase', 'prep',
              'pron', 'conj', 'intj', 'num', 'det', 'particle'}
 # "~행" or "~씨" attaches to another word, so it does not explain a content word on its own.
 CONTENT = {'noun', 'adj', 'adv'}
+# The names that the analysis gives a verb group (verbForm in probe/analysis.js).
+FORMS = {'simple-present', 'simple-past', 'simple-future', 'habitual-past', 'imperative', 'participle',
+         'gerund-phrase', 'to-infinitive', 'bare-infinitive', 'modal-infinitive'} | {
+    voice + tense + aspect for voice in ('', 'passive-') for tense in ('present', 'past', 'future', 'modal')
+    for aspect in ('', '-perfect', '-progressive', '-perfect-progressive') if voice or aspect}
 # These verbs do not inflect: "willed" and "canned" belong to other entries.
 MODALS = {'can', 'may', 'must', 'shall', 'will'}
 
@@ -240,9 +245,27 @@ def build_meanings(db, corrections, general=None, language=None):
                      WHERE surface=own.lemma AND pos='verb' AND lemma<>own.lemma)) ORDER BY lemma""")
              if w.isalpha() and w + '|verb' not in entries]
     source['changes'] += ' Listed verbs without a translation.'
+    tenses = ROOT / language['tenses']
+    source['corrections'][tenses.name] = hashlib.sha256(tenses.read_bytes()).hexdigest()
     return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names, fixed=fixed,
                 units=units, variants=variants, reviewed=reviewed_words, corrected=sorted(corrected),
-                interjections=interjections, verbs=' '.join(verbs), adverbEndings=language['adverbEndings'])
+                interjections=interjections, verbs=' '.join(verbs), adverbEndings=language['adverbEndings'],
+                tenses=read_tenses(tenses))
+
+
+def read_tenses(path):
+    """One meaning for each tense name, and one for each expression whose own meaning replaces it."""
+    tenses = dict(form={}, expression={})
+    with path.open(encoding='utf-8', newline='') as f:
+        rows = csv.reader(f)
+        if next(rows) != ['kind', 'name', 'meaning']:
+            raise ValueError(f'Invalid tense header: {path}')
+        for kind, name, meaning in rows:
+            known = name in FORMS if kind == 'form' else kind == 'expression' and re.fullmatch(r"[a-z']+(?: [a-z']+)+", name)
+            if not known or name in tenses[kind] or not meaning.strip():
+                raise ValueError(f'Invalid or duplicate tense: {kind},{name},{meaning}')
+            tenses[kind][name] = meaning
+    return tenses
 
 
 def unpack(source, destination):

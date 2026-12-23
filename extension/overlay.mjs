@@ -16,7 +16,7 @@ export function rulePicker(select) {
 const intersects = ([a,b], [x,y]) => a < y && x < b;
 const overlaps = (a,b) => a.ranges.some(r => b.ranges.some(s => intersects(r,s)));
 
-function grammar(cue, o, {labels, formSeparator, notes:formNotes, examples}) {
+function grammar(cue, o, {labels, formSeparator}) {
   const formName = label => labels[label] || label.split('-').map(part => labels[part]).join(formSeparator);
   const {items, text} = cue;
   // The pieces of pimple-headed are not constituents of their own. The word after M- in M-Maybe is.
@@ -36,16 +36,8 @@ function grammar(cue, o, {labels, formSeparator, notes:formNotes, examples}) {
     }
     const name = chunk.label === 'verb' ? (o.verbs ? labels.verb : '')
       : role ? (o.roles ? labels[role.label] : '') : o.chunks ? labels[chunk.label] : '';
-    const parts = [name];
-    if (form && chunk.label === 'verb') {
-      if (o.tense) parts.push(formName(form.label));
-      if (o.feeling) {
-        const feeling = items.find(i => i.kind === 'feeling' && overlaps(i,form))?.label;
-        // An example may illustrate a specific reading, not a general tense rule.
-        const note = feeling || examples[text.toLowerCase()]?.[form.label] || formNotes[form.label];
-        if (note) parts.push(note);
-      }
-    }
+    const parts = [name], named = form && chunk.label === 'verb';
+    if (named && o.tense) parts.push(formName(form.label));
     const choices = [];
     while (parts.length) {
       const label = parts.filter(Boolean).join(' · ');
@@ -53,7 +45,7 @@ function grammar(cue, o, {labels, formSeparator, notes:formNotes, examples}) {
       if (parts.length === 2 && name === labels.verb && o.tense) parts.shift();
       else parts.pop();
     }
-    if (choices.length) notes.push({...chunk, choices, color:chunk.label === 'verb' ? o.verbColor : o.topColor});
+    if (choices.length) notes.push({...chunk, choices, meaning:named && o.feeling && form.meaning, color:chunk.label === 'verb' ? o.verbColor : o.topColor});
   }
   return notes;
 }
@@ -231,22 +223,22 @@ function annotate(row, notes, spans, {family,size:full,grow}, above, open, width
     if (drop < 0) drop = slots.length-1;
     room += slots.splice(drop,1)[0].width;
   }
-  for (const s of slots) {
+  const expand = (s, label) => {
     const min = s.width;
-    for (const label of s.item.choices) {
-      if (label === s.label) break;
-      s.width = size(label);
-      if (s.width-min <= room) {
-        pack(slots,room+min-s.width);
-        if (slots.every(n => Math.abs(n.x-n.center) <= n.width/2+n.reach)) {
-          room -= s.width-min;
-          s.label = label;
-          break;
-        }
+    s.width = size(label);
+    if (s.width-min <= room) {
+      pack(slots,room+min-s.width);
+      if (slots.every(n => Math.abs(n.x-n.center) <= n.width/2+n.reach)) {
+        room -= s.width-min;
+        s.label = label;
+        return true;
       }
-      s.width = min;
     }
-  }
+    s.width = min;
+  };
+  for (const s of slots) for (const label of s.item.choices) if (label === s.label || expand(s,label)) break;
+  // The meaning of a tense takes only the room that every name in the row leaves.
+  for (const s of slots) if (s.item.meaning && s.label === s.item.choices[0]) expand(s,s.label+' · '+s.item.meaning);
   ruler.remove();
   pack(slots,room);
   let extent = 0;
