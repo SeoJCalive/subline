@@ -573,18 +573,18 @@ search.oninput = sort.onchange = e => {
   renderList();
   results.scrollTop = 0;
 };
-dialog.oncancel = e => {
-  if (!bulk.hidden) {
-    e.preventDefault();
-    choose(false);
-    return;
-  }
-  if (!search.value) return;
+// One step for each Escape. Without a click in between, Chrome closes a window on the second one whatever its cancel
+// event says, so the key is taken before it gets there. The last step is Chrome's own.
+addEventListener('keydown',e => {
+  if (e.key !== 'Escape' || e.isComposing || !dialog.open || confirmation.open) return;
+  if (!bulk.hidden) choose(false);
+  else if (search.value) {
+    search.value = '';
+    search.oninput();
+    search.focus();
+  } else return;
   e.preventDefault();
-  search.value = '';
-  search.oninput();
-  search.focus();
-};
+});
 dialog.onkeydown = e => {
   if (e.isComposing || e.altKey || e.target !== search && !list.contains(e.target)) return;
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
