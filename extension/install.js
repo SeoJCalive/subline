@@ -1,6 +1,9 @@
+import {chooseLanguage, loadMeanings, readLanguages} from './locale.mjs';
+import {currentName} from './meanings.mjs';
+
 chrome.runtime.onInstalled.addListener(({reason}) => {
   if (reason === 'install') chrome.runtime.openOptionsPage();
-  if (reason === 'update') restoreContractions();
+  if (reason === 'update') renameWords();
 });
 
 // Options occupy a tab themselves. Remember the previous activation across worker suspensions.
@@ -40,15 +43,19 @@ chrome.runtime.onMessage.addListener((msg,{tab},reply) => {
   }
 });
 
-// Earlier versions filed can't under the parser's first token, ca. Those stems are not words.
-async function restoreContractions() {
+// Subtitles look a word up under its current name, so rows from earlier versions follow it.
+async function renameWords() {
   const store = await chrome.storage.local.get();
+  const {tag} = chooseLanguage(await readLanguages(),store.language,chrome.i18n.getUILanguage());
+  const index = await loadMeanings(tag);
   const changes = {}, old = [];
   for (const [key,value] of Object.entries(store)) {
-    const [,kind,stem] = key.match(/^(saved|rule|ruleAdded):(ca|wo|sha|ai)$/) || [];
-    if (!kind) continue;
-    const word = stem+"n't", name = kind+':'+word;
-    if (!(name in store)) changes[name] = kind === 'saved' ? {...value,word} : value;
+    const [,kind,before] = key.match(/^(saved|rule|ruleAdded):(.+)$/) || [];
+    // A rule keeps no sentence of its own.
+    const word = kind && currentName(index,before,store['saved:'+before]?.sentence ?? before);
+    if (word === before || !kind) continue;
+    const name = kind+':'+word;
+    if (!(name in store) && !(name in changes)) changes[name] = kind === 'saved' ? {...value,word} : value;
     old.push(key);
   }
   if (!old.length) return;

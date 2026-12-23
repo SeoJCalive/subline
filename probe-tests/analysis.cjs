@@ -135,8 +135,6 @@ assert.equal(sense('Cabinet meets today.', 'Cabinet', 'noun', proper), '내각')
 assert.equal(sense('The Prime Minister spoke.', 'Minister', 'noun', proper), '총리');
 assert.equal(sense('Oh my God!', 'God', 'noun', proper), '맙소사');
 assert.equal(sense('I believe in God.', 'God', 'noun', proper), '신');
-assert.equal(sense('Call urgently.', 'urgently', 'adv'), '긴급하게');
-assert.equal(sense('Wait patiently.', 'patiently', 'adv'), undefined);
 assert.deepEqual(lookup([{surface:'Darling',pos:'noun',ranges:[[0,7]]}], dictionary, conversation, 'Darling!', 2, lexical).hits[0].meanings,
   ['자기야','얘야']);
 assert.equal(sense('What the hell?', 'hell', 'noun'), '도대체');

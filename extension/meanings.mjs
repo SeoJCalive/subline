@@ -452,12 +452,71 @@ export function readings(index, key, parts = dictionaryParts, literal = false) {
   return matches;
 }
 
+// Several entries can answer for one form without saying which of them it is.
+export function merge(matches, key) {
+  const {word} = matches.find(item => item.word === key) || matches[0];
+  const same = matches.filter(item => item.word === word);
+  return {word,mixed:same.length > 1,pos:same.length === 1 ? same[0].pos : undefined,
+    senses:[...new Set(same.flatMap(item => item.senses))]};
+}
+
+// Derive an adverb only from attested adjective glosses, using the target language's endings.
+export function addAdverb(index, word) {
+  if (!word.endsWith('ly') || index.entries[word+'|adv']) return;
+  const adj = word.endsWith('ily') ? word.slice(0,-3)+'y' : word.slice(0,-2);
+  const senses = [];
+  for (const sense of index.entries[adj+'|adj'] || []) {
+    const ending = index.adverbEndings.find(([from]) => sense.endsWith(from));
+    if (ending) senses.push(sense.slice(0,-ending[0].length)+ending[1]);
+  }
+  if (senses.length) index.entries[word+'|adv'] = senses;
+}
+
+// The dictionary also lists verbs that it cannot translate, so creaking still belongs to creak
+// and moping to mope. Spelling alone does not tell: hoping is hope, hopping is hop.
+export function verbRoot(index, form) {
+  const known = word => index.verbs.has(word) || !!index.entries[word+'|verb'];
+  const [,stem,ending] = form.match(/^(.+?)(ies|ied|es|ed|ing|s)$/) || [];
+  if (!stem || known(form)) return;
+  if (/^ie[sd]$/.test(ending)) return [stem+'y',stem+'ie',stem+'i'].find(known);
+  if (ending === 's') return known(stem) ? stem : undefined;
+  // Prefer the usual spelling of a variant: schmooze and teethe, not schmooz and teeth.
+  const mute = /[aeiou](?:z|th)$|[cuv]$/.test(stem), short = stem.slice(0,-1);
+  if (ending === 'es') return (!mute && /(?:[sxzo]|[cs]h)$/.test(stem) ? [stem,stem+'e',short] : [stem+'e',stem,short]).find(known);
+  if (/([^aeiou])\1$/.test(stem)) return (/[bdgmnprt]$/.test(stem) ? [short,stem,stem+'e'] : [stem,short,stem+'e']).find(known);
+  if (/[aeiou].*ick$/.test(stem) && known(short)) return short;
+  return [...mute || /(?:^|[^aeiou])[aeiouy][^aeiouwxy]$/.test(stem) ? [stem+'e',stem] : [stem,stem+'e'],
+    stem.replace(/ck$/,'c'),stem.replace(/y$/,'ie')].find(known);
+}
+
+// The name that a word saved by an earlier version has now. Those filed can't under the parser's first token,
+// ca, and an inflection under itself or a misspelt root: creaking, and groveled under grovele.
+export function currentName(index, word, sentence = '') {
+  if (/^(?:ca|wo|sha|ai)$/.test(word)) return word+"n't";
+  if (!index || !/^[a-z]+$/.test(word) || readings(index,word,dictionaryParts,true).length) return word;
+  const roots = new Set(['noun','verb','adj','adv'].map(pos => index.forms[word+'|'+pos]).filter(Boolean));
+  if (roots.size) return roots.size === 1 ? [...roots][0] : word;
+  // A capital may belong to a name, such as Harding.
+  const [form] = sentence.match(new RegExp(`\\b${word}d?\\b`)) || [];
+  return form && verbRoot(index,form) || word;
+}
+
+// The rest of a contraction whose host has the meaning: she's, they'd've.
+export const hosted = /(?:'(?:s|d|m|re|ve|ll))+$/;
+
 // No sentence chooses a part of speech here. Prefer fixed expressions, function
 // readings, the dialogue review and then local corrections, and take one sense per POS before taking seconds.
 export function headwordSenses(index, word, corrected, reviewed) {
   const priority = ({pos}) => pos === index.fixed?.[word] ? 0
     : functional.has(pos) ? 1 : reviewed.has(word+'|'+pos) ? 2 : corrected.has(word+'|'+pos) ? 3 : 4;
+  addAdverb(index,word);
   const matches = readings(index,word,dictionaryParts,true);
+  if (!matches.length) {
+    // She's is saved under its own name but means she, and gang up on is gang up with a complement marker.
+    const [,phrase,marker] = word.match(/^(\S+ .+) (\S+)$/) || [];
+    const host = marker && complement.test(marker) ? phrase : word.replace(hosted,'');
+    return host === word ? [] : headwordSenses(index,host,corrected,reviewed);
+  }
   if (matches.length < 2) return matches[0]?.senses || [];
   matches.sort((a,b) => priority(a)-priority(b));
   const senses = new Set();
@@ -466,7 +525,7 @@ export function headwordSenses(index, word, corrected, reviewed) {
   }
   return [...senses];
 }
-const clitic = /^['’](?:s|d|m|re|ve|ll)?$/i;
+const clitic = /^(?:['’](?:s|d|m|re|ve|ll)?)+$/i;
 // What the reader sees as one word is one entry. The parser splits can't and mother-in-law.
 export function joinWords(text, tokens, singles, index) {
   const words = [];
@@ -518,7 +577,7 @@ export function joinWords(text, tokens, singles, index) {
       else {
         const word = atom[0].toLowerCase().replaceAll('’',"'");
         // She's still means she; can't doesn't mean can, and let's isn't let.
-        const known = whole(word,ranges,singles.slice(from,i)) || whole(word.replace(/'t$/,'not'),ranges,singles.slice(from,i));
+        const known = whole(word,ranges,singles.slice(from,i));
         if (known) words.push({...known,word,lookupOnly:true});
         else if (host.upos !== 'VERB' && clitics.every(t => clitic.test(t.surface))) words.push({...singles[from],word,ranges,level:singles[from].word});
         else words.push({word,pos:'other',ranges,senses:[]});

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {automatic as glosses, headwordSenses, joinWords, markMeanings as mark, marked, resolve} from '../meanings.mjs';
+import {addAdverb, automatic as glosses, currentName, headwordSenses, joinWords, markMeanings as mark, marked, resolve, verbRoot} from '../meanings.mjs';
 import {settings} from '../preferences.mjs';
 import analysis from '../../probe/analysis.js';
 import {readFileSync} from 'node:fs';
@@ -435,4 +435,35 @@ assert.equal(analysis.headword('chaos','noun'),'chaos');
 const please = {entries:{'please|verb':['기쁘게 하다'],'please|adv':['제발'],'bore|noun':['구멍']},forms:{}};
 assert.equal(headwordSenses(please,'please',new Set(['please|verb']),new Set())[0],'기쁘게 하다');
 assert.equal(headwordSenses(please,'please',new Set(['please|verb','please|adv']),new Set(['please|adv']))[0],'제발');
+
+// A list answers for the same names as a subtitle: derived adverbs and words saved with a clitic.
+const lookupIndex = () => ({entries:{'urgent|adj':['긴급한'],'patient|adj':['참을성 있는'],'they|pron':['그들'],
+  'stop|verb':['멈추다'],'gang up|verb':['떼 지어 괴롭히다'],'fall in love|verb':['사랑에 빠지다'],'moped|noun':['모페드'],"can't|verb":['할 수 없다']},forms:{'stops|verb':'stop','stops|noun':'stop','bore|verb':'bear','bore|noun':'bore'},
+  verbs:new Set(['yodel','mope','mop','hopscotch','frolic','frolick','schmooze','schmooz','singe','sing','teethe','belie','kvetch']),
+  adverbEndings:[['한','하게'],['적인','적으로']]});
+const listed = word => headwordSenses(lookupIndex(),word,new Set(),new Set());
+assert.deepEqual(listed('urgently'),['긴급하게']);
+assert.deepEqual(listed('patiently'),[]);
+assert.deepEqual(listed("they'd've"),['그들']);
+assert.deepEqual(listed("can't"),['할 수 없다']);
+assert.deepEqual(listed("zoe's"),[]);
+assert.deepEqual(listed('gang up on'),['떼 지어 괴롭히다']);
+assert.deepEqual(listed('fall in love with'),['사랑에 빠지다']);
+assert.deepEqual(listed('gang up slowly'),[]);
+const attested = lookupIndex();
+attested.entries['urgently|adv'] = ['급히'];
+addAdverb(attested,'urgently');
+assert.deepEqual(attested.entries['urgently|adv'],['급히']);
+// Every inflection of a verb without a meaning leads to one root, including those the spelling leaves open.
+for (const [root,forms] of [['yodel','yodels yodeled yodelled yodeling'],['mope','mopes moped moping'],['mop','mops mopped mopping'],
+  ['frolic','frolics frolicked frolicking'],['schmooze','schmoozes schmoozed schmoozing'],['teethe','teethes teething'],
+  ['sing','sings singing'],['belie','belies belied belying'],['kvetch','kvetches kvetched kvetching'],['stop','stopped']]) {
+  for (const form of forms.split(' ')) assert.equal(verbRoot(lookupIndex(),form),root,form);
+}
+for (const form of ['sterling','schmooze','red','bus']) assert.equal(verbRoot(lookupIndex(),form),undefined,form);
+// Rows from an earlier version move to the name that subtitles use now. Entries, homographs and names stay.
+for (const [before,sentence,now] of [['ca','I can’t.',"can't"],['stops','',"stop"],['yodele','She yodeled.','yodel'],['moping','He is moping.','mope'],
+  ['moped','He moped.','moped'],['bore','A bore.','bore'],['moping','Mr. Moping left.','moping'],['moping','','moping'],['give up','I gave up.','give up']])
+  assert.equal(currentName(lookupIndex(),before,sentence),now,before);
+assert.equal(currentName(null,'wo'),"won't");
 console.log('Meaning spans, discourse, names and manual overrides passed');

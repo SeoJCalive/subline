@@ -7,6 +7,13 @@ export async function readAsset(url) {
   return response;
 }
 
+export async function loadMeanings(tag) {
+  const index = await readAsset(packURL(tag,'meanings.json')).then(response => response.json()).catch(() => null);
+  if (index?.schemaVersion !== 1 || !index.entries || !index.forms) return null;
+  index.verbs = new Set(index.verbs.split(' '));
+  return index;
+}
+
 export const readLanguages = async () => (await readAsset(new URL('./locales/index.json', import.meta.url))).json();
 
 export function chooseLanguage(languages, saved, browser) {

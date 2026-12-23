@@ -758,6 +758,15 @@
     return {items, targets};
   }
 
+  const contentPos = tags => tags.includes('Noun') && !tags.includes('Pronoun') && !tags.includes('Possessive') ? 'noun'
+    : tags.includes('Adjective') ? 'adj' : tags.includes('Adverb') && !tags.includes('Negative') ? 'adv' : null;
+
+  // Captions never reach the parser, but their words still have a part of speech.
+  function tagWords(text) {
+    return nlp(text).json({offset: true}).flatMap(({terms}) => terms).map(({tags, offset: {start, length}}) =>
+      ({start, end: start + length, pos: tags.includes('Verb') ? 'verb' : contentPos(tags)}));
+  }
+
   function analyzeUtterance(text, dictionary, add, target, parsed, source, prefix, finite) {
       // Compromise treats newlines as sentence breaks; preserve offsets across visual wrapping.
       const doc = nlp(text.replace(/[\r\n]/g, ' '));
@@ -874,9 +883,7 @@
       }
       for (const term of allTerms) {
         if (covered.has(term.id)) continue;
-        const tags = term.tags;
-        const pos = tags.includes('Noun') && !tags.includes('Pronoun') && !tags.includes('Possessive') ? 'noun'
-          : tags.includes('Adjective') ? 'adj' : tags.includes('Adverb') && !tags.includes('Negative') ? 'adv' : null;
+        const pos = contentPos(term.tags);
         if (pos) target({pos}, [bounds(term)]);
       }
       return evidence?.clitics;
@@ -1030,7 +1037,7 @@
     if (w === 'watch' && /^(?:where|out)\b/i.test(after)) return context.watchOut;
   }
 
-  function displaySenses(target, index, text, {context:gloss, adverbEndings, shortNounLength, objectKinds}) {
+  function displaySenses(target, index, text, {context:gloss, shortNounLength, objectKinds}) {
     const {expression, ranges} = target;
     const surface = word(target.surface);
     const before = ranges && text ? text.slice(0, ranges[0][0]).trimEnd() : '';
@@ -1072,16 +1079,6 @@
       }
     }
     const senses = index.entries[lemma + '|' + pos];
-    if (!senses && !expression && pos === 'adv' && surface.endsWith('ly')) {
-      // Derive only from attested adjective glosses, using the target language's endings.
-      const adj = surface.endsWith('ily') ? surface.slice(0,-3)+'y' : surface.slice(0,-2);
-      const derived = [];
-      for (const sense of index.entries[adj+'|adj'] || []) {
-        const ending = adverbEndings.find(([from]) => sense.endsWith(from));
-        if (ending) derived.push(sense.slice(0,-ending[0].length)+ending[1]);
-      }
-      if (derived.length) return {lemma:surface, pos, senses:derived};
-    }
     if (!senses) return;
     const objectIs = (kind, count) => isKind(target.object,index,objectKinds[kind],count);
     if (!expression && ranges && text) {
@@ -1158,7 +1155,7 @@
     return form;
   }
 
-  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, categories, captions};
+  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, tagWords, categories, captions};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();

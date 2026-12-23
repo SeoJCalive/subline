@@ -1,14 +1,4 @@
 {
-  "adverbEndings": [
-    [
-      "한",
-      "하게"
-    ],
-    [
-      "적인",
-      "적으로"
-    ]
-  ],
   "shortNounLength": 1,
   "gloss": {
     "predicate": "다$",

@@ -1,7 +1,7 @@
 import {appearance, groups, levels, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
 import {draw, rulePicker} from './overlay.mjs';
-import {loadMeanings, prepare, wordSearch} from './pipeline.mjs';
-import {chooseLanguage, format, loadCopy, packURL, readAsset, readLanguages} from './locale.mjs';
+import {prepare, wordSearch} from './pipeline.mjs';
+import {chooseLanguage, format, loadCopy, loadMeanings, packURL, readAsset, readLanguages} from './locale.mjs';
 
 const $ = selector => document.querySelector(selector);
 const local = chrome.storage.local;

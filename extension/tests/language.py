@@ -884,7 +884,7 @@ def check_list_meanings(ui,worker):
     search = ui.locator('#search')
     ui.locator('#rules').click()
     search.fill('on')
-    expect(row('on').locator('summary')).to_contain_text('~위에')
+    expect(row('on').locator('summary')).to_contain_text('위에')
     search.fill('run')
     expect(row('run').locator('.reading-rest')).to_be_hidden()
     row('run').locator('summary').press('Enter')
@@ -898,7 +898,7 @@ def check_list_meanings(ui,worker):
 
     # The subtitle limit does not truncate manual saves or existing contextual glosses.
     worker.evaluate('''() => chrome.storage.local.set({'option:count':1,
-      'saved:valet':{word:'valet',meaning:'',sentence:'Ask the valet.',title:'Test',addedAt:1}})''')
+      'saved:trellis':{word:'trellis',meaning:'',sentence:'Paint the trellis.',title:'Test',addedAt:1}})''')
     ui.locator('nav button').last.click()
     ui.locator('#saved').click()
     search.fill('close')
@@ -906,14 +906,14 @@ def check_list_meanings(ui,worker):
     expect(row('close').locator('summary')).to_contain_text('가까운')
     row('close').locator('.add').click()
     expect(row('close').locator('.remove')).to_be_visible()
-    search.fill('valet')
-    expect(row('valet')).to_contain_text('등록된 한국어 뜻이 없습니다.')
+    search.fill('trellis')
+    expect(row('trellis')).to_contain_text('등록된 한국어 뜻이 없습니다.')
     ui.locator('#closeList').click()
     expect(ui.locator('#recent .row').filter(has_text='close')).to_contain_text('닫다')
-    saved = worker.evaluate('chrome.storage.local.get(["saved:close","saved:valet"])')
+    saved = worker.evaluate('chrome.storage.local.get(["saved:close","saved:trellis"])')
     assert {'닫다','가까운','끝내다','친한'} <= set(saved['saved:close']['meaning'].split(' · '))
-    assert saved['saved:valet']['meaning'] == ''
-    worker.evaluate('chrome.storage.local.remove(["saved:close","saved:valet","option:count"])')
+    assert saved['saved:trellis']['meaning'] == ''
+    worker.evaluate('chrome.storage.local.remove(["saved:close","saved:trellis","option:count"])')
 
 
 def check_readings(ui):
@@ -929,11 +929,11 @@ def check_readings(ui):
           groups:words.filter(w => w.family && !w.registeredOnly).map(w => w.word)};
       }
       return out;
-    }""",['Honey, wait!','Although it rained, she left with him.','Wow!','It is a glass.','Three owls flew over my house.',"That's right.",'You are welcome.',
-         'They object to it.','I-I love you.','The b-bomb is live!','He is a black sheep.','The dog slept on a wet blanket.',
+    }""",['Honey, wait!','Although it rained, she left with him.','Wow!','It is a glass.','Three owls flew over my house.',"That's right.",'Opposite the bank is a bar.',
+         'They object to it.','They bandage it.','I-I love you.','The b-bomb is live!','He is a black sheep.','The dog slept on a wet blanket.',
          'He ran out of the house.','We ran out of milk.','Pay attention to the road.'])
     # A noun is no reading of a verb that lacks one.
-    assert not words['They object to it.|object']['senses']
+    assert not words['They bandage it.|bandage']['senses'] and words['They object to it.|object']['senses'][0] == '반대하다'
     assert words['I-I love you.']['subjects'] == [['I']] and words['The b-bomb is live!']['subjects'] == [['The b-bomb']]
     for line, groups in {'He is a black sheep.':['black sheep'],'The dog slept on a wet blanket.':[],'He ran out of the house.':[],
                          'We ran out of milk.':['run out of'],'Pay attention to the road.':['pay attention to']}.items():
@@ -944,8 +944,10 @@ def check_readings(ui):
         assert words[key]['senses'], key
     assert words['It is a glass.|be']['uncertain']
     # Readings of several parts of speech carry no single label.
-    assert words["You are welcome.|welcome"]['mixed'] and words['Honey, wait!|honey']['pos'] == 'noun'
-    assert not words['It is a glass.|a']['senses'] and "That's right.|'s" not in words
+    assert words['Opposite the bank is a bar.|opposite']['mixed'] and words['Honey, wait!|honey']['pos'] == 'noun'
+    # Every other noun has an article: its meaning waits for a click.
+    assert words['It is a glass.|a']['senses'][0] == '하나의' and words['It is a glass.|a']['uncertain']
+    assert "That's right.|'s" not in words
 
 
 def main(zip_path):
