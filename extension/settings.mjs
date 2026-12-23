@@ -199,7 +199,7 @@ for (const [i,[key,,word]] of levels.entries()) {
 const partsOff = el('small',copy.allOff);
 for (const [group,fields] of Object.entries(groups)) {
   const title = preferencesText.groupTitles[group];
-  const grid = el('div','','checks');
+  const heading = el('h2',title+' '), grid = el('div','','checks');
   for (const key of fields) {
     const input = el('input'), label = el('label');
     input.type = 'checkbox'; input.id = key;
@@ -207,7 +207,7 @@ for (const [group,fields] of Object.entries(groups)) {
     const hint = copy.examples[key];
     if (hint) {
       input.setAttribute('aria-description',hint);
-      label.append(el('small',hint));
+      (grid.firstChild ? label : heading).append(el('small',hint));
     }
     grid.append(label);
   }
@@ -216,7 +216,7 @@ for (const [group,fields] of Object.entries(groups)) {
     heading.append(partsOff);
     $('#pause').before(heading,grid);
   }
-  else $('#grammar').append(el('h2',title),grid);
+  else $('#grammar').append(heading,grid);
 }
 for (const [key,name] of Object.entries(copy.rowNames)) {
   const line = el('div',name,'line');
