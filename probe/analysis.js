@@ -10,8 +10,9 @@
   // English verbs whose past is spelled like the base, and those whose participle is.
   const samePast = /^(?:(?:re|mis|over|under|out|off|up|in|be|sub|proof|broad|fore)?(?:beat|bet|bid|burst|cast|cost|cut|fit|hit|hurt|knit|lay|let|put|quit|read|rid|set|shed|shut|slit|spit|split|spread|thrust|wed|wet)|bust|sweat)$/;
   const sameParticiple = /^(?:be|over|out|re)?(?:come|run)$/;
-  // Participles of verbs that take no passive.
-  const intransitive = /^(?:gone|fallen|risen|arisen)$/;
+  // Participles of verbs that take no passive, or hardly any. With no object to tell, only the verb
+  // says that he's quit has and that he's hurt is.
+  const intransitive = /^(?:gone|fallen|risen|arisen|happened|occurred|arrived|slept|died|disappeared|quit|burst)$/;
   const particle = /^(?:up|down|out|off|on|over|away|back|around|through|along|apart|aside|in|by|together)$/;
   const possessive = /^(?:my|your|his|her|its|our|their|.+['’]s)$/;
   const person = /^(?:me|you|him|her|us|them|someone|somebody)$/;
@@ -355,18 +356,13 @@
     const auxiliary = t => /^(?:aux|aux:pass|cop)$/.test(t?.deprel);
     const progressive = t => /in[g'’]?$/i.test(t.form);
     // He's hit me and he's run away say has. Bare 's broken stays as tagged.
-    // A clitic the parser left as punctuation (What's happened?) has no relation of its own, but a verb
-    // with an active subject was not passivized.
     const perfect = (aux, tokens) => {
-      const t = tokens[aux.head - 1], loose = looseClitic(aux) && t.upos === 'VERB' && kids(tokens, t).some(v => v.deprel === 'nsubj');
-      if (aux.deprel !== 'aux' && !loose) return false;
+      const t = tokens[aux.head - 1];
+      if (aux.deprel !== 'aux') return false;
       const tags = at.get(t.start).tags;
       return t.upos === 'VERB' && !progressive(t) && !inverted(tokens, aux, t)
         && (samePast.test(word(t.form)) || sameParticiple.test(word(t.form)) || /PastTense|Participle|Adjective/.test(tags))
-        && (loose || sameParticiple.test(word(t.form)) || intransitive.test(word(t.form))
-          // She's quit and It's burst; The shop's shut stays what it is.
-          || samePast.test(word(t.form)) && kids(tokens, t).some(v => v.deprel === 'nsubj' && v.upos === 'PRON')
-          || kids(tokens, t).some(v => v.deprel === 'obj'));
+        && (sameParticiple.test(word(t.form)) || intransitive.test(word(t.form)) || kids(tokens, t).some(v => v.deprel === 'obj'));
     };
     const settleTerm = term => {
       const row = at.get(term.start);
@@ -406,7 +402,8 @@
         if (term.suffix && row && looseClitic(row.token) && !(terms[i + 1] && (predicate(terms[i + 1]) || /^(?:gonna|gotta|wanna)$/.test(terms[i + 1].word)))) clitics.add(term.start);
         all.push(term);
         // Dad's sleeping: tagged as a possessive, the auxiliary has no term of its own.
-        if (!term.suffix && word(text.slice(start, term.end)) === "'s" && terms[i + 1]?.start !== start && auxiliary(at.get(start)?.token))
+        const clitic = at.get(start)?.token;
+        if (!term.suffix && word(text.slice(start, term.end)) === "'s" && terms[i + 1]?.start !== start && (auxiliary(clitic) || clitic?.upos === 'VERB'))
           all.push({word: 'is', suffix: "'s", tags: ['Verb', 'Auxiliary'], start, end: term.end});
       }
       return all.map((term, index) => ({...settleTerm(term), index}));
@@ -439,7 +436,8 @@
       const prev = tokens[t.id - 2], next = tokens[t.id], head = tokens[t.head - 1];
       const single = ranges.length === 1 && t.end === end;
       if (single && !/^(?:VERB|AUX)$/.test(t.upos) && !auxiliary(t) && !clitics.has(t.start)) return;
-      if (single && t.deprel === 'aux' && next && word(next.form) === 'better') return 'modal-infinitive';
+      // He's put on weight has, she's set for life is.
+      if (label === 'passive-present' && word(t.form) === "'s" && t.deprel === 'aux' && samePast.test(word(head.form)) && kids(tokens, head).some(v => v.deprel === 'obl')) return null;
       // It's made up is, but she's broken up has.
       if (single && word(t.form) === "'s" && t.deprel === 'aux' && kids(tokens, head).some(v => v.deprel === 'compound:prt')) return null;
       if (single && (t.deprel === 'discourse' || t.upos === 'AUX' && modal.test(word(t.form))
@@ -683,6 +681,49 @@
       && !/^(?:been|done|gone|gotten|seen|shown|taken|written)$|ing$/i.test(token.form);
   }
 
+  // The parser reads an 's behind a noun as a possessive or a punctuation mark, even where the rest of its own
+  // tree leaves no room for that. Read it off the tree once, before anything is named.
+  function settleParse(parsed) {
+    return parsed.map(sentence => {
+      const tokens = sentence.tokens.map(t => ({...t}));
+      const kids = t => tokens.filter(v => v.head === t.id);
+      const auxiliary = v => /^(?:aux|cop)/.test(v.deprel);
+      // My son-in-law is one noun.
+      for (const t of tokens) {
+        const run = tokens.slice(t.id - 1, t.id + 4), [, , inner, , last] = run;
+        if (t.upos !== 'NOUN' || inner?.upos !== 'ADP' || !last || !run.every((v, i) => (i % 2 === 1) === (v.form === '-') && (!i || v.start === run[i - 1].end))) continue;
+        const outer = [last, t].find(v => !run.some(d => d.id === v.head)), {head, deprel} = outer ?? t;
+        for (const v of kids(last)) if (!run.includes(v)) v.head = t.id;
+        for (const v of run.slice(1)) Object.assign(v, {head: t.id, deprel: 'flat'});
+        Object.assign(t, {head, deprel: deprel === 'compound' && head < t.id ? 'nmod' : deprel});
+      }
+      for (const t of tokens) {
+        const host = tokens[t.id - 2];
+        if (!/^['’]s$/i.test(t.form) || host?.end !== t.start) continue;
+        // Part of it's still in the lock: the clitic leans on the last word of the subject.
+        let noun = tokens[host.deprel === 'flat' ? host.head - 1 : t.id - 2];
+        while (/^nmod$/.test(noun.deprel) && noun.head < noun.id) noun = tokens[noun.head - 1];
+        const next = tokens[t.id], said = tokens[noun.head - 1];
+        if (/^(?:case|punct|flat)$/.test(t.deprel)) {
+          // Sita's there: nobody owns an adverb.
+          if (noun.deprel === 'root' && next?.upos === 'ADV' && next.deprel === 'advmod' && next.head === noun.id && !kids(noun).some(v => v.id < t.id && auxiliary(v))) {
+            for (const v of kids(noun)) if (v.id > next.id) v.head = next.id;
+            Object.assign(next, {head: 0, deprel: 'root'});
+            Object.assign(noun, {head: next.id, deprel: 'nsubj'});
+            Object.assign(t, {upos: 'AUX', head: next.id, deprel: 'cop'});
+          // As the season's Incomparable: a preposition before the noun belongs to what is owned. No owner stands before an article.
+          } else if ((/^nsubj/.test(noun.deprel) || noun.deprel === 'nmod' && next?.upos === 'DET') && said.start >= t.end && !/[^s]s$/i.test(said.form)
+              && !kids(said).some(v => v.deprel === 'case' && v.id < noun.id) && !kids(said).some(v => v !== t && v.id < said.id && auxiliary(v) && !/^been$/i.test(v.form))) {
+            Object.assign(t, {upos: 'AUX', head: said.id, deprel: said.upos === 'VERB' ? 'aux' : 'cop'});
+            noun.deprel = noun.deprel.replace(/^nmod$/, 'nsubj');
+          }
+        // Tom's a liar: whose clitic is the verb is no owner.
+        } else if (auxiliary(t) && noun.deprel === 'nmod:poss' && noun.head === t.head) noun.deprel = 'nsubj';
+      }
+      return {...sentence, tokens};
+    });
+  }
+
   // Compromise says which of those are verbs. Give those the relation they lack, so that they head a verb
   // group like any other: auxiliary of a verb, copula elsewhere.
   const settleClitics = (parsed, verbal) => !verbal?.size ? parsed : parsed.map(sentence => ({...sentence,
@@ -696,7 +737,7 @@
     const turns = prepareUtterances(text, previousCue);
     for (let i = 0; i < turns.length; i++) {
       const {text: raw, start, prefix} = turns[i];
-      const parsed = parse?.[i];
+      const parsed = parse?.[i] && settleParse(parse[i]);
       const project = !start && !prefix ? ranges => ranges : ranges => ranges
         .filter(([a, b]) => a === b ? a >= prefix : b > prefix)
         .map(([a, b]) => [start + Math.max(a - prefix, 0), start + b - prefix]);

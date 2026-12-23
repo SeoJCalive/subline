@@ -276,6 +276,15 @@ async function integration() {
     [['simple-past', [[8, 11]]]]);
   assert.deepEqual(only('A pirate buried treasure.', [['A', 'DET', 2, 'det'], ['pirate', 'NOUN', 0, 'root'], ['buried', 'VERB', 2, 'acl'], ['treasure', 'NOUN', 3, 'obj']], 'form'),
     [['simple-past', [[9, 15]]]]);
+  // Quit takes no passive and hurt does; put before a phrase can be either.
+  const clipped = (verb, more = []) => [['He', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 3, 'aux'], [verb, 'VERB', 0, 'root'], ...more];
+  assert.deepEqual(only("He's hurt.", clipped('hurt'), 'form'), [['passive-present', [[2, 9]]]]);
+  assert.deepEqual(only("He's put on weight.", clipped('put', [['on', 'ADP', 5, 'case'], ['weight', 'NOUN', 3, 'obl']]), 'form'), []);
+  // An 's behind the subject is the verb, however the parser labels it.
+  assert.deepEqual(only("Part of it's broken.", [['Part', 'NOUN', 5, 'nsubj'], ['of', 'ADP', 3, 'case'], ['it', 'PRON', 1, 'nmod'], ["'s", 'AUX', 3, 'case'], ['broken', 'ADJ', 0, 'root']], 'chunk'),
+    [['subject', [[0, 10]]], ['verb', [[10, 12]]], ['complement', [[13, 19]]]]);
+  assert.deepEqual(only("My son-in-law's a cop.", [['My', 'PRON', 2, 'nmod:poss'], ['son', 'NOUN', 6, 'nsubj'], ['-', 'PUNCT', 6, 'punct'], ['in', 'ADP', 6, 'case'], ['-', 'PUNCT', 4, 'punct'],
+    ['law', 'NOUN', 9, 'nmod'], ["'s", 'PUNCT', 6, 'punct'], ['a', 'DET', 9, 'det'], ['cop', 'NOUN', 0, 'root']], 'role'), [['subject', [[0, 13]]], ['complement', [[16, 21]]]]);
   // A question has one subject; the rest is what is said of it.
   assert.deepEqual(only('Are you there?', [['Are', 'AUX', 0, 'root'], ['you', 'PRON', 1, 'nsubj'], ['there', 'ADV', 1, 'expl']], 'role'), [['subject', [[4, 7]]]]);
   assert.deepEqual(only('Is that your car?', [['Is', 'AUX', 0, 'root'], ['that', 'PRON', 4, 'nsubj'], ['your', 'PRON', 4, 'nmod:poss'], ['car', 'NOUN', 1, 'nsubj']], 'role'),

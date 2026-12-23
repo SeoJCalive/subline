@@ -175,7 +175,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
           const next = tokens[v.id];
           if (next && v.end === next.start && surface(next) === "n't" && !group.includes(next)) group.push(next);
         }
-        if (verbs) group.push(...dependents.filter(d => d.deprel === 'advmod' && d.start > t.end &&
+        if (verbs && !be.test(surface(t))) group.push(...dependents.filter(d => d.deprel === 'advmod' && d.start > t.end &&
           /^(?:up|out|off|on|away|back|over|around|down)$/.test(surface(d)) &&
           /^[\s]*(?:(?:back|on)\s+)?$/i.test(text.slice(t.end, d.start))));
         add('verb', group);
