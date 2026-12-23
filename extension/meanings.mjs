@@ -1,5 +1,6 @@
 // Collect candidate spans during analysis. Resolve overlaps once per settings snapshot.
 import {showMeaning} from './preferences.mjs';
+import {ambiguous, bodily} from './phrasal.mjs';
 
 export const lexemes = /[\p{L}\d]+(?:['’][\p{L}\d]+)*/gu;
 export const hyphenated = /[\p{L}\d]+(?:['’\-][\p{L}\d]+)*/gu;
@@ -59,9 +60,10 @@ function frameKeys(keys, phrase, verb) {
     const combined = frame.replace(possessive," one's ");
     if (combined !== frame) keys.push(combined, combined.replace(" one's "," someone's "));
   }
+  // Took another chance is take a chance, but got a picture isn't get the picture.
   const det = frame.match(article)?.[0];
   if (det) {
-    for (const d of [' a ',' an ',' the ']) if (d !== det) keys.push(frame.replace(article,d));
+    for (const d of /^ (?:another|one|some|any|an?) $/.test(det) ? [' a ',' an '] : [' a ',' an ',' the ']) if (d !== det) keys.push(frame.replace(article,d));
   }
 }
 
@@ -75,7 +77,7 @@ function constituent(text, tokens, from, to, nominal) {
   const outer = span.filter(t => !span.includes(t.parent) &&
     !(/^(?:case|mark|cc|det)$/.test(t.deprel) && t.parent && span.includes(t.parent.parent)));
   // As if, might as well and what the hell attach word by word instead.
-  if (outer.length > 1 && !span.some(t => t.deprel === 'cc') && !interrogative.test(span[0].surface) &&
+  if (outer.length > 1 && !(nominal && outer.every(t => /^(?:amod|compound)$/.test(t.deprel))) && !span.some(t => t.deprel === 'cc') && !interrogative.test(span[0].surface) &&
       (outer.length < span.length && outer.some(t => t.parent !== outer[0].parent) ||
       !outer.every(t => /^(?:case|mark|fixed|advmod|det|aux)$/.test(t.deprel)) &&
       !outer.every(t => t.deprel === 'discourse'))) return false;
@@ -84,7 +86,11 @@ function constituent(text, tokens, from, to, nominal) {
   if (/^(?:more|less)$/i.test(last.surface) && last.parent && /^(?:ADJ|ADV)$/.test(last.parent.upos) &&
       !span.includes(last.parent) && last.parent.ranges[0][0] > last.ranges[0][0]) return false;
   const own = (deprel, parent) => span.some(t => t.parent === parent && deprel.test(t.deprel));
-  if (root && /^acl/.test(root.deprel) && own(/^nsubj/,root)) return false;
+  // Tell me you got it from him, and so long as you play.
+  if (root && /^(?:acl|ccomp)/.test(root.deprel) && own(/^nsubj/,root)) return false;
+  const ahead = text.slice(last.ranges[0][1]);
+  if (/^(?:as|so)$/i.test(span[0].surface) && !/^as$/i.test(last.surface) && /^\s*as\b/i.test(ahead) ||
+      /^(?:more|less)$/i.test(last.surface) && /^\s*than\b/i.test(ahead)) return false;
   return !tokens.some(t => {
     const head = t.parent;
     if (span.includes(t) || !span.includes(head)) return false;
@@ -93,16 +99,37 @@ function constituent(text, tokens, from, to, nominal) {
     if (/^(?:aux|mark)$/.test(t.deprel)) return own(/^nsubj/,head);
     if (after) return false;
     if (/^(?:nsubj|cop)/.test(t.deprel)) return head === last && interrogative.test(last.surface);
-    if (/^(?:obj|iobj|ccomp|xcomp)$/.test(t.deprel) && own(/^nsubj/,head)) return true;
+    if (/^(?:obj|iobj|ccomp|xcomp)$/.test(t.deprel) && (own(/^nsubj/,head) || span[0].upos === 'INTJ')) return true;
     // Make it our home fills a slot that make it doesn't have.
     return t.deprel === 'xcomp' && span.some(o => o.parent === head && o.deprel === 'obj' && o.upos === 'PRON');
   });
 }
 const interrogative = /^(?:what|who|whom|which|where|when|why|how)$/i;
 
+// Come on! and Break a leg! are things to say: they take no subject, auxiliary or inflection.
+export const spoken = (word, t, tokens) => t.surface.toLowerCase() === word.split(' ')[0] &&
+  !tokens.some(c => c.parent === t && /^(?:nsubj|aux|mark)/.test(c.deprel));
+// A verb phrase glossed as an utterance, not as a verb or a modifier, is one of those. He broke a leg isn't.
+const misquoted = (word, senses, t, tokens, {predicate, modifier}) => t.upos === 'VERB' &&
+  !new RegExp(predicate+'|'+modifier).test(senses[0]) && !spoken(word,t,tokens);
+
+// An expression may keep the sense of a part (close the door) or replace it (make fun of). The part keeps
+// its sense only if the expression's own gloss still says it. A reading taken from context has to match in full.
+function keeps({senses, focus}, whole, {predicate, light, noun}) {
+  const verb = new RegExp(predicate);
+  const says = (gloss, sense) => {
+    if (sense.includes(' ')) return gloss.includes(sense);
+    const stem = sense.replace(verb,''), words = gloss.split(' ');
+    // One syllable is a word only on its own or with a particle (문을, not 문제).
+    if (stem === sense && sense.length === 1) return words.some(w => new RegExp('^'+sense+noun).test(w));
+    return words.some(w => w.endsWith(sense) || stem.length > 1 && w.startsWith(stem));
+  };
+  return !!focus && whole.includes(senses[0]) || senses.slice(focus).some(sense => !light.includes(sense) && whole.some(gloss => says(gloss,sense)));
+}
+
 // The parser may split don't, God's or ice-cream. Retain the original UTF-16
 // offsets for lookup and manual rules, even when a spelling changes length.
-function fixedReading(text, tokens, singles, i, entries, fixed, units, variants, groups, dictionary) {
+function fixedReading(text, tokens, singles, i, entries, fixed, units, variants, groups, dictionary, gloss) {
   const first = singles[i], start = first.ranges[0][0];
   const verb = first.pos === 'verb' || tokens[i].upos === 'VERB';
   let prefix = '', rooted = '', match, count = 0, hyphen = false, insert;
@@ -146,7 +173,8 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
     // Retain exact dictionary prefixes even if the parser prefers a longer
     // construction or the particle is too ambiguous for automatic marking.
     for (const key of keys) {
-      const pos = fixed[key] || (entries[key+'|verb'] ? 'verb' : entries[key+'|noun'] ? 'noun' : 'phrase');
+      const pos = fixed[key] && !(fixed[key] === 'noun' && verb) ? fixed[key]
+        : entries[key+'|verb'] ? 'verb' : entries[key+'|noun'] ? 'noun' : 'phrase';
       const senses = entries[key+'|'+pos];
       if (!senses || groups.some(g => g.word === key && g.ranges[0][0] === start && g.ranges.at(-1)[1] === b)) continue;
       groups.push({word:key,pos,senses,ranges:[[start,b]],registeredOnly:true,adjacent:true,
@@ -156,6 +184,9 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
     if (count >= 3 || verb) {
       for (let k=rooted === prefix ? 0 : 1; k<literal; k++) frameKeys(keys,keys[k],verb);
     }
+    // Take the piss is an entry of its own, not take a piss with another article.
+    const [head,tail] = rooted.split(' ');
+    if (dictionary?.heads.get(head)?.get(tail)?.some(e => e.lemma === rooted)) keys.length = literal;
     const contiguous = keys.length;
     if (insert && insert.token < j) {
       const {at,length} = insert;
@@ -165,7 +196,8 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
     }
     // Flexible determiners and adverb gaps require a reviewed expression.
     // A translated, shorter particle verb must not defeat a full idiom.
-    const word = keys.find(k => fixed[k]) || keys.find(k => units?.[k] &&
+    const usable = k => fixed[k] && !(fixed[k] === 'phrase' && misquoted(k === prefix ? k : '',entries[k+'|phrase'],tokens[i],tokens,gloss));
+    const word = keys.find(usable) || keys.find(k => !fixed[k] && units?.[k] &&
       (k === prefix || k === rooted || units[k] === 'noun' || slot.test(k)));
     if (!word) continue;
     const pos = fixed[word] || units[word];
@@ -241,15 +273,34 @@ const nameRun = /(?<=[a-z] )([A-Z][a-z]+)(?:[ \t]+[A-Z][a-z]+)+\b/g;
 const combining = /(?<=[\p{L}\d]-)(?:proof|wise|free|like|style|esque|ish|based|sized)(?![\p{L}\d'’-])/giu;
 
 // Collect every candidate expression and note which readings it makes unsafe.
-export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[], variants, dictionary) {
+export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[], variants, dictionary, {gloss, objectKinds}) {
   for (const m of text.matchAll(combining)) {
     for (const w of singles) if (w.ranges[0][0] === m.index) w.lookupOnly = true;
+  }
+  // Blue-eyed is having blue eyes. Where the piece is a verb too (double-edged, hard-boiled), offer both on lookup.
+  for (const [i,t] of tokens.entries()) {
+    const w = singles[i], before = tokens[i-1], s = t.surface.toLowerCase();
+    if (!s.endsWith('ed') || !/^(?:ADJ|NUM)$/.test(before?.upos) || text.slice(before.ranges[0][1],t.ranges[0][0]) !== '-') continue;
+    const word = [w.word,s.slice(0,-2),s.slice(0,-3),s.slice(0,-1)].find(k => entries[k+'|noun']);
+    if (!word || w.senses.length && word !== w.word) continue;
+    const [first,...rest] = entries[word+'|noun'];
+    Object.assign(w,w.senses.length ? {mixed:true,uncertain:true,senses:[first,...w.senses,...rest]} : {word,pos:'noun',senses:[first,...rest]});
+  }
+  for (let i=groups.length-1; i>=0; i--) {
+    const g = groups[i], verb = tokens.find(t => t.ranges[0][0] === g.ranges[0][0]);
+    if (fixed?.[g.word] === 'phrase' && g.senses.length && verb && !g.said && misquoted(g.word,g.senses,verb,tokens,gloss)) groups.splice(i,1);
   }
   for (const m of text.matchAll(caption)) {
     const end = m.index + m[0].length;
     for (const items of [singles, groups]) for (const w of items) {
       if (m.index <= w.ranges[0][0] && w.ranges.at(-1)[1] <= end) w.lookupOnly = true;
     }
+  }
+  // A big fish that is caught and a piece of cake that is eaten are just that.
+  const handling = new RegExp(objectKinds.handling), movement = new RegExp(objectKinds.movement);
+  function handled(i, size) {
+    const span = tokens.slice(i,i+size), host = singles[tokens.indexOf(span.find(t => !span.includes(t.parent))?.parent)];
+    return host?.pos === 'verb' && host.senses.slice(0,2).some(s => handling.test(s));
   }
   // Even NOUN/ADJ can be part of a name. Require mid-sentence title case,
   // spare forms of address and allow a known whole reading to win.
@@ -272,13 +323,18 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
         item.lookupOnly = true;
       else if (uncertain(t,item,before,after,names)) item.uncertain = true;
     }
-    let span = fixed && fixedReading(text,tokens,singles,i,entries,fixed,units,variants,groups,dictionary);
+    let span = fixed && fixedReading(text,tokens,singles,i,entries,fixed,units,variants,groups,dictionary,gloss);
     if (!span && t.modifiesNext && /^[ \t]+$/.test(text.slice(b,singles[i+1].ranges[0][0]))) {
       const next = singles[i+1], word = item.word+' '+next.word;
       const senses = entries[word+'|noun'];
       if (senses) span = {word,pos:'noun',senses,ranges:[[a,next.ranges[0][1]]],size:2};
     }
     if (!span) continue;
+    if (fixed?.[span.word] === 'phrase' && entries[span.word+'|noun'] && handled(i,span.size)) {
+      const same = groups.findIndex(g => !g.adjacent && g.word === span.word && g.ranges[0][0] === a);
+      if (same >= 0) groups.splice(same,1);
+      continue;
+    }
     if (!span.senses.length) {
       for (let k=0; k<span.size; k++) if (k !== span.insert) singles[i+k].unitPart = true;
       continue;
@@ -288,7 +344,11 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
     if (span.insert) singles[i+span.insert].extra = true;
     if (item.lookupOnly) span.lookupOnly = true;
     span.family = family(dictionary,span.word,span.pos,span.senses);
-    if (!same) groups.push(span);
+    // Pay attention to is pay attention with a complement marker, and belongs where that pair belongs.
+    const longer = groups.find(g => g.family === 'pair' && !g.senses.length && g.ranges[0][0] === a &&
+      g.word.startsWith(span.word+' ') && complement.test(g.word.slice(span.word.length+1)));
+    if (longer) longer.senses = span.senses;
+    else if (!same) groups.push(span);
     else if (!same.senses.length) Object.assign(same,{senses:span.senses,pos:span.pos,family:span.family});
   }
   for (const g of groups) {
@@ -299,11 +359,30 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       if (complement.test(marker)) g.senses = entries[head+' '+particle+'|verb'] || [];
     }
     if (g.adjacent) continue;
+    const [head,tail] = g.word.split(' ');
+    const literal = dictionary?.heads.get(head)?.get(tail)?.some(e => e.lemma === g.word && e.literal);
     if (g.senses.length) {
-      // The whole has its own meaning, whether its setting is on or off.
-      // Only sit down, when it isn't marked, may leave sit with the sense they share.
-      for (const part of parts) part.covered ||= !(g.registeredOnly && part.senses.some(s => g.senses.includes(s)));
+      // The whole has its own meaning, whether its setting is on or off. Where it replaces the sense of a
+      // part, looking up that part finds the whole. A pair with a literal use is only a candidate.
+      const motion = g.registeredOnly && !g.said && ambiguous.has(head);
+      // Come in and walk away still move in and away. Have a way in and have it in here are hardly have in.
+      if (!parts.length || motion && (bodily.has(head) || head === 'have' && g.ranges.length > 1 || keeps(parts[0],g.senses,gloss))) continue;
+      const certain = !g.lookupOnly && !(motion && g.loose) && (!g.registeredOnly || g.said || !literal);
+      for (const part of parts) {
+        const {surface, upos} = tokens[singles.indexOf(part)];
+        // Get says little in get out, but out is out.
+        if (motion && part !== parts[0] && g.senses.some(s => movement.test(s))) continue;
+        // Her in changed her mind fills a slot.
+        if (/^(?:PRON|DET)$/.test(upos) && !g.word.split(' ').includes(surface.toLowerCase()) || keeps(part,g.senses,gloss)) continue;
+        part.covered = true;
+        if ((certain || part.bare) && !(part.whole?.word.length > g.word.length)) part.whole = g;
+      }
       continue;
+    }
+    // Without one, a light verb or a particle verb still says little about its words (take a breath, act up).
+    for (const [i,part] of parts.entries()) {
+      if (g.family === 'phrasal' ? !literal && !bodily.has(head) && part.pos !== 'noun'
+        : !i && /^(?:do|get|give|have|hold|keep|let|make|set|take)$/.test(part.word)) part.covered ||= !part.focus;
     }
     // Without a meaning, keep the group only where a literal reading would mislead.
     // Never let it hide the readings of a compositional pair.
@@ -318,7 +397,7 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
           (/^(?:noun|adj)$/.test(g.pos) || opaque && g.pos === 'verb' && !slot.test(g.word))) part.lookupOnly = part.rawPart = true;
     }
     // An underline promises a meaning, and without one it only marks the words as unreadable.
-    if (g.family !== 'phrasal') g.registeredOnly = true;
+    g.registeredOnly = true;
   }
 }
 
@@ -381,8 +460,13 @@ export function joinWords(text, tokens, singles, index) {
     if (last === i) continue;
     if (m[0].includes('-')) {
       const key = m[0].toLowerCase().replaceAll('’',"'"), parts = singles.slice(i,last);
-      const known = whole(key,[[start,end]],parts) || whole(key.replace(/'\w*$/,''),[[start,end]],parts);
+      // Face-to-face is face to face. Make-up isn't to make up, but neither is it to make.
+      const spaced = key.replaceAll('-',' '), action = reading(index,spaced,'verb');
+      const known = whole(key,[[start,end]],parts) || whole(key.replace(/'\w*$/,''),[[start,end]],parts) ||
+        !action && whole(spaced,[[start,end]],parts);
+      if (action) for (const part of parts) part.covered = true;
       if (known) {
+        if (known.word === spaced && known.pos === 'other') known.family = 'idiom';
         words.push(known);
         i = last;
         continue;
@@ -422,10 +506,13 @@ const listed = (w, store) => !!(store['rule:'+w.word] || store['saved:'+w.word])
 // The single decision on which expression or word occupies each part of the cue.
 // Include hidden expressions so the very same button can undo the rule.
 export function resolve(words, options, store) {
-  // A verb without a meaning must not stand in for a translated expression.
-  const bare = w => w.senses.length && !w.adjacent && words.some(s => s.bare && start(s) === start(w));
+  // Turning an expression off does not hand its words to a shorter one (let out of in let the cat out of
+  // the bag). Turn out in turn out to be is still the same particle verb.
+  const off = words.filter(w => w.family && w.senses.length && !w.registeredOnly && !options[w.family] && !listed(w,store));
+  const within = (w,l) => start(l) <= start(w) && end(w) <= end(l) && l.word.length > w.word.length &&
+    !(w.family === 'phrasal' && l.word.startsWith(w.word+' ') && complement.test(l.word.slice(w.word.length+1)));
   const enabled = words.filter(w => w.family &&
-    (listed(w,store) || (w.registeredOnly ? bare(w) : options[w.family])));
+    (listed(w,store) || !w.registeredOnly && options[w.family] && !off.some(l => within(w,l))));
   const own = new Set(enabled.filter(w => listed(w,store) && !enabled.some(l =>
     l.senses.length && start(l) <= start(w) && end(w) <= end(l) && l.word.length > w.word.length &&
     !(l.word.startsWith(w.word+' ') && complement.test(l.word.slice(w.word.length+1))))));
@@ -433,7 +520,8 @@ export function resolve(words, options, store) {
     (end(b)-start(b))-(end(a)-start(a)) || size(b)-size(a) || !!a.registeredOnly-!!b.registeredOnly);
   const chosen = [];
   for (const group of enabled) if (!chosen.some(w => overlap(w,group))) chosen.push(group);
-  for (const w of words) if (!w.family && !chosen.some(g => overlap(g,w))) chosen.push(w);
+  for (const w of words) if (!w.family && !chosen.some(g => overlap(g,w)))
+    chosen.push(w.whole && !enabled.includes(w.whole) && !listed(w,store) ? {...w.whole,ranges:w.ranges,registeredOnly:true} : w);
   return chosen;
 }
 
@@ -448,7 +536,7 @@ export function* automatic(words, ranks, options, store) {
       if (w.family && !marked(w,store)) continue;
       // The reader asked for easy words: an expression that is off or has no meaning does not hide them.
       const easy = options.extraMeanings && (ranks.get(w.level || w.word) ?? Infinity) <= options.threshold;
-      if (w.lookupOnly && !(w.rawPart && easy) || w.uncertain || w.covered && !easy || w.extra && !options.extraMeanings) continue;
+      if (w.lookupOnly && !(w.rawPart && easy) || w.uncertain || w.covered || w.extra && !options.extraMeanings) continue;
       if (w.unitPart && !w.reviewed && !w.focus && !easy) continue;
     }
     yield w;

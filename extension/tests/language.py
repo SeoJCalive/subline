@@ -835,6 +835,11 @@ def check_toggles(ui,worker):
     expect(applied).to_have_text('적용됨')
     expect(ui.locator('.sl-group')).to_have_count(0)
     expect(ui.locator('#preview .below')).to_have_count(0)
+    # Fun is no meaning of its own here, so looking it up opens the expression and says why it shows none.
+    ui.locator('#preview').get_by_role('button',name='fun',exact=True).click(modifiers=['Shift'])
+    expect(ui.locator('#preview .sl-lookup strong')).to_have_text('make fun of')
+    expect(ui.locator('#preview .sl-lookup small')).to_have_text('짝꿍 표현 꺼짐')
+    ui.keyboard.press('Escape')
     # Without a change, the note is gone again after a moment.
     expect(applied).to_have_text('',timeout=8000)
     ui.locator('#sample').select_option(label='두 줄 대화')
@@ -908,9 +913,22 @@ def check_readings(ui):
       const {prepare} = await import('./pipeline.mjs');
       const analyze = await prepare('ko', await import('./locales/ko.mjs'));
       const out = {};
-      for (const line of lines) for (const w of (await analyze(line)).words) if (!w.family) out[line+'|'+w.word] = w;
+      for (const line of lines) {
+        const {words,items} = await analyze(line);
+        for (const w of words) if (!w.family) out[line+'|'+w.word] = w;
+        out[line] = {subjects:items.filter(i => i.kind === 'chunk' && i.label === 'subject').map(i => i.ranges.map(r => line.slice(...r))),
+          groups:words.filter(w => w.family && !w.registeredOnly).map(w => w.word)};
+      }
       return out;
-    }""",['Honey, wait!','Although it rained, she left with him.','Wow!','It is a glass.','Three owls flew over my house.',"That's right.",'You are welcome.'])
+    }""",['Honey, wait!','Although it rained, she left with him.','Wow!','It is a glass.','Three owls flew over my house.',"That's right.",'You are welcome.',
+         'They object to it.','I-I love you.','The b-bomb is live!','He is a black sheep.','The dog slept on a wet blanket.',
+         'He ran out of the house.','We ran out of milk.','Pay attention to the road.'])
+    # A noun is no reading of a verb that lacks one.
+    assert not words['They object to it.|object']['senses']
+    assert words['I-I love you.']['subjects'] == [['I']] and words['The b-bomb is live!']['subjects'] == [['The b-bomb']]
+    for line, groups in {'He is a black sheep.':['black sheep'],'The dog slept on a wet blanket.':[],'He ran out of the house.':[],
+                         'We ran out of milk.':['run out of'],'Pay attention to the road.':['pay attention to']}.items():
+        assert words[line]['groups'] == groups, (line,words[line]['groups'])
     for key in ['Honey, wait!|honey','Although it rained, she left with him.|although','Although it rained, she left with him.|she',
                 'Although it rained, she left with him.|with','Wow!|wow','It is a glass.|be','Three owls flew over my house.|three',
                 'Three owls flew over my house.|my']:

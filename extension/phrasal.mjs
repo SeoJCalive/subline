@@ -32,23 +32,50 @@ const particles = new Set([
   'take over', 'take up', 'throw away', 'throw up', 'turn down', 'turn off', 'turn on', 'turn out',
   'turn up',
 ]);
-const ambiguous = new Set([
+export const ambiguous = new Set([
   'come', 'go', 'run', 'stay', 'walk', 'look', 'move', 'get', 'head', 'turn', 'sit', 'stand', 'jump',
   'step', 'travel', 'crawl', 'climb', 'drive', 'fly', 'swim', 'leave', 'pass', 'follow', 'ride',
   'push', 'pull', 'reach', 'throw', 'carry', 'slide', 'put', 'take', 'bring', 'give', 'send', 'lead',
   'return', 'fall', 'drop', 'draw', 'hand', 'keep', 'hold', 'be', 'have', 'do',
 ]);
 
+// Of those, verbs that still move or hold a body while the particle says where. Get, take and keep hardly do.
+export const bodily = new Set([
+  'bring', 'carry', 'climb', 'come', 'crawl', 'drive', 'fall', 'fly', 'go', 'jump', 'move', 'put', 'ride', 'run',
+  'send', 'sit', 'slide', 'stand', 'step', 'swim', 'travel', 'walk',
+]);
+
 // Coordinates are local to the parsed turn, including any previous-cue prefix.
 // Ambiguous pairs are candidates only: registeredOnly means the user must ask for them.
-export function findPhrasals(tokens, {heads, roots}, turn, text) {
+export function findPhrasals(tokens, {heads, roots}, turn, text, entries = {}) {
   const matches = [];
   const offset = turn.start - turn.prefix;
   const clean = (a,b) => !text.slice(offset + a.end, offset + b.start).trim();
+  // A listed expression was asked for by name, so its own words around an object or an adverb are enough,
+  // however the parser labels the last one (Think it over, Let me go, Come right back).
+  function split(i, lemmas) {
+    const verb = tokens[i];
+    for (let j = i+1; j < tokens.length && j <= i+6; j++) {
+      const t = tokens[j], lemma = lemmas.find(l => entries[l+' '+t.form.toLowerCase()+'|verb']);
+      if (!clean(tokens[j-1],t)) return;
+      if (j > i+1 && lemma && t.head === verb.id && /^(?:compound:prt|advmod|obj|xcomp|ccomp)$/.test(t.deprel) &&
+          !tokens.some(c => c.head === t.id && c.start > t.start && c.upos !== 'PUNCT')) {
+        const inside = c => c === verb || c === t || !!c && inside(tokens[c.head-1]);
+        const between = tokens.slice(i+1,j);
+        // Came right back, but not died right away or let's go.
+        if (between.every(c => inside(c) && !/^['’]/.test(c.form)) && !/right away$/i.test(text.slice(offset,offset + t.end)))
+          return {word:lemma+' '+t.form.toLowerCase(), registeredOnly:true, loose:true,
+            ranges:[[offset + verb.start, offset + verb.end], [offset + t.start, offset + t.end]]};
+      }
+      if (!/^(?:DET|ADJ|NOUN|PROPN|PRON|ADV|NUM)$/.test(t.upos)) return;
+    }
+  }
   for (const [i,verb] of tokens.entries()) {
-    if (verb.upos !== 'VERB' || verb.start < turn.prefix) continue;
+    // Back off: a word with a particle of its own is a verb, whatever its tag.
+    if (verb.start < turn.prefix || verb.upos !== 'VERB' && !tokens.some(t => t.head === verb.id && t.deprel === 'compound:prt')) continue;
     const form = verb.form.toLowerCase();
     const lemmas = [form, ...(roots.get(form) || [])];
+    const found = matches.length;
     let gap = false;
     search: for (let j = i+1; j < tokens.length && j <= i+6; j++) {
       const t = tokens[j], next = tokens[j+1];
@@ -78,6 +105,8 @@ export function findPhrasals(tokens, {heads, roots}, turn, text) {
       if (!/^(DET|ADJ|NOUN|PROPN|PRON|ADV|NUM)$/.test(t.upos)) break;
       if (t.head === verb.id && /^(obj|advmod)$/.test(t.deprel)) gap = true;
     }
+    const listed = matches.length === found && split(i,lemmas);
+    if (listed) matches.push(listed);
   }
   return matches;
 }

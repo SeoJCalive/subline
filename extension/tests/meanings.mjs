@@ -15,7 +15,7 @@ function markMeanings(text,tokens,words,entries,names,fixed,units,groups=[],vari
   for (const g of groups) g.senses ||= [];
   // Unless a case gives its own parse, hang each word on the previous one.
   tokens.forEach((t,i) => { if (!t.deprel) Object.assign(t,{deprel:'dep',parent:tokens[i-1]}); });
-  mark(text,tokens,words,entries,names,fixed,units,groups,variants,dictionary);
+  mark(text,tokens,words,entries,names,fixed,units,groups,variants,dictionary,language);
   words.push(...groups);
 }
 function automatic(words,ranks,options,store) {
@@ -118,12 +118,17 @@ const steam = [{word:'run out',family:'phrasal',ranges:[[0,7]],senses:['떨어�
   {word:'run out of steam',family:'idiom',ranges:[[0,16]],senses:['기운이 다하다']}];
 assert.deepEqual(resolve(steam,settings({}),{'rule:run out':'hide'}).map(w=>w.word),['run out of steam']);
 // A verb without a meaning yields to the expression for lookup, without marking it.
-const step = [{word:'step',pos:'verb',ranges:[[0,7]],senses:[],bare:true},
-  {word:'step down',family:'phrasal',ranges:[[0,12]],senses:['물러나다'],registeredOnly:true}];
+const whole = {word:'step down',family:'phrasal',ranges:[[0,12]],senses:['물러나다'],registeredOnly:true};
+const step = [{word:'step',pos:'verb',ranges:[[0,7]],senses:[],bare:true,covered:true,whole},whole];
 const [down] = resolve(step,settings({}),{});
 assert.equal(down.word,'step down');
 assert.equal(marked(down,{}),false);
 assert.deepEqual([...glosses([down],new Map(),settings({}),{})],[]);
+// Turning an idiom off does not hand its words to a shorter expression, unless that one is listed.
+const cat = [{word:'let out of',family:'phrasal',ranges:[[0,3],[12,18]],senses:['나가게 하다']},
+  {word:'let the cat out of the bag',family:'idiom',ranges:[[0,26]],senses:['비밀을 누설하다']}];
+assert.deepEqual(resolve(cat,settings({'option:idiom':false}),{}),[]);
+assert.deepEqual(resolve(cat,settings({'option:idiom':false}),{'rule:let out of':'show'}).map(w => w.word),['let out of']);
 for (const store of [{'saved:turn out':true},{'rule:turn out':'show'},{'rule:turn out':'hide'}]) {
   const chosen = resolve(phrases,settings(store),store);
   assert.deepEqual(chosen.map(w=>w.word),['turn out']);
@@ -162,7 +167,8 @@ assert.deepEqual(cards('credit\ncards',true),separate);
 assert.deepEqual(cards('credit, cards',true),[['credit',[[0,6]]],['card',[[8,13]]]]);
 assert.deepEqual(cards('credit cards',true,{'rule:credit':'hide'}),[['credit card',[[0,12]]]]);
 assert.deepEqual(cards('credit cards',true,{'rule:credit card':'hide'}),[]);
-assert.deepEqual(cards('credit cards',true,{'option:idiom':false}),[]);
+// 신용카드 still says 신용 and 카드, so the words speak for themselves once compounds are off.
+assert.deepEqual(cards('credit cards',true,{'option:idiom':false}),separate);
 assert.deepEqual(cards('credit cards',true,{},new Map([['credit',500],['card',900]])),[['credit card',[[0,12]]]]);
 assert.deepEqual(cards('credit cards',true,{'option:auto':false,'rule:credit card':'show'}),[]);
 
@@ -230,7 +236,7 @@ assert.deepEqual(display('river of light',['NOUN','ADP','NOUN'],{'river of light
 const fixed = {"give someone a piece of one's mind":'phrase',"break one's heart":'phrase',
   'take a chance':'phrase','scare the hell out of':'phrase','run out of steam':'phrase',
   'cell phone':'noun','drive through':'noun'};
-const entries = Object.fromEntries(Object.entries(fixed).map(([word,pos])=>[word+'|'+pos,['표현']]));
+const entries = Object.fromEntries(Object.entries(fixed).map(([word,pos])=>[word+'|'+pos,['표현하다']]));
 function variants(text, tags, groups=[], store={}) {
   const tokens = [...text.matchAll(/[a-z]+|'s/g)].map(({0:surface,index},i) =>
     ({surface,upos:tags[i],ranges:[[index,index+surface.length]]}));
@@ -280,7 +286,7 @@ const easy = new Map(common.map(w => [w.word,1]));
 markMeanings(empty,ink,common,{[empty+'|phrase']:['잉크가 떨어지다']},names,{[empty]:'phrase'},{},[particle]);
 const visible = store => [...automatic(common,easy,settings(store),store)].map(w => w.word);
 assert.deepEqual(visible({}),[empty]);
-assert.deepEqual(visible({'option:idiom':false}),['run out']);
+assert.deepEqual(visible({'option:idiom':false}),[]);
 assert.deepEqual(visible({'rule:run out of ink':'hide'}),[]);
 assert.deepEqual(visible({'option:auto':false}),[]);
 // The whole idiom, not its familiar components, is the learning target.
@@ -320,8 +326,20 @@ assert.deepEqual(display('Visit Silver Cloud Labs today',['VERB','ADJ','NOUN','N
 assert.deepEqual(display('Visit Silver Cloud',[],{},[],{'rule:cloud':'show'}),['visit','cloud']);
 assert.deepEqual(display('Visit Doctor Stone',[]),['visit','doctor']);
 assert.deepEqual(compound('our Ice Cream'),['ice cream','our']);
+// An expression that is off keeps the parts whose sense its gloss still says. The others open the whole.
+function off(text, key, sense, parts) {
+  const tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index}) => ({surface,upos:'NOUN',ranges:[[index,index+surface.length]]}));
+  const words = tokens.map(({surface,ranges}) => ({word:surface,pos:'noun',ranges,senses:parts[surface] || []}));
+  markMeanings(text,tokens,words,{},names,{},{},[{word:key,family:'pair',pos:'verb',ranges:[[0,text.length]],senses:sense}]);
+  const store = {'option:extraMeanings':true}, o = settings(store), chosen = resolve(words,o,store);
+  return [[...glosses(chosen,new Map(tokens.map(t => [t.surface,1])),o,store)].map(w => w.word),chosen.map(w => w.word)];
+}
+assert.deepEqual(off('poke fun','poke fun',['놀리다'],{poke:['찌르다'],fun:['재미']}),[[],['poke fun','poke fun']]);
+assert.deepEqual(off('pay heed','pay heed',['주의를 기울이다'],{pay:['지불하다'],heed:['주의']}),[['heed'],['pay heed','heed']]);
+// One syllable is no evidence inside another word (문 / 문제).
+assert.deepEqual(off('door case','door case',['문제를 풀다'],{door:['문'],case:['풀다']})[0],['case']);
 // The parse decides whether the words are the phrase or parts of a larger clause.
-function clause(text, key, rows) {
+function clause(text, key, rows, sense = '표현') {
   let end = 0;
   const tokens = rows.map(([surface,upos,,deprel]) => {
     const start = text.indexOf(surface,end);
@@ -330,9 +348,14 @@ function clause(text, key, rows) {
   });
   tokens.forEach((t,i) => { t.parent = tokens[rows[i][2]-1]; });
   const words = tokens.map(({surface,ranges}) => ({word:surface.toLowerCase(),pos:'other',ranges,senses:[]}));
-  markMeanings(text,tokens,words,{[key+'|phrase']:['표현']},names,{[key]:'phrase'});
+  markMeanings(text,tokens,words,{[key+'|phrase']:[sense]},names,{[key]:'phrase'});
   return [...automatic(words,new Map(),settings({}),{})].map(w => w.word);
 }
+// Something to say is only said: with a subject the same words are literal.
+const leg3 = (...rows) => [...rows,['a','DET',rows.length+2,'det'],['leg','NOUN',rows.length,'obj']];
+assert.deepEqual(clause('Break a leg!','break a leg',leg3(['Break','VERB',0,'root']),'행운을 빌어'),['break a leg']);
+assert.deepEqual(clause('They break a leg.','break a leg',leg3(['They','PRON',2,'nsubj'],['break','VERB',0,'root']),'행운을 빌어'),[]);
+assert.deepEqual(clause('They break a leg.','break a leg',leg3(['They','PRON',2,'nsubj'],['break','VERB',0,'root']),'고생하다'),['break a leg']);
 // Any more before an adjective is two degree words; at the end of a clause it is one adverb.
 assert.deepEqual(clause('It gets any more exciting.','any more',[['It','PRON',2,'nsubj'],['gets','VERB',0,'root'],
   ['any','ADV',4,'advmod'],['more','ADV',5,'advmod'],['exciting','ADJ',2,'xcomp']]),[]);
@@ -373,10 +396,15 @@ assert.deepEqual(joined("father-in-law's",[['father','NOUN'],['in','ADP'],['law'
   [['father-in-law',"father-in-law's"]]);
 assert.deepEqual(joined('coffee-makers',[['coffee','NOUN'],['makers','NOUN']]),[['coffee-maker','coffee-makers']]);
 assert.deepEqual(joined('coffee-lover',[['coffee','NOUN'],['lover','NOUN']]),[['coffee','coffee'],['lover','lover']]);
+// Without an entry of its own, a hyphenated expression is its spaced spelling, unless that one is a verb.
+Object.assign(lexicon.entries,{'coffee to go|phrase':['가져가는 커피'],'coffee up|verb':['커피를 마시다']});
+assert.deepEqual(joined('coffee-to-go',[['coffee','NOUN'],['to','ADP'],['go','NOUN']]),[['coffee to go','coffee-to-go']]);
+assert.deepEqual(joined('coffee-up',[['coffee','NOUN'],['up','ADP']]),[['coffee','coffee'],['up','up']]);
 assert.deepEqual(joined('C-coffee?',[['coffee','NOUN']]),[['coffee','C-coffee']]);
 const masked = text => analysis.prepareUtterances(text).map(turn => turn.text);
 assert.deepEqual(masked('W-w-water! Th-that'),['    water!    that']);
 assert.deepEqual(masked('Bye-bye, co-conspirator on D-Day'),['Bye-bye, co-conspirator on D-Day']);
+assert.deepEqual(masked("Well, I-I know. We-we'll see the-the door. A so-so no-no"),["Well,   I know.    we'll see     the door. A so-so no-no"]);
 // Inflections that the dictionary doesn't list still meet at one headword.
 for (const form of ['squelch','squelches','squelched','squelching']) assert.equal(analysis.headword(form,'verb'),'squelch');
 assert.equal(analysis.headword('doohickeys','noun'),'doohickey');
@@ -386,4 +414,3 @@ const please = {entries:{'please|verb':['기쁘게 하다'],'please|adv':['제�
 assert.equal(headwordSenses(please,'please',new Set(['please|verb']),new Set())[0],'기쁘게 하다');
 assert.equal(headwordSenses(please,'please',new Set(['please|verb','please|adv']),new Set(['please|adv']))[0],'제발');
 console.log('Meaning spans, discourse, names and manual overrides passed');
-assert.deepEqual(masked("Well, I-I know. We-we'll see the-the door. A so-so no-no"),["Well,   I know.    we'll see     the door. A so-so no-no"]);

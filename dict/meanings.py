@@ -194,6 +194,11 @@ def build_meanings(db, corrections, general=None, language=None):
                     reviewed[key] = senses
                     if pos in ('noun', 'phrase') and ' ' in lemma:
                         fixed[lemma] = pos
+                    # Black sheep is reviewed as an expression, but it takes a determiner like any noun.
+                    # What people also say on its own (Good job!) does not.
+                    if pos == 'phrase' and lemma + '|intj' not in entries and db.execute(
+                            "SELECT 1 FROM entry WHERE lemma=? AND pos='noun'", (lemma,)).fetchone():
+                        entries.setdefault(lemma + '|noun', senses)
                 elif general:
                     established.add(key)
                     # A single local reading is evidence for one use, not an exhaustive list.

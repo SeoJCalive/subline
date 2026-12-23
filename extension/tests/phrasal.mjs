@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import {findPhrasals} from '../phrasal.mjs';
 
 const dictionary = {heads:new Map(), roots:new Map([['gave',['give']],['broke',['break']]])};
-function detect(text, tail, turn = {start:0,prefix:0}) {
+function detect(text, tail, turn = {start:0,prefix:0}, entries) {
   const tokens = [...text.matchAll(/[a-z]+/gi)].map(({0:form,index:start}, i) => {
     const [upos,deprel] = i ? tail[i-1] : ['VERB','root'];
     return {id:i+1, head:i ? 1 : 0, form, start, end:start+form.length, upos, deprel};
   });
-  return findPhrasals(tokens,dictionary,turn,text).map(({registeredOnly, ...match}) => registeredOnly ? {...match,candidate:true} : match);
+  return findPhrasals(tokens,dictionary,turn,text,entries).map(({registeredOnly, loose, ...match}) => registeredOnly ? {...match,candidate:true} : match);
 }
 const particle = ['ADP','compound:prt'];
 assert.deepEqual(detect('Gave it up', [['PRON','obj'],particle]),
@@ -24,6 +24,13 @@ assert.deepEqual(detect('give up', [particle], {start:4,prefix:0}),
 dictionary.heads.set('put',new Map([['away',[{words:['put','away'],frame:'particle'}]]]));
 assert.deepEqual(detect('put away', [particle]), [{word:'put away',ranges:[[0,8]],candidate:true}]);
 assert.deepEqual(detect('put it away', [['PRON','obj'],particle]), [{word:'put away',ranges:[[0,3],[7,11]],candidate:true}]);
+// So can any other pair in the dictionary, whatever the parser calls its last word.
+const listed = {'think over|verb':[],'give back|verb':[],'let go|verb':[]};
+const candidate = (word, ...ranges) => [{word,ranges,candidate:true}];
+assert.deepEqual(detect('Think it over', [['PRON','obj'],['ADP','ccomp']], undefined, listed),candidate('think over',[0,5],[9,13]));
+assert.deepEqual(detect('gave me back it', [['PRON','iobj'],particle,['PRON','obj']], undefined, listed),candidate('give back',[0,4],[8,12]));
+assert.deepEqual(detect('let me go', [['PRON','obj'],['VERB','xcomp']], undefined, listed),candidate('let go',[0,3],[7,9]));
+assert.deepEqual(detect('let me go', [['PRON','obj'],['VERB','conj']], undefined, listed),[]);
 const tokens = [
   {id:1, form:'Deal', upos:'VERB', start:0, end:4},
   {id:2, form:'with', upos:'ADP', head:3, deprel:'case', start:5, end:9},

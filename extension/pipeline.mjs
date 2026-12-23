@@ -1,7 +1,7 @@
 import {loadParser, loadExpressions} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
-import {markMeanings, joinWords, lexemes, hyphenated, family, readings, headwordSenses} from './meanings.mjs';
+import {markMeanings, joinWords, spoken, lexemes, hyphenated, family, readings, headwordSenses} from './meanings.mjs';
 import {packURL, readAsset} from './locale.mjs';
 
 const json = async url => (await readAsset(url)).json();
@@ -79,19 +79,35 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   const reviewed = new Set(index?.reviewed), interjections = new Set(index?.interjections);
   // The dictionary owns the order. Retain all supplied senses for manual lookup.
   function expression(word, part, ranges, gloss) {
-    const pos = index?.fixed?.[word] || part;
+    const reviewed = index?.fixed?.[word];
+    // Take out the trash is not a takeout, and Let me go is not Let go!
+    const pos = reviewed && !(part === 'verb' && (reviewed === 'noun' || ranges.length > 1 && index.entries[word+'|verb'])) ? reviewed : part;
     let senses = index?.entries[word+'|'+pos] || index?.entries[word+'|phrase'] || [];
     const group = family(dictionary,word,part,senses);
     // Keep secondary readings for pairs, not unrelated homographs of fixed idioms.
     if (usable && gloss && (!senses.length || group === 'pair')) senses = [...new Set([...senses,...gloss.split('; ')])];
     return {word,pos,ranges,family:family(dictionary,word,part,senses),senses};
   }
+  // Ran out of the house, went through the door and came across the street only move. Out of also moves
+  // out of any one thing: a supply that runs out is a mass or a plural (ran out of milk, of the pills).
+  const {place, movement} = lexical.objectKinds;
+  function literalMotion(word, senses, particle, tokens) {
+    const noun = particle?.deprel === 'case' && particle.parent;
+    if (!/^(?:run|back|come|go|turn|get) .*(?:of|into|through|across|over|to)$/.test(word) || noun?.upos !== 'NOUN') return;
+    const det = tokens.find(t => t.parent === noun && /^(?:det|nmod:poss)$/.test(t.deprel));
+    if (!det || !word.endsWith(' of') && /^an?$/i.test(det.surface)) return;
+    const thing = word === 'run out of' && /^(?:an?|the|this|that)$/i.test(det.surface) && !index.forms[noun.surface.toLowerCase()+'|noun'];
+    const compound = tokens.find(t => t.parent === noun && t.deprel === 'compound');
+    if (thing || [noun.surface,compound?.surface+' '+noun.surface].some(name => api.isKind(name,index,place,2)) ||
+        !api.isKind(noun.surface,index,'')) return new RegExp(movement);
+  }
+  const surfaceKey = t => t.surface.toLowerCase().replaceAll('’',"'");
   const analyze = async (text, previousCue = '') => {
     const parse = [], tokens = [], phrasals = [], nodes = new Map();
     for (const turn of api.prepareUtterances(text, previousCue)) {
       const sentences = await parser.parse(turn.text);
       parse.push(sentences);
-      for (const {tokens} of sentences) phrasals.push(...findPhrasals(tokens,dictionary,turn,text));
+      for (const {tokens} of sentences) phrasals.push(...findPhrasals(tokens,dictionary,turn,text,index?.entries));
       for (const sentence of sentences) for (const [i,t] of sentence.tokens.entries()) {
         if (t.start < turn.prefix || /^(PUNCT|SYM|SPACE)$/.test(t.upos)) continue;
         const a = turn.start + t.start - turn.prefix, b = a + t.end - t.start;
@@ -141,15 +157,29 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         return t.pos === token.pos && t.surface === token.surface;
       });
       if (target?.lemma && !target.lemma.includes(' ')) token.lemma = target.lemma;
+      // Came up is grouped as one verb, and came alone has two roots in the dictionary.
+      else if (token.upos === 'VERB' && !index?.forms[surfaceKey(token)+'|verb']) token.lemma = api.headword(token.surface,'verb');
     }
     const hits = usable ? api.lookup(tokens,dictionary,index,text,3,lexical).hits : [];
-    for (const {word,ranges,registeredOnly} of phrasals) {
+    for (const {word,ranges,registeredOnly,loose} of phrasals) {
       const known = groups.find(w => w.word === word && w.ranges[0][0] === ranges[0][0]);
+      const verb = tokens.find(t => t.ranges[0][0] === ranges[0][0]);
       const item = known || expression(word,'verb',ranges);
-      Object.assign(item,{ranges,registeredOnly,family:'phrasal'});
+      const literal = usable && literalMotion(word,item.senses,tokens.find(t => t.ranges[0][1] === ranges.at(-1)[1]),tokens);
+      if (literal) {
+        item.senses = item.senses.filter(s => literal.test(s));
+        if (!item.senses.length) {
+          if (known) groups.splice(groups.indexOf(known),1);
+          continue;
+        }
+      }
+      // Come on! is not The lights come on.
+      const cry = index?.entries[word+'|intj'];
+      if (cry && verb && !verb.object && spoken(word,verb,tokens)) Object.assign(item,{said:true,senses:[...new Set([...cry,...item.senses])]});
+      Object.assign(item,{ranges,registeredOnly,loose,family:'phrasal'});
       // A direct object changes the reading, not the detected verb or its spans.
       const transitive = locale.transitiveSenses[transitiveReading.get(word)];
-      if (transitive && item.senses.includes(transitive) && tokens.find(t => t.ranges[0][0] === ranges[0][0])?.object)
+      if (transitive && item.senses.includes(transitive) && verb?.object)
         item.senses = [transitive, ...item.senses.filter(s => s !== transitive)];
       if (!known) groups.push(item);
     }
@@ -159,10 +189,10 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       return {word,pos:part,ranges,senses:hit?.senses || [],focus:hit?.focus,reviewed:reviewed.has(word+'|'+part),
         interjection:interjections.has(surface.toLowerCase())};
     });
-    if (usable) markMeanings(text,tokens,singles,index.entries,names,index.fixed,index.units,groups,index.variants,dictionary);
+    if (usable) markMeanings(text,tokens,singles,index.entries,names,index.fixed,index.units,groups,index.variants,dictionary,lexical);
     // Fill the remaining entries last, so that they cannot displace a reading chosen above.
     if (usable) for (const [i,item] of singles.entries()) {
-      const {surface,upos,deprel} = tokens[i], key = surface.toLowerCase().replaceAll('’',"'");
+      const {surface,upos,deprel} = tokens[i], key = surfaceKey(tokens[i]);
       // The rest of a contraction ('s, 'll) shares the button of the word before it.
       if (item.senses.length || key.startsWith("'")) continue;
       const slot = upos === 'PRON' && deprel === 'nmod:poss' ? 'det' : otherParts[upos];
@@ -182,7 +212,10 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       }
       // Any other reading helps on click, but is no evidence for automatic display.
       // An article has none: its other entries are about the letter A.
-      const all = own ? [own] : readings(index,key,upos === 'DET' ? ['pron'] : undefined);
+      // Object to it and Hand me that are verbs, and the noun is another word there, not another reading.
+      const child = pattern => upos === 'VERB' && tokens.some(t => t.parent === tokens[i] && pattern.test(t.deprel));
+      const all = own ? [own] : readings(index,key,upos === 'DET' ? ['pron'] : undefined).filter(r => r.pos === 'verb' ||
+        !child(r.pos === 'adj' ? /^obj/ : /^(?:nsubj|obj|iobj|obl|aux|mark|compound:prt)/));
       if (!all.length) continue;
       const word = (all.find(r => r.word === key) || all[0]).word;
       const matches = all.filter(r => r.word === word);
