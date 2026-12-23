@@ -148,7 +148,7 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
     save.setAttribute('aria-label',save.title);
     save.onclick = e => {
       // The second half of a double click would undo the first.
-      if (e.detail < 2) apply(root,() => actions.setSaved(store,item,cue,settings(store).count,!saved),
+      if (e.detail < 2) apply(root,() => actions.setSaved(store,item,cue,!saved),
         saved ? settingsText.removeError : settingsText.saveError);
     };
   };
@@ -402,7 +402,7 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
       el.onclick = e => {
         e.stopPropagation();
         if (e.shiftKey) open(el,item);
-        else if (e.detail < 2) apply(root,() => actions.setSaved(store,item,cue,o.count,!saved),
+        else if (e.detail < 2) apply(root,() => actions.setSaved(store,item,cue,!saved),
           saved ? locale.settingsText.removeError : locale.settingsText.saveError);
       };
       spans.push({range,el,item});

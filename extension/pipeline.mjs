@@ -11,13 +11,18 @@ const pos = {NOUN:'noun', PROPN:'noun', VERB:'verb', ADJ:'adj', ADV:'adv', ADP:'
 const otherParts = {PRON:'pron', CCONJ:'conj', SCONJ:'conj', INTJ:'intj', NUM:'num', DET:'det', PART:'particle', AUX:'verb'};
 const transitiveReading = new Map([['get together','gather'], ['break in','train'], ['piss off','anger']]);
 
+// Everything the dictionary lists for a word, in the order of the lists.
+export function wordSenses(index) {
+  const corrected = new Set(index?.corrected), reviewed = new Set(index?.reviewed);
+  return word => index ? headwordSenses(index,word,corrected,reviewed) : [];
+}
+
 // Tiers: 0 the word itself, 1 a word it inflects (bee / be), 2 begins with the query,
 // 3 has a word that begins with it (give up / up), 4 contains it.
 export function wordSearch(index) {
   const headwords = new Set(Object.keys(index.entries).map(key => key.split('|')[0]));
   const words = [...headwords].sort((a,b) => a.length-b.length || (a < b ? -1 : Number(a > b)));
-  const corrected = new Set(index.corrected), reviewed = new Set(index.reviewed);
-  const sensesOf = word => headwordSenses(index,word,corrected,reviewed);
+  const sensesOf = wordSenses(index);
   return (query, limit = 0) => {
     const matches = new Map();
     function add(word, tier) {
@@ -70,7 +75,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     meanings, json(packURL(tag,'lexical.json')),
   ]);
   const api = globalThis.SubLineAnalysis;
-  const usable = !!index;
+  const usable = !!index, sensesOf = wordSenses(index);
   const names = new Set(index?.names);
   const reviewed = new Set(index?.reviewed), interjections = new Set(index?.interjections);
   // The dictionary owns the order. Retain all supplied senses for manual lookup.
@@ -251,7 +256,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         }
       }
     }
-    return {text, items, words, ranks, unavailable: !usable};
+    return {text, items, words, ranks, language:tag, sensesOf, unavailable: !usable};
   };
   await (warmup ??= analyze('She has given up coffee.'));
   return analyze;

@@ -69,16 +69,21 @@ assert.deepEqual(sortRows([],'new'),[]);
 // A title that arrives after a word was saved is there once the word is put back, from any sentence.
 const stored = {}, episode = {title:''};
 globalThis.chrome = {storage:{local:{set:async rows => { Object.assign(stored,rows); }, remove:async key => { delete stored[key]; }}}};
-const line = text => ({text, get title() { return episode.title; }});
+const line = text => ({text, language:'ko', sensesOf:() => ['금고','안전한','무사한'], get title() { return episode.title; }});
 const saves = ['castle','lantern'].map(word => ({item:{word,senses:['뜻']},cue:line(`The ${word} fell.`)}));
-for (const {item,cue} of saves) await setSaved(stored,item,cue,2,true);
+for (const {item,cue} of saves) await setSaved(stored,item,cue,true);
 episode.title = '달빛 항구';
 for (const [i,{item,cue}] of saves.entries()) {
   const place = i ? {text:'Another line.',title:'다른 작품'} : cue;
-  await setSaved(stored,item,place,2,false);
-  await setSaved(stored,item,place,2,true);
+  await setSaved(stored,item,place,false);
+  await setSaved(stored,item,place,true);
   assert.deepEqual([stored['saved:'+item.word].sentence,stored['saved:'+item.word].title],[cue.text,'달빛 항구']);
 }
+// The sense read in the sentence leads, and no other is lost, not even one of another part of speech.
+const safe = {word:'safe',senses:['안전한','무사한']};
+await setSaved(stored,safe,line('He opened the safe.'),true);
+await setSaved(stored,{...safe,word:'vault'},{language:'ko',sensesOf:() => []},true);
+assert.deepEqual([stored['saved:safe'].meaning,stored['saved:vault'].meaning],['안전한 · 무사한 · 금고','안전한 · 무사한']);
 // Reserved test tags; no additional language pack is shipped.
 const languages = {ko:{tag:'ko'}, qaa:{tag:'qaa'}, 'qaa-za':{tag:'qaa-ZA'}};
 assert.equal(chooseLanguage(languages,undefined,'qaa-ZA').tag,'qaa-ZA');

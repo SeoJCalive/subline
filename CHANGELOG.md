@@ -14,7 +14,7 @@
 - 영상 자막과 미리보기에서 `given up`처럼 붙어 있는 표현의 밑줄과 담기 표시가 한 덩어리로 이어집니다.
 - 표현의 밑줄, 뜻, 단어 창, 담기, 단어 예외가 같은 결과를 씁니다. `spill the beans`처럼 밑줄만 있거나 뜻만 있던 표현이 없어지고, 켠 종류의 뜻은 네 단계에서 똑같이 나옵니다. `coffee shop` 같은 합성어는 관용구 설정을 따릅니다.
 - `pull over`, `put down`처럼 자동으로 찾지 않는 구동사와 `Think it over.`, `Let me go!`, `Give me back my bag.`, `Come right back.`처럼 떨어져 있는 표현도 담거나 `항상 뜻 보기`로 정하면 자막에 표시합니다. `took out a knife`는 `꺼내다`로 나옵니다.
-- 자막에서 본 뜻이 단어 창과 외울 단어에서도 맨 앞에 옵니다. `charge my phone`과 `charge my tablet`처럼 같은 쓰임은 같은 뜻으로 나옵니다.
+- 자막에서 본 뜻이 단어 창과 외울 단어에서도 맨 앞에 옵니다. 담을 때는 사전의 나머지 뜻도 모두 뒤에 담고, 앞의 뜻만 담아 둔 단어도 목록과 내보내기에서 나머지가 채워집니다. `뜻 개수`는 자막에 보이는 수만 정합니다. `charge my phone`과 `charge my tablet`처럼 같은 쓰임은 같은 뜻으로 나옵니다.
 - `can't`, `mother-in-law`를 한 단어로 담고, `can't` 같은 줄임말은 단어 창과 목록에서 같은 뜻으로 보여 줍니다. `C-coffee`처럼 더듬는 말은 `coffee`로 읽습니다. `creaks`, `creaked`, `creaking`은 문장이나 `[creaking]` 같은 소리 설명 어디에서 담아도 한 단어 `creak`입니다. `ca`, `creaking`처럼 예전 이름으로 담거나 예외로 정한 단어는 업데이트할 때 `can't`, `creak`로 바뀝니다.
 - `[whimpering]`, `[indistinct chatter]`처럼 괄호 안에 있고 뜻이 없는 단어도 `그 외 품사`가 아니라 제 품사로 나옵니다.
 - 문장 뼈대: `There is a problem.`, `Who's that?`에 주어가 둘 붙거나 부르는 말과 `(nurse)` 같은 화자 표시에 이름이 붙던 문제를 고쳤습니다.

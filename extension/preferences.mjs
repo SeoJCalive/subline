@@ -53,18 +53,24 @@ export function setRule(store, word, rule) {
   if (!store[key]) changes[added] = removed.get(added) ?? Date.now();
   return chrome.storage.local.set(changes);
 }
-export function setSaved(store, item, cue, count, saved) {
-  const key = 'saved:'+item.word, place = [key,cue?.title,cue?.text].join('\n');
+
+export const separator = ' · ';
+// The sense read from a sentence comes first, then everything else the dictionary lists for the word.
+export const complete = (senses, word, sensesOf) => [...new Set([...senses,...sensesOf(word)])].join(separator);
+// Without a sentence, a list passes only its language and dictionary for the cue.
+export function setSaved(store, item, cue, saved) {
+  const key = 'saved:'+item.word, place = [key,cue.title,cue.text].join('\n');
   if (!saved) {
     if (store[key]) removed.set(place,store[key]);
     return chrome.storage.local.remove(key);
   }
   let row = removed.get(place);
   if (!row) {
-    row = {word:item.word, meaning:item.senses.slice(0,count).join(' · '), sentence:cue?.text || '', title:cue?.title || '', addedAt:Date.now()};
-    if (cue) sources.set(key,cue);
+    row = {word:item.word, meaning:complete(item.senses,item.word,cue.sensesOf), language:cue.language,
+      sentence:cue.text || '', title:cue.title || '', addedAt:Date.now()};
+    if (cue.text) sources.set(key,cue);
   } else if (!row.title && row.sentence) {
-    const source = row.sentence === cue?.text ? cue : sources.get(key);
+    const source = row.sentence === cue.text ? cue : sources.get(key);
     row = {...row,title:source?.title || ''};
   }
   return chrome.storage.local.set({[key]:row});

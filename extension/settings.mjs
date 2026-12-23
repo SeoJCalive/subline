@@ -1,6 +1,6 @@
-import {appearance, groups, levels, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
+import {appearance, complete, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
 import {draw, rulePicker} from './overlay.mjs';
-import {prepare, wordSearch} from './pipeline.mjs';
+import {prepare, wordSearch, wordSenses} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, loadMeanings, packURL, readAsset, readLanguages} from './locale.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -51,7 +51,7 @@ const area = $('#preview');
 $('#lookupLabel').textContent = locale.lookupText.panel;
 let practice;
 const demoActions = {
-  setSaved(data,item,cue,count,saved) {
+  setSaved(data,item,cue,saved) {
     practice['saved:'+item.word] = saved;
     preview();
   },
@@ -276,7 +276,9 @@ function lists() {
       exceptions.push({word,addedAt:store['ruleAdded:'+word]});
     } else if (key.startsWith('saved:')) {
       const row = store[key];
-      saved.push(row.meaning ? row : {...row,meaning:dictionarySenses(row.word).join(separator)});
+      // Earlier versions stored only the first senses, and only in Korean.
+      saved.push((row.language ?? 'ko') !== tag ? row :
+        {...row,meaning:complete(row.meaning.split(separator).filter(Boolean),row.word,dictionarySenses)});
     }
   }
   for (const [id,title,rows] of [['rules',copy.rulesCount,exceptions],['saved',copy.savedCount,saved]]) {
@@ -308,7 +310,6 @@ function wordAction(row,remove,run) {
   };
   return button;
 }
-const separator = ' · ';
 const previewSenses = 2;
 function missingMeaning() {
   return dictionary === null ? locale.lookupText.unavailable : dictionary ? locale.lookupText.missing : copy.loading;
@@ -334,21 +335,14 @@ function renderRecent() {
     const {word,meaning} = item, mine = !!store['saved:'+word];
     const row = el('div','',mine ? 'row' : 'row new');
     const gloss = el('span',meaning.split(separator,previewSenses).join(separator) || missingMeaning());
-    row.append(el('b',word),gloss,wordAction(item,mine,() => setSaved(store,item,null,undefined,!mine)));
+    row.append(el('b',word),gloss,wordAction(item,mine,() => setSaved(store,item,listed,!mine)));
     return row;
   }));
   recent.children[focused]?.querySelector('button').focus();
   if (!rows.length) recent.append(el('p',copy.recentHint));
 }
-const glosses = new Map();
-function dictionarySenses(word) {
-  if (!dictionary) return [];
-  if (!glosses.has(word)) {
-    lookup ??= wordSearch(dictionary);
-    glosses.set(word,lookup(word).matches.find(item => item.word === word)?.senses || []);
-  }
-  return glosses.get(word);
-}
+let dictionarySenses = () => [];
+const listed = {language:tag,sensesOf:word => dictionarySenses(word)};
 // No dictionary entry under any part of speech: no exception can make a meaning appear.
 const meaningless = word => dictionary !== null && !dictionarySenses(word).length;
 const resultLimit = 40;
@@ -464,7 +458,7 @@ function renderList() {
       select.onchange = () => apply(() => setRule(store,word,select.value));
       line.append(select);
       if (mine) line.append(wordAction(row,true,() => setRule(store,word,'')));
-    } else line.append(wordAction(row || item,mine,() => setSaved(store,item || row,null,undefined,!mine)));
+    } else line.append(wordAction(row || item,mine,() => setSaved(store,item || row,listed,!mine)));
     list.append(line);
   }
   if (!bulk.hidden) selectionState();
@@ -691,6 +685,7 @@ if (!reloadLanguage()) {
     const meanings = loadMeanings(tag);
     meanings.then(index => {
       dictionary = index;
+      dictionarySenses = wordSenses(index);
       lists();
     });
     analyze = await prepare(tag,locale,meanings);

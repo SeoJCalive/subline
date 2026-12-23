@@ -911,11 +911,21 @@ def check_list_meanings(ui,worker):
     expect(row('bear').locator('.reading-summary')).to_contain_text('곰')
     ui.locator('#closeList').click()
 
-    # The subtitle limit does not truncate manual saves or existing contextual glosses.
-    worker.evaluate('''() => chrome.storage.local.set({'option:count':1,
-      'saved:trellis':{word:'trellis',meaning:'',sentence:'Paint the trellis.',title:'Test',addedAt:1}})''')
+    # The number of glosses in subtitles limits neither new saves nor rows from versions that stored only the first senses.
+    legacy = {'word':'run','meaning':'운영하다 · 옛 뜻','sentence':'They run a bakery.','title':'Test','addedAt':2}
+    worker.evaluate('''run => chrome.storage.local.set({'option:count':1,'saved:run':run,
+      'saved:trellis':{word:'trellis',meaning:'',sentence:'Paint the trellis.',title:'Test',addedAt:1}})''',legacy)
     ui.locator('nav button').last.click()
     ui.locator('#saved').click()
+    search.fill('run')
+    expect(row('run').locator('.reading-summary')).to_contain_text('운영하다 · 옛 뜻')
+    expect(row('run').locator('.reading-rest')).to_contain_text('달리다')
+    with ui.expect_download() as download:
+        ui.locator('#csv').click()
+    with download.value.path().open(encoding='utf-8-sig',newline='') as stream:
+        exported = {line[0]:line[1:] for line in csv.reader(stream)}['run']
+    assert exported[0].startswith('운영하다 · 옛 뜻 · 달리다 · ') and exported[0].count('운영하다') == 1 and exported[1:] == ['They run a bakery.','Test']
+    assert worker.evaluate('() => chrome.storage.local.get("saved:run")') == {'saved:run':legacy}
     search.fill('close')
     expect(row('close').locator('summary')).to_contain_text('닫다')
     expect(row('close').locator('summary')).to_contain_text('가까운')
@@ -928,7 +938,7 @@ def check_list_meanings(ui,worker):
     saved = worker.evaluate('chrome.storage.local.get(["saved:close","saved:trellis"])')
     assert {'닫다','가까운','끝내다','친한'} <= set(saved['saved:close']['meaning'].split(' · '))
     assert saved['saved:trellis']['meaning'] == ''
-    worker.evaluate('chrome.storage.local.remove(["saved:close","saved:trellis","option:count"])')
+    worker.evaluate('chrome.storage.local.remove(["saved:close","saved:run","saved:trellis","option:count"])')
 
 
 def check_readings(ui):
