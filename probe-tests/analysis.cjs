@@ -134,7 +134,8 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
 {
   const {settleParticles} = require('../probe/analysis.js');
   const index = {schemaVersion:1, forms:{}, kinds:conversation.kinds, entries:{'head|verb':['향하다'],'head|noun':['머리'],'matter|verb':['중요하다'],'leave|noun':['휴가'],'leave|verb':['떠나다'],
-    'put on|verb':['입다'],'coat|noun':['외투'],'table|noun':['테이블'],'weight|noun':['무게']}};
+    'put on|verb':['입다'],'coat|noun':['외투'],'table|noun':['테이블'],'weight|noun':['무게'],'come on|verb':['시작되다'],'come on|intj':['어서'],'hold on|verb':['기다리다'],
+    'minute|noun':['분'],'rope|noun':['밧줄'],'end up|verb':['결국 되다'],'turn out|verb':['판명되다'],'move in|verb':['이사 오다']}};
   const settle = (...rows) => {
     const tokens = rows.map(([form,upos,deprel,head], i) => ({id:i+1,form,upos,deprel,head}));
     settleParticles(tokens, {roots:new Map(), heads:new Map()}, index);
@@ -147,6 +148,18 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   assert.equal(settle(['He','PRON','nsubj',2],["'s",'AUX','root',0],['on','PART','case',4],['leave','VERB','xcomp',2])[3].upos, 'NOUN');
   const placed = (noun, det) => settle(['Put','VERB','root',0],['on','ADP','case',det ? 4 : 3],...det ? [['the','DET','det',4]] : [],[noun,'NOUN','obl',1])[1].deprel;
   assert.deepEqual([placed('table',true),placed('coat',true),placed('weight',false)], ['case','compound:prt','compound:prt']);
+  // Come on Marvin calls him, and hold on a minute tells how long.
+  const behind = (verb, noun, upos) => settle([verb,'VERB','root',0],['on','ADP','case',3],[noun,upos,'obl',1])[2].deprel;
+  assert.deepEqual([behind('Come','Marvin','PROPN'),behind('Come','Monday','PROPN'),behind('Hold','minute','NOUN'),behind('Hold','rope','NOUN')], ['vocative','obl','obl:unmarked','obl']);
+  // He ended up a hero is one. They turned out the lights are none.
+  const after = (verb, part, det, noun) => settle(['They','PRON','nsubj',2],[verb,'VERB','root',0],[part,'ADP','compound:prt',2],[det,'DET','det',5],[noun,'NOUN','obj',2])[4].deprel;
+  assert.deepEqual([after('end','up','a','hero'),after('turn','out','the','lights')], ['xcomp','obj']);
+  // Whoever hangs from the verb before for is looked for.
+  assert.equal(settle(['Look','VERB','root',0],['for','SCONJ','mark',5],['someone','PRON','obl',1],['to','PART','mark',5],['help','VERB','acl',3])[1].head, 3);
+  // Next door is one place behind a noun and behind a particle.
+  const nextDoor = (...rows) => settle(...rows,['next','ADJ','amod',rows.length === 2 ? 2 : 5],['door','NOUN',rows.length === 2 ? 'nmod' : 'obl',2]).map(t => t.deprel).slice(-3);
+  assert.deepEqual(nextDoor(['The','DET','det',2],['man','NOUN','root',0]), ['root','amod','flat']);
+  assert.deepEqual(nextDoor(['They','PRON','nsubj',2],['move','VERB','root',0],['in','ADV','case',5]), ['compound:prt','amod','obl:unmarked']);
 }
 Object.assign(conversation.entries, {'king|noun':['국왕'], 'duke|noun':['공작'], 'cabinet|noun':['내각'],
   'rose|noun':['장미'], 'minister|noun':['장관'], 'patient|adj':['참을성 있는'], 'urgent|adj':['긴급한'],

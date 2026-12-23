@@ -100,8 +100,10 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   // Ran out of the house, went through the door and came across the street only move. Out of also moves
   // out of any one thing: a supply that runs out is a mass or a plural (ran out of milk, of the pills).
   const {movement} = lexical.objectKinds, places = usable ? [index.kinds.place,index.kinds.way] : [];
-  function literalMotion(word, senses, particle, tokens) {
-    const noun = particle?.deprel === 'case' && particle.parent;
+  function literalMotion(word, senses, particle, tokens, verb) {
+    // The door he went through: the noun may have gone ahead.
+    const noun = particle?.deprel === 'case' ? particle.parent : /^acl/.test(verb?.deprel) ? verb.parent
+      : tokens.find(t => t.parent === verb && /^(?:obj|obl)$/.test(t.deprel) && t.ranges[0][0] < verb.ranges[0][0]);
     if (!/^(?:run|back|come|go|turn|get) .*(?:of|into|through|across|over|to)$/.test(word) || noun?.upos !== 'NOUN') return;
     const det = tokens.find(t => t.parent === noun && /^(?:det|nmod:poss)$/.test(t.deprel));
     if (!det || !word.endsWith(' of') && /^an?$/i.test(det.surface)) return;
@@ -262,7 +264,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       const known = groups.find(w => w.word === word && w.ranges[0][0] === ranges[0][0]);
       const verb = tokens.find(t => t.ranges[0][0] === ranges[0][0]);
       const item = known || expression(word,'verb',ranges);
-      const literal = usable && literalMotion(word,item.senses,tokens.find(t => t.ranges[0][1] === ranges.at(-1)[1]),tokens);
+      const literal = usable && literalMotion(word,item.senses,tokens.find(t => t.ranges[0][1] === ranges.at(-1)[1]),tokens,verb);
       if (literal) {
         item.senses = item.senses.filter(s => literal.test(s));
         if (!item.senses.length) {
@@ -272,13 +274,14 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       }
       // Come on! is not The lights come on.
       const cry = index?.entries[word+'|intj'];
-      if (cry && verb && !verb.object && spoken(word,verb,tokens)) Object.assign(item,{said:true,senses:[...new Set([...cry,...item.senses])]});
+      if (cry && verb && !verb.object && spoken(word,verb,tokens,text)) Object.assign(item,{said:true,senses:[...new Set([...cry,...item.senses])]});
       Object.assign(item,{ranges,registeredOnly,loose,maybe,family:'phrasal'});
       // A direct object changes the reading, not the detected verb or its spans.
       const transitive = locale.transitiveSenses[transitiveReading.get(word)];
-      // The words around it choose the sense of a verb with its particle as they do for a word alone.
+      // The words around it choose the sense of a verb with its particle as they do for a word alone, and leave no
+      // literal one to doubt: what brings back memories carries nothing.
       const beside = !cry && context(word,ranges,verb);
-      if (beside) item.senses = beside.senses;
+      if (beside) Object.assign(item,{senses:beside.senses,registeredOnly:registeredOnly && !!maybe});
       else if (transitive && item.senses.includes(transitive) && verb?.object)
         item.senses = [transitive, ...item.senses.filter(s => s !== transitive)];
       else if (verb?.object) item.senses = api.withObject(item.senses,lexical.context.causative);

@@ -55,3 +55,12 @@ const match = () => findPhrasals(tokens,dictionary,{start:0,prefix:0},'Deal with
 assert.deepEqual(match(), [{word:'deal with',ranges:[[0,9]],registeredOnly:false}]);
 tokens[2].head = 0;
 assert.deepEqual(match(), []);
+// With its noun gone ahead, a preposition hangs from the verb. Through is an adverb as well, so there the noun has to be found.
+dictionary.heads.set('go',new Map([['through',[{words:['go','through'],frame:'particle'}]]]));
+assert.deepEqual(detect('deal with', [['ADP','obl']]), [{word:'deal with',ranges:[[0,9]]}]);
+const through = ahead => {
+  const rows = [['what','PRON',ahead,2],['go','VERB','root',0],['through','ADV','advmod',2]];
+  return findPhrasals(rows.map(([form,upos,deprel,head],i) => ({id:i+1,form,upos,deprel,head,start:[0,5,8][i],end:[4,7,15][i]})),
+    dictionary,{start:0,prefix:0},'what go through')[0].registeredOnly;
+};
+assert.deepEqual([through('obl'),through('nsubj')], [false,true]);

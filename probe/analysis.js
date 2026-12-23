@@ -928,6 +928,7 @@
   const travels = /^(?:climb|come|crawl|drive|fall|fly|get|go|head|jump|look|move|point|ride|run|slide|step|swim|travel|turn|walk)$/;
   const takesObject = /^(?:bring|carry|give|hand|lay|put|send|take|throw)$/;
   const switches = /^(?:leave|switch|turn)$/, fits = /^(?:break|have|leave|try)$/;
+  const becomes = /^(?:end up|grow up|turn out|wind up)$/;
   const direction = /^(?:home|north|south|east|west|left|right|straight|back|away|forward|up|down|over|around|inside|outside|upstairs|downstairs)$/;
   const helps = /^(?:do|does|did|ca|can|could|wo|will|'ll|would|should|shall|may|might|must)$/;
 
@@ -958,6 +959,22 @@
         if (aux && helps.test(word(aux.form)) && !tokens.slice(aux.id, t.id - 1).some(v => /^(?:PUNCT|DET|VERB|ADP)$/.test(v.upos))) t.upos = 'VERB';
       // She's on leave: right behind a preposition it is the noun.
       } else if (t.upos === 'VERB' && before?.head === t.id && before.deprel === 'case' && word(before.form) !== 'to' && index.entries[form + '|noun']) t.upos = 'NOUN';
+      // You were looking for someone to help: whoever hangs from the verb before for is looked for.
+      else if (t.deprel === 'mark') {
+        const noun = tokens.find(v => v.id > t.id && v.id < t.head && v.deprel === 'obl' && v.head && v.head < t.id);
+        if (noun && tokens.slice(t.id, noun.id - 1).every(v => v.head === noun.id && v.deprel !== 'case')) Object.assign(hang(tokens, t, noun), {upos: 'ADP', deprel: 'case'});
+      }
+      // The man next door, They moved in next door: without an article before them the two words are one place.
+      const door = tokens[t.id], host = tokens[t.id - 3];
+      if (form !== 'next' || word(door?.form ?? '') !== 'door' || !before) continue;
+      if (/^(?:NOUN|PROPN)$/.test(before.upos) && (t.head === before.id || before.head === door.id || door.deprel === 'nsubj' && door.head === before.head)) {
+        if (before.head === door.id) for (const v of tokens) if (v.head === door.id && v !== t && v !== before) v.head = before.id;
+        hang(tokens, door, before).deprel = 'flat';
+        hang(tokens, t, door).deprel = 'amod';
+      } else if (host?.upos === 'VERB' && door.head === host.id && particle.test(word(before.form)) && /^(?:advmod|case|compound:prt)$/.test(before.deprel)) {
+        hang(tokens, before, host).deprel = 'compound:prt';
+        door.deprel = 'obl:unmarked';
+      }
     }
     for (const t of tokens) {
       const verb = tokens[t.id - 2], part = word(t.form);
@@ -965,6 +982,31 @@
       const lemma = [word(verb.form), ...dictionary.roots.get(word(verb.form)) || []].find(root => index.entries[root + ' ' + part + '|verb']);
       if (!lemma) continue;
       const object = tokens.find(v => v.head === verb.id && v.deprel === 'obj');
+      // This place brings back memories, Take back control: back says where to, although She gives back rubs names the rubs.
+      if (part === 'back' && /^(?:bring|take)$/.test(lemma) && object?.id === t.id + 1 && t.head === object.id && /^(?:amod|compound)$/.test(t.deprel))
+        Object.assign(t, {upos: 'ADV', head: verb.id, deprel: 'compound:prt'});
+      const behind = tokens.find(v => v.head === verb.id && v.id > t.id && /^(?:obj|obl)$/.test(v.deprel) && !tokens.some(c => c.head === v.id && c.deprel === 'case' && c !== t));
+      if (behind) {
+        const waits = part === 'on' && /^(?:hang|hold)$/.test(lemma);
+        // Come on Marvin calls him. Come on Monday names the day.
+        const people = t.deprel !== 'case' || (behind.upos === 'PROPN' ? !nlp(behind.form).has('(#Date|#Place|#Organization)') : behind.upos === 'PRON' ? /^(?:you|every(?:one|body))$/.test(word(behind.form))
+          : ofKind(behind, 'family', 'human') || nlp('the ' + behind.form).has('(#Person|#Actor)'));
+        const calls = (waits || index.entries[word(verb.form) + ' ' + part + '|intj']) && behind.deprel === 'obl' && people && !ofKind(behind, 'time') &&
+          !tokens.some(v => v.head === behind.id && v.deprel === 'det' || v.head === verb.id && v.id < verb.id && /^(?:nsubj|aux|mark)/.test(v.deprel) && tokens[verb.id - 2].form !== ',');
+        // Hold on a minute tells how long: nobody holds anything on a minute.
+        if (calls || waits && ofKind(behind, 'time')) {
+          hang(tokens, t, verb).deprel = 'compound:prt';
+          behind.deprel = calls ? 'vocative' : 'obl:unmarked';
+          continue;
+        }
+        // He ended up a hero is one, and It turned out a mess was one. They turned out the lights: no person is a light.
+        const who = tokens.find(v => v.head === verb.id && v.deprel === 'nsubj');
+        if (t.deprel === 'compound:prt' && becomes.test(lemma + ' ' + part) && !ofKind(behind, 'time') && (lemma === 'end' || who && isAnimate(who) === isAnimate(behind) &&
+            (lemma === 'grow' || tokens.some(v => v.head === behind.id && /^an?$/.test(word(v.form))) && !ofKind(who, 'business')))) {
+          behind.deprel = 'xcomp';
+          continue;
+        }
+      }
       // Put on the table names the place, and only what is worn, switched on or performed goes on by itself.
       // A place has an article, and weight that is put on has none.
       const placed = /^(?:lay|put|throw)$/.test(lemma) && (part === 'in' || part === 'on' && tokens.some(v => v.head === t.head && /^(?:det|nmod:poss)$/.test(v.deprel)));

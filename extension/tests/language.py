@@ -1176,6 +1176,7 @@ def check_readings(ui):
          'Table the motion.','Start painting.',"He's found it.",'Turn on the TV.','Put on your coat.','They called off the wedding.','Hand over the money.','The car turned down a narrow road.',
          'She looked up at the sky.','Turn down the music.','He turned down the offer.','I slept like a log.',"We're all in the same boat.","I'm all ears.",'They played hide and seek.',
          'He ran right away.','Go over the plan.','He was put in prison.',"I've got your back.",'Check, please.','Ring the bell.','He ran into the wall.','They ran into the house.',
+         'Boys, come on.','Come on, we have to go.','The boys come on at six.','What are you looking for?','The bill went through.','This place brings back memories.','He brought back a map.',
          'She let her guard down.',"Wasn't that Kevin?",'I know that he lied.','Mr. Raikes is here.','The computer charged me twice.','He served in Iraq.','Dinner is served in the hall.'])
     # A noun is no reading of a verb that lacks one.
     assert not words['They bandage it.|bandage']['senses'] and words['They object to it.|object']['senses'][0] == '반대하다'
@@ -1202,6 +1203,12 @@ def check_readings(ui):
                         'He ran right away.':'right away',"I've got your back.":"have someone's back",'Check, please.':'check please','Ring the bell.':'ring the bell',
                         'He ran into the wall.':'run into'}.items():
         assert words[line]['groups'] == [group], (line,words[line]['groups'])
+    # Come on urges whoever is called, and the lights only come on. What is asked for stays with its verb.
+    for line, sense in {'Boys, come on.':'어서','Come on, we have to go.':'어서','The boys come on at six.':'시작되다'}.items():
+        assert words[line]['phrases']['come on'] == sense, line
+    assert words['This place brings back memories.']['phrases']['bring back'] == '떠올리게 하다'
+    assert words['What are you looking for?']['groups'] == ['look for'] and words['This place brings back memories.']['groups'] == ['bring back']
+    assert words['The bill went through.']['groups'] == words['He brought back a map.']['groups'] == []
     assert words['The car turned down a narrow road.']['groups'] == words['She looked up at the sky.']['groups'] == words['Go over the plan.']['groups'] == words['He was put in prison.']['groups'] == []
     assert words['They ran into the house.']['groups'] == [] and 'Mr. Raikes is here.|raikes' in words and "let one's guard down" in words['She let her guard down.']['groups']
     for key, sense in {"Wasn't that Kevin?|that":'그것','I know that he lied.|that':'라고','The computer charged me twice.|charge':'청구하다','He served in Iraq.|serve':'복무하다','Dinner is served in the hall.|serve':'제공하다'}.items():
