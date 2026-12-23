@@ -28,6 +28,7 @@ CREATE TABLE entry (lemma TEXT, pos TEXT, PRIMARY KEY (lemma, pos)) WITHOUT ROWI
 CREATE TABLE gloss (lemma TEXT, pos TEXT, position INTEGER, {gloss_column} TEXT, sense INTEGER, tags TEXT,
                     PRIMARY KEY (lemma, pos, position)) WITHOUT ROWID;
 CREATE TABLE form (surface TEXT, pos TEXT, lemma TEXT, PRIMARY KEY (surface, pos, lemma)) WITHOUT ROWID;
+CREATE TABLE unrelated (surface TEXT, pos TEXT, lemma TEXT, PRIMARY KEY (surface, pos, lemma)) WITHOUT ROWID;
 CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
 """
 
@@ -46,6 +47,34 @@ def sense_labels(sense):
     for match in re.finditer(r'\(([^)]*)\)|^([^:]{1,40}):', sense):
         labels |= SENSE_LABELS.intersection(re.findall('[a-z]+', (match[1] or match[2]).lower()))
     return labels
+
+
+# A noun has no gerund: the page of sinking means the verb sink, not a kitchen sink.
+VERBAL, GRADED = {"past", "participle", "present", "third-person", "gerund"}, {"comparative", "superlative"}
+INFLECTIONS = {"verb": VERBAL, "noun": {"plural"}, "name": {"plural"}, "adj": GRADED, "adv": GRADED}
+ANY = VERBAL | GRADED | {"plural"}
+# Nobody expects these forms today, so a living word with the same spelling is not one of them.
+UNUSUAL = {"archaic", "dated", "dialectal", "historical", "humorous", "hypercorrect", "misspelling", "nonstandard",
+           "obsolete", "poetic", "proscribed", "rare", "uncommon"}
+ENDINGS = {"noun": "s", "adj": ("er", "st"), "adv": ("er", "st")}
+
+
+def inflects(word, pos, root, tags):
+    """A page also calls a euphemism, a diminutive and an agent noun a form of its root (loving / fucking,
+    townie / town, wager / wage). Only an inflection, the number of a noun or another notation is the same word."""
+    letters, base = (re.sub(r"[\W_]", "", unicodedata.normalize("NFKD", text)) for text in (word, root))
+    return bool(INFLECTIONS.get(pos, ANY) & tags) or "singular" in tags or base in (letters, letters + "s", letters + "es")
+
+
+def same_word(link, usual, confirmed, headwords):
+    """Whether a listed inflection may stand for its root although another word can have the same spelling.
+
+    An unusual form may not (paste, once a plural of pasta). Nor may a cell in the table of the root that the
+    word's own page does not confirm, unless it looks like that form (dubious, listed as most automatic).
+    """
+    surface, pos, root = link
+    roots = headwords.get((surface, pos))
+    return roots is None or root in roots or usual and (confirmed or surface.endswith(ENDINGS.get(pos, "")))
 
 
 def sidecar(path):
@@ -111,13 +140,16 @@ def build(source, index, language=None):
     try:
         with closing(sqlite3.connect(temp)) as db, db:
             db.executescript(SCHEMA.format(gloss_column=language["glossColumn"]))
-            entries, forms, glosses = [], [], defaultdict(list)
+            entries, links, unrelated, headwords, glosses = [], {}, set(), {}, defaultdict(list)
 
             def insert_batch():
                 db.executemany("INSERT OR IGNORE INTO entry VALUES (?, ?)", entries)
-                db.executemany("INSERT OR IGNORE INTO form VALUES (?, ?, ?)", forms)
                 entries.clear()
-                forms.clear()
+
+            def link(surface, pos, root, tags, confirmed=False):
+                if surface != root:
+                    usual, page = links.get((surface, pos, root), (False, False))
+                    links[surface, pos, root] = usual or not tags & UNUSUAL, page or confirmed
 
             for line in records(source, metadata["partial_sample"]):
                 if not line.strip():
@@ -127,8 +159,17 @@ def build(source, index, language=None):
                     continue
                 word, pos = normal(item["word"]), item["pos"]
                 senses = item.get("senses", [])
-                roots = {normal(link["word"]) for sense in senses for link in sense.get("form_of", []) if link.get("word")}
-                forms.extend((word, pos, root) for root in roots if root != word)
+                roots = set()
+                for sense in senses:
+                    for base in sense.get("form_of", []):
+                        if base.get("word"):
+                            roots.add(root := normal(base["word"]))
+                            if inflects(word, pos, root, tags := set(sense.get("tags", []))):
+                                link(word, pos, root, tags, True)
+                            else:
+                                unrelated.add((word, pos, root))
+                if any(not sense.get("form_of") and not sense.get("alt_of") for sense in senses):
+                    headwords[word, pos] = headwords.get((word, pos), frozenset()) | roots
                 if roots and all(sense.get("form_of") for sense in senses):
                     continue
                 entries.append((word, pos))
@@ -141,16 +182,18 @@ def build(source, index, language=None):
                             glosses[word, pos].append((capital, gloss, (rows, sense),
                                                        {*translation.get("tags", []), *sense_labels(sense)}))
                 for form in item.get("forms", []):
-                    if form.get("form") and set(form.get("tags", [])) & {"plural", "past", "participle", "present", "comparative", "superlative", "third-person", "gerund"}:
-                        surface = normal(form["form"])
-                        if surface != word:
-                            forms.append((surface, pos, word))
+                    if form.get("form") and INFLECTIONS.get(pos, ANY) & (tags := set(form.get("tags", []))):
+                        link(normal(form["form"]), pos, word, tags)
                 rows += 1
                 if rows % 2000 == 0:
                     insert_batch()
             insert_batch()
             if not rows:
                 raise ValueError("no English headword entries in input")
+            forms = {link for link, evidence in links.items() if same_word(link, *evidence, headwords)}
+            db.executemany("INSERT INTO form VALUES (?, ?, ?)", sorted(forms))
+            # Earlier versions filed these under the root. Their saved words need to find the way back.
+            db.executemany("INSERT INTO unrelated VALUES (?, ?, ?)", sorted((unrelated | links.keys()) - forms))
             for (word, pos), found in glosses.items():
                 senses = {}
                 db.executemany("INSERT INTO gloss VALUES (?, ?, ?, ?, ?, ?)", [
@@ -170,7 +213,8 @@ def release(index, output):
         subset = Path(directory) / index.name
         copy2(index, subset)
         with closing(sqlite3.connect(subset)) as db:
-            db.execute("DELETE FROM form WHERE instr(surface, ' ') > 0 OR instr(lemma, ' ') > 0")
+            for table in ("form", "unrelated"):
+                db.execute(f"DELETE FROM {table} WHERE instr(surface, ' ') > 0 OR instr(lemma, ' ') > 0")
             db.execute("""DELETE FROM entry WHERE pos <> 'name' AND (instr(lemma, ' ') = 0
                 OR pos NOT IN ('noun', 'verb', 'adj', 'adv', 'phrase', 'prep_phrase'))""")
             db.commit()

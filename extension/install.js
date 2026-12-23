@@ -73,7 +73,9 @@ async function carryOver() {
     const word = kind && currentName(index,before,store['saved:'+before]?.sentence ?? before);
     if (word === before || !kind) continue;
     const name = kind+':'+word;
-    if (!(name in store) && !(name in changes)) changes[name] = kind === 'saved' ? {...value,word} : value;
+    // The meaning of another word goes. The lists fill in the word's own.
+    const other = index?.renamed[word]?.includes(before);
+    if (!(name in store) && !(name in changes)) changes[name] = kind === 'saved' ? {...value,word,...other && {meaning:''}} : value;
     old.push(key);
   }
   if (!old.length) return;

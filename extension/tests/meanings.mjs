@@ -419,6 +419,20 @@ assert.deepEqual(clause('some kind of tool',"kind of",[['some','DET',2,'det'],['
 assert.deepEqual(clause("Oh, dear.",'oh dear',[['Oh','INTJ',2,'discourse'],['dear','NOUN',0,'root']]),['oh dear']);
 assert.deepEqual(clause('Oh, well done.','oh well',[['Oh','INTJ',3,'discourse'],['well','ADV',3,'advmod'],['done','VERB',0,'root']]),[]);
 
+// Inside a sentence a capital marks a name, but not how one addresses people.
+function capitals(text, surface, upos, deprel, extra = {}) {
+  const at = text.indexOf(surface), token = {surface,upos,deprel,ranges:[[at,at+surface.length]],...extra};
+  const item = {word:extra.word || surface.toLowerCase(),pos:upos === 'VERB' ? 'verb' : 'noun',ranges:token.ranges,senses:['낱뜻']};
+  markMeanings(text,[token],[item],{},names);
+  return [item.word,...[...automatic([item],new Map(),settings({}),{})].flatMap(w => w.senses)];
+}
+assert.deepEqual(capitals('my son, Grant.','Grant','NOUN','conj'),['grant']);
+assert.deepEqual(capitals('Thanks, Skip!','Skip','VERB','parataxis'),['skip']);
+assert.deepEqual(capitals('Thanks, Grant!','Grant','NOUN','parataxis',{actor:true}),['grant','낱뜻']);
+assert.deepEqual(capitals('Ask Mr. Burns.','Burns','PROPN','flat',{word:'burn'}),['burns']);
+assert.deepEqual(capitals('the Snares penguins','Snares','NOUN','compound',{word:'snare'}),['snares']);
+assert.deepEqual(capitals('Lord of the Rings book','Rings','NOUN','compound',{word:'ring'}),['ring','낱뜻']);
+
 // One visible word is one entry, whatever the parser split it into.
 const lexicon = {entries:{'father-in-law|noun':['장인'],'coffee|noun':['커피'],'coffee-maker|noun':['커피 메이커']},
   forms:{'coffee-makers|noun':'coffee-maker'}};
@@ -464,8 +478,8 @@ assert.equal(headwordSenses(please,'please',new Set(['please|verb','please|adv']
 
 // A list answers for the same names as a subtitle: derived adverbs and words saved with a clitic.
 const lookupIndex = () => ({entries:{'urgent|adj':['긴급한'],'patient|adj':['참을성 있는'],'they|pron':['그들'],
-  'stop|verb':['멈추다'],'gang up|verb':['떼 지어 괴롭히다'],'fall in love|verb':['사랑에 빠지다'],'moped|noun':['모페드'],"can't|verb":['할 수 없다']},forms:{'stops|verb':'stop','stops|noun':'stop','bore|verb':'bear','bore|noun':'bore'},
-  verbs:new Set(['yodel','mope','mop','hopscotch','frolic','frolick','schmooze','schmooz','singe','sing','teethe','belie','kvetch']),
+  'stop|verb':['멈추다'],'gang up|verb':['떼 지어 괴롭히다'],'fall in love|verb':['사랑에 빠지다'],'moped|noun':['모페드'],"can't|verb":['할 수 없다']},forms:{'stops|verb':'stop','stops|noun':'stop','bore|verb':'bear','bore|noun':'bore','loving|verb':'love'},
+  renamed:{artistic:['autistic'],loving:['fucking'],"nobody's":['nobody']},verbs:new Set(['yodel','mope','mop','hopscotch','frolic','frolick','schmooze','schmooz','singe','sing','teethe','belie','kvetch']),
   adverbEndings:[['한','하게'],['적인','적으로']]});
 const listed = word => headwordSenses(lookupIndex(),word,new Set(),new Set());
 assert.deepEqual(listed('urgently'),['긴급하게']);
@@ -492,6 +506,10 @@ for (const [before,sentence,now] of [['ca','I can’t.',"can't"],['stops','',"st
   ['moped','He moped.','moped'],['bore','A bore.','bore'],['moping','Mr. Moping left.','moping'],['moping','','moping'],['give up','I gave up.','give up']])
   assert.equal(currentName(lookupIndex(),before,sentence),now,before);
 assert.equal(currentName(null,'wo'),"won't");
+// A word that was taken for a form of another one gets its own name back, if the sentence has it and not the other.
+for (const [before,sentence,now] of [['autistic','She’s artistic.','artistic'],['autistic','He is autistic, not artistic.','autistic'],
+  ['autistic','','autistic'],['love','A loving home.','love'],['fucking','A loving home.','loving'],['nobody','It is nobody’s fault.','nobody']])
+  assert.equal(currentName(lookupIndex(),before,sentence),now,sentence);
 // An expression has its own tense meaning wherever its verb form, its adverbs and a contraction leave it in place.
 const tenses = {form:{'present-perfect':'이름','past-perfect':'이름','modal-perfect':'이름','passive-present':'이름'},
   expression:{'have been to':'가 봄','used to':'예전','be used to':'익숙'}};

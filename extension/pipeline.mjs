@@ -1,7 +1,7 @@
 import {loadParser, loadExpressions} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
-import {markMeanings, joinWords, spoken, lexemes, hyphenated, hosted, family, readings, headwordSenses, merge, addAdverb, verbRoot} from './meanings.mjs';
+import {markMeanings, joinWords, spoken, lexemes, hyphenated, hosted, capital, nameCue, family, readings, headwordSenses, merge, addAdverb, verbRoot} from './meanings.mjs';
 import {tenseMeaning} from './tenses.mjs';
 import {loadMeanings, packURL, readAsset} from './locale.mjs';
 
@@ -101,10 +101,11 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         !api.isKind(noun.surface,index,'')) return new RegExp(movement);
   }
   const surfaceKey = t => t.surface.toLowerCase().replaceAll('’',"'");
-  function anyReading(key) {
+  // A name is no inflection: Drew didn't draw.
+  function anyReading(key, name) {
     addAdverb(index,key);
-    const found = readings(index,key);
-    return found.length ? found : readings(index,key.replace(hosted,''));
+    const found = readings(index,key).filter(r => !name || r.word === key || r.pos !== 'verb');
+    return found.length || name ? found : readings(index,key.replace(hosted,''));
   }
   // The parser reads "It is creaking" as an adjective or a noun as often as a verb.
   const inflected = (surface, pos) => usable && (pos === 'verb' || /(?:ing|ed)$/i.test(surface)) &&
@@ -124,6 +125,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         const token = {surface:text.slice(a,b),pos:pos[t.upos] || 'other',ranges:[[a,b]],upos:t.upos,deprel:t.deprel,parent:head,
           namePart:(head?.upos === 'PROPN' && t.deprel === 'compound') ||
             (next?.upos === 'PROPN' && next.head === t.id && next.deprel === 'flat'),
+          actor:capital.test(t.form) && globalThis.nlp('the '+t.form.toLowerCase()).has('#Actor'),
           modifiesNext:next?.upos === 'NOUN' && head === next &&
             (t.upos === 'NOUN' && t.deprel === 'compound' || t.upos === 'ADJ' && t.deprel === 'amod'),
           subject:t.upos === 'VERB' ? sentence.tokens.find(child => child.head === t.id && /^(?:nsubj|expl)/.test(child.deprel))?.form : undefined,
@@ -193,10 +195,11 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         item.senses = [transitive, ...item.senses.filter(s => s !== transitive)];
       if (!known) groups.push(item);
     }
-    const singles = tokens.map(({surface,pos,ranges,lemma,upos}) => {
+    const singles = tokens.map(token => {
+      const {surface,pos,ranges,lemma} = token, name = nameCue(token,text);
       const hit = hits.find(h => h.ranges === ranges);
-      const root = !hit && !(upos === 'PROPN' && /^[A-Z]/.test(surface)) && inflected(surface,pos);
-      const word = hit?.word || root || lemma || api.headword(surface,pos), part = hit?.pos || root && 'verb' || pos;
+      const root = !hit && !name && inflected(surface,pos);
+      const word = hit?.word || root || (name ? surfaceKey(token) : lemma || api.headword(surface,pos)), part = hit?.pos || root && 'verb' || pos;
       return {word,pos:part,ranges,senses:hit?.senses || [],focus:hit?.focus,reviewed:reviewed.has(word+'|'+part),
         interjection:interjections.has(surface.toLowerCase())};
     });
@@ -205,7 +208,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     if (usable) for (const [i,item] of singles.entries()) {
       const {surface,upos,deprel} = tokens[i], key = surfaceKey(tokens[i]);
       // The rest of a contraction ('s, 'll) shares the button of the word before it.
-      if (item.senses.length || key.startsWith("'")) continue;
+      if (item.senses.length || item.named || key.startsWith("'")) continue;
       const slot = upos === 'PRON' && deprel === 'nmod:poss' ? 'det' : otherParts[upos];
       const [own] = readings(index,key,upos === 'INTJ' ? ['intj','particle'] : [slot]);
       // "Honey, wait!" uses honey as "Thanks, honey." does, however the parser tags it.
@@ -225,7 +228,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       // Any other reading helps on click, but is no evidence for automatic display.
       // Object to it and Hand me that are verbs, and the noun is another word there, not another reading.
       const child = pattern => upos === 'VERB' && tokens.some(t => t.parent === tokens[i] && pattern.test(t.deprel));
-      const all = own ? [own] : anyReading(key).filter(r => r.pos === 'verb' ||
+      const all = own ? [own] : anyReading(key,upos !== 'VERB' && nameCue(tokens[i],text)).filter(r => r.pos === 'verb' ||
         !child(r.pos === 'adj' ? /^obj/ : /^(?:nsubj|obj|iobj|obl|aux|mark|compound:prt)/));
       if (!all.length) continue;
       const {word,mixed,senses,pos:part} = merge(all,key);
@@ -237,25 +240,27 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     // click/Shift+click without creating automatic candidates for metadata.
     // Explicit rules apply inside either kind of bracket.
     if (usable) for (const caption of text.matchAll(api.captions)) {
-      const add = (surface, start) => {
-        const ranges = [[start,start+surface.length]];
-        const key = surface.toLowerCase().replaceAll('’',"'"), matches = anyReading(key);
+      const inner = caption[0].slice(1,-1);
+      const label = inner.trim();
+      const start = caption.index + 1 + (inner.length - inner.trimStart().length);
+      const tagged = api.tagWords(label), posAt = at => tagged.find(t => t.start <= at && at < t.end)?.pos || 'other';
+      // Who speaks has a capital, but so has any first word: [Drew], [Manning groans] and [Creaking].
+      const speaker = word => capital.test(word) && names.has(word.toLowerCase());
+      const add = (surface, at) => {
+        const ranges = [[start+at,start+at+surface.length]];
+        const key = surface.toLowerCase().replaceAll('’',"'"), matches = anyReading(key,speaker(surface) && posAt(at) === 'noun');
         if (!matches.length) return false;
         words.push({...merge(matches,key),ranges,lookupOnly:true});
         return true;
       };
-      const inner = caption[0].slice(1,-1);
-      const label = inner.trim();
-      const start = caption.index + 1 + (inner.length - inner.trimStart().length);
-      const tagged = api.tagWords(label);
-      if (!add(label,start)) for (const m of label.matchAll(hyphenated)) {
-        if (!add(m[0],start+m.index)) for (const part of m[0].matchAll(lexemes)) {
+      if (!add(label,0)) for (const m of label.matchAll(hyphenated)) {
+        if (!add(m[0],m.index)) for (const part of m[0].matchAll(lexemes)) {
           const at = m.index+part.index;
-          if (add(part[0],start+at)) continue;
+          if (add(part[0],at)) continue;
           // Without a meaning the word still has a part of speech and a headword.
-          const pos = tagged.find(t => t.start <= at && at < t.end)?.pos || 'other', root = inflected(part[0],pos);
-          words.push({word:root || api.headword(part[0],pos),pos:root ? 'verb' : pos,senses:[],
-            ranges:[[start+at,start+at+part[0].length]],lookupOnly:true});
+          const pos = posAt(at), name = speaker(part[0]), root = !name && inflected(part[0],pos);
+          words.push({word:root || (name || pos === 'noun' && capital.test(part[0]) ? part[0].toLowerCase() : api.headword(part[0],pos)),
+            pos:root ? 'verb' : name ? 'noun' : pos,senses:[],ranges:[[start+at,start+at+part[0].length]],lookupOnly:true});
         }
       }
     }

@@ -227,8 +227,16 @@ def build_meanings(db, corrections, general=None, language=None):
         return dict(schemaVersion=1, source=source, entries=entries, forms=forms)
     forms.update(lookup_forms(db, {key: entries[key] for key in established}))
     nouns = {key[:-5] for key in entries.keys() | forms.keys() if key.endswith('|noun')}
+    # Manning looks like a form of a verb.
+    acting = {surface for surface, in db.execute("SELECT surface FROM form WHERE pos='verb' AND instr(lemma,' ')=0")}
     names = [lemma for lemma, in db.execute("SELECT lemma FROM entry WHERE pos='name' ORDER BY lemma")
-             if lemma in nouns]
+             if lemma in nouns or lemma in acting]
+    # A saved word that an earlier version filed under another word (artistic under autistic) has a way back.
+    renamed = defaultdict(list)
+    for surface, pos, lemma in db.execute("SELECT * FROM unrelated ORDER BY surface,pos,lemma"):
+        if ' ' not in surface and lemma + '|' + pos in entries and lemma not in renamed[surface]:
+            renamed[surface].append(lemma)
+    renamed = {surface: lemmas for surface, lemmas in renamed.items() if lemmas}
     source['changes'] += ' General dialogue and verb review; proper-name collisions (see DATA-LICENSE.md).'
     source['changes'] += ' Indexed multiword names, idiomatic verb frames and product/service compounds.'
     source['changes'] += ' Added pronoun frames, compound spelling variants and unit-only verb roots.'
@@ -250,7 +258,7 @@ def build_meanings(db, corrections, general=None, language=None):
         source['corrections'][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
     return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names, fixed=fixed,
                 units=units, variants=variants, reviewed=reviewed_words, corrected=sorted(corrected),
-                interjections=interjections, verbs=' '.join(verbs), adverbEndings=language['adverbEndings'],
+                interjections=interjections, verbs=' '.join(verbs), renamed=renamed, adverbEndings=language['adverbEndings'],
                 tenses=read_tenses(tenses))
 
 

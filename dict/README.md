@@ -62,6 +62,8 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 
 배포본 `release/ko.sqlite.xz`는 전체 원본을 받은 뒤 `python3 coverage.py build`와 `python3 coverage.py release`로 다시 만듭니다.
 
+`build`는 같은 단어일 때만 활용형을 원형에 잇습니다. 완곡한 말·애칭·`-er` 명사처럼 활용이 아닌 관계(`loving`/`fucking`, `wager`/`wage`), 지금 안 쓰는 활용형과 글자가 같은 다른 단어(`paste`/`pasta`), 그 단어의 항목에는 없고 원형의 활용표에만 잘못 적힌 것(`dubious`/`automatic`)은 `unrelated`에 따로 남깁니다. 예전 버전에서 그 이름으로 담은 단어를 되찾는 데 씁니다.
+
 `python3 meanings.py --language ko --bundle /출력/경로`는 고정 배포본으로부터 `meanings.json`, `expressions.json`, `DATA-LICENSE.md`를 한 디렉터리에 씁니다.
 
 ### 확장용 표현 목록

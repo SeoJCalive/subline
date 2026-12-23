@@ -15,12 +15,18 @@ export function family(dictionary, word, pos, senses) {
   return frame === 'fixed' || frame === 'verb' ? 'idiom' : 'pair';
 }
 
-const title = /^(?:mr|mrs|ms|miss|sir|madam|lady|lord|king|queen|prince|princess|duke|duchess|saint|father|mother|uncle|aunt|dr|doctor|professor|judge|officer|captain|general|president|mayor|minister|chief|detective|sergeant|colonel|major|reverend)$/i;
-const capital = /^[A-Z][a-z]/;
+const title = /^(?:mr|mrs|ms|miss|sir|madam|lady|lord|king|queen|prince|princess|duke|duchess|saint|father|mother|uncle|aunt|cousin|papa|dr|doc|doctor|nurse|professor|judge|officer|captain|general|president|mayor|minister|chief|detective|sergeant|colonel|major|reverend|majesty|highness)$/i;
+export const capital = /^[A-Z][a-z]/;
+
+// Every sentence begins with a capital. Inside one, or on a proper noun, it marks a name: Byers is no plural of byer.
+export const nameCue = (t, text) => capital.test(t.surface) &&
+  (t.upos === 'PROPN' || /[a-z\d,;]['"’”]?\s+["“‘]?$/.test(text.slice(0,t.ranges[0][0])));
 
 function personal(t, before, after, names) {
-  if (t.upos !== 'PROPN' || !capital.test(t.surface) || title.test(t.surface) ||
-      /^(?:God|Jesus|Christ|Heaven)$/.test(t.surface)) return false;
+  if (!capital.test(t.surface) || title.test(t.surface) || /^(?:God|Jesus|Christ|Heaven)$/.test(t.surface)) return false;
+  // My son, Hop. The parser often takes who is addressed or introduced there for a noun or a verb.
+  if (t.upos !== 'PROPN') return /[a-z],$/i.test(before) && /^(?:[.!?…]|$)/.test(after) && !t.actor &&
+    (t.upos === 'VERB' || t.upos === 'NOUN' && names.has(t.surface.toLowerCase()));
   // Do not interpret an ordinary capitalized noun after a determiner as a name.
   const prior = before.match(/([a-z]+)\.?$/i)?.[1];
   if (prior && title.test(prior)) return true;
@@ -344,7 +350,13 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
     const [a,b] = t.ranges[0];
     if (item.senses.length) {
       const before = text.slice(0,a).trimEnd(), after = text.slice(b).trimStart();
-      if (!item.focus && (personal(t,before,after,names) || named(text,tokens,i) ||
+      const key = t.surface.toLowerCase(), person = !item.focus && personal(t,before,after,names);
+      // Mr. Burns is no burn, and an ordinary noun is not plural in front of the one it describes: the Snares penguins.
+      if (item.word !== key && (person && t.deprel === 'flat' ||
+          capital.test(t.surface) && title.test(before.match(/([a-z]+)\.?$/i)?.[1]) ||
+          t.deprel === 'compound' && /s$/.test(key) && nameCue(t,text) && /^[a-z]/.test(after) && !/\bof the$/.test(before)))
+        Object.assign(item,{word:key,senses:[],named:true});
+      else if (person || !item.focus && (named(text,tokens,i) ||
           (t.deprel === 'discourse' && /^(?:like|well|so|right|yeah|okay|man|boy)$/i.test(t.surface))))
         item.lookupOnly = true;
       else if (uncertain(t,item,before,after,names)) item.uncertain = true;
@@ -489,10 +501,20 @@ export function verbRoot(index, form) {
     stem.replace(/ck$/,'c'),stem.replace(/y$/,'ie')].find(known);
 }
 
+// Earlier versions took some words for a form of another one (artistic for autistic) and saved that one.
+// The sentence still has the word itself.
+function mistaken(index, word, sentence) {
+  const forms = [...sentence.toLowerCase().replaceAll('’',"'").matchAll(lexemes)].map(([form]) => form);
+  if (!forms.some(form => form === word || form.replace(hosted,'') === word || dictionaryParts.some(pos => index.forms[form+'|'+pos] === word)))
+    return forms.find(form => Object.hasOwn(index.renamed,form) && index.renamed[form].includes(word));
+}
+
 // The name that a word saved by an earlier version has now. Those filed can't under the parser's first token,
 // ca, and an inflection under itself or a misspelt root: creaking, and groveled under grovele.
 export function currentName(index, word, sentence = '') {
   if (/^(?:ca|wo|sha|ai)$/.test(word)) return word+"n't";
+  const own = index && mistaken(index,word,sentence);
+  if (own) return own;
   if (!index || !/^[a-z]+$/.test(word) || readings(index,word,dictionaryParts,true).length) return word;
   const roots = new Set(['noun','verb','adj','adv'].map(pos => index.forms[word+'|'+pos]).filter(Boolean));
   if (roots.size) return roots.size === 1 ? [...roots][0] : word;

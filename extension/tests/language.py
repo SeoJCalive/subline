@@ -943,10 +943,17 @@ def check_toggles(ui,worker):
     # The switches of earlier versions move to the scale once, and do not come back.
     ui.locator('#revert').click()
     expect(ui.locator('#words h2 small')).to_be_hidden()
+    # A word that was saved under another one gets its name back from its sentence, and the other meaning goes.
+    artistic = {'word':'autistic','meaning':'자폐증적','sentence':'She is artistic.','title':'Test','addedAt':1}
+    worker.evaluate('row => chrome.storage.local.set({"saved:autistic":row,"rule:autistic":"show"})',artistic)
     worker.evaluate('''() => chrome.storage.local.set({'option:auto':true,'option:extraMeanings':true,level:3})
         .then(() => chrome.runtime.onInstalled.dispatch({reason:'update'}))''')
     expect(ui.locator('#levels input[value="all"]')).to_be_checked()
     assert worker.evaluate('chrome.storage.local.get(["option:auto","option:extraMeanings","level"])') == {'level':'all'}
+    names = [f'{kind}:{word}' for kind in ('saved','rule') for word in ('autistic','artistic')]
+    assert worker.evaluate('keys => chrome.storage.local.get(keys)',names) == {
+        'saved:artistic':{**artistic,'word':'artistic','meaning':''},'rule:artistic':'show'}
+    worker.evaluate('keys => chrome.storage.local.remove(keys)',names)
     worker.evaluate('chrome.storage.local.remove(["level","rule:coffee","ruleAdded:coffee"])')
     # The practice note says what the preview does not do. It never mentions saving settings.
     expect(ui.locator('aside h2 small')).to_have_text('연습용 · 목록에 안 담김')

@@ -41,7 +41,7 @@ with TemporaryDirectory() as directory:
     assert ['reach out to', 'verb', None, 'preposition', 'both', False] in frames['entries']
     entries = [
         {'word': 'letter', 'pos': 'noun', 'lang_code': 'en', 'translations': [{'code': 'ko', 'word': '편지'}]},
-        {'word': 'letters', 'pos': 'noun', 'lang_code': 'en', 'senses': [{'form_of': [{'word': 'letter'}]}]},
+        {'word': 'letters', 'pos': 'noun', 'lang_code': 'en', 'senses': [{'form_of': [{'word': 'letter'}], 'tags': ['plural']}]},
         {'word': 'letter', 'pos': 'verb', 'lang_code': 'en'},
         {'word': 'give up', 'pos': 'verb', 'lang_code': 'en', 'translations': [{'lang_code': 'ko', 'word': '포기하다'}],
          'categories': [{'name': 'English phrasal verbs'}],
@@ -108,11 +108,43 @@ with TemporaryDirectory() as directory:
         ('german', 'noun', ('person', '독일인'), ('person', '독일 사람'), ('tongue', '독일어')),
         ('shall', 'verb', ('future', '-을/ㄹ 것이다')), ('mope', 'verb'), ('stray', 'verb', ('wander', '길을 잃다')),
     ]]
+    # A link to a root is for the same word only. Each page is [word, pos, own sense, root and tags, forms].
+    def page(word, pos, own=None, form_of=None, forms=()):
+        senses = [{'glosses': [own]}] if own else []
+        if form_of:
+            senses.append({'form_of': [{'word': form_of[0]}], 'tags': form_of[1:]})
+        return {'word': word, 'pos': pos, 'lang_code': 'en', 'senses': senses,
+                'forms': [{'form': form, 'tags': tags} for form, *tags in forms]}
+    tiny = len(entries)
+    entries += [
+        # Another relation than an inflection, an unusual form of another word, a slip in a table, a noun's gerund.
+        page('darling', 'adj', 'Dear.', ('damned', 'euphemistic')), page('damned', 'adj', 'Cursed.'),
+        page('paste', 'noun', 'Glue.'), page('paste', 'noun', form_of=('pasta', 'plural', 'rare')),
+        page('pasta', 'noun', 'Dough.', forms=[('paste', 'plural', 'rare')]),
+        page('dubious', 'adj', 'Doubtful.'), page('automatic', 'adj', 'By itself.', forms=[('dubious', 'superlative')]),
+        page('sinking', 'noun', form_of=('sink', 'gerund')), page('sink', 'noun', 'A basin.'),
+        # A usual form keeps its root beside another word, an unusual one where there is none, and so does a spelling.
+        page('glasses', 'noun', 'Spectacles.'), page('glasses', 'noun', form_of=('glass', 'plural')),
+        page('least', 'adj', 'Smallest.'), page('little', 'adj', 'Small.', forms=[('least', 'superlative')]),
+        page('brethren', 'noun', 'Members.', ('brother', 'plural', 'archaic')),
+        page('hath', 'verb', form_of=('have', 'archaic', 'present')), page('sunglass', 'noun', form_of=('sunglasses', 'attributive')),
+        page('guest-house', 'noun', form_of=('guesthouse', 'rare')),
+    ]
     with gzip.open(source, 'wt', encoding='utf-8') as file:
         for entry in entries:
             file.write(json.dumps(entry) + '\n')
-    assert call('build', '--source', source, '--index', index) == dict(entry=43, gloss=40, form=4)
+    assert call('build', '--source', source, '--index', index) == dict(entry=54, gloss=40, form=10)
     with sqlite3.connect(index) as db:
+        words = [entry['word'] for entry in entries[tiny:]]
+        linked = {table: sorted(row for row in db.execute(f'SELECT surface,lemma FROM {table}') if row[0] in words)
+                  for table in ('form', 'unrelated')}
+        assert linked['unrelated'] == [('darling', 'damned'), ('dubious', 'automatic'), ('paste', 'pasta'), ('sinking', 'sink')]
+        assert linked['form'] == [('brethren', 'brother'), ('glasses', 'glass'), ('guest-house', 'guesthouse'),
+                                  ('hath', 'have'), ('least', 'little'), ('sunglass', 'sunglasses')], linked
+        add_glosses(db, [('pasta', 'noun', '파스타')])
+        renamed = build_meanings(db, [], Path(__file__).with_name('general.csv'))['renamed']
+        assert renamed == {'darling': ['damned'], 'paste': ['pasta'], 'sinking': ['sink']}, renamed
+        db.rollback()
         display = build_meanings(db, [])
         assert display['forms']['letters|noun'] == 'letter'
         for key, senses in {
