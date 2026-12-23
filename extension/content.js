@@ -116,6 +116,7 @@
       if (!next) { episodeId = null; return reset('waitingPlayback'); }
       if (episodeId !== next.episode.id) {
         clearCue(analyze ? 'waitingEnglish' : 'preparing');
+        root.querySelector('.sl-lookup')?.remove();
         episodeId = next.episode.id;
         track = null;
       }
