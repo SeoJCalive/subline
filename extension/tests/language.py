@@ -351,6 +351,13 @@ def check_preview(ui,worker):
         if i < 3:
             expect(ui.locator('.below')).to_have_count(0)
             expect(ui.locator('#demoMeaning')).to_be_disabled()
+        if i in (0,2):
+            # With every gloss hidden, practice still takes a word that has one.
+            word = ui.get_by_role('button',name=['letter','','watched'][i],exact=True)
+            for pressed in ['true','false']:
+                ui.locator('#demoSave').click()
+                expect(word).to_have_attribute('aria-pressed',pressed)
+                expect(ui.locator('.sl-row [aria-pressed=true]')).to_have_count(int(pressed == 'true'))
     ui.locator('nav button').last.click()
     expect(ui.locator('.sl-group')).to_have_attribute('aria-pressed','true')
     expect(ui.locator('#demoSave')).to_contain_text('빼기')

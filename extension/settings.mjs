@@ -98,8 +98,11 @@ async function example(index) {
   preview();
 }
 function demoWord() {
+  // Settings can hide every gloss. Then practice on a word that has a meaning to learn.
+  const content = new Set(cue.words.filter(w => !w.family && !w.uncertain && (w.senses.length || cue.unavailable) &&
+    !['prep','other'].includes(w.pos)).map(w => String(w.ranges[0][0])));
   return [...area.querySelectorAll('.below')].find(el => el.wordButton)?.wordButton ||
-    area.querySelector('.sl-group') || area.querySelector('[aria-pressed]');
+    area.querySelector('.sl-group') || [...area.querySelectorAll('[aria-pressed]')].find(el => content.has(el.dataset.at));
 }
 for (const button of document.querySelectorAll('.tips button')) {
   button.onclick = async () => {
