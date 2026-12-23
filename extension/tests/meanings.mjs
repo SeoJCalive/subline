@@ -652,6 +652,15 @@ assert.equal(tense('simple-present',"I'm about to leave.","'m",'PART'),'막 하�
 assert.equal(tense('simple-present',"I'm not about to leave.","'m not",'PART'),undefined);
 assert.equal(tense('simple-past','I got used to it.','used'),undefined);
 assert.equal(tense('present-perfect',"I've got a gun.","'ve got"),undefined);
+// Nobody is baking says as little of baking as She is not baking does.
+const baking = (text, subject, determiner) => {
+  const token = (surface,deprel,parent) => ({surface,upos:'X',deprel,parent,ranges:[[text.indexOf(surface),text.indexOf(surface)+surface.length]]});
+  const verb = token('baking','root'), who = token(subject,'nsubj',verb);
+  return tenseMeaning({label:'present-progressive',ranges:[[text.indexOf('is'),text.length-1]]},text,[...determiner ? [token(determiner,'det',who)] : [],who,verb],tenses);
+};
+assert.equal(baking('Nobody is baking.','Nobody'),undefined);
+assert.equal(baking('No cook is baking.','cook','No'),undefined);
+assert.equal(baking('The cook is baking.','cook','The'),'이름');
 // It says what is so. A negation, before the verb as well, and a modal do not.
 for (const [text,verb,label = 'present-perfect'] of [["I haven't been to Oslo.","haven't been"],['He has never been to Oslo.','has never been'],['None of us have been to Oslo.','have been'],
   ['She could have been to Oslo.','could have been','modal-perfect'],["I'd have been to Oslo.","'d have been",'modal-perfect'],['I never used to smoke.','used to smoke','habitual-past']])

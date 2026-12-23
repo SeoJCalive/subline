@@ -31,6 +31,10 @@
 - 끊어 읽기: 동사의 이름과 `/`가 같은 덩어리를 가리킵니다. `I'm not taking / your survey.`, `I / just wanted`, `Do / you / really think`처럼 동사 바로 앞에서 그 동사를 꾸미는 말은 모든 시제에서 동사에 붙고, 주어가 끼면 거기서만 나뉩니다. `has sunk in`, `go back out`의 뒷말도 동사에 붙습니다. `She is painting houses.`의 `houses`는 목적어로, `It is interesting.`·`They were gone.`은 진행·수동이 아니라 보어로 나옵니다.
 - 끊어 읽기: `/`가 한 구문의 속을 끊지 않습니다. `so many questions`, `right now`, `a while ago`, `Aunt Agnes`의 꾸미는 말은 꾸밈받는 말에 붙고 이름도 그 전체에 붙습니다. `even if`·`as long as`·`what if`는 한 접속사로, `Oh, my God`은 한 감탄사로 이어지며, 쉼표 없이 이은 `You and your mum`은 주어 하나입니다. `It is not / a trap.`의 `not`은 앞의 동사에 붙습니다. `Take / a seat`처럼 동사와 목적어 사이의 `/`는 그대로입니다.
 - 문장 구조의 이름: `Trust me.`, `Tell him to go.`처럼 목적어가 하나뿐이면 `목적어`입니다. 다른 목적어나 전하는 말이 함께 있는 `I told you this.`, `Tell me why.`의 `you`와 `me`만 `간접목적어`입니다. `He is at home.`과 `He's at home.`, `I've been to Paris.`는 모두 `전치사구`입니다. `All right, let's go.`의 `All right`에는 `well`, `okay`처럼 이름을 붙이지 않습니다. `He ground his teeth.`는 `과거`, 단서가 없는 `They ground the corn.`은 `동사`만, `That's been going for hours.`는 `현재완료진행`으로 나옵니다.
+- `I'd no idea.`, `I'd... I'd go.`처럼 `'d` 뒤에 동사가 없는 자막에 학습 자막이 얹히지 않던 문제를 고쳤습니다.
+- 시제 이름: `Just want to talk.`은 `현재`, `Just be quiet.`과 `Just don't touch it.`은 `명령`입니다. `Sit down and listen.`의 `listen`처럼 `and`, `or`로 이은 명령도 `명령`입니다. `The bill's paid.`와 `How'd you like it?`처럼 문장만으로 못 가르면 시제를 적지 않습니다. `It's exhausting.`은 진행이 아니라 보어이고, `Tom's driving.`에도 이름이 붙습니다. `No one's following.`처럼 주어가 부정이면 시제 뜻을 붙이지 않습니다.
+- 문장 구조의 이름: `What the hell is this place?`의 `this place`와 `The answer is, money.`의 `The answer`는 주어입니다. `Get the hell out!`은 한 동사이고, `Remind me why I'm here.`의 `me`는 `간접목적어`입니다.
+- 끊어 읽기: `Get / in here!`, `Once upon a time`, `Now and then`, `once in a while`의 속을 끊지 않습니다.
 - 끊어 읽기: `/`를 여는 따옴표와 줄임 표시 앞에 놓습니다. `He said, / "I / can't wait."`, `Get / 'em / anywhere.`처럼 부호가 제 낱말에 붙어 있습니다.
 - 뜻 없는 표현(`closed the door`, `hit the wall`)에는 밑줄을 긋지 않고, 단어 수준에서 `모두`를 고르면 그 안의 `door` 같은 쉬운 낱말 뜻을 보여 줍니다.
 - 좁거나 낮은 화면과 팝업 미리보기에서 영어보다 주석을 먼저 줄입니다. 줄은 되도록 구문 사이에서 나누고, 두 줄에 걸친 구문의 이름은 한 번만 보입니다.

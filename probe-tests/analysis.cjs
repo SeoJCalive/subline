@@ -25,6 +25,7 @@ const dictionary = indexExpressions({schemaVersion: 3, entries: [
   ['lose track', 'verb', null, 'verb', 'both', false],
   ['lose track of time', 'verb', null, 'verb', 'both', false],
   ['silver lantern', 'noun', null, 'corpus-compound', 'both', false, ['lanterns']],
+  ['now and then', 'adv', null, 'fixed', 'both', false],
 ], forms: [['wake', 'woke', 'woken'], ['change', 'changed'], ['call', 'called'],
   ['look', 'looked'], ['sort', 'sorted'], ['keep', 'kept'], ['run', 'ran'], ['be', 'was', 'were'], ['wind', 'wound']]});
 const check = (text, kind, expected, index) => {
@@ -303,6 +304,25 @@ async function integration() {
     [['past-perfect-progressive', [[1, 16]]]]);
   assert.deepEqual(only("That's been leaking.", [['That', 'PRON', 4, 'nsubj'], ["'s", 'AUX', 4, 'aux'], ['been', 'AUX', 4, 'aux'], ['leaking', 'VERB', 0, 'root']], 'form'),
     [['present-perfect-progressive', [[4, 19]]]]);
+  // Paid is what others do to a debt, eaten what somebody does, and nobody has born anybody.
+  const been = (text, noun, verb) => only(text, [['The', 'DET', 2, 'det'], [noun, 'NOUN', 4, 'nsubj'], ["'s", 'AUX', 4, 'aux'], [verb, 'VERB', 0, 'root']], 'form');
+  assert.deepEqual(been("The debt's paid.", 'debt', 'paid'), []);
+  assert.deepEqual(been("The queen's arrested.", 'queen', 'arrested'), []);
+  assert.deepEqual(been("The heir's born.", 'heir', 'born'), [['passive-present', [[8, 15]]]]);
+  assert.deepEqual(been("The queen's eaten.", 'queen', 'eaten'), [['present-perfect', [[9, 17]]]]);
+  assert.deepEqual(been("The price's changed.", 'price', 'changed'), [['present-perfect', [[9, 19]]]]);
+  // A 'd without a verb behind it is had if it has an object, and stays open where the sentence breaks off.
+  assert.deepEqual(only("They'd no choice.", [['They', 'PRON', 2, 'nsubj'], ["'d", 'VERB', 0, 'root'], ['no', 'DET', 4, 'det'], ['choice', 'NOUN', 2, 'obj']], 'form'), [['simple-past', [[4, 6]]]]);
+  assert.deepEqual(only("They'd! No!", [['They', 'PRON', 2, 'nsubj'], ["'d", 'AUX', 0, 'root'], ['!', 'PUNCT', 2, 'punct'], ['No', 'INTJ', 2, 'discourse'], ['!', 'PUNCT', 2, 'punct']], 'form'), []);
+  assert.deepEqual(only("How'd she like it?", [['How', 'ADV', 4, 'advmod'], ["'d", 'AUX', 4, 'aux'], ['she', 'PRON', 4, 'nsubj'], ['like', 'VERB', 0, 'root'], ['it', 'PRON', 4, 'obj'], ['?', 'PUNCT', 4, 'punct']], 'form'), []);
+  // An adverb opens a command unless the verb is a wish, and a command goes on behind and and or.
+  const order = (text, rows) => only(text, rows, 'form').map(([name]) => name);
+  assert.deepEqual(order('Just need a nap.', [['Just', 'ADV', 2, 'advmod'], ['need', 'VERB', 0, 'root'], ['a', 'DET', 4, 'det'], ['nap', 'NOUN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']]), ['simple-present']);
+  assert.deepEqual(order('Just lift the lid.', [['Just', 'ADV', 2, 'advmod'], ['lift', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['lid', 'NOUN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']]), ['imperative']);
+  assert.deepEqual(order('Just be patient.', [['Just', 'ADV', 3, 'advmod'], ['be', 'AUX', 3, 'cop'], ['patient', 'ADJ', 0, 'root'], ['.', 'PUNCT', 3, 'punct']]), ['imperative']);
+  assert.deepEqual(order("Just don't spill it.", [['Just', 'ADV', 4, 'advmod'], ['do', 'AUX', 4, 'aux'], ["n't", 'PART', 4, 'advmod'], ['spill', 'VERB', 0, 'root'], ['it', 'PRON', 4, 'obj'], ['.', 'PUNCT', 4, 'punct']]), ['imperative']);
+  assert.deepEqual(order('Fold it or drop it.', [['Fold', 'VERB', 0, 'root'], ['it', 'PRON', 1, 'obj'], ['or', 'CCONJ', 4, 'cc'], ['drop', 'VERB', 1, 'conj'], ['it', 'PRON', 4, 'obj']]), ['imperative', 'imperative']);
+  assert.deepEqual(order('We cook and wash.', [['We', 'PRON', 2, 'nsubj'], ['cook', 'VERB', 0, 'root'], ['and', 'CCONJ', 4, 'cc'], ['wash', 'VERB', 2, 'conj']]), ['simple-present', 'simple-present']);
   const everybody = (verb, more) => [['Everybody', 'PRON', 2, 'nsubj'], [verb, 'VERB', 0, 'root'], ...more];
   assert.deepEqual(only('Everybody put your hands up!', everybody('put', [['your', 'PRON', 4, 'nmod:poss'], ['hands', 'NOUN', 2, 'obj'], ['up', 'ADP', 2, 'compound:prt'], ['!', 'PUNCT', 2, 'punct']]), 'form'), []);
   assert.deepEqual(only('Everybody get down!', everybody('get', [['down', 'ADV', 2, 'advmod'], ['!', 'PUNCT', 2, 'punct']]), 'form'), [['imperative', [[10, 18]]]]);
@@ -388,9 +408,19 @@ async function integration() {
   const goods = (subject, noun, verb) => [[subject, 'PRON', 4, 'nsubj'], ['are', 'AUX', 4, 'cop'], [verb, 'NOUN', 4, 'compound'], [noun, 'NOUN', 0, 'root']];
   agree('We are painting fences.', goods('We', 'fences', 'painting'), 'We / are painting / fences.', ['present-progressive', 'are painting'], ['subject', 'We'], ['object', 'fences']);
   agree('These are sleeping pills.', goods('These', 'pills', 'sleeping'), 'These / are / sleeping pills.', ['simple-present', 'are'], ['subject', 'These'], ['complement', 'sleeping pills']);
+  // Nothing but its object tells what somebody does from what he is like.
+  agree('She is exhausting.', said('exhausting', 'VERB'), 'She / is / exhausting.', ['simple-present', 'is'], ['subject', 'She'], ['complement', 'exhausting']);
+  agree('She is annoying him.', said('annoying', 'ADJ', [['him', 'PRON', 3, 'obj']]), 'She / is annoying / him.', ['present-progressive', 'is annoying'], ['subject', 'She'], ['object', 'him']);
+  agree("Nora's driving.", [['Nora', 'PROPN', 3, 'nmod:poss'], ["'s", 'PART', 1, 'case'], ['driving', 'VERB', 0, 'root']], "Nora's driving.", ['present-progressive', "'s driving"], ['subject', 'Nora']);
+  // One place and one adverb, however their words hang from the verb. But wound up is a verb.
+  const placed = (verb, how) => [['We', 'PRON', 2, 'nsubj'], [verb, 'VERB', 0, 'root'], [how, 'ADV', 2, 'advmod'], ['here', 'ADV', 2, 'advmod']];
+  agree('We ran in here.', placed('ran', 'in'), 'We / ran / in here.', ['simple-past', 'ran'], ['subject', 'We']);
+  agree('We wound up here.', placed('wound', 'up'), 'We / wound up / here.', ['simple-past', 'wound up'], ['subject', 'We']);
+  agree('Now and then she sings.', [['Now', 'ADV', 5, 'advmod'], ['and', 'CCONJ', 5, 'cc'], ['then', 'ADV', 5, 'advmod'], ['she', 'PRON', 5, 'nsubj'], ['sings', 'VERB', 0, 'root']],
+    'Now and then / she / sings.', ['simple-present', 'sings'], ['subject', 'she']);
   // Will is a name unless a plain verb follows it.
   assert.deepEqual(only('Will?', [['Will', 'AUX', 0, 'root']], 'chunk'), []);
-  assert.deepEqual(only('Will is missing.', [['Will', 'AUX', 3, 'aux'], ['is', 'AUX', 3, 'aux'], ['missing', 'VERB', 0, 'root']], 'chunk'), [['subject', [[0, 4]]], ['verb', [[5, 15]]]]);
+  assert.deepEqual(only('Will is missing.', [['Will', 'AUX', 3, 'aux'], ['is', 'AUX', 3, 'aux'], ['missing', 'VERB', 0, 'root']], 'chunk'), [['subject', [[0, 4]]], ['verb', [[5, 7]]], ['complement', [[8, 15]]]]);
   assert.deepEqual(only('Will call you.', [['Will', 'AUX', 2, 'aux'], ['call', 'VERB', 0, 'root'], ['you', 'PRON', 2, 'obj']], 'form'), [['simple-future', [[0, 9]]]]);
   // An 's behind the subject is the verb, however the parser labels it.
   assert.deepEqual(only("Part of it's broken.", [['Part', 'NOUN', 5, 'nsubj'], ['of', 'ADP', 3, 'case'], ['it', 'PRON', 1, 'nmod'], ["'s", 'AUX', 3, 'case'], ['broken', 'ADJ', 0, 'root']], 'chunk'),
