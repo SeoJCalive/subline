@@ -282,12 +282,14 @@ def check_preview(ui,worker):
     before = worker.evaluate('chrome.storage.local.get()')
     coffee = ui.get_by_role('button',name='coffee',exact=True)
     box = ui.locator('#preview .sl-lookup')
-    # Nothing is saved yet, so nothing looks saved. With a word from elsewhere, coffee shows the mark.
+    # Nothing is saved yet, so nothing looks saved. With a word the preview does not show, coffee shows the mark.
+    # The give in given up is not a word of its own there.
     expect(ui.locator('#preview [aria-pressed=true]')).to_have_count(0)
-    worker.evaluate("chrome.storage.local.set({'saved:zoo':{word:'zoo',meaning:'동물원'}})")
-    expect(coffee).to_have_attribute('aria-pressed','true')
-    worker.evaluate("chrome.storage.local.remove('saved:zoo')")
-    expect(coffee).to_have_attribute('aria-pressed','false')
+    for word, meaning in [('zoo','동물원'), ('give','주다')]:
+        worker.evaluate('row => chrome.storage.local.set({["saved:"+row.word]:row})',{'word':word,'meaning':meaning})
+        expect(ui.locator('#preview [aria-pressed=true]')).to_have_text(['coffee'])
+        worker.evaluate('word => chrome.storage.local.remove("saved:"+word)',word)
+        expect(coffee).to_have_attribute('aria-pressed','false')
     coffee.click(modifiers=['Shift'])
     expect(box.locator('strong')).to_have_text('coffee')
     coffee.click()

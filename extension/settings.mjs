@@ -1,5 +1,6 @@
 import {appearance, complete, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
 import {draw, readings, rulePicker} from './overlay.mjs';
+import {resolve} from './meanings.mjs';
 import {prepare, wordSearch, wordSenses} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, loadMeanings, packURL, readAsset, readLanguages} from './locale.mjs';
 
@@ -68,8 +69,8 @@ function preview() {
   for (const {word} of cue.words) data['rule:'+word] = store['rule:'+word];
   if (activeTab === 4) {
     for (const {word} of cue.words) data['saved:'+word] = store['saved:'+word];
-    // Show what the mark looks like only to a reader who has saved a word.
-    if (saved.length && !cue.words.some(w => data['saved:'+w.word])) data['saved:coffee'] = true;
+    // Show what the mark looks like only to a reader who has saved a word. A saved give stays inside given up.
+    if (saved.length && !resolve(cue.words,settings(data),data).some(w => data['saved:'+w.word])) data['saved:coffee'] = true;
   }
   // In the popup, leave space for both positions even when two rows fill the preview.
   const height = popup ? parseFloat(getComputedStyle(area).minHeight)-22 : innerHeight;
