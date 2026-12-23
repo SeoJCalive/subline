@@ -876,7 +876,7 @@ noun,carpet,양탄자,카펫,
 noun,carving knife,고기 써는 칼,,
 noun,carving,조각품,조각,
 noun,catch,함정,잡기,
-noun,cavity,구멍,충치,
+noun,cavity,구멍,충치,강
 noun,cd player,시디 플레이어,,
 noun,celery,셀러리,,
 noun,cemetery,묘지,,
@@ -915,14 +915,14 @@ noun,conservativism,보수주의,,
 noun,consideration,고려,배려,
 noun,corridor,복도,회랑,
 noun,cottage,오두막,시골집,
-noun,cover,덮개,위장,표지
+noun,cover,덮개,위장,커버
 noun,credit,신용,공로,학점
 noun,crib,아기 침대,,
 noun,crisp,감자칩,,
 noun,crop,농작물,수확물,
 noun,cross,십자가,십자,
 noun,crunch,바삭거리는 소리,,
-noun,crust,껍질,지각,
+noun,crust,껍질,지각,크러스트
 noun,crypt,지하 묘지,,
 noun,ct scan,시티 촬영,,
 noun,cube,정육면체,세제곱,
@@ -941,6 +941,7 @@ noun,degree,정도,학위,도
 noun,demon,악마,악귀,
 noun,depth,깊이,심도,
 noun,difference,차이,다름,
+noun,digestive system,소화계,,
 noun,dishwasher,식기세척기,,
 noun,dislike,혐오,,
 noun,dispatch,파견,발송,
@@ -1084,7 +1085,7 @@ noun,jackass,멍청이,수탕나귀,
 noun,janitor,관리인,청소부,
 noun,japanese,일본어,일본인,
 noun,jean jacket,청재킷,,
-noun,jet,제트기,제트 엔진,
+noun,jet,제트기,제트 엔진,제트
 noun,jizz,정액,,
 noun,k-pop,케이팝,,
 noun,katakana,가타카나,,
@@ -1217,14 +1218,14 @@ noun,praise,칭찬,찬사,
 noun,preference,선호,취향,
 noun,present,선물,현재,
 noun,preserve,보호 구역,잼,
-noun,press,언론,보도,인쇄기
+noun,press,언론,보도,프레스
 noun,prism,프리즘,각기둥,
 noun,product,제품,산물,
 noun,proportion,비율,비례,
 noun,protector,보호자,,
 noun,punishment,처벌,벌,형벌
 noun,punx,펑크족,,
-noun,puppet,꼭두각시,인형,
+noun,puppet,인형,꼭두각시,
 noun,purity,순수함,순결,
 noun,pyre,장작더미,,
 noun,quarter,4분의 1,분기,25센트
@@ -1245,6 +1246,8 @@ noun,refiner,정제업자,,
 noun,regard,존중,점,안부
 noun,rendition,공연,연주,
 noun,reprieve,집행 유예,유예,
+noun,reproductive system,생식계,,
+noun,respiratory system,호흡계,,
 noun,resume,이력서,,
 noun,return,귀환,반환,수익
 noun,review,검토,후기,평론

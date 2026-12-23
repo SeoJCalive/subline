@@ -1175,6 +1175,12 @@
     if (!best) for (const [name,senses] of begun) if (senses.size > 1 && stands([name],right,t.object)) return {senses:[...senses],focus:senses.size};
     return best;
   }
+  // The senses of a word in the order that the words beside it ask for, if they ask for any.
+  function beside(t, lemma, index, text) {
+    const key = lemma + '|' + t.pos, chosen = index.choices?.[key] &&
+      chosenSense(t,text.slice(0,t.ranges[0][0]).trimEnd(),text.slice(t.ranges.at(-1)[1]).trimStart(),key,index);
+    return chosen && {senses:[...new Set([...chosen.senses,...index.entries[key]])],focus:chosen.focus};
+  }
   const start = '(?:^|[.!?,;—-]\\s*|\\b(?:and|but|so|because|that|if|how)\\s+)', somebody = '(?:i|you|we|they|he|she)';
   const always = '(?:\\s+(?:really|still|just|do|also|kinda|so|already|always|never))*$';
   const misses = new RegExp(`(?:${start}|\\b(?:do|does|will|would)\\s+)${somebody}(?:['’](?:ll|d)|\\s+(?:will|would|won['’]t)|(?:['’](?:m|re|s)|\\s+(?:am|are|is))\\s+(?:gonna|going\\s+to))?${always}`,'i');
@@ -1206,7 +1212,8 @@
     if (address && /^(?:madam|ma’am|ma'am)$/.test(w)) return context.madamAddress;
     if (end && (edge || /\b(?:oh|my|good|dear|jesus)$/i.test(before)) && /^(?:god|gosh|jesus|christ|heavens|goodness|lord)$/.test(w))
       return /^(?:god|jesus|christ|lord)$/.test(w) ? context.religiousExclamation : context.mildExclamation;
-    if (edge && !before.endsWith(',') && end && Object.hasOwn(context.replies,w)) return context.replies[w];
+    // Lights, camera, action! is a call as well.
+    if (edge && (!before.endsWith(',') || w === 'action') && end && Object.hasOwn(context.replies,w)) return context.replies[w];
     if (w === 'dead' && t.deprel === 'advmod' && adjectival(t.parent)) return context.deadModifier;
     if (w === 'dear' && edge && /^[A-Z]/.test(after)) return context.dearLetter;
     if (w === 'bloody' && t.deprel === 'amod') return context.bloodyModifier;
@@ -1215,6 +1222,7 @@
         return context.titles[w];
       if (w === 'father' && t.upos === 'PROPN' && /^[A-Z]/.test(after)) return context.fatherTitle;
       if (w === 'cabinet' && /^[A-Z][a-z]/.test(t.surface)) return context.cabinetOffice;
+      if (w === 'apple' && t.upos === 'PROPN' && capital.test(t.surface)) return context.appleCompany;
       if (w === 'cheers' && end) return context.cheersReply;
     }
     // Whatever is one's own is longed for, and so is what somebody misses, will miss or has missed. The rest went by.
@@ -1303,8 +1311,8 @@
     const senses = index.entries[lemma + '|' + pos];
     if (!senses) return;
     if (!expression && ranges && text) {
-      const chosen = index.choices?.[lemma+'|'+pos] && chosenSense(target,before,after,lemma+'|'+pos,index);
-      if (chosen) return {lemma,pos,senses:[...new Set([...chosen.senses,...senses])],focus:chosen.focus};
+      const chosen = beside({...target,pos},lemma,index,text);
+      if (chosen) return {lemma,pos,...chosen};
       const context = conversationalSense(surface,before,after,target,gloss,lemma,senses,index);
       if (context) {
         const first = Array.isArray(context) ? context : [context];
@@ -1371,7 +1379,7 @@
     return form;
   }
 
-  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, tagWords, categories, captions};
+  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, beside, tagWords, categories, captions};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();

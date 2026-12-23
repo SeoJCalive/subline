@@ -284,7 +284,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         const ranges = [[start+at,start+at+surface.length]];
         const key = surface.toLowerCase().replaceAll('’',"'"), matches = anyReading(key,speaker(surface) && posAt(at) === 'noun');
         if (!matches.length) return false;
-        words.push({...merge(matches,key),ranges,lookupOnly:true});
+        // The words beside it choose here as in a sentence: [rock music plays].
+        const item = matches.map(r => ({...r,...api.beside({surface,pos:r.pos,ranges},r.word,index,text)})).find(r => r.focus) || merge(matches,key);
+        words.push({...item,ranges,lookupOnly:true});
         return true;
       };
       if (!add(label,0)) for (const m of label.matchAll(hyphenated)) {

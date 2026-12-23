@@ -1031,7 +1031,7 @@ def check_readings(ui):
          'She is painting houses.','My dad is fishing.','His hobby is fishing.',"I'm willing to go.",'She set the dining table.',
          'She cracked the safe.','Is it safe?','Major Collins called.','General Hospital is closed.','The kids are missing.','You are missing the point.',
          'It freaked him out.','I freaked out.','She ground the pepper.','My parents might ground me.','He will bore her.',"Don't baby him.",'He acts like me.',
-         'They were all hopped up on caffeine.','The boy hopped up on the couch.'])
+         'They were all hopped up on caffeine.','The boy hopped up on the couch.','[rock music plays]','He threw a rock.','Goal!','I work at Apple.'])
     # A noun is no reading of a verb that lacks one.
     assert not words['They bandage it.|bandage']['senses'] and words['They object to it.|object']['senses'][0] == '반대하다'
     # The name of a verb group and the word say one part of speech. What a hobby is stays a noun, and willing an adjective.
@@ -1042,6 +1042,7 @@ def check_readings(ui):
     # The shape of the sentence tells the noun, the rank, the missing person and the past of another verb.
     for key, sense in {'She cracked the safe.|safe':'금고','Is it safe?|safe':'안전한','Major Collins called.|major':'소령','General Hospital is closed.|general':'일반적인',
                        'The kids are missing.|missing':'실종된','You are missing the point.|miss':'놓치다','She ground the pepper.|grind':'갈다',
+                       '[rock music plays]|rock':'록','He threw a rock.|rock':'바위','Goal!|goal':'골','I work at Apple.|apple':'애플',
                        'My parents might ground me.|ground':'외출 금지하다','He will bore her.|bore':'지루하게 하다',"Don't baby him.|baby":'아기 취급하다'}.items():
         assert words[key]['senses'][0] == sense, key
     assert words['He acts like me.|like']['pos'] == 'prep'

@@ -129,6 +129,9 @@
     "cabinetOffice": [
       "내각"
     ],
+    "appleCompany": [
+      "애플"
+    ],
     "cheersReply": [
       "건배",
       "고마워"
@@ -158,6 +161,8 @@
       "lovely": "좋아",
       "wonderful": "멋져",
       "fantastic": "멋져",
+      "action": "액션",
+      "goal": "골",
       "cool": "좋아",
       "awesome": "끝내줘",
       "unbelievable": "말도 안 돼",

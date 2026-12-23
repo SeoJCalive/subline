@@ -98,6 +98,10 @@ function beside(text, surface, pos, word, senses, parts = {}) {
   interpret(text,{surface,lemma:word,ranges:[[at,at+surface.length]],...parts},item);
   return item.senses.slice(0,item.focus ?? 0);
 }
+// Caption words outside a parse choose by the same rows: [rock music plays].
+const rock = {schemaVersion:1,forms:{},kinds,choices,entries:{'rock|noun':['바위','록']}};
+const heard = text => analysis.beside({surface:'rock',pos:'noun',ranges:[[text.indexOf('rock'),text.indexOf('rock')+4]]},'rock',rock,text)?.senses;
+assert.deepEqual([heard('[tense rock music plays]'),heard('[rock falls]')],[['록','바위'],undefined]);
 const joint = ['관절','대마초 담배'], take = ['가져가다','걸리다'], serve = ['제공하다','복역하다'], late = ['늦은','작고한'];
 assert.deepEqual(beside('He smoked an old joint.','joint','noun','joint',joint,{verb:'smoked'}),['대마초 담배']);
 assert.deepEqual(beside('He smoked. My joint aches.','joint','noun','joint',joint),[]);

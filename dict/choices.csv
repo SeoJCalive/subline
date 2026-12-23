@@ -19,19 +19,101 @@ adv,then,back ~,그때
 adv,then,by ~,그때
 adv,then,since ~,그때
 adv,then,until ~,그때
+noun,action,~ film,액션
+noun,action,~ flick,액션
+noun,action,~ hero,액션
+noun,action,~ scene,액션
+noun,action,~ sequence,액션
+noun,action,~ star,액션
+noun,action,~ thriller,액션
+noun,beads,rosary ~,염주
 noun,buck,[number] ~,달러
+noun,cape,~ cod,곶
+noun,cavity,chest ~,강
+noun,cavity,oral ~,강
+noun,cover,~ band,커버
+noun,cover,~ song,커버
+noun,crust,pizza ~,크러스트
+noun,cube,~ of [number],세제곱
 noun,dime,[number] ~,십 센트
+noun,domain,web ~,도메인
+noun,domain,~ name,도메인
+noun,dwarf,brown ~,왜성
+noun,element,table of ~,원소
+noun,final,fail ~,기말고사
+noun,final,study for one's ~,기말고사
+noun,final,study for ~,기말고사
+noun,final,take ~,기말고사
+noun,flour,almond ~,가루
+noun,flour,corn ~,가루
 noun,folks,one's ~,부모님
+noun,fusion,cold ~,핵융합
+noun,fusion,~ bomb,핵융합
+noun,fusion,~ energy,핵융합
+noun,fusion,~ power,핵융합
+noun,fusion,~ reactor,핵융합
+noun,goal,score ~,골
+noun,goal,what a ~,골
+noun,good,~ and evil,선
+noun,goose,wild ~,기러기
 noun,grand,[number] ~,천 달러
 noun,grand,a ~,천 달러
+noun,jet,water ~,제트
+noun,jet,~ fuel,제트
 noun,joint,light ~,대마초 담배
 noun,joint,roll ~,대마초 담배
 noun,joint,smoke ~,대마초 담배
+noun,mine,lay ~,지뢰
+noun,mine,plant ~,지뢰
+noun,mine,step on a ~,지뢰
+noun,mine,step on ~,지뢰
 noun,minute,give [person] a ~,잠깐
+noun,press,french ~,프레스
+noun,press,leg ~,프레스
+noun,rock,classic ~,록
+noun,rock,play ~,록
+noun,rock,~ album,록
+noun,rock,~ band,록
+noun,rock,~ concert,록
+noun,rock,~ music,록
+noun,rock,~ opera,록
+noun,rock,~ singer,록
+noun,rock,~ song,록
+noun,rock,~ star,록
+noun,rod,~ and reel,낚싯대
+noun,scout,eagle ~,스카우트
+noun,scout,talent ~,스카우트
+noun,scout,~ leader,스카우트
 noun,shot,~ of [drink],한 잔
+noun,sign,exit ~,표지
+noun,sign,highway ~,표지
+noun,sign,neon ~,표지
+noun,sign,stop ~,표지
+noun,sign,street ~,표지
+noun,sign,~ on the door,표지
+noun,sign,~ on the wall,표지
+noun,sign,~ say,표지
 noun,snap,~ of a finger,튕김
 noun,snap,~ of one's finger,튕김
 noun,spell,a short ~,기간
+noun,testament,new ~,성서
+noun,testament,old ~,성서
+noun,third,[number] ~,3분의 1
+noun,third,a ~,3분의 1
+noun,touch,magic ~,터치
+noun,touch,nice ~,터치
+noun,touch,personal ~,터치
+noun,weight,body ~,체중
+noun,weight,gain ~,체중
+noun,weight,lose ~,체중
+noun,weight,put on ~,체중
+noun,weight,watch ~,체중
+noun,whip,majority ~,원내총무
+noun,whip,minority ~,원내총무
+noun,writing,creative ~,쓰기
+noun,writing,reading and ~,쓰기
+noun,young,feed ~,새끼
+noun,young,raise ~,새끼
 verb,blow,~ it,망치다
 verb,cast,~ [person],배역을 맡기다
 verb,cast,~ curse,주문을 걸다
