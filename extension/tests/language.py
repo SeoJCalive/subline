@@ -1259,6 +1259,18 @@ def check_grammar(ui):
       return out;
     }""", ['She said, "We won."',"Leave 'em outside.",'She closed the gate.'])
     assert drawn == ['She /said, /"We /won."',"Leave /'em /outside.",'She /closed /the gate.'], drawn
+    # Without a dictionary the structure and the slashes stay, and only the meanings are missing.
+    bare = ui.evaluate("""async lines => {
+      const locale = await import('./locales/ko.mjs');
+      const analyze = await (await import('./pipeline.mjs')).prepare('ko',locale,Promise.resolve(null));
+      const out = [];
+      for (const line of lines) {
+        const cue = await analyze(line);
+        out.push([cue.unavailable,cue.words.some(w => w.senses.length),cue.items.filter(i => i.kind === 'role').length > 0,cue.items.filter(i => i.kind === 'boundary').length > 0]);
+      }
+      return out;
+    }""",['Daddy, look! Drew has given up painting houses.','I was painting houses.'])
+    assert bare == [[True,False,True,True]]*2, bare
 
 
 def check_overlap(ui):

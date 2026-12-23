@@ -99,7 +99,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   }
   // Ran out of the house, went through the door and came across the street only move. Out of also moves
   // out of any one thing: a supply that runs out is a mass or a plural (ran out of milk, of the pills).
-  const {movement} = lexical.objectKinds, places = [index?.kinds.place,index?.kinds.way];
+  const {movement} = lexical.objectKinds, places = usable ? [index.kinds.place,index.kinds.way] : [];
   function literalMotion(word, senses, particle, tokens) {
     const noun = particle?.deprel === 'case' && particle.parent;
     if (!/^(?:run|back|come|go|turn|get) .*(?:of|into|through|across|over|to)$/.test(word) || noun?.upos !== 'NOUN') return;
@@ -172,7 +172,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         else if (/^like$/i.test(t.form) && (/^(?:INTJ|ADJ|ADV|AUX)$/.test(upos) || upos === 'VERB' && /(?:['’]s|\b(?:is|are|was|were|be|been))\s+$/i.test(text.slice(0,a))))
           upos = pausing(text,a,b) ? 'INTJ' : upos === 'ADJ' ? upos : 'ADP';
         // Daddy, look! The parser may take whoever is called for a cry.
-        else if (upos === 'INTJ' && api.isKind(t.form,index,...index.kinds.family)) upos = 'NOUN';
+        else if (upos === 'INTJ' && usable && api.isKind(t.form,index,...index.kinds.family)) upos = 'NOUN';
         // I'm Bear: nobody is a bare verb.
         else if (upos === 'VERB' && capital.test(t.form) && !taken && !/(?:ing|ed|en|ne)$/.test(t.form) && nameCue({surface:t.form,upos,ranges:[[a]]},text) &&
           kids.some(child => child.id < t.id && /^(?:aux|cop)$/.test(child.deprel) && /^(?:['’](?:m|re|s)|am|is|are|was|were)$/i.test(child.form))) upos = 'NOUN';
@@ -182,7 +182,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
           namePart:(head?.upos === 'PROPN' && t.deprel === 'compound') ||
             (next?.upos === 'PROPN' && next.head === t.id && next.deprel === 'flat'),
           proper:capital.test(t.form) && (globalThis.nlp(t.form).has('(#Demonym|#Date)') || proper.has(t.form.toLowerCase()) && !globalThis.nlp('I told '+t.form+' about it').has('#Person') ||
-            api.isKind(t.form,index,...index.kinds.family)),
+            usable && api.isKind(t.form,index,...index.kinds.family)),
           actor:capital.test(t.form) && globalThis.nlp('the '+t.form.toLowerCase()).has('#Actor'),
           modifiesNext:/^(?:NOUN|PROPN)$/.test(next?.upos) && head === next && /^(?:compound|amod)$/.test(t.deprel),
           subject:kids.find(child => /^(?:nsubj|expl)/.test(child.deprel))?.form,
@@ -227,7 +227,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       if (!token) continue;
       const object = token.deprel === 'compound' ? token.parent : undefined;
       const subject = tokens.find(t => t.parent === (object || token) && t.deprel === 'nsubj');
-      if (doing(text,token) || subject && api.isPerson({object:subject.surface,objectPos:subject.upos},index))
+      if (doing(text,token) || subject && usable && api.isPerson({object:subject.surface,objectPos:subject.upos},index))
         Object.assign(token,{pos:'verb',upos:'VERB',modifiesNext:false,object:object?.surface,objectPos:object?.upos});
     }
     // Who starts painting paints. The parser takes what is started for a thing.
