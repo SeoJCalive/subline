@@ -269,6 +269,8 @@ def check(ctx, url):
     assert before == layer.bounding_box()
     capture(page,'09-조회')
     page.locator('.close').click()
+    show("They play rock 'n' roll.")
+    expect(layer.locator('.sl-group')).to_have_text(["rock 'n' roll"])
     show('"Zzxq, hello.\n- Is that coffee?"')
     layer.get_by_text('Zzxq',exact=True).click()
     show('She has given up coffee.')

@@ -439,7 +439,7 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
       // A contiguous expression is one target. Never include an intervening object or slash.
       const previous = spans.at(-1);
       const cut = breaks.has(a-gap.length+edge) && gap !== '-';
-      if (previous?.item === item && !cut && /^(?:\s*|-)$/.test(gap)) {
+      if (previous?.item === item && !cut && /^(?:[\s'’]*|-)$/.test(gap)) {
         // One piece of text: the shadow of another would cut the underline.
         previous.el.textContent += gap+match[0];
         previous.range[1] = range[1];
