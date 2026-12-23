@@ -272,7 +272,7 @@ aside[inert] { opacity:.45; }
   #layout { display:flex; flex-direction:column-reverse; gap:20px; }
   aside { display:flex; flex-direction:column; gap:8px; }
   aside .bar { min-height:0; margin:0; gap:4px; }
-  #preview { min-height:116px; background-size:108% auto; background-position:left 25%; }
+  #preview { min-height:116px; padding-block:8px; background-size:108% auto; background-position:left 25%; }
   .tips { margin:0; }
   .tips button { padding-block:4px; }
   #sample { padding:2px 4px; }

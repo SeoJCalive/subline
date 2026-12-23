@@ -27,7 +27,7 @@ const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shad
   'Her sharp voice echoed softly.', 'They abandoned the castle.', 'She works here.',
   'She stood beside him.', 'She knows everyone.'];
 const samples = [6,0,7,0,0];
-const fieldSamples = {feeling:0,phrasal:0,pair:3,idiom:4,extraMeanings:5,chunks:7,count:7,posName:7,noun:7,adj:8,adv:8,verb:9,prep:11,other:12};
+const fieldSamples = {feeling:0,slash:0,phrasal:0,pair:3,idiom:4,extraMeanings:5,chunks:7,count:7,posName:7,noun:7,adj:8,adv:8,verb:9,prep:11,other:12};
 let cue, analyze, selection = 0, activeTab;
 function el(tag, text = '', cls = '') {
   const element = document.createElement(tag);
@@ -76,16 +76,13 @@ function preview() {
   } else {
     for (const key in appearance) data['option:'+key] = draft['option:'+key];
   }
-  const layer = draw(area,cue,Object.assign(data,practice),area.clientWidth-10,locale,demoActions);
+  // In the popup, leave space for both positions even when two rows fill the preview.
+  const height = popup ? parseFloat(getComputedStyle(area).minHeight)-24 : innerHeight;
+  const layer = draw(area,cue,Object.assign(data,practice),area.clientWidth-10,locale,demoActions,height);
   $('#demoMeaning').disabled = !layer.querySelector('.below');
   $('#demoSave').disabled = $('#demoShift').disabled = !layer.querySelector('[aria-pressed]');
   const remove = demoWord()?.getAttribute('aria-pressed') === 'true';
   $('#demoSave b').textContent = remove ? '− '+copy.remove : '+ '+copy.save;
-  if (popup) {
-    // Leave space for both positions even when two rows fill the preview.
-    const height = parseFloat(getComputedStyle(area).minHeight);
-    layer.style.zoom = Math.min(Number(layer.style.zoom),(height-24)/layer.offsetHeight);
-  }
   area.querySelector('.sl-lookup')?.place();
 }
 addEventListener('scroll',() => area.querySelector('.sl-lookup')?.place());

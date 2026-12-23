@@ -300,6 +300,13 @@ def check(ctx, url):
         expect(layer.locator('[aria-pressed]')).to_have_text('I watched the waves crash against the shore'.split())
         expect(layer.locator('.sl-slash')).to_have_count(0)
         assert layer.evaluate('e => Number(e.style.zoom)*32') >= 24
+    # A second row must leave half the picture clear and the English larger.
+    page.set_viewport_size({'width':500,'height':281})
+    expect(layer.locator('.sl-row')).to_have_count(2)
+    page.wait_for_function('document.querySelector("subline-view").shadowRoot.querySelector(".sl-layer")?.getBoundingClientRect().height <= 141')
+    page.set_viewport_size({'width':600,'height':200})
+    expect(layer.locator('.sl-row')).to_have_count(1)
+    expect(layer.locator('.sl-slash')).to_have_count(0)
     page.set_viewport_size({'width':1366,'height':768})
     expect(layer.locator('.sl-row')).to_have_count(1)
     show('Yes.')

@@ -252,9 +252,7 @@ function fitRows(rows, maxWidth) {
   for (let i=rows.length-1; i>=0; i--) {
     const {row,spans} = rows[i];
     if (row.offsetWidth <= maxWidth) continue;
-    for (const slash of row.querySelectorAll('.sl-slash')) slash.remove();
     const middle = row.offsetWidth/2;
-    if (middle*2 <= maxWidth) continue;
     let cut = 0, distance = middle;
     for (let j=1; j<spans.length; j++) {
       const el = spans[j].el;
@@ -273,7 +271,7 @@ function fitRows(rows, maxWidth) {
 }
 
 const liveActions = {setRule,setSaved};
-export function draw(root, cue, store, maxWidth, locale, actions = liveActions) {
+export function draw(root, cue, store, maxWidth, locale, actions = liveActions, maxHeight = innerHeight) {
   const {lookupText:copy, preferencesText:{fields}} = locale;
   const o = settings(store);
   root.host?.setAttribute('data-theme',o.theme);
@@ -345,7 +343,18 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
   const kept = old ? [...old.querySelectorAll('[aria-pressed]')].findIndex(el => el.matches(':focus-visible')) : -1;
   old?.remove();
   root.append(layer);
-  if (maxWidth < 776) fitRows(rows,maxWidth);
+  // A video reserves 12px on each edge. Keep its original lines from 800px up.
+  // Below that, slashes go first. Wrapped rows may cover half the picture, so
+  // wrap only where twice the rows in that space still leave larger English.
+  if (maxWidth < 800-24) {
+    for (const {row} of rows) {
+      if (row.offsetWidth > maxWidth) for (const slash of row.querySelectorAll('.sl-slash')) slash.remove();
+    }
+    if (maxHeight/2/(2*layer.offsetHeight) > maxWidth/layer.offsetWidth) {
+      maxHeight /= 2;
+      fitRows(rows,maxWidth);
+    }
+  }
   // Moving a focused word to another row would blur it.
   layer.querySelectorAll('[aria-pressed]')[kept]?.focus({preventScroll:true});
   for (const {spans} of rows) for (const s of spans) {
@@ -361,7 +370,7 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
     if (!row.querySelector('.sl-note')) row.style.paddingBlock = '3px';
   }
   if (extent > natural) layer.style.minWidth = extent+'px';
-  const scale = Math.min(1,maxWidth/natural,innerHeight/layer.offsetHeight);
+  const scale = Math.min(1,maxWidth/natural,maxHeight/layer.offsetHeight);
   layer.style.zoom = scale;
   root.querySelector('.sl-lookup')?.refresh(store);
   return layer;
