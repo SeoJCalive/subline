@@ -851,66 +851,134 @@
     'rob', 'roger', 'rose', 'sandy', 'sue', 'ted', 'tom', 'tony', 'victor', 'violet',
   ]);
 
-  const quantity = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|few|several|many|couple of)$/i;
+  const quantity = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|few|several|many|couple of)$/i;
+  const capital = /^[A-Z][a-z]/;
+  const timeUnit = /^(?:seconds?|minutes?|hours?|days?|nights?|weeks?|months?|years?|decades?|time)$/i;
+  const adjectival = t => /^(?:ADJ|ADV)$/.test(t?.upos);
+  function personObject(t) {
+    return t.objectPos === 'PROPN' || /^(?:me|you|him|her|us|them|someone|everyone|anyone|nobody)$/i.test(t.object) ||
+      nlp('the ' + t.object).has('(#Person|#Actor)');
+  }
   // Only reinterpret an attested entry. Punctuation matters: 'right here',
   // 'the right turn' and 'Right, ...' have different functions in dialogue.
-  function conversationalSense(surface, before, after, target, gloss) {
+  // objectIs tests the object's own dictionary senses, so a rule covers a kind of
+  // object instead of a list of nouns; without such evidence offer both candidates.
+  function conversationalSense(w, before, after, t, context, word, senses, objectIs) {
     const edge = !before || /[.!?,:;\]"“—-]$/.test(before);
-    const pause = !after || /^[.,!?:;…—-]/.test(after);
-    if (surface === 'right' && /,$/.test(before) && after.startsWith('?')) return gloss.rightTag;
-    if (surface === 'right' && /^(?:here|there|now|away|before|after|behind|next|in front)\b/i.test(after)) return gloss.rightLocation;
-    if (surface === 'right' && /\ball$/i.test(before)) return /^all$/i.test(before) && pause ? gloss.rightAllReply : gloss.rightAllModifier;
-    if (/^(?:god|gosh|goodness|jesus|christ|heavens)$/.test(surface) && pause &&
-      (edge || /\b(?:oh|my|dear|good|thank|jesus)$/i.test(before))) return /\bthank$/i.test(before) ? gloss.godThank : gloss.godExclamation;
-    if (/^(?:damn|shit|fuck|crap|hell)$/.test(surface) && pause && (edge || /\boh$/i.test(before))) return gloss.swear;
-    if (/^(?:hell|heck|fuck)$/.test(surface) && /\bthe$/i.test(before) && /^(?:out|off|away|up|down)\b/i.test(after)) return gloss.particleIntensifier;
-    if (surface === 'please' && (edge || pause) && !/^(?:me|him|her|them|us|yourself)\b/i.test(after)) return gloss.politePlease;
-    if (surface === 'excuse' && /^me\b/i.test(after) && edge) return gloss.excuseMe;
-    if (surface === 'pardon' && (pause || /^me\b/i.test(after)) && edge) return after.startsWith('?') ? gloss.pardonQuestion : gloss.pardonMe;
-    if (surface === 'sure' && edge && pause) return gloss.sureReply;
-    if (surface === 'fine' && edge && pause) return gloss.fineReply;
-    if (surface === 'enough' && edge && pause) return gloss.enoughStop;
-    if (surface === 'look' && edge && after.startsWith(',')) return gloss.lookAttention;
-    if ((surface === 'kind' || surface === 'sort') && /^of\b/i.test(after) &&
-      !/\b(?:a|the|what|which|this|that|some|any|no|same|different)$/i.test(before)) return gloss.kindOf;
-    if (pause && (edge || target.deprel === 'vocative' || /\b(?:hey|hi|oh)$/i.test(before))) {
-      if (surface === 'so') return after.startsWith('?') ? gloss.soQuestion : gloss.soTransition;
-      if (surface === 'guys') return gloss.guysAddress;
-      if (/^(?:man|dude|buddy|pal|mate|bro)$/.test(surface)) return gloss.friendAddress;
-      if (surface === 'boy' && edge && after.startsWith(',')) return gloss.boyExclamation;
-      if (surface === 'son' || surface === 'kid') return gloss.childAddress;
-      if (surface === 'honey' || surface === 'sweetheart') return gloss.dearAddress;
-      if (surface === 'morning' && !/^\?/.test(after)) return gloss.morningGreeting;
-      if (surface === 'well') return gloss.wellPause;
-      if (surface === 'right') return after.startsWith(',') ? gloss.rightTransition : gloss.rightReply;
+    const end = !after || /^[.,!?:;…—-]/.test(after);
+    if (w === 'dear' && /\boh\s*,?$/i.test(before) && end) return context.ohDear;
+    if (/^(?:god|gosh|goodness|jesus|christ|heavens)$/.test(w) && end && /\bthank$/i.test(before)) return context.godThank;
+    if (end && (edge || /\boh$/i.test(before)) && /^(?:shit|damn|dammit|goddammit|fuck|crap|hell|bollocks|bullshit)$/.test(w))
+      return /^(?:bollocks|bullshit)$/.test(w) ? context.swearNonsense : context.swearFrustration;
+    if (/^(?:hell|heck|fuck)$/.test(w) && /\b(?:what|who|where|when|why|how) (?:in )?the$/i.test(before)) return context.questionIntensifier;
+    if (/^(?:damn|damned|fucking|freaking|goddamn|bloody)$/.test(w)) {
+      if (w !== 'bloody' && !end && /\b(?:the|this|that|these|those|my|your|his|her|our|their|a)$/i.test(before) && t.deprel !== 'advmod') return context.curseModifier;
+      if (t.deprel === 'advmod' || /\b(?:so|too|pretty)$/i.test(before) && !end) return context.degreeIntensifier;
+      if (t.deprel === 'amod' && w !== 'bloody') return context.curseModifier;
     }
-    if (surface === 'mean' && /(?:^|[.!?,:;\]—-]\s*)i$/i.test(before) && after.startsWith(',')) return gloss.iMean;
-    if (surface === 'course' && (/\bof$/i.test(before) || (edge && /^not\b/i.test(after)))) return gloss.ofCourse;
-    if (/^(?:hell|heck|fuck)$/.test(surface) && /\b(?:what|who|where|when|why|how)\s+(?:in\s+)?the$/i.test(before)) return gloss.questionIntensifier;
-    if (/^(?:loads|tons|heaps)$/.test(surface) && /^of\b/i.test(after) && !quantity.test(before)) return gloss.loadsOf;
-    if (surface === 'ex' && /^-\p{L}/u.test(after)) return gloss.exPrefix;
-    if (surface === 'better' && /\b(?:had|i|you|we|he|she|they|it|that|[a-z]+['’]d)$/i.test(before) &&
-      (target.beforeVerb || /^not\b/i.test(after))) return gloss.hadBetter;
-    if (surface === 'sake' && /\bfor\s+(?:god|christ|heaven|goodness|fuck)(?:['’]s)?$/i.test(before) && pause) return gloss.forSake;
-    if (surface === 'supposed' && /^to\b/i.test(after)) return gloss.supposedTo;
-    if (surface === 'miss' && /^\p{Lu}\p{Ll}/u.test(after) && target.surface === 'Miss') return gloss.titleMiss;
-    if (surface === 'prime' && /^minister\b/i.test(after)) return gloss.primeMinisterModifier;
-    if (surface === 'minister' && /\bprime$/i.test(before)) return gloss.primeMinister;
-    if (surface === 'lord' && /\bmy$/i.test(before)) return gloss.titleLord;
-    if (/^honou?r$/.test(surface) && /\byour$/i.test(before) && pause) return gloss.titleJudge;
-    if (surface === 'little' && /\ba$/i.test(before) && /^bit\b/i.test(after)) return gloss.aLittleBit;
-    if (surface === 'barely' && /^any\b/i.test(after)) return gloss.barelyAny;
-    if (surface === 'why' && /\b(?:that|this|which|it)(?:['’]s| is| was)$/i.test(before)) return gloss.reasonWhy;
-    if (target.beforeInfinitive && /^to\b/i.test(after)) {
-      if (have.test(surface)) return gloss.haveTo;
-      if (surface === 'going') return gloss.goingTo;
-      if (surface === 'used' && !/(?:\b(?:am|is|are|was|were|be|been)|['’](?:m|s|re))$/i.test(before)) return gloss.usedTo;
+    if (/\b(?:your|his|her|their)$/i.test(before) && capital.test(t.surface)) {
+      if (w === 'majesty') return context.titleMajesty;
+      if (w === 'highness' || w === 'grace') return context.titleGrace;
+      if (w === 'honor' || w === 'honour') return context.titleJudge;
     }
-    if (surface === 'known' && /(?:\b(?:be|is|are|was|were|been)|['’]s)$/i.test(before)) return gloss.beKnown;
-    if (surface === 'watch' && /^(?:where|out)\b/i.test(after)) return gloss.watchOut;
+    const address = end && (t.deprel === 'vocative' || /,$/.test(before) || edge);
+    if (address && /^(?:dear|honey|sweetheart|darling|babe|sweetie|love|sugar|angel|baby)$/.test(w)) return context.dearAddress;
+    if (address && /^(?:man|buddy|pal|mate|dude|bro|bud|champ|kiddo|sonny)$/.test(w)) return context.friendAddress;
+    if (address && /^(?:folks|guys|ladies|gentlemen)$/.test(w)) return context.groupAddress[w];
+    if (address && w === 'sir') return context.sirAddress;
+    if (address && /^(?:madam|ma’am|ma'am)$/.test(w)) return context.madamAddress;
+    if (end && (edge || /\b(?:oh|my|good|dear|jesus)$/i.test(before)) && /^(?:god|gosh|jesus|christ|heavens|goodness|lord)$/.test(w))
+      return /^(?:god|jesus|christ|lord)$/.test(w) ? context.religiousExclamation : context.mildExclamation;
+    if (edge && !before.endsWith(',') && end && Object.hasOwn(context.replies,w)) return context.replies[w];
+    if (w === 'sick' && /^of\b/i.test(after)) return context.sickOf;
+    if (w === 'positive' && /^(?:that|about)\b/i.test(after)) return context.positiveCertain;
+    if (w === 'straight' && /\b(?:tell|give) (?:it to )?(?:me|us)$/i.test(before)) return context.tellStraight;
+    if (w === 'clean' && /\b(?:come|came)$/i.test(before)) return context.comeClean;
+    if (w === 'dead' && t.deprel === 'advmod' && adjectival(t.parent)) return context.deadModifier;
+    if (w === 'dear' && edge && /^[A-Z]/.test(after)) return context.dearLetter;
+    if (w === 'bloody' && t.deprel === 'amod') return context.bloodyModifier;
+    if (w === 'positive' && /\b(?:test|tested|testing)$/i.test(before)) return context.testPositive;
+    if (w === 'late' && /\b(?:the|my|his|her|our|your|their)$/i.test(before) && /^[A-Z]/.test(after)) return context.deceased;
+    if (t.pos === 'noun') {
+      if (/^(?:lord|lady|sir|miss)$/.test(w) && /^[A-Z][a-z]/.test(after) && /^[A-Z][a-z]/.test(t.surface))
+        return context.titles[w];
+      if (w === 'father' && t.upos === 'PROPN' && /^[A-Z]/.test(after)) return context.fatherTitle;
+      if (w === 'crown' && /\bthe$/i.test(before)) return context.theCrown;
+      if (w === 'cabinet' && /^[A-Z][a-z]/.test(t.surface)) return context.cabinetOffice;
+      if (w === 'charge' && /^of\b/i.test(after) && /\bin$/i.test(before)) return context.inCharge;
+      if (w === 'spell' && /\b(?:for|a short|a little)$/i.test(before)) return context.forASpell;
+      if (w === 'folks' && /\b(?:my|his|her|your|our|their)$/i.test(before)) return context.familyFolks;
+      if (Object.hasOwn(context.money,w) && (t.quantified || quantity.test(before) || /\ban?$/i.test(before)))
+        return context.money[w];
+      // A bare of-complement permits a measure reading, but can also describe a photo.
+      if (word === 'shot' && /^of\s+(?!(?:an?|the|my|your|his|her|our|their)\b)\w/i.test(after))
+        return [...context.drinkShot,senses[0]];
+      if (word === 'joint' && t.deprel === 'obj' && /\b(?:a|another)$/i.test(before)) return context.objectJoint;
+      if (w === 'cheers' && end) return context.cheersReply;
+    }
+    if (t.pos === 'verb') {
+      if (word === 'charge' && /^(?:(?:him|her|them|us|me|you) )?with\b/i.test(after)) return context.chargeAccuse;
+      if (word === 'charge' && /^(?:\$|\d|(?:me|you|them|us|him|her) (?:\$|\d|for\b))/i.test(after)) return context.chargeFee;
+      if (word === 'blow' && /^it$/i.test(t.object)) return context.blowIt;
+      if (word === 'hurt' && t.object) return context.hurtObject;
+      if (word === 'move' && t.object) return [...context.moveObject,senses[0]];
+      if (word === 'serve' && (timeUnit.test(t.object) || /^sentences?$/i.test(t.object))) return context.serveTime;
+      if (t.objectPos === 'NOUN' && !personObject(t)) {
+        if (word === 'charge' && !objectIs('amount') && /^(?:the|this|that|my|your|his|her|its|our|their|[\p{L}-]+['’]s)\s/iu.test(after))
+          return [...context.chargeDevice,senses[0]];
+        if (word === 'catch' && objectIs('vehicle')) return context.catchTransport;
+        if (word === 'run' && !timeUnit.test(t.object)) return [...context.runBusiness,senses[0]];
+        if (word === 'deal') return context.dealObject;
+        if (word === 'drop' && objectIs('legal')) return context.dropLegal;
+        if (word === 'miss') return [...context.missChance,senses[0]];
+      }
+    }
+    if (w === 'right' && /,$/.test(before) && after.startsWith('?')) return context.rightTag;
+    if (w === 'right' && t.deprel === 'advmod' && t.parent?.upos !== 'VERB' && t.parent?.ranges[0][0] > t.ranges[0][0]) return context.rightLocation;
+    if (w === 'right' && /\ball$/i.test(before)) return /^all$/i.test(before) && end ? context.rightAllReply : context.rightAllModifier;
+    if (/^(?:hell|heck|fuck)$/.test(w) && /\bthe$/i.test(before) && /^(?:out|off|away|up|down)\b/i.test(after)) return context.particleIntensifier;
+    if (w === 'please' && (edge || end) && !/^(?:me|him|her|them|us|yourself)\b/i.test(after)) return context.politePlease;
+    if (w === 'excuse' && /^me\b/i.test(after) && edge) return context.excuseMe;
+    if (w === 'pardon' && (end || /^me\b/i.test(after)) && edge) return after.startsWith('?') ? context.pardonQuestion : context.pardonMe;
+    if (w === 'sure' && edge && end) return context.sureReply;
+    if (w === 'fine' && edge && end) return context.fineReply;
+    if (w === 'enough' && edge && end) return context.enoughStop;
+    if (w === 'look' && edge && after.startsWith(',')) return context.lookAttention;
+    if ((w === 'kind' || w === 'sort') && /^of\b/i.test(after) &&
+      !/\b(?:a|the|what|which|this|that|some|any|no|same|different)$/i.test(before)) return context.kindOf;
+    if (end && (edge || t.deprel === 'vocative' || /\b(?:hey|hi|oh)$/i.test(before))) {
+      if (w === 'so') return after.startsWith('?') ? context.soQuestion : context.soTransition;
+      if (w === 'boy' && edge && after.startsWith(',')) return context.boyExclamation;
+      if (w === 'son' || w === 'kid') return context.childAddress;
+      if (w === 'morning' && !/^\?/.test(after)) return context.morningGreeting;
+      if (w === 'well') return context.wellPause;
+      if (w === 'right') return after.startsWith(',') ? context.rightTransition : context.rightReply;
+    }
+    if (w === 'mean' && /(?:^|[.!?,:;\]—-]\s*)i$/i.test(before) && after.startsWith(',')) return context.iMean;
+    if (w === 'course' && (/\bof$/i.test(before) || (edge && /^not\b/i.test(after)))) return context.ofCourse;
+    if (/^(?:loads|tons|heaps)$/.test(w) && /^of\b/i.test(after) && !quantity.test(before)) return context.loadsOf;
+    if (w === 'ex' && /^-\p{L}/u.test(after)) return context.exPrefix;
+    if (w === 'better' && /\b(?:had|i|you|we|he|she|they|it|that|[a-z]+['’]d)$/i.test(before) &&
+      (t.beforeVerb || /^not\b/i.test(after))) return context.hadBetter;
+    if (w === 'sake' && /\bfor\s+(?:god|christ|heaven|goodness|fuck)(?:['’]s)?$/i.test(before) && end) return context.forSake;
+    if (w === 'supposed' && /^to\b/i.test(after)) return context.supposedTo;
+    if (w === 'miss' && /^\p{Lu}\p{Ll}/u.test(after) && t.surface === 'Miss') return context.titleMiss;
+    if (w === 'prime' && /^minister\b/i.test(after)) return context.primeMinisterModifier;
+    if (w === 'minister' && /\bprime$/i.test(before)) return context.primeMinister;
+    if (w === 'lord' && /\bmy$/i.test(before)) return context.titleLord;
+    if (w === 'little' && /\ba$/i.test(before) && /^bit\b/i.test(after)) return context.aLittleBit;
+    if (w === 'barely' && /^any\b/i.test(after)) return context.barelyAny;
+    if (w === 'why' && /\b(?:that|this|which|it)(?:['’]s| is| was)$/i.test(before)) return context.reasonWhy;
+    if (t.beforeInfinitive && /^to\b/i.test(after)) {
+      if (have.test(w)) return context.haveTo;
+      if (w === 'going') return context.goingTo;
+      if (w === 'used' && !/(?:\b(?:am|is|are|was|were|be|been)|['’](?:m|s|re))$/i.test(before)) return context.usedTo;
+    }
+    if (w === 'known' && /(?:\b(?:be|is|are|was|were|been)|['’]s)$/i.test(before)) return context.beKnown;
+    if (w === 'watch' && /^(?:where|out)\b/i.test(after)) return context.watchOut;
   }
 
-  function displaySenses(target, index, text, {context:gloss, adverbEndings, shortNounLength}) {
+  function displaySenses(target, index, text, {context:gloss, adverbEndings, shortNounLength, objectKinds}) {
     const {expression, ranges} = target;
     const surface = word(target.surface);
     const before = ranges && text ? text.slice(0, ranges[0][0]).trimEnd() : '';
@@ -952,7 +1020,6 @@
       }
     }
     const senses = index.entries[lemma + '|' + pos];
-    if (target.phrasal?.senses.length) return {lemma:target.phrasal.word.split(' ')[0], pos, senses:target.phrasal.senses};
     if (!senses && !expression && pos === 'adv' && surface.endsWith('ly')) {
       // Derive only from attested adjective glosses, using the target language's endings.
       const adj = surface.endsWith('ily') ? surface.slice(0,-3)+'y' : surface.slice(0,-2);
@@ -964,9 +1031,18 @@
       if (derived.length) return {lemma:surface, pos, senses:derived};
     }
     if (!senses) return;
+    const objectIs = kind => {
+      const noun = word(target.object || '');
+      const glosses = index.entries[(index.forms[noun+'|noun'] || noun)+'|noun'];
+      return !!glosses && new RegExp(objectKinds[kind]).test(glosses[0]);
+    };
     if (!expression && ranges && text) {
-      const context = conversationalSense(surface, before, after, target, gloss);
-      if (context) return {lemma, pos, senses:[context]};
+      const context = conversationalSense(surface,before,after,target,gloss,lemma,senses,objectIs);
+      if (context) {
+        const first = Array.isArray(context) ? context : [context];
+        const alternatives = index.entries[lemma+'|adj'] || [];
+        return {lemma,pos,senses:[...new Set([...first,...senses,...alternatives])],focus:first.length};
+      }
       // A bare one-syllable noun is poor evidence for a title or a personal name.
       if (pos === 'noun' && /^[A-Z][a-z]/.test(target.surface) && senses.length === 1 && senses[0].length === shortNounLength &&
         (target.deprel === 'vocative' || (target.upos === 'PROPN' && target.deprel === 'flat') ||
@@ -985,8 +1061,7 @@
       /^(?:that|i|you|we|they|he|she|it|there|not|so|the|this|these|those)\b/i.test(after)) preferred = gloss.afraidIntro;
     if (surface === 'cool' && (/^with\b/i.test(after) || (/^(?:[?.!,]|$)/.test(after) &&
       /(?:\b(?:that|this|it|we|you|is|are)|['’](?:s|re))$/i.test(before)))) preferred = gloss.coolAgreement;
-    if (lemma === 'cast' && /^(?:spells?|curses?|magic|hex)$/i.test(target.object)) preferred = gloss.castMagic;
-    if (lemma === 'cast' && /^(?:me|us|him|her|them|you|actors?)$/i.test(target.object)) preferred = gloss.castActor;
+    if (lemma === 'cast' && target.object) preferred = objectIs('magic') ? gloss.castMagic : personObject(target) && gloss.castActor;
     if (lemma === 'count' && !target.object) {
       if (/^as\b/i.test(after) || /\b(?:that|it|this|those|these|doesn't|don't|didn't)$/i.test(before)) preferred = gloss.countQualified;
       else if (/\b(?:every|each)\s+\w+$/i.test(before)) preferred = gloss.countImportance;
@@ -994,12 +1069,12 @@
     if (lemma === 'copy' && /\b(?:do you|can you|i)$/i.test(before) && /^[.?!]/.test(after)) preferred = gloss.copyRadio;
     if (surface === 'just' && /^(?:when|as|then|in time)\b/i.test(after)) preferred = gloss.justTime;
     if (lemma === 'take' && /^(?:(?:a|an|one|two|three|some|\d+)\s+)?(?:time|while|minutes?|seconds?|hours?|days?|years?)\b/i.test(after)) preferred = gloss.takeTime;
-    if (lemma === 'make' && /^(?:money|a living|a profit|\$)/i.test(after)) preferred = gloss.makeMoney;
+    if (lemma === 'make' && (objectIs('earnings') || after.startsWith('$'))) preferred = gloss.makeMoney;
     if (lemma === 'see' && /^(?:[.!?]|$)/.test(after) && /\bi$/i.test(before)) preferred = gloss.seeUnderstood;
     if (lemma === 'get' && surface === 'got' && /(?:\b(?:have|has)(?:\s+\w+)?|['’](?:s|ve))$/i.test(before)) preferred = gloss.gotPossession;
     if (lemma === 'then' && /\b(?:back|by|until|since)$/i.test(before)) preferred = gloss.thenTime;
     if (lemma === 'really' && /(?:\bnot|n't)$/i.test(before)) preferred = gloss.notReally;
-    if (lemma === 'have' && /^(?:(?:a|some)\s+)?(?:breakfast|lunch|dinner|food|meal|snack)\b/i.test(after)) preferred = gloss.haveMeal;
+    if (lemma === 'have' && objectIs('meal')) preferred = gloss.haveMeal;
     if (preferred && senses.includes(preferred)) return {lemma, pos, senses: [preferred, ...senses.filter(s => s !== preferred)]};
     return {lemma, pos, senses};
   }
@@ -1019,7 +1094,7 @@
         && h.ranges[0][0] === target.ranges[0][0] && h.ranges[0][1] === target.ranges[0][1])) continue;
       const meanings = senses.slice(0, count);
       const hit = {word, pos: display?.pos || pos, gloss: meanings.join('; ')};
-      if (index) Object.assign(hit, {meanings, ranges: target.ranges, surface, expression: !!target.expression});
+      if (index) Object.assign(hit, {meanings, senses, focus:display?.focus, ranges:target.ranges, surface, expression:!!target.expression});
       hits.push(hit);
     }
     return {source: index ? 'meanings' : dictionary ? 'wiktionary' : 'unavailable',

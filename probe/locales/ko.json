@@ -10,14 +10,20 @@
     ]
   ],
   "shortNounLength": 1,
+  "objectKinds": {
+    "vehicle": "(?:차|배|버스|택시|보트|전철|지하철|도시철도|트램|셔틀|트럭|비행기|여객기|항공기|항공편|차편|수송선|여객선|탈것)$|^비행$",
+    "amount": "(?:돈|값|가격|요금|수수료|통행료|임대료|금|액|세|달러|페니)$",
+    "earnings": "^(?:돈|현금|이익|수익|재산|생계|달러)$",
+    "magic": "주문|저주|마법|마술|주술",
+    "meal": "식사|음식|간식|밤참|브런치",
+    "legal": "혐의|소송|고소|고발|항소|수사|기소"
+  },
   "context": {
     "rightTag": "맞지",
     "rightLocation": "바로",
     "rightAllReply": "좋아",
     "rightAllModifier": "괜찮은",
     "godThank": "다행이다",
-    "godExclamation": "세상에",
-    "swear": "젠장",
     "particleIntensifier": "완전히",
     "politePlease": "부디",
     "excuseMe": "실례합니다",
@@ -30,11 +36,16 @@
     "kindOf": "좀",
     "soQuestion": "그래서",
     "soTransition": "그럼",
-    "guysAddress": "얘들아",
-    "friendAddress": "이봐",
+    "friendAddress": [
+      "친구야",
+      "이봐"
+    ],
     "boyExclamation": "이런",
     "childAddress": "얘야",
-    "dearAddress": "자기야",
+    "dearAddress": [
+      "자기야",
+      "얘야"
+    ],
     "morningGreeting": "좋은 아침",
     "wellPause": "음",
     "rightTransition": "자",
@@ -76,6 +87,203 @@
     "gotPossession": "가지고 있다",
     "thenTime": "그때",
     "notReally": "그다지",
-    "haveMeal": "먹다"
+    "haveMeal": "먹다",
+    "groupAddress": {
+      "folks": [
+        "여러분",
+        "사람들"
+      ],
+      "ladies": [
+        "여러분",
+        "숙녀들"
+      ],
+      "guys": [
+        "얘들아",
+        "여러분"
+      ],
+      "gentlemen": [
+        "여러분",
+        "남자들"
+      ]
+    },
+    "religiousExclamation": [
+      "맙소사",
+      "주님"
+    ],
+    "mildExclamation": [
+      "맙소사",
+      "세상에"
+    ],
+    "titles": {
+      "lord": [
+        "경"
+      ],
+      "lady": [
+        "부인"
+      ],
+      "sir": [
+        "경"
+      ],
+      "miss": [
+        "양"
+      ]
+    },
+    "money": {
+      "bucks": [
+        "달러"
+      ],
+      "grand": [
+        "천 달러"
+      ],
+      "quid": [
+        "파운드"
+      ],
+      "dimes": [
+        "십 센트"
+      ]
+    },
+    "sirAddress": [
+      "선생님",
+      "상관님"
+    ],
+    "madamAddress": [
+      "부인",
+      "여사님"
+    ],
+    "sickOf": [
+      "질린"
+    ],
+    "positiveCertain": [
+      "확신하는"
+    ],
+    "tellStraight": [
+      "솔직히"
+    ],
+    "comeClean": [
+      "솔직하게"
+    ],
+    "deadModifier": [
+      "완전히"
+    ],
+    "dearLetter": [
+      "친애하는"
+    ],
+    "bloodyModifier": [
+      "빌어먹을",
+      "피투성이의"
+    ],
+    "testPositive": [
+      "양성인"
+    ],
+    "deceased": [
+      "고인이 된"
+    ],
+    "fatherTitle": [
+      "신부님"
+    ],
+    "theCrown": [
+      "왕권",
+      "왕관"
+    ],
+    "cabinetOffice": [
+      "내각"
+    ],
+    "inCharge": [
+      "책임",
+      "담당"
+    ],
+    "forASpell": [
+      "한동안"
+    ],
+    "familyFolks": [
+      "부모님",
+      "가족"
+    ],
+    "drinkShot": [
+      "한 잔"
+    ],
+    "objectJoint": [
+      "대마초 담배",
+      "가게"
+    ],
+    "cheersReply": [
+      "건배",
+      "고마워"
+    ],
+    "chargeDevice": [
+      "충전하다"
+    ],
+    "chargeAccuse": [
+      "기소하다",
+      "혐의를 씌우다"
+    ],
+    "chargeFee": [
+      "청구하다"
+    ],
+    "hurtObject": [
+      "다치게 하다",
+      "상처 주다"
+    ],
+    "serveTime": [
+      "복역하다",
+      "복무하다"
+    ],
+    "moveObject": [
+      "옮기다"
+    ],
+    "dealObject": [
+      "거래하다",
+      "나눠 주다"
+    ],
+    "dropLegal": [
+      "취하하다",
+      "그만두다"
+    ],
+    "runBusiness": [
+      "운영하다"
+    ],
+    "catchTransport": [
+      "타다"
+    ],
+    "blowIt": [
+      "망치다"
+    ],
+    "missChance": [
+      "놓치다"
+    ],
+    "swearNonsense": "헛소리",
+    "swearFrustration": "젠장",
+    "curseModifier": "빌어먹을",
+    "degreeIntensifier": "엄청",
+    "titleMajesty": "폐하",
+    "titleGrace": "전하",
+    "ohDear": "이런",
+    "replies": {
+      "absolutely": "물론이지",
+      "certainly": "물론이죠",
+      "definitely": "그럼",
+      "exactly": "바로 그거야",
+      "precisely": "맞아",
+      "indeed": "그러게",
+      "seriously": "진짜로",
+      "obviously": "당연하지",
+      "surely": "설마",
+      "perfect": "좋아",
+      "brilliant": "훌륭해",
+      "excellent": "훌륭해",
+      "lovely": "좋아",
+      "wonderful": "멋져",
+      "fantastic": "멋져",
+      "cool": "좋아",
+      "awesome": "끝내줘",
+      "unbelievable": "말도 안 돼",
+      "ridiculous": "어이가 없네",
+      "impossible": "말도 안 돼",
+      "agreed": "동의해",
+      "deal": "좋아",
+      "done": "됐어",
+      "terrific": "훌륭해",
+      "fabulous": "멋져"
+    }
   }
 }

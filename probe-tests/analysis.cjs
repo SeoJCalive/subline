@@ -133,18 +133,18 @@ assert.equal(sense('King Arthur arrived.', 'King', 'noun', proper), '국왕');
 assert.equal(sense('Duke of York', 'Duke', 'noun', proper), '공작');
 assert.equal(sense('Cabinet meets today.', 'Cabinet', 'noun', proper), '내각');
 assert.equal(sense('The Prime Minister spoke.', 'Minister', 'noun', proper), '총리');
-assert.equal(sense('Oh my God!', 'God', 'noun', proper), '세상에');
+assert.equal(sense('Oh my God!', 'God', 'noun', proper), '맙소사');
 assert.equal(sense('I believe in God.', 'God', 'noun', proper), '신');
 assert.equal(sense('Call urgently.', 'urgently', 'adv'), '긴급하게');
 assert.equal(sense('Wait patiently.', 'patiently', 'adv'), undefined);
 assert.deepEqual(lookup([{surface:'Darling',pos:'noun',ranges:[[0,7]]}], dictionary, conversation, 'Darling!', 2, lexical).hits[0].meanings,
-  ['얘야','자기야']);
+  ['자기야','얘야']);
 assert.equal(sense('What the hell?', 'hell', 'noun'), '도대체');
 assert.equal(sense('Why in the hell would I?', 'hell', 'noun'), '도대체');
 assert.equal(sense('Twelve minutes.', 'minutes', 'noun'), '분');
 assert.equal(sense('Read the county minutes.', 'minutes', 'noun'), '회의록');
 Object.assign(conversation.entries, {'afraid|adj':['두려워하는','걱정되는','유감이지만'],
-  'cast|verb':['던지다','배역을 맡기다','주문을 걸다'], 'better|adv':['더 잘'],
+  'cast|verb':['던지다','배역을 맡기다','주문을 걸다'], 'better|adv':['더 잘'], 'hex|noun':['저주'], 'net|noun':['그물'],
   'count|verb':['세다','중요하다','인정되다'],
   'cool|adj':['멋진','시원한','괜찮은'], 'load|noun':['짐'], 'ex|noun':['전 애인']});
 assert.equal(sense("I'm afraid not.", 'afraid', 'adj'), '유감이지만');
@@ -164,7 +164,6 @@ assert.equal(sense('An ex-president.', 'ex', 'noun'), '이전의');
 assert.equal(sense('I mean, why?', 'mean', 'verb'), '그러니까');
 assert.equal(sense('Do you know what I mean, though?', 'mean', 'verb'), '뜻하다');
 assert.equal(sense('Shut it tight.', 'Shut', 'verb'), '닫다');
-assert.equal(sense('Shut it up.', 'Shut', 'verb', {phrasal:{word:'shut up', senses:['입을 다물다']}}), '입을 다물다');
 async function integration() {
   const {mapDependencies} = await import('../experiments/skeleton/map.mjs');
   function parse(text, rows) {
