@@ -1120,6 +1120,32 @@ def check_list_meanings(ui,worker):
     for query, word in [('lap t','laptop'),("darlin'",'darling'),('constr','construct'),('constructor','constructor')]:
         search.fill(query)
         expect(row(word)).to_be_visible()
+    # Names that share a line share its slot, and a list that shows every match does not promise more.
+    count = ui.locator('#list > small')
+    for query in ['high','bag']:
+        search.fill(query)
+        expect(count).to_have_text('검색 결과 · 40개 이상')
+    left = ui.evaluate('''async query => {
+      const index = await (await import('./locale.mjs')).loadMeanings('ko');
+      const shown = new Set([...document.querySelectorAll('#list .line b')].map(b => b.textContent));
+      return [...new Set(Object.keys(index.entries).map(key => key.split('|')[0]))].filter(word => word.includes(query) && !shown.has(word));
+    }''','bag')
+    worker.evaluate("words => chrome.storage.local.set(Object.fromEntries(words.map(word => ['rule:'+word,'hide'])))",left)
+    expect(count).to_have_text(f'검색 결과 · {40+len(left)}개')
+    expect(ui.locator('#list .line')).to_have_count(40+len(left))
+    # My own words are not all there is when the dictionary cannot be read.
+    closed = ui.context.new_page()
+    closed.add_init_script("{ const read = fetch; window.fetch = (url,...rest) => String(url).endsWith('/meanings.json') ? Promise.reject(Error('closed')) : read(url,...rest); }")
+    closed.goto(ui.url)
+    worker.evaluate("word => chrome.storage.local.set({['saved:'+word]:{word,meaning:'',sentence:'',title:'',addedAt:1}})",left[0])
+    closed.locator('nav button').last.click()
+    closed.locator('#saved').click()
+    closed.locator('#search').fill(left[0])
+    expect(closed.locator('#list .line')).to_have_count(1)
+    expect(closed.locator('#empty')).to_have_text('사전을 열지 못했습니다.')
+    expect(closed.locator('#empty')).to_be_visible()
+    closed.close()
+    worker.evaluate("words => chrome.storage.local.remove(words.flatMap(word => ['rule:'+word,'saved:'+word]))",left)
     # A line that is cut off opens too, and only then.
     search.fill('let the cat')
     expect(row('let the cat out of the bag')).to_be_visible()

@@ -419,15 +419,15 @@ function renderList() {
   let shown = [], more = false;
   if (query) {
     if (dictionary) lookup ??= wordSearch(dictionary);
-    const found = dictionary ? lookup(query,resultLimit) : {matches:[],more:false};
-    const mine = new Map(rows.map(row => [row.word,row]));
-    more = found.more;
+    const found = dictionary ? lookup(query,resultLimit) : {matches:[],beyond:[]};
+    const mine = new Map(rows.map(row => [row.word,row])), beyond = new Set(found.beyond);
+    more = found.beyond.some(word => !mine.has(word));
     shown = found.matches.map(item => ({word:item.word,tier:item.tier,item,row:mine.get(item.word)}));
     const known = new Set(found.matches.map(item => item.word));
     // Never hide a word that is already in the list, even when the dictionary has no entry for it.
     for (const row of rows) {
       const word = row.word, lower = word.toLowerCase();
-      if (known.has(word) || !lower.includes(query)) continue;
+      if (known.has(word) || !lower.includes(query) && !beyond.has(word)) continue;
       shown.push({word,row,tier:lower.startsWith(query) ? 2 : (' '+lower).includes(' '+query) ? 3 : 4});
     }
     shown.sort((a,b) => a.tier-b.tier || a.word.length-b.word.length || a.word.localeCompare(b.word,'en'));
@@ -500,8 +500,11 @@ function renderList() {
     // Enter pressed again right after adding must not take the word out.
     (next && (!next.matches('.remove') || focused.matches('.remove')) ? next : search).focus({preventScroll:true});
   }
-  $('#empty').hidden = !!shown.length;
+  // Without the dictionary, my own words are not all there is to find. An exception says so on its line already.
+  const partial = !!query && bulk.hidden && !dictionary && !editingRules;
+  $('#empty').hidden = !!shown.length && !partial;
   $('#empty').classList.toggle('plain',!!query);
+  $('#empty').classList.toggle('partial',!!shown.length);
   const missing = dictionary === undefined ? copy.loading : dictionary ? copy.noResults : locale.lookupText.unavailable;
   if (!query) $('#empty').textContent = editingRules ? copy.emptyRules : copy.empty;
   else if (/\p{Script=Hangul}/u.test(query)) $('#empty').textContent = copy.searchEnglish;

@@ -32,10 +32,11 @@ export function wordSearch(index) {
   const spaced = Object.entries(index.forms).map(([form,word]) => [form.split('|')[0],word])
     .filter(([form,word]) => form !== word && form.includes(' ') && form.replaceAll(' ','') === word);
   const sensesOf = wordSenses(index);
+  const titled = name => index.variants?.titles?.[name] || name;
   return (query, limit = 0) => {
     const matches = new Map();
     function add(name, tier) {
-      const word = index.variants?.titles?.[name] || name;
+      const word = titled(name);
       if (!matches.has(word)) matches.set(word,tier);
     }
     const [head,...rest] = query.split(' ');
@@ -47,18 +48,22 @@ export function wordSearch(index) {
       for (const {word} of readings(index,key)) add(word,word === key ? 0 : 1);
     }
     const slots = limit - matches.size;
-    let more = false;
+    let beyond = [];
     if (slots > 0) {
-      const tiers = [[],[],[]], cap = slots+1;
-      for (const [form,word] of spaced) if (query.includes(' ') && form.startsWith(query) && !matches.has(word)) tiers[0].push(word);
+      const tiers = [[],[],[]], listed = new Set(matches.keys());
+      // Her majesty and his majesty are one line, so they take one slot.
+      const put = (name, tier) => {
+        const word = titled(name);
+        if (!listed.has(word)) tiers[tier].push(word);
+        listed.add(word);
+      };
+      for (const [form,word] of spaced) if (query.includes(' ') && form.startsWith(query)) put(word,0);
       const bounded = [' '+query,' '+prefix];
       for (const word of words) {
-        if (matches.has(word) || tiers[0].includes(word)) continue;
         const tier = word.startsWith(query) || word.startsWith(prefix) ? 0
           : bounded.some(part => word.includes(part)) ? 1
           : query.length > 1 && (word.includes(query) || word.includes(prefix)) ? 2 : -1;
-        if (tier >= 0 && tiers[tier].length < cap) tiers[tier].push(word);
-        if (tiers.every(list => list.length >= cap)) break;
+        if (tier >= 0) put(word,tier);
       }
       // Each kind of match keeps a share of the slots, so a short word cannot crowd out the expressions that contain it.
       let room = slots;
@@ -72,10 +77,10 @@ export function wordSearch(index) {
         taken[i].push(...extra);
         room -= extra.length;
       }
-      more = tiers.some((list,i) => list.length > taken[i].length);
+      beyond = tiers.flatMap((list,i) => list.slice(taken[i].length));
       for (const [i,list] of taken.entries()) for (const word of list) add(word,i+2);
     }
-    return {more,matches:[...matches].map(([word,tier]) => ({word,tier,senses:sensesOf(word)}))};
+    return {beyond,matches:[...matches].map(([word,tier]) => ({word,tier,senses:sensesOf(word)}))};
   };
 }
 

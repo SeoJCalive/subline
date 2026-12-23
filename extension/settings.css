@@ -272,6 +272,7 @@ aside[inert] { opacity:.45; }
 #empty { position:relative; top:45%; margin:0; text-align:center; color:var(--muted); word-break:keep-all; }
 #empty.plain { top:36%; }
 #empty.plain::before { display:none; }
+#empty.partial { top:0; margin:12px 0; }
 #empty::before {
   content:''; position:absolute; bottom:calc(100% + 10px); left:calc(50% - 20px); width:40px; height:40px;
   background:var(--muted); mask:center / contain no-repeat var(--bookmark);
