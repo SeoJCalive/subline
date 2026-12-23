@@ -11,7 +11,7 @@ for (const row of readFileSync(new URL('../../dict/choices.csv',import.meta.url)
   (choices[lemma+'|'+pos] ??= []).push([beside,sense]);
 }
 // Kinds of nouns come from their own senses, never from a list of nouns.
-const objects = {'fee|noun':['요금'],'ferry|noun':['나룻배'],'tram|noun':['전차'],'thief|noun':['도둑'],'invoice|noun':['계좌'],
+const objects = {'fee|noun':['요금'],'customer|noun':['손님'],'ferry|noun':['나룻배'],'tram|noun':['전차'],'thief|noun':['도둑'],'invoice|noun':['계좌'],
   'gala|noun':['행사'],'dispute|noun':['불만','소송'],'gossip|noun':['화제'],'mezcal|noun':['위스키'],'old|adj':['오래된'],
   'hour|noun':['시간'],'minutes|noun':['회의록'],'minute|noun':['분']};
 function interpret(text,token,item,entries=objects) {
@@ -105,9 +105,20 @@ assert.deepEqual(beside("It's going to take an hour.",'take','verb','take',take,
 assert.deepEqual(beside('It takes ten minutes.','takes','verb','take',take,{subject:'It',object:'minutes',objectPos:'NOUN'}),['걸리다']);
 assert.deepEqual(beside('I take an hour.','take','verb','take',take,{subject:'I',object:'hour',objectPos:'NOUN'}),[]);
 assert.deepEqual(beside('They serve two hours in jail.','serve','verb','serve',serve,{object:'hours',objectPos:'NOUN'}),['복역하다']);
-assert.deepEqual(beside('They serve two hours, in jail.','serve','verb','serve',serve,{object:'hours',objectPos:'NOUN'}),[]);
+// Without the words that tell the longer rows apart, it is one of their senses.
+assert.deepEqual(beside('They serve two hours, in jail.','serve','verb','serve',serve,{object:'hours',objectPos:'NOUN'}),['복역하다','복무하다']);
 assert.deepEqual(beside("Ann's late old uncle.",'late','adj','late',late),['작고한']);
 assert.deepEqual(beside("It's late, uncle.",'late','adj','late',late),[]);
+// Whether somebody longs for a place does not depend on the tense. What was missed once went by.
+for (const [text,sense] of [['I miss this place.','그리워하다'],["I'll miss this place.",'그리워하다'],["I'm gonna miss this place.",'그리워하다'],
+  ["I've missed this place.",'그리워하다'],['Have you missed this place?','그리워하다'],['I missed this place.','놓치다'],["Don't miss this place.",'놓치다'],
+  ["I'm missing the place.",'놓치다'],["I'll miss the ferry.",'놓치다']]) {
+  const [surface] = text.match(/miss(?:ed|ing)?/), object = text.match(/(\w+)\W*$/)[1];
+  assert.deepEqual(beside(text,surface,'verb','miss',['그리워하다','놓치다'],{object,objectPos:'NOUN',objectDet:'det'}).slice(0,1),sense === '놓치다' ? [sense] : [],text);
+}
+// An object asks for the sense that makes somebody do it, and only for the causative of the first one.
+assert.deepEqual(analysis.withObject(['진정하다','진정시키다'],language.context.causative),['진정시키다','진정하다']);
+assert.deepEqual(analysis.withObject(['미루다','정떨어지게 하다'],language.context.causative),['미루다','정떨어지게 하다']);
 // The longer row wins: charging an invoice is billing, charging it with something is not.
 assert.deepEqual(beside('Charge the invoice with fraud.','Charge','verb','charge',['청구하다','기소하다'],{object:'invoice',objectPos:'NOUN',objectDet:'det'}),['기소하다']);
 

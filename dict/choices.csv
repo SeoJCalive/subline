@@ -12,6 +12,8 @@ adv,just,~ as,딱
 adv,just,~ then,딱
 adv,just,~ when,딱
 adv,really,not ~,그다지
+adv,remotely,not ~,조금도
+adv,remotely,not even ~,조금도
 adv,straight,tell [person] ~,솔직히
 adv,then,back ~,그때
 adv,then,by ~,그때
@@ -27,6 +29,8 @@ noun,joint,roll ~,대마초 담배
 noun,joint,smoke ~,대마초 담배
 noun,minute,give [person] a ~,잠깐
 noun,shot,~ of [drink],한 잔
+noun,snap,~ of a finger,튕김
+noun,snap,~ of one's finger,튕김
 noun,spell,a short ~,기간
 verb,blow,~ it,망치다
 verb,cast,~ [person],배역을 맡기다
@@ -58,6 +62,12 @@ verb,have,~ snack,먹다
 verb,have,~ supper,먹다
 verb,hurt,~ [person],해치다
 verb,hurt,~ feeling,상처를 주다
+verb,lie,~ awake,누워 있다
+verb,lie,~ in bed,누워 있다
+verb,lie,~ on the bed,누워 있다
+verb,lie,~ on the floor,누워 있다
+verb,lie,~ on the ground,누워 있다
+verb,lie,~ there,누워 있다
 verb,make,~ $,벌다
 verb,make,~ buck,벌다
 verb,make,~ cash,벌다
@@ -68,6 +78,7 @@ verb,make,~ money,벌다
 verb,make,~ profit,벌다
 verb,miss,~ [event],놓치다
 verb,miss,~ [vehicle],놓치다
+verb,move,~ [person] to [place],옮기다
 verb,move,~ [thing],옮기다
 verb,run,~ [race],달리다
 verb,run,~ [thing],운영하다
@@ -75,9 +86,17 @@ verb,serve,~ [time] in jail,복역하다
 verb,serve,~ [time] in prison,복역하다
 verb,serve,~ [time] in the army,복무하다
 verb,serve,~ [time] in the military,복무하다
+verb,serve,~ country,복무하다
+verb,serve,~ in the army,복무하다
+verb,serve,~ in the military,복무하다
+verb,serve,~ king,복무하다
+verb,serve,~ queen,복무하다
 verb,serve,~ sentence,복역하다
 verb,serve,~ time,복역하다
+verb,snap,~ of a finger,손가락을 튕기다
+verb,snap,~ of one's finger,손가락을 튕기다
 verb,spend,~ [time],보내다
+verb,stagger,~ [thing],시차를 두다
 verb,suppose,~ to,하기로 되어 있다
 verb,take,it ~ [time],걸리다
 verb,take,this ~ [time],걸리다

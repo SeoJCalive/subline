@@ -1110,6 +1110,17 @@
     return t.objectPos === 'PROPN' && !t.objectDet || /^(?:me|you|him|her|us|them|(?:some|every|any|no)(?:one|body))$/i.test(t.object) ||
       nlp('the ' + (index.forms[noun + '|noun'] || noun)).has('(#Person|#Actor)');
   }
+  // General Webb and Yes, Major! are officers, a General Election is not.
+  function titled(t, before, after, index) {
+    const next = after.match(/^[A-Z][\p{L}'’]+/u)?.[0];
+    return (next ? !isKind(next,index,'') || nlp(next).has('#Person') : after.startsWith(',') || !!before && /^(?:[.!?…]|$)/.test(after)) &&
+      capital.test(t.surface) && nlp(t.surface + ' Smith').has('^#Honorific');
+  }
+  // Worry and freak out feel something or make somebody feel it. An object asks for the second.
+  function withObject(senses, endings) {
+    const made = senses.find(sense => endings.some(([own,done]) => senses[0].endsWith(own) && sense === senses[0].slice(0,-own.length)+done));
+    return made ? [...new Set([made,...senses])] : senses;
+  }
   const clauseEnd = /[.,!?;:…—–"“”()[\]♪]|\n\s*[-‐]/;
   const unitsOf = text => text.replace(/\bcouple of\b/gi,'few').match(/\$|[\p{L}\d]+(?:['’][\p{L}\d]+)*/gu) || [];
   const determiner = /^(?:an?|the|this|that|these|those|some|any|no|another|my|your|his|her|its|our|their)$/;
@@ -1149,18 +1160,25 @@
       });
     };
     const left = unitsOf(before.split(clauseEnd).at(-1)).reverse(), right = unitsOf(after.split(clauseEnd)[0]);
+    const near = t.pos === 'verb' ? t.subject : t.verb, begun = new Map();
     let best, most = 0;
     for (const [beside,sense] of index.choices[key]) {
       const [head,tail] = beside.split('~').map(side => side.split(' ').filter(Boolean));
       // The longer row is the closer one, a word is closer than a kind, and [thing] is only what is left.
       const weight = [...head,...tail].reduce((n,name) => n+(name === '[thing]' ? 1 : name[0] === '[' ? 3 : 4),0);
-      if (weight > most && stands(head.reverse(),left,t.pos === 'verb' ? t.subject : t.verb) && stands(tail,right,t.object)) {
+      if (weight > most && stands(head.reverse(),left,near) && stands(tail,right,t.object)) {
         most = weight;
-        best = {sense,focus:tail[0] === '[thing]' ? 2 : 1};
-      }
+        best = {senses:[sense],focus:tail[0] === '[thing]' ? 2 : 1};
+      } else if (!head.length && tail.length > 1 && tail[0][0] === '[') begun.set(tail[0],(begun.get(tail[0]) || new Set()).add(sense));
     }
+    // He served ten years leaves open what the longer rows tell apart, in prison or in the army: it is one of those.
+    if (!best) for (const [name,senses] of begun) if (senses.size > 1 && stands([name],right,t.object)) return {senses:[...senses],focus:senses.size};
     return best;
   }
+  const start = '(?:^|[.!?,;—-]\\s*|\\b(?:and|but|so|because|that|if|how)\\s+)', somebody = '(?:i|you|we|they|he|she)';
+  const always = '(?:\\s+(?:really|still|just|do|also|kinda|so|already|always|never))*$';
+  const misses = new RegExp(`(?:${start}|\\b(?:do|does|will|would)\\s+)${somebody}(?:['’](?:ll|d)|\\s+(?:will|would|won['’]t)|(?:['’](?:m|re|s)|\\s+(?:am|are|is))\\s+(?:gonna|going\\s+to))?${always}`,'i');
+  const hasMissed = new RegExp(`(?:${start}${somebody}(?:['’](?:ve|s)|\\s+(?:have|has))|\\b(?:have|has)\\s+${somebody})${always}`,'i');
   // What the place in the sentence, the punctuation or a capital decides, not the words beside it.
   // Only reinterpret an attested entry. Punctuation matters: 'right here',
   // 'the right turn' and 'Right, ...' have different functions in dialogue.
@@ -1199,10 +1217,9 @@
       if (w === 'cabinet' && /^[A-Z][a-z]/.test(t.surface)) return context.cabinetOffice;
       if (w === 'cheers' && end) return context.cheersReply;
     }
-    // Whatever is one's own, or is missed right now, is longed for. The rest went by.
+    // Whatever is one's own is longed for, and so is what somebody misses, will miss or has missed. The rest went by.
     if (t.pos === 'verb' && word === 'miss' && /^(?:NOUN|PROPN)$/.test(t.objectPos) && !personObject(t,index) &&
-        (t.indefinite || t.objectDet !== 'nmod:poss' &&
-        !(/^miss(?:es)?$/.test(w) && /(?:^|[.!?,;—-]\s*|\b(?:and|but|so|because|that|if|how|do|does)\s+)(?:i|you|we|they|he|she)(?:\s+(?:really|still|just|do|also|kinda|so|already))*$/i.test(before))))
+        (t.indefinite || t.objectDet !== 'nmod:poss' && !(w === 'missed' ? hasMissed.test(before) : /^miss(?:es)?$/.test(w) && misses.test(before))))
       return [...context.missChance,senses[0]];
     if (w === 'right' && /,$/.test(before) && after.startsWith('?')) return context.rightTag;
     if (w === 'right' && t.deprel === 'advmod' && t.parent?.upos !== 'VERB' && t.parent?.ranges[0][0] > t.ranges[0][0]) return context.rightLocation;
@@ -1259,6 +1276,11 @@
       if (surface === 'there' && /^(?:is|are|was|were|(?:must|may|can|might|will)\s+be)\b/i.test(after)) return;
       if (pos !== 'other' && /^(?:here|there|later|just)$/.test(surface)) pos = 'adv';
       if (surface === 'next' && pos === 'noun') pos = 'adj';
+      // He opened the safe: with an article and no noun behind it, the word is the noun.
+      if (pos === 'adj' && index.entries[surface+'|noun'] && (titled(target,before,after,index) ||
+        target.determined && /^(?:i?obj|obl|nmod|nsubj)/.test(target.deprel))) pos = 'noun';
+      // Miss takes an object, so whoever is missing without one is gone.
+      if (surface === 'missing' && pos === 'verb' && !target.object && target.deprel !== 'acl:relcl' && index.entries['missing|adj']) pos = 'adj';
       if (pos === 'noun' && /^(?:good|okay|sure|pretty|nice|cool|sorry|great|wrong|right|alright)$/.test(surface) &&
         !/\b(?:a|the|my|your)$/i.test(before) && index.entries[surface+'|adj']) pos = 'adj';
       if (surface === 'miss' && target.surface === 'Miss' && /^[A-Z][a-z]/.test(after)) pos = 'noun';
@@ -1267,7 +1289,7 @@
       if (surface === 'mean' && pos === 'adj' && /\b(?:it|that|this|you)$/i.test(before)) pos = 'verb';
       // A group infinitive can include other words. Prefer the attested single-word form.
       const base = surface.replace(/'s$/, '');
-      const root = index.forms[base + '|' + pos];
+      const root = pos === 'verb' && target.root || index.forms[base + '|' + pos];
       if (base === 'minutes' && pos === 'noun' && index.entries['minute|noun'] &&
         (quantity.test(before) || /\b(?:last|next|more|extra)$/i.test(before) ||
           /^(?:ago|later|early|late|left|away|before|after|until|to go)\b/i.test(after))) lemma = 'minute';
@@ -1282,7 +1304,7 @@
     if (!senses) return;
     if (!expression && ranges && text) {
       const chosen = index.choices?.[lemma+'|'+pos] && chosenSense(target,before,after,lemma+'|'+pos,index);
-      if (chosen) return {lemma,pos,senses:[...new Set([chosen.sense,...senses])],focus:chosen.focus};
+      if (chosen) return {lemma,pos,senses:[...new Set([...chosen.senses,...senses])],focus:chosen.focus};
       const context = conversationalSense(surface,before,after,target,gloss,lemma,senses,index);
       if (context) {
         const first = Array.isArray(context) ? context : [context];
@@ -1315,7 +1337,7 @@
     if (lemma === 'see' && /^(?:[.!?]|$)/.test(after) && /\bi$/i.test(before)) preferred = gloss.seeUnderstood;
     if (lemma === 'get' && surface === 'got' && /(?:\b(?:have|has)(?:\s+\w+)?|['’](?:s|ve))$/i.test(before)) preferred = gloss.gotPossession;
     if (preferred && senses.includes(preferred)) return {lemma, pos, senses: [preferred, ...senses.filter(s => s !== preferred)]};
-    return {lemma, pos, senses};
+    return {lemma, pos, senses: pos === 'verb' && target.object ? withObject(senses,gloss.causative) : senses};
   }
 
   function lookup(targets, dictionary, index, text, count = 2, language) {
@@ -1349,7 +1371,7 @@
     return form;
   }
 
-  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, tagWords, categories, captions};
+  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, tagWords, categories, captions};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();

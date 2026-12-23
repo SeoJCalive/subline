@@ -457,14 +457,14 @@ def check_keyboard(ui,player,worker):
     # The lookup shows what saving keeps, with the other part of speech apart from the one it names.
     player.evaluate("show('He opened the safe.')")
     layer.get_by_role('button',name='safe',exact=True).click(modifiers=['Shift'])
-    expect(box.locator('.reading-summary')).to_have_text('형용사 안전한 · 무사한')
+    expect(box.locator('.reading-summary')).to_have_text('명사 금고')
     expect(box.locator('.reading-rest')).to_be_hidden()
     box.locator('summary').click()
-    expect(box.locator('.reading-rest')).to_have_text('금고')
+    expect(box.locator('.reading-rest')).to_have_text('안전한 · 무사한')
     expect(box.locator('.reading-rest')).to_be_visible()
     box.locator('.save').click()
     expect(box.locator('.save')).to_have_text('−')
-    assert worker.evaluate('chrome.storage.local.get("saved:safe")')['saved:safe']['meaning'] == '안전한 · 무사한 · 금고'
+    assert worker.evaluate('chrome.storage.local.get("saved:safe")')['saved:safe']['meaning'] == '금고 · 안전한 · 무사한'
     box.locator('.save').click()
     expect(box.locator('.save')).to_have_text('+')
     box.locator('.close').click()
@@ -1021,13 +1021,17 @@ def check_readings(ui):
         const {words,items} = await analyze(line);
         for (const w of words) if (!w.family) out[line+'|'+w.word] = w;
         out[line] = {subjects:items.filter(i => i.kind === 'chunk' && i.label === 'subject').map(i => i.ranges.map(r => line.slice(...r))),
-          groups:words.filter(w => w.family && !w.registeredOnly).map(w => w.word)};
+          groups:words.filter(w => w.family && !w.registeredOnly).map(w => w.word),
+          phrases:Object.fromEntries(words.filter(w => w.family).map(w => [w.word,w.senses[0]]))};
       }
       return out;
     }""",['Honey, wait!','Although it rained, she left with him.','Wow!','It is a glass.','Three owls flew over my house.',"That's right.",'Opposite the bank is a bar.',
          'They object to it.','They bandage it.','I-I love you.','The b-bomb is live!','He is a black sheep.','The dog slept on a wet blanket.',
          'He ran out of the house.','We ran out of milk.','Pay attention to the road.',
-         'She is painting houses.','My dad is fishing.','His hobby is fishing.',"I'm willing to go.",'She set the dining table.'])
+         'She is painting houses.','My dad is fishing.','His hobby is fishing.',"I'm willing to go.",'She set the dining table.',
+         'She cracked the safe.','Is it safe?','Major Collins called.','General Hospital is closed.','The kids are missing.','You are missing the point.',
+         'It freaked him out.','I freaked out.','She ground the pepper.','My parents might ground me.','He will bore her.',"Don't baby him.",'He acts like me.',
+         'They were all hopped up on caffeine.','The boy hopped up on the couch.'])
     # A noun is no reading of a verb that lacks one.
     assert not words['They bandage it.|bandage']['senses'] and words['They object to it.|object']['senses'][0] == '반대하다'
     # The name of a verb group and the word say one part of speech. What a hobby is stays a noun, and willing an adjective.
@@ -1035,6 +1039,15 @@ def check_readings(ui):
                             ("I'm willing to go.",'willing','adj')]:
         assert words[line+'|'+word]['pos'] == pos, line
     assert words['She set the dining table.']['groups'] == ['dining table']
+    # The shape of the sentence tells the noun, the rank, the missing person and the past of another verb.
+    for key, sense in {'She cracked the safe.|safe':'금고','Is it safe?|safe':'안전한','Major Collins called.|major':'소령','General Hospital is closed.|general':'일반적인',
+                       'The kids are missing.|missing':'실종된','You are missing the point.|miss':'놓치다','She ground the pepper.|grind':'갈다',
+                       'My parents might ground me.|ground':'외출 금지하다','He will bore her.|bore':'지루하게 하다',"Don't baby him.|baby":'아기 취급하다'}.items():
+        assert words[key]['senses'][0] == sense, key
+    assert words['He acts like me.|like']['pos'] == 'prep'
+    for line, sense in {'It freaked him out.':'기겁하게 하다','I freaked out.':'기겁하다'}.items():
+        assert words[line]['phrases']['freak out'] == sense, line
+    assert words['They were all hopped up on caffeine.']['groups'] == ['hopped up'] and words['The boy hopped up on the couch.']['groups'] == []
     assert words['I-I love you.']['subjects'] == [['I']] and words['The b-bomb is live!']['subjects'] == [['The b-bomb']]
     for line, groups in {'He is a black sheep.':['black sheep'],'The dog slept on a wet blanket.':[],'He ran out of the house.':[],
                          'We ran out of milk.':['run out of'],'Pay attention to the road.':['pay attention to']}.items():

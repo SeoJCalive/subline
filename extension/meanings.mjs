@@ -120,6 +120,9 @@ export const spoken = (word, t, tokens) => t.surface.toLowerCase() === word.spli
 // and I'll take it easy needs the gloss of a verb.
 function phrasing(word, entries, t, tokens, {predicate, modifier}, inflected) {
   const senses = entries[word+'|phrase'] || [];
+  // He's all hopped up is a state, but He hopped up on the table did something.
+  if (t.upos === 'VERB' && new RegExp(modifier).test(senses[0]) && tokens.some(c => c.parent === t && c.deprel === 'nsubj') &&
+      !tokens.some(c => c.parent === t && /^aux/.test(c.deprel) && !/^(?:have|has|had|['’]ve)$/i.test(c.surface))) return entries[word+'|verb'] || [];
   if (t.upos !== 'VERB' || new RegExp(predicate+'|'+modifier).test(senses[0]) || !inflected && spoken(word,t,tokens)) return senses;
   return [...new Set([...entries[word+'|verb'] || [],...senses])].filter(sense => new RegExp(predicate).test(sense));
 }
