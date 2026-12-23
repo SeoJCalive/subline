@@ -22,6 +22,10 @@
 - 시제 이름: `What's happened?`가 수동이 아니라 현재완료로 나오고, 파서가 `'s`를 구두점으로 읽은 `Here's your coat.`에도 동사 이름이 붙습니다. 끝나지 않은 앞 자막에 `You look beautiful.`처럼 주어로 시작하는 문장이 이어져도 `You`가 목적어가 되지 않습니다.
 - 뜻: `any more exciting`·`no more difficult`의 `more`는 `더 이상`이 아닌 낱말로 읽고, `Nut-proof`·`sex-wise`의 `proof`·`wise`와 `took the liberty`·`hit a lick`의 낱말 뜻은 붙이지 않습니다. `let go`에 `해고하다`, `kitten`에 `새끼 고양이`를 더했고 `mountain`·`reincarnation`에 붙어 나오던 옛말 두 개를 풀었습니다.
 - 뜻: `He left a will.`의 `will`, `Open the can.`의 `can`처럼 조동사와 꼴이 같은 명사의 뜻도 단어 수준에 맞으면 저절로 나옵니다.
+- 뜻: `nail`의 `못`, `board`의 `위원회`, `plant`의 `공장`처럼 비슷한 말에 밀려 보이지 않던 뜻이 다시 나옵니다. `He served in Iraq.`는 `복무하다`, `Light a match.`는 `성냥`, `My car is charging.`은 `충전하다`가 맨 앞에 옵니다.
+- 뜻: `Head home.`·`It doesn't matter.`·`She's on leave.`·`a patient man`·`I'm broke.`의 뜻을 문장에 맞는 품사로 읽습니다. `He ran into the wall.`의 `부딪히다`가 돌아왔고 `Put on the table.`·`She laid in the bed.`에 구동사의 뜻이 붙지 않습니다.
+- 뜻: `let one's guard down`, `ring the bell`, `get one's act together`, `I've got your back.`에 표현의 뜻이 나옵니다. 단어 수준이 `모두`이면 `peer pressure`는 두 낱말의 뜻을, `A taxi pulled up.`은 `pull up`의 뜻을 보여 줍니다.
+- 예전에 `glasses`에서 담은 `glass`는 업데이트하면 `glasses`로 옮겨지고, `Mr. Raikes`의 단어 창 제목은 `raikes`입니다.
 - 문장 뼈대: `She's quit.`·`What's gone wrong?`는 현재완료, `It's made of wood.`는 수동으로 나오고 `You'd love this place.`의 `'d`는 `would`로 읽습니다. `Someone cut the wire.`처럼 주어가 `someone`·`everybody`여도 과거를 가리고, `Are you there?`·`Is that your car?`·`What the hell happened?`는 주어를 하나만 붙입니다. `(Nurse)`·`(JOHN)`처럼 대문자가 든 괄호는 화자 표시로 보고 건너뜁니다.
 - 문장 뼈대: `He's hurt.`는 수동, `I'd been waiting.`은 과거완료진행으로 나오고, `Everybody put your hands up!`처럼 명령일 수 있는 말에는 과거를 적지 않습니다. `No, it's no problem.`에는 주어를 하나만 붙이고, `Steve, come on.`·`I told her, Frank.`의 부르는 말에는 이름을 붙이지 않습니다. 사람 이름 `Will`을 동사로 읽지 않으며, `If the melon's still inside you`처럼 명사 뒤에 오는 `'s`에도 동사 이름이 붙습니다.
 - 끊어 읽기: 동사의 이름과 `/`가 같은 덩어리를 가리킵니다. `I'm not taking / your survey.`, `I / just wanted`, `Do / you / really think`처럼 동사 바로 앞에서 그 동사를 꾸미는 말은 모든 시제에서 동사에 붙고, 주어가 끼면 거기서만 나뉩니다. `has sunk in`, `go back out`의 뒷말도 동사에 붙습니다. `She is painting houses.`의 `houses`는 목적어로, `It is interesting.`·`They were gone.`은 진행·수동이 아니라 보어로 나옵니다.

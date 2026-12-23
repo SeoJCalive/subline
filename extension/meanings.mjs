@@ -21,7 +21,7 @@ export const capital = /^[A-Z][a-z]/;
 // Every sentence begins with a capital. Inside one, or on a proper noun, it marks a name: Byers is no plural of byer.
 const midway = /[a-z\d,;]['"’”]?\s+["“‘]?$/;
 export const nameCue = (t, text) => capital.test(t.surface) &&
-  (t.upos === 'PROPN' || midway.test(text.slice(0,t.ranges[0][0])));
+  (t.upos === 'PROPN' || midway.test(text.slice(0,t.ranges[0][0])) || /\b(?:Mr|Mrs|Ms|Dr)\.\s+$/.test(text.slice(0,t.ranges[0][0])));
 
 // A quotation and a line of a song begin with one as well.
 const inside = /[a-z\d,;]['"’”]?[ \t]+$/;
@@ -219,7 +219,8 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
       }
       if (/^[-‐‑]$/.test(gap)) hyphen = true;
       // "Oh, dear" and "Oh dear" are one interjection.
-      else if (!/^[ \t]+$/.test(gap) && !(tokens[j-1].cut && /^['’][ \t]+$/.test(gap)) && !(tokens[j-1].upos === 'INTJ' && /^,[ \t]+$/.test(gap))) break;
+      else if (!/^[ \t]+$/.test(gap) && !(tokens[j-1].cut && /^['’][ \t]+$/.test(gap)) &&
+        !((tokens[j-1].upos === 'INTJ' || /^please$/i.test(tokens[j].surface)) && /^,[ \t]+$/.test(gap))) break;
       if (verb && !insert && (tokens[j].upos === 'ADV' && /ly$/.test(part) ||
           /^(?:right|straight|way|much|damn|freaking|fucking|bloody|all)$/.test(part)))
         insert = {at:rooted.length, length:part.length+1, token:j};
@@ -229,6 +230,8 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
     if (count < 2) continue;
     const keys = [prefix];
     if (rooted !== prefix) keys.push(rooted);
+    // I've got your back is having it.
+    if (/^got (?:my|your|his|her|its|our|their) /.test(prefix)) keys.push('have'+prefix.slice(3));
     if (t.pos === 'noun' && t.word !== part) keys.push(rooted.slice(0,-part.length)+t.word);
     if (t.pos === 'noun' && t.word === part && /[a-z]s$/.test(part)) {
       keys.push(rooted.slice(0,-1));
@@ -410,7 +413,7 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       continue;
     }
     if (!span.senses.length) {
-      for (let k=0; k<span.size; k++) if (k !== span.insert) singles[i+k].unitPart = true;
+      for (let k=0; k<span.size; k++) if (k !== span.insert) Object.assign(singles[i+k],{unitPart:true,plain:span.pos === 'noun' && span.size === 2});
       continue;
     }
     const end = span.ranges.at(-1)[1];
@@ -447,10 +450,10 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       // part, looking up that part finds the whole. A pair with a literal use is only a candidate.
       const motion = g.registeredOnly && !g.said && ambiguous.has(head);
       // Come in and walk away still move in and away. Have a way in and have it in here are hardly have in.
-      const apart = head === 'have' && g.ranges.length > 1;
-      if (!parts.length || g.maybe || motion && (bodily.has(head) || apart || keeps(parts[0],g,gloss))) {
+      const apart = g.ranges.length > 1, held = head === 'have' && apart;
+      if (!parts.length || g.maybe || motion && (bodily.has(head) || held || keeps(parts[0],g,gloss))) {
         // He stepped down moved or resigned, and the lookup of either word tells both.
-        if (!apart) for (const part of parts) part.also = g;
+        if (!held) for (const part of parts) part.also = g;
         continue;
       }
       const certain = !g.lookupOnly && !(motion && g.loose) && (!g.registeredOnly || g.said || !literal);
@@ -461,7 +464,13 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
         // Her in changed her mind fills a slot.
         if (/^(?:PRON|DET)$/.test(upos) && !g.word.split(' ').includes(surface.toLowerCase()) || keeps(part,g,gloss)) continue;
         part.covered = true;
-        if ((certain || part.bare) && !(part.whole?.word.length > g.word.length)) part.whole = g;
+        // Where every word is asked for, the meaning of the whole stands once in place of the one it hides.
+        // Get this off makes it come off, while the meaning tells of whoever gets off.
+        // Nor does leaving on Monday leave anything on.
+        if (part === parts[0] && !g.lookupOnly && !(head === 'get' && apart) &&
+          !(g.family === 'phrasal' && tokens[singles.indexOf(parts.at(-1))].deprel === 'case')) part.instead = g;
+        if (!(certain || part.bare)) part.also ||= g;
+        else if (!(part.whole?.word.length > g.word.length)) part.whole = g;
       }
       continue;
     }
@@ -477,6 +486,8 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       (g.ranges.length > 1 || anchor.test(g.word) || /phrase$/.test(g.pos)) &&
       (g.pos !== 'verb' || parts.some(w => w.pos === 'noun'));
     for (const part of parts) {
+      // Peer pressure is the pressure of peers. Two nouns say what they are, unlike a big fish in a small pond.
+      part.plain ||= g.pos === 'noun' && parts.length === 2 && /^\S+ \S+$/.test(g.word);
       if (opaque) part.unitPart = part.lookupOnly = part.rawPart = true;
       // A raw component reading (pop in pop quiz) is not a gloss for this use.
       if (g.family === 'idiom' && !part.focus && tokens[singles.indexOf(part)].lexical === false &&
@@ -606,6 +617,9 @@ export function currentName(index, word, sentence = '') {
   if (readings(index,word,dictionaryParts,true).length) {
     // I'm just being realistic is no being. An adjective, as in She is charming, would stand there too.
     if (same.length) return !reading(index,word,'adj') && same.every(({before}) => progressive.test(before)) && /ing$/.test(word) && forms[word+'|verb'] || word;
+    // So were glasses and shades under glass and shade, while five minutes are still a minute each.
+    const plural = word !== 'minute' && seen.map(({form}) => form.toLowerCase()).find(form => (form === word+'s' || form === word+'es') && reading(index,form,'noun'));
+    if (plural) return plural;
     // Our elected leaders and so depressed were filed under elect and depress, before they had a meaning of their own.
     const described = seen.filter(({form}) => forms[form.toLowerCase()+'|verb'] === word), [{form,before,after} = {}] = described;
     // Whoever is missing without an object misses nobody, as in the subtitle.
@@ -736,8 +750,11 @@ export function resolve(words, options, store) {
     (end(b)-start(b))-(end(a)-start(a)) || size(b)-size(a) || !!a.registeredOnly-!!b.registeredOnly);
   const chosen = [];
   for (const group of enabled) if (!chosen.some(w => overlap(w,group))) chosen.push(group);
+  // An expression that a chosen one overlaps doesn't speak for its verb either.
+  const spoken = g => g && !chosen.some(c => c.family && overlap(c,g)) ? g : undefined;
   for (const w of words) if (!w.family && !chosen.some(g => overlap(g,w)))
-    chosen.push(w.whole && !enabled.includes(w.whole) && !listed(w,store) ? {...w.whole,ranges:w.ranges,registeredOnly:true} : w);
+    chosen.push(w.whole && !enabled.includes(w.whole) && !listed(w,store) ? {...w.whole,ranges:w.ranges,registeredOnly:true,instead:spoken(w.instead)}
+      : w.instead ? {...w,instead:spoken(w.instead)} : w);
   return chosen;
 }
 
@@ -745,13 +762,16 @@ export function resolve(words, options, store) {
 export const marked = (w, store) => !!w.family && (!w.registeredOnly || listed(w,store));
 
 export function* automatic(words, ranks, options, store) {
-  for (const w of words) {
+  const every = options.level === 'all';
+  for (let w of words) {
+    // An empty taxi pulled up: the verb is hidden for saying the wrong thing, and what the whole says is known.
+    if (every && w.instead && !store['rule:'+w.word]) w = {...w.instead,ranges:w.ranges,instead:w.instead};
     const rule = store['rule:'+w.word];
     if (!w.senses.length || !showMeaning(w,ranks.get(w.level || w.word),options,rule)) continue;
     if (!rule) {
-      if (w.family && !marked(w,store)) continue;
+      if (w.family && !marked(w,store) && !(every && w.instead)) continue;
       // The reader asked for easy words: an expression that is off or has no meaning does not hide them.
-      const every = options.level === 'all', easy = every && (ranks.get(w.level || w.word) ?? Infinity) <= everyday;
+      const easy = every && (w.plain || (ranks.get(w.level || w.word) ?? Infinity) <= everyday);
       if (w.lookupOnly && !(w.rawPart && easy) || w.uncertain || w.covered || w.extra && !every) continue;
       if (w.unitPart && !w.reviewed && !w.focus && !easy) continue;
     }

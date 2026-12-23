@@ -282,6 +282,19 @@ assert.deepEqual(idiomNouns({'hit a lick':'verb'},lick),[]);
   }
   assert.equal(marked(group[0],{}),false);
 }
+// Where every word is asked for, two nouns without a meaning of their own as a pair speak for themselves, and a verb
+// that its particle hides leaves its place to the meaning of the two. Nobody leaves on what is only named after on.
+function everyWord(text, tags, group) {
+  const tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index},i) => ({surface,upos:tags[i][0],deprel:tags[i][1],ranges:[[index,index+surface.length]]}));
+  const singles = tokens.map(({surface,ranges,upos}) => ({word:surface,pos:upos === 'VERB' ? 'verb' : 'noun',ranges,senses:/^(?:NOUN|VERB)$/.test(upos) ? ['낱뜻'] : []}));
+  const groups = [{senses:[],registeredOnly:true,...group}], store = {level:'all'}, o = settings(store);
+  markMeanings(text,tokens,singles,{},names,{},{},groups);
+  return [store,{}].map(s => [...glosses(resolve([...singles,...groups],settings(s),s),new Map(),settings(s),s)].map(w => w.word));
+}
+assert.deepEqual(everyWord('peer pressure',[['NOUN','compound'],['NOUN','root']],{word:'peer pressure',family:'idiom',pos:'noun',ranges:[[0,13]]})[0],['peer','pressure']);
+const pulled = {word:'pull up',family:'phrasal',pos:'verb',ranges:[[4,13]],senses:['차를 세우다']};
+assert.deepEqual(everyWord('car pulled up',[['NOUN','nsubj'],['VERB','root'],['ADP','compound:prt']],pulled),[['car','pull up'],['car']]);
+assert.deepEqual(everyWord('car pulled up',[['NOUN','nsubj'],['VERB','root'],['ADP','case']],pulled)[0],['car']);
 assert.deepEqual(idiomNouns({'hit a lick':'verb'},{heads:new Map([['hit',new Map([['a',[{lemma:'hit a lick',frame:'verb',literal:true}]]])]])}),['lick']);
 assert.deepEqual(idiomNouns({},lick),['lick']);
 assert.deepEqual(display('blue bottle',['ADJ','NOUN'],{'blue bottle':'noun'}),['blue','bottle']);
@@ -584,6 +597,10 @@ for (const [before,sentence,now] of [['ca','I can’t.',"can't"],['stops','',"st
   ['moped','He moped.','moped'],['bore','A bore.','bore'],['moping','Mr. Moping left.','moping'],['moping','','moping'],['give up','I gave up.','give up']])
   assert.equal(currentName(lookupIndex(),before,sentence),now,before);
 assert.equal(currentName(null,'wo'),"won't");
+// Glasses was filed under glass until it had a meaning of its own. Five minutes are still minutes of time.
+const plurals = {entries:{'glass|noun':['유리'],'glasses|noun':['안경'],'minute|noun':['분'],'minutes|noun':['회의록']},forms:{},renamed:{},verbs:new Set()};
+for (const [before,sentence,now] of [['glass','Where are my glasses?','glasses'],['glass','He broke a glass.','glass'],['glass','A glass for my glasses.','glass'],
+  ['minute','Give me five minutes.','minute']]) assert.equal(currentName(plurals,before,sentence),now,sentence);
 // A word that was taken for a form of another one gets its own name back, if the sentence has it and not the other.
 for (const [before,sentence,now] of [['autistic','She’s artistic.','artistic'],['autistic','He is autistic, not artistic.','autistic'],
   ['autistic','','autistic'],['love','A loving home.','love'],['fucking','A loving home.','loving'],['nobody','It is nobody’s fault.','nobody']])

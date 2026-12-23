@@ -1070,7 +1070,8 @@ def check_readings(ui):
          'It hurts.','He was hurt in the crash.','Daddy, look at me!',"I'm Bear.",'Did you see Faith?','Our elected leaders failed.','I have been there.','This better be good.',
          'Table the motion.','Start painting.',"He's found it.",'Turn on the TV.','Put on your coat.','They called off the wedding.','Hand over the money.','The car turned down a narrow road.',
          'She looked up at the sky.','Turn down the music.','He turned down the offer.','I slept like a log.',"We're all in the same boat.","I'm all ears.",'They played hide and seek.',
-         'He ran right away.','Go over the plan.','He was put in prison.'])
+         'He ran right away.','Go over the plan.','He was put in prison.',"I've got your back.",'Check, please.','Ring the bell.','He ran into the wall.','They ran into the house.',
+         'She let her guard down.',"Wasn't that Kevin?",'I know that he lied.','Mr. Raikes is here.','The computer charged me twice.','He served in Iraq.','Dinner is served in the hall.'])
     # A noun is no reading of a verb that lacks one.
     assert not words['They bandage it.|bandage']['senses'] and words['They object to it.|object']['senses'][0] == '반대하다'
     # The name of a verb group and the word say one part of speech. What a hobby is stays a noun, and willing an adjective.
@@ -1093,9 +1094,13 @@ def check_readings(ui):
     # What follows decides whether a particle belongs to the verb, not how the parser reads it.
     for line, group in {'Turn on the TV.':'turn on','Put on your coat.':'put on','They called off the wedding.':'call off','Hand over the money.':'hand over','Turn down the music.':'turn down',
                         'I slept like a log.':'sleep like a log',"We're all in the same boat.":'in the same boat',"I'm all ears.":'be all ears','They played hide and seek.':'hide and seek',
-                        'He ran right away.':'right away'}.items():
+                        'He ran right away.':'right away',"I've got your back.":"have someone's back",'Check, please.':'check please','Ring the bell.':'ring the bell',
+                        'He ran into the wall.':'run into'}.items():
         assert words[line]['groups'] == [group], (line,words[line]['groups'])
     assert words['The car turned down a narrow road.']['groups'] == words['She looked up at the sky.']['groups'] == words['Go over the plan.']['groups'] == words['He was put in prison.']['groups'] == []
+    assert words['They ran into the house.']['groups'] == [] and 'Mr. Raikes is here.|raikes' in words and "let one's guard down" in words['She let her guard down.']['groups']
+    for key, sense in {"Wasn't that Kevin?|that":'그것','I know that he lied.|that':'라고','The computer charged me twice.|charge':'청구하다','He served in Iraq.|serve':'복무하다','Dinner is served in the hall.|serve':'제공하다'}.items():
+        assert words[key]['senses'][0] == sense, (key,words[key]['senses'])
     assert 'turn down' not in words['The car turned down a narrow road.']['phrases']
     assert words['Turn down the music.']['phrases']['turn down'] == '줄이다' and words['He turned down the offer.']['phrases']['turn down'] == '거절하다'
     assert words['Go over the plan.|go']['also']['word'] == 'go over'

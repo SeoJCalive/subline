@@ -74,6 +74,8 @@ export function findPhrasals(tokens, {heads, roots}, turn, text, entries = {}) {
     // Back off: a word with a particle of its own is a verb, whatever its tag.
     if (verb.start < turn.prefix || verb.upos !== 'VERB' && !tokens.some(t => t.head === verb.id && t.deprel === 'compound:prt')) continue;
     const form = verb.form.toLowerCase();
+    // Let's hand it off lets nobody off.
+    if (form === 'let' && /^['’]s$/i.test(tokens[i+1]?.form)) continue;
     const lemmas = [form, ...(roots.get(form) || [])];
     const found = matches.length;
     let gap = false;

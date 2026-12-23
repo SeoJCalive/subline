@@ -40,6 +40,12 @@ const on = {'come over|verb':[],'put on|verb':[]};
 assert.deepEqual(detect('come on over', [['ADV','advmod'],['ADV','advmod']], undefined, on),
   [...candidate('come on',[0,7]),...candidate('come over',[0,4],[8,12])]);
 assert.deepEqual(detect('put it on', [['PRON','obj'],particle], undefined, on),[{word:'put on',ranges:[[0,3],[7,9]]}]);
+// Let's hand it off lets nobody off.
+dictionary.heads.set('let',new Map([['off',[{words:['let','off'],frame:'particle'}]]]));
+const lets = [['let'],["'s",'PRON','obj'],['hand','NOUN','obj'],['off',...particle]].map(([form,upos = 'VERB',deprel = 'root'],i) =>
+  ({id:i+1,head:i ? 1 : 0,form,upos,deprel,start:[0,3,6,11][i],end:[3,5,10,14][i]}));
+assert.deepEqual(findPhrasals(lets,dictionary,{start:0,prefix:0},"let's hand off"),[]);
+assert.deepEqual(detect('let him off', [['PRON','obj'],particle])[0].word,'let off');
 const tokens = [
   {id:1, form:'Deal', upos:'VERB', start:0, end:4},
   {id:2, form:'with', upos:'ADP', head:3, deprel:'case', start:5, end:9},

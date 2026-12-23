@@ -124,6 +124,29 @@ assert.equal(sense('I have known you.', 'known', 'verb', {lemma:'know'}), '알�
 assert.equal(sense('A little girl.', 'little', 'adj'), '작은');
 assert.equal(sense('Yes, Chief.', 'Chief', 'noun', {deprel:'vocative'}), undefined);
 assert.equal(sense('Our chief arrived.', 'chief', 'noun'), '장');
+Object.assign(conversation.entries, {'patient|noun':['환자'], 'patient|adj':['참을성 있는'], 'man|noun':['남자'], 'record|noun':['기록'], 'break|verb':['깨뜨리다'], 'broke|adj':['돈이 없는']});
+assert.equal(sense('A patient man.', 'patient', 'noun', {deprel:'compound',parent:{surface:'man'}}), '참을성 있는');
+assert.equal(sense('A patient record.', 'patient', 'noun', {deprel:'compound',parent:{surface:'record'}}), '환자');
+assert.equal(sense("I'm broke.", 'broke', 'verb', {lemma:'break',passive:true}), '돈이 없는');
+assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다');
+// What a word is follows from its place: a command, what do stands before, and what stands behind a preposition.
+{
+  const {settleParticles} = require('../probe/analysis.js');
+  const index = {schemaVersion:1, forms:{}, kinds:conversation.kinds, entries:{'head|verb':['향하다'],'head|noun':['머리'],'matter|verb':['중요하다'],'leave|noun':['휴가'],'leave|verb':['떠나다'],
+    'put on|verb':['입다'],'coat|noun':['외투'],'table|noun':['테이블'],'weight|noun':['무게']}};
+  const settle = (...rows) => {
+    const tokens = rows.map(([form,upos,deprel,head], i) => ({id:i+1,form,upos,deprel,head}));
+    settleParticles(tokens, {roots:new Map(), heads:new Map()}, index);
+    return tokens;
+  };
+  assert.equal(settle(['Head','NOUN','root',0],['home','ADV','advmod',1])[0].upos, 'VERB');
+  assert.equal(settle(['Head','NOUN','root',0],['home','ADV','advmod',1],['?','PUNCT','punct',1])[0].upos, 'NOUN');
+  assert.equal(settle(['It','PRON','nsubj',4],['does','AUX','aux',4],["n't",'PART','advmod',4],['matter','NOUN','root',0])[3].upos, 'VERB');
+  assert.equal(settle(['It','PRON','nsubj',4],['will','AUX','aux',4],['be','AUX','cop',4],['matter','NOUN','root',0])[3].upos, 'NOUN');
+  assert.equal(settle(['He','PRON','nsubj',2],["'s",'AUX','root',0],['on','PART','case',4],['leave','VERB','xcomp',2])[3].upos, 'NOUN');
+  const placed = (noun, det) => settle(['Put','VERB','root',0],['on','ADP','case',det ? 4 : 3],...det ? [['the','DET','det',4]] : [],[noun,'NOUN','obl',1])[1].deprel;
+  assert.deepEqual([placed('table',true),placed('coat',true),placed('weight',false)], ['case','compound:prt','compound:prt']);
+}
 Object.assign(conversation.entries, {'king|noun':['국왕'], 'duke|noun':['공작'], 'cabinet|noun':['내각'],
   'rose|noun':['장미'], 'minister|noun':['장관'], 'patient|adj':['참을성 있는'], 'urgent|adj':['긴급한'],
   'god|noun':['신'], 'darling|noun':['얘야', '자기야']});
