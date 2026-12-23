@@ -31,3 +31,44 @@ for (const candidate of ['slopsift', 'wink']) {
     assert.ok(!unlabelled.chunk.some(chunk => chunk.endsWith('@0:4')));
   });
 }
+
+test('slopsift: a fixed unit has one name without erasing a syntactic boundary', async () => {
+  const { analyze } = await load('slopsift');
+  for (const [source, name, phrase] of [
+    ['First of all, secure the hatch.', 'adverbial', 'First of all'],
+    ['The clock is our compass, so to speak.', 'adverbial', 'so to speak'],
+    ['The painter hung the portrait upside down.', 'adverbial', 'upside down'],
+    ['Now that the gate is open, we can leave.', 'conjunction', 'Now that'],
+    ['The lantern stood next to the atlas.', 'prepositional-phrase', 'next to the atlas'],
+    ['Mira found a way out of attending the banquet.', 'prepositional-phrase', 'out of'],
+    ['The gardener over here is waving.', 'adverbial', 'over here'],
+    ['Is she up to it?', 'complement', 'up to it'],
+    ['The reed is kind of bending in the wind.', 'adverbial', 'kind of'],
+    ['They filed the cards one by one.', 'adverbial', 'one by one'],
+    ['We asked Miss Vale to wait.', null, 'Miss Vale'],
+    ['I packed a working radio.', 'object', 'a working radio'],
+    ['Keep the motor under control.', 'prepositional-phrase', 'under control'],
+    ['The bridge looks old enough to replace.', 'complement', 'old enough'],
+    ['They sent the letters day after day.', 'adverbial', 'day after day'],
+  ]) {
+    const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
+    const annotation = tag(name ?? '', phrase, source);
+    assert.ok(name ? chunk.includes(annotation) : chunk.some(c => c.endsWith(annotation)), JSON.stringify({source, chunk}));
+    const cuts = boundary.map(b => Number(b.split('@')[1].split(':')[0]));
+    assert.ok(!cuts.some(at => start < at && at < start + phrase.length), source);
+  }
+  for (const [source, after] of [
+    ['Now that is an expensive atlas.', 'that'],
+    ['Mira was the next to arrive.', 'to arrive'],
+    ['I want so to speak to the curator.', 'to speak'],
+    ['Please step in here before we start.', 'here'],
+    ['She ended up here by mistake.', 'here'],
+    ['Turns out there is no difference.', 'there'],
+    ['The blinds are up to let the light in.', 'to let'],
+    ['I have a package I need delivered.', 'delivered'],
+    ['Pull together the last six pounds.', 'the last'],
+  ]) {
+    const { boundary } = await analyze(source), at = source.indexOf(after);
+    assert.ok(boundary.includes(`/@${at}:${at}`), JSON.stringify({source, boundary}));
+  }
+});

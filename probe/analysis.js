@@ -896,6 +896,10 @@
   // mapDependencies is the same mapper in Node and the parser-enabled browser bundle.
   function analyze(text, dictionary, {previousCue, parse, mapDependencies} = {}) {
     const items = [], targets = [];
+    const listedParticle = dictionary && ((verb, part) => {
+      const takes = lemma => dictionary.heads.get(lemma)?.get(part)?.some(e => hasParticle(e.frame) || hasParticlePrefix(e));
+      return takes(verb) || dictionary.roots.get(verb)?.some(takes);
+    });
     const turns = prepareUtterances(text, previousCue);
     for (let i = 0; i < turns.length; i++) {
       const {text: raw, start, prefix} = turns[i];
@@ -942,7 +946,7 @@
         }
       }
       if (parsed) {
-        for (const [kind, annotations] of Object.entries(mapDependencies(settleClitics(parsed, evidence.clitics), source, {prefix, verbs: evidence.groups}))) {
+        for (const [kind, annotations] of Object.entries(mapDependencies(settleClitics(parsed, evidence.clitics), source, {prefix, verbs: evidence.groups, listedParticle}))) {
           for (const annotation of annotations) {
             const [label, spans] = annotation.split('@');
             collect(kind, label, spans.split('+').map(span => span.split(':').map(Number)));

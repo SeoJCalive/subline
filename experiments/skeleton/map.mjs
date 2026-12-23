@@ -7,8 +7,148 @@ const surface = token => token.form.replaceAll('’', "'").toLowerCase();
 const owner = /^['’]s?$/i;
 const direction = /^(?:up|out|off|on|in|away|back|over|around|down|along|by|through|together|apart|aside|ahead|forward)$/;
 const limit = /^(?:just|only|even|not|almost|nearly|about|exactly|precisely|quite|merely|roughly|hardly|barely|right|straight|halfway|far|all|more)$/;
+const localDirection = /^(?:up|down|in|out|over|back|around)$/;
+const title = /^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Sir|Dame|Lord|Lady|Captain|Colonel|General|President|King|Queen)$/;
+const capital = /^\p{Lu}/u;
+const spaced = (text, a, b) => /^\s+$/.test(text.slice(a.end, b.start));
 const particle = token => token.deprel === 'compound:prt' || token.deprel === 'advmod' && surface(token) !== "n't";
 const labels = () => ({ role: [], boundary: [], chunk: [], form: [] });
+
+// Correct the dependency before assigning ownership; preserve the noun's external role.
+function settleAdjacent(tokens, text) {
+  for (const t of tokens) {
+    const next = tokens[t.id];
+    if (!next || !spaced(text, t, next)) continue;
+    const head = tokens[t.head - 1], word = surface(t);
+    if (base(t) === 'det' && /^(?:a|an|the)$/.test(word) && t.head < t.id && nominal.test(next.upos) && head && head.head === next.head) {
+      t.head = next.id;
+    } else if (capital.test(t.form) && capital.test(next.form)) {
+      if (title.test(t.form)) {
+        if (next.head === t.id && next.upos === 'PROPN') next.deprel = 'flat';
+        else if (t.head === next.id && (next.upos === 'PROPN' || t.deprel === 'nmod:desc')) {
+          next.upos = 'PROPN';
+          t.deprel = 'flat';
+        }
+      } else if (t.upos === 'PROPN' && next.upos === 'PROPN' && t.head === next.head && t.deprel === next.deprel &&
+          /^(?:La|Le|De|Del|Da|Di|Van|Von)$/.test(t.form)) {
+        const prep = tokens[t.id - 2];
+        if (prep?.head === next.id && base(prep) === 'case') Object.assign(t, {head: next.id, deprel: 'flat'});
+        else Object.assign(next, {head: t.id, deprel: 'flat'});
+      } else if (nominal.test(t.upos) && t.upos !== 'PRON' && nominal.test(next.upos) && t.head === next.id && base(t) === 'case') {
+        // A capitalized noun in a name is not a preposition.
+        t.deprel = 'flat';
+      }
+    } else if (/^(?:with|without)$/.test(word) && base(t) === 'mark' && /^(?:ADV|ADJ)$/.test(head?.upos) && head.id > t.id &&
+        /^(?:nmod:poss|det)$/.test(next.deprel) && next.head < head.id && tokens[next.head - 1]?.head === head.head) {
+      Object.assign(t, {head: next.head, upos: 'ADP', deprel: 'case'});
+    } else if (word === 'of' && base(t) === 'mark' && head === next && next.upos === 'VERB' && /ing$/i.test(next.form) &&
+        next.deprel === 'acl:relcl' && nominal.test(tokens[next.head - 1]?.upos) &&
+        !tokens.some(d => d.head === next.id && /^(?:nsubj|obj|iobj|aux|cop|xcomp|ccomp)$/.test(base(d)))) {
+      // Of leaving is not a relative clause. Keep ordinary gerund clauses intact.
+      Object.assign(t, {upos: 'ADP', deprel: 'case'});
+      Object.assign(next, {upos: 'NOUN', deprel: 'nmod', separateVerb: true});
+    } else if (t.upos === 'AUX' && base(t) === 'aux' && head === next && next.upos === 'VERB' && /^(?:want|need)(?:s|ed|ing)?$/.test(word)) {
+      // I want it moved / the desk I want moved: want is the governing verb, not an auxiliary.
+      for (const d of tokens) if (d.head === next.id && base(d) === 'nsubj') d.head = t.id;
+      Object.assign(t, {head: next.head, upos: 'VERB', deprel: next.deprel});
+      Object.assign(next, {head: t.id, deprel: 'xcomp', separateVerb: true});
+    } else if (word === 'but' && base(t) === 'cc' && t.head === next.id && nominal.test(next.upos)) {
+      const left = tokens[t.id - (tokens[t.id - 2]?.form === ',' ? 3 : 2)];
+      if (left && next.head === left.id && /^(?:no|any|every)(?:body|one|thing)$/.test(surface(left))) {
+        Object.assign(next, {head: left.head, deprel: 'obl'});
+        Object.assign(t, {upos: 'ADP', deprel: 'case'});
+      }
+    }
+  }
+}
+
+// Repair missing UD fixed edges here, before a verb or role can claim the words.
+// Unlike a dictionary idiom, each of these acts as one grammatical unit.
+function settleFixed(tokens, text, listedParticle) {
+  const attach = (head, ...parts) => {
+    for (const t of parts) Object.assign(t, {head: head.id, deprel: 'fixed', fixedRepair: true});
+  };
+  for (const t of tokens) {
+    const next = tokens[t.id];
+    if (!next || !spaced(text, t, next)) continue;
+    const word = surface(t), after = tokens[next.id], head = tokens[t.head - 1];
+    const third = form => after && surface(after) === form && spaced(text, next, after);
+    const nextTo = surface(next);
+    if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
+      const object = tokens[next.head - 1];
+      if (object?.upos === 'ADJ' && object.head === t.id) {
+        // Next to impossible: almost impossible, not a place.
+        Object.assign(object, {head: t.head, deprel: 'xcomp'});
+        Object.assign(t, {head: object.id, deprel: 'advmod'});
+      } else if (object && /^(?:NOUN|PROPN|PRON|NUM)$/.test(object.upos) && object.id > next.id) {
+        Object.assign(t, {head: object.id, deprel: 'case', upos: 'ADP'});
+      }
+      attach(t, next);
+    } else if (word === 'up' && nextTo === 'to' && base(next) === 'case') {
+      if (base(t) === 'case' && t.head === next.head) attach(t, next);
+      else if (t.upos === 'ADJ' && tokens[next.head - 1]?.head === t.id && tokens.some(d => d.head === t.id && base(d) === 'cop')) {
+        // Is she up to it? The complement is the entire prepositional phrase.
+        const object = tokens[next.head - 1];
+        for (const d of tokens) if (d !== object && d.head === t.id) d.head = object.id;
+        Object.assign(object, {head: t.head, deprel: t.deprel});
+        Object.assign(t, {head: object.id, deprel: 'case', upos: 'ADP'});
+        attach(t, next);
+      }
+    } else if (word === 'now' && nextTo === 'that' && next.upos === 'SCONJ' && base(next) === 'mark') {
+      const clause = tokens[next.head - 1];
+      if (clause.head === t.id) Object.assign(clause, {head: t.head, deprel: 'advcl'});
+      Object.assign(t, {head: clause.id, deprel: 'mark', upos: 'SCONJ'});
+      attach(t, next);
+    } else if (word === 'ever' && nextTo === 'since' && base(t) === 'advmod' &&
+        (t.head === next.id || t.head === tokens[next.head - 1]?.head) && /^(?:mark|case)$/.test(base(next))) {
+      attach(next, t);
+    } else if (word === 'all' && nextTo === 'right' && after?.form === ',' && base(t) === 'advmod' && next.deprel === 'advmod' && t.head === next.head) {
+      attach(next, t);
+    } else if (/^(?:by|after)$/.test(nextTo) && third(word) && next.head === after.id && base(next) === 'case' &&
+        (after.head === t.id || base(after) === 'obl' && (after.head === t.head || after.head === head?.head && base(t) === 'flat')) &&
+        (nominal.test(t.upos) || t.upos === 'ADV' || t.upos === 'ADJ') &&
+        !tokens.some(d => (d.head === t.id || d.head === after.id) && /^(?:amod|det|nummod)$/.test(base(d)))) {
+      if (base(t) === 'flat' && after.head === head.head) t.head = after.head;
+      Object.assign(t, {upos: 'ADV', deprel: t.head ? 'advmod' : 'root'});
+      attach(t, next, after);
+    } else if (word === 'first' && nextTo === 'of' && third('all') && t.upos === 'ADV' && next.head === after.id && after.head === t.id) {
+      attach(t, next, after);
+    } else if (word === 'so' && nextTo === 'to' && third('speak') && t.head === after.id &&
+        (base(next) === 'fixed' || base(next) === 'mark' && /[,–—]\s*$/.test(text.slice(0, t.start)))) {
+      Object.assign(t, {head: after.head, deprel: after.head ? 'advmod' : 'root'});
+      attach(t, next, after);
+    } else if (word === 'upside' && nextTo === 'down' && t.upos === 'ADV' &&
+        (t.head === next.id || t.head === next.head) && /^(?:advmod|compound:prt)$/.test(next.deprel)) {
+      if (t.head === next.id) Object.assign(t, {head: next.head, deprel: 'advmod'});
+      attach(t, next);
+    } else if (/^(?:kind|sort)$/.test(word) && nextTo === 'of' && head === after && head?.upos === 'VERB' &&
+        (base(next) === 'fixed' && !tokens.some(d => d.head === t.id && /^(?:det|amod|nmod:poss)$/.test(d.deprel)) ||
+          base(t) === 'advmod' && base(next) === 'mark' && t.head === next.head)) {
+      Object.assign(t, {upos: 'ADV', deprel: 'advmod'});
+      attach(t, next);
+    } else if (word === 'out' && nextTo === 'of' && base(t) === 'mark' && base(next) === 'mark' && t.head === next.head && /ing$/i.test(head.form)) {
+      Object.assign(t, {upos: 'ADP', deprel: 'case'});
+      attach(t, next);
+    } else if (next.upos === 'ADV' && /^(?:here|there)$/.test(nextTo) && localDirection.test(word) && base(t) === 'advmod' && next.head === t.id && base(next) === 'obl') {
+      // The gardener over here: the parser attaches the place back to its modifier.
+      attach(t, next);
+    } else if (next.upos === 'ADV' && /^(?:here|there)$/.test(nextTo) && localDirection.test(word) && t.head === next.head &&
+        /^(?:advmod|compound:prt)$/.test(t.deprel) && base(next) === 'advmod' &&
+        (head?.upos !== 'VERB' || t.head !== t.id - 1 || base(t) === 'advmod' &&
+          (t.upos === 'ADP' || tokens.some(d => d.head === t.head && d.deprel === 'aux:pass'))) &&
+        (t.deprel !== 'compound:prt' || listedParticle && !listedParticle(surface(head), word))) {
+      // Sibling location modifiers belong together, but not a verb particle: wound up / here.
+      attach(next, t);
+    } else if (t.upos === 'VERB' && nextTo === 'the' && after && /^(?:hell|heck|fuck)$/.test(surface(after))) {
+      const part = tokens[after.id];
+      if (part?.head === t.id && part.deprel === 'compound:prt' && direction.test(surface(part)) &&
+          (after.head === t.id && base(after) === 'obj' || after.head === part.id && base(after) === 'compound') &&
+          (next.head === after.id || next.head === part.id) && /^\s+$/.test(text.slice(next.end, after.start)) && /^\s+$/.test(text.slice(after.end, part.start))) {
+        attach(t, next, after);
+      }
+    }
+  }
+}
 
 function ranges(tokens, text) {
   const result = [];
@@ -65,7 +205,7 @@ function emit(out, chunks, text, allChunks = true, named = []) {
 }
 
 // verbs holds the verb groups found so far, each with the name of its tense and the ranges of its words.
-export function mapDependencies(sentences, text, {allChunks = false, prefix = 0, verbs = []} = {}) {
+export function mapDependencies(sentences, text, {allChunks = false, prefix = 0, verbs = [], listedParticle} = {}) {
   const out = labels();
   for (const { tokens: parsed } of sentences) {
     const tokens = parsed.map(t => {
@@ -107,6 +247,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       if (question.head === t.id) Object.assign(question, { head: t.head, deprel: t.deprel });
       Object.assign(t, { head: question.id, deprel: 'flat' });
     }
+    settleAdjacent(tokens, text);
+    settleFixed(tokens, text, listedParticle);
     const children = new Map();
     for (const token of tokens) {
       if (!children.has(token.head)) children.set(token.head, []);
@@ -132,7 +274,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
           !/^(?:here|there)$/.test(word) && kids(t).some(d => d.deprel === 'advmod');
       }
       // Either tea or milk, but both what they did and how.
-      if (t.deprel === 'cc:preconj') return before && kids(head).some(d => d.deprel === 'conj' && joins(head, d));
+      if (t.deprel === 'cc:preconj') return before && (kids(head).some(d => d.deprel === 'conj' && joins(head, d)) ||
+        t.id + 1 === head.id && /^(?:what|who|which|how|where|when|why)$/.test(surface(head)));
       if (t.deprel === 'nmod:desc') return before;
       if (t.deprel === 'compound:prt') return !before && /^(?:ADJ|ADV)$/.test(head.upos);
       if (t.deprel === 'obl:unmarked') return before && /^(?:ADJ|ADV)$/.test(head.upos);
@@ -232,7 +375,9 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
           surface(t) === 'if' && /^(?:PRON|DET)$/.test(before.upos) && !roles[base(before)]) add('conjunction', [...lead, ...own]);
     }
     // Keep the words of one verb together before a role claims any of them: I don't mind, wouldn't be happy.
-    const named = verbs.map(({ name, ranges }) => ({ name, words: tokens.filter(t => ranges.some(([a, b]) => t.start >= a && t.end <= b)) }));
+    const prenominalGerund = t => t.upos === 'VERB' && base(t) === 'compound' && t.head > t.id && /ing$/i.test(t.form) && nominal.test(tokens[t.head - 1].upos);
+    const named = verbs.map(({ name, ranges }) => ({ name, words: tokens.filter(t => !t.fixedRepair && !t.separateVerb &&
+      !prenominalGerund(t) && ranges.some(([a, b]) => t.start >= a && t.end <= b)) }));
     for (const { words } of named) if (words.length > 1) add('verb', words);
     // Be has one subject. What follows it, or follows the subject of a question, is said of that subject:
     // No, it's no problem.; Is that your mom or your aunt?; but There's a problem.; What's her name?
@@ -302,20 +447,20 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     for (const t of tokens) {
       const dependents = kids(t);
       // The verb of a wanted man is a part of the noun phrase.
-      if (surface(t) === "n't" || t.deprel === 'amod' && t.head > t.id) continue;
+      if (surface(t) === "n't" || t.fixedRepair || t.deprel === 'amod' && t.head > t.id || prenominalGerund(t)) continue;
       const aux = dependents.filter(d => ['aux', 'cop'].includes(base(d)) ||
         d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to'));
       if (t.upos !== 'VERB' && !be.test(surface(t)) && !negates(t) && dependents.some(d => base(d) === 'cop')) {
         add('complement', withCases(t));
       } else if (base(t) === 'xcomp' && /^(ADJ|NOUN|PROPN)$/.test(t.upos)) {
-        add('complement', phrase(t));
+        add('complement', withCases(t));
       }
       const verbal = t.upos === 'VERB' || t.upos === 'AUX' && !['aux', 'cop'].includes(base(t));
       if (verbal || aux.length) {
         // I'm here, you're there; Is that why you ran?: a be of its own is no auxiliary of another verb.
         const others = verbal ? aux.filter(d => base(d) === 'cop' || d.upos === 'VERB') : [];
         for (const d of others) add('verb', [d]);
-        const group = verbal ? [t, ...aux.filter(d => !others.includes(d))] : aux.filter(d => d.deprel !== 'compound:prt');
+        const group = verbal ? [t, ...dependents.filter(d => d.fixedRepair), ...aux.filter(d => !others.includes(d))] : aux.filter(d => d.deprel !== 'compound:prt');
         // I don't much want to, who really knew: an adverb between two words of the verb, or between subject and verb.
         let from = t.id - 1;
         while (tokens[from - 1]?.deprel === 'advmod' && tokens[from - 1].head === t.id && !used.has(tokens[from - 1]) &&
@@ -360,6 +505,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         begun ? begun[1].push(...tokens.slice(end, parts[0].id - 1), ...parts) : add(null, parts);
         for (const d of parts) used.add(d);
       }
+      else if (base(t) === 'case' && tokens[t.head - 1]?.upos === 'VERB' && kids(t).some(d => d.fixedRepair))
+        add('prepositional-phrase', subtree(t, d => base(d) === 'fixed'));
       else if (t.upos === 'CCONJ' || t.upos === 'SCONJ' || base(t) === 'mark') add('conjunction', subtree(t, d => base(d) === 'fixed'));
       else if (t.upos === 'ADV' || /^(?:advmod|compound:prt|obl:tmod)$/.test(t.deprel)) add('adverbial', phrase(t));
       else if (nominal.test(t.upos) || t.upos === 'ADJ' || t.upos === 'DET' && (base(t) !== 'det' || tokens[t.id]?.upos === 'PUNCT')) add(t.upos === 'ADJ' ? 'complement' : 'noun-phrase', phrase(t));
