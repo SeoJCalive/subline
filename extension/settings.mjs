@@ -22,13 +22,14 @@ document.title = title;
 document.body.innerHTML = markup;
 const popup = chrome.extension.getViews({type:'popup'}).includes(window);
 if (popup) document.body.classList.add('popup');
-// Each toggle jumps to an example in which it changes something (see fieldSamples).
+// Each toggle jumps to an example in which it changes something (see fieldSamples). In the popup and beside the
+// settings each fits its preview at the default size, or the slashes would go.
 const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'They made fun of him.', 'In the end, we won.',
-  'Books, letters, coffee, shadows, thrones.', 'I watched the waves crash against the shore.',
+  'Books, letters, coffee,\na shadow, the throne.', 'Waves crash on a shore.',
   'Her sharp voice echoed softly.', 'They abandoned the castle.',
   'She stood beside him.', 'She knows everyone.'];
 const samples = [5,0,6,0,0];
-const fieldSamples = {feeling:0,slash:0,phrasal:0,pair:3,idiom:4,chunks:6,count:6,posName:6,noun:6,adj:7,adv:7,verb:8,prep:9,other:10};
+const fieldSamples = {tense:0,feeling:0,verbs:0,roles:0,slash:0,phrasal:0,pair:3,idiom:4,chunks:6,count:6,posName:6,noun:6,adj:7,adv:7,verb:8,prep:9,other:10};
 let cue, analyze, selection = 0, activeTab;
 function el(tag, text = '', cls = '') {
   const element = document.createElement(tag);
@@ -250,7 +251,9 @@ for (const input of fields) {
     const value = input.type === 'checkbox' ? input.checked : key.endsWith('Size') || key === 'count' ? Number(input.value) : input.value;
     stage(key,value);
     updateControls();
-    const sample = fieldSamples[key];
+    // The look of a mark stays in the example at hand while that has one.
+    const mark = key.match(/^(?:top|verb|below)(?=[A-Z])/)?.[0];
+    const sample = !mark ? fieldSamples[key] : area.querySelector(mark === 'below' ? '.below' : '.above') ? null : 0;
     if (sample != null && $('#sample').selectedIndex !== sample) example(sample);
   };
 }

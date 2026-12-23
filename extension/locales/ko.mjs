@@ -99,7 +99,7 @@ export const settingsText = {
     "feeling": "현재완료 → 지금과 이어진 일",
     "roles": "She → 주어, coffee → 목적어",
     "slash": "She / has given up / coffee.",
-    "chunks": "against the shore → 전치사구",
+    "chunks": "on a shore → 전치사구",
     "phrasal": "동사 + 부사 등 · give up",
     "pair": "자주 같이 쓰는 말 · make fun of",
     "idiom": "통째로 뜻이 달라지는 말 · spill the beans"

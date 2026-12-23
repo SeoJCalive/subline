@@ -330,7 +330,7 @@ def check_preview(ui,worker):
         expect(box).not_to_be_visible()
     # The first English word has no gloss. Both demos should still open coffee.
     ui.locator('nav button').first.click()
-    expect(ui.locator('#preview .sl-row')).to_contain_text('letter')
+    expect(ui.locator('#preview .sl-row').first).to_contain_text('letter')
     for demo in ['#demoShift','#demoMeaning']:
         ui.locator(demo).click()
         expect(box.locator('strong')).to_have_text('coffee')
@@ -354,7 +354,7 @@ def check_preview(ui,worker):
         expect(ui.locator('#demoMeaning')).to_be_disabled()
         if i in (0,2):
             # With every gloss hidden, practice still takes a word that has one.
-            word = ui.get_by_role('button',name=['Books','','watched'][i],exact=True)
+            word = ui.get_by_role('button',name=['Books','','Waves'][i],exact=True)
             for pressed in ['true','false']:
                 ui.locator('#demoSave').click()
                 expect(word).to_have_attribute('aria-pressed',pressed)
