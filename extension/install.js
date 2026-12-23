@@ -18,15 +18,27 @@ chrome.tabs.onActivated.addListener(({windowId,tabId}) => {
   });
 });
 // Content scripts report in, so a tab that lost its script (extension toggled) can be told from other sites.
-// Without the tabs permission a page change shows no address: unless a script answers, forget the tab.
 // Neither storage area fits: session storage is cleared by a toggle, and local writes reach every storage.onChanged listener.
 const tabs = () => caches.open('netflix-tabs');
 const tabKey = id => 'https://tab.invalid/'+id; // Cache keys must be http(s) URLs
 chrome.runtime.onStartup.addListener(() => caches.delete('netflix-tabs'));
 const forget = id => tabs().then(cache => cache.delete(tabKey(id)));
 chrome.tabs.onRemoved.addListener(forget);
+// Without the tabs permission the next episode and another site look the same here. Chrome drops a tab's own
+// badge colour with its document, though, and keeps it when only the address changes. No badge text, so it never shows.
+const colour = [1,2,3,255];
+const mark = tabId => chrome.action.setBadgeBackgroundColor({tabId,color:colour});
+const marked = async tabId => String(await chrome.action.getBadgeBackgroundColor({tabId})) === String(colour);
+let marks = Promise.resolve();
+const queue = run => { marks = marks.then(run).catch(() => {}); }; // The tab can be gone by then.
+// A toggle clears the marks together with session storage.
+queue(async () => {
+  if ((await session.get('marked')).marked) return;
+  await session.set({marked:true});
+  for (const {url} of await (await tabs()).keys()) await mark(Number(url.slice(tabKey('').length))).catch(() => {});
+});
 chrome.tabs.onUpdated.addListener((id,{status}) => {
-  if (status === 'loading') chrome.tabs.sendMessage(id,'status').catch(() => forget(id));
+  if (status === 'loading') queue(async () => { if (!await marked(id)) await forget(id); });
 });
 chrome.runtime.onMessage.addListener((msg,{tab},reply) => {
   if (msg === 'previousStatusTab' && tab) {
@@ -37,9 +49,12 @@ chrome.runtime.onMessage.addListener((msg,{tab},reply) => {
     return true;
   }
   if (msg === 'netflixTab' && tab) {
-    tabs().then(cache => cache.put(tabKey(tab.id),new Response()));
+    queue(async () => {
+      await (await tabs()).put(tabKey(tab.id),new Response());
+      await mark(tab.id);
+    });
   } else if (msg.isNetflixTab !== undefined) {
-    tabs().then(cache => cache.match(tabKey(msg.isNetflixTab))).then(found => reply(!!found));
+    marks.then(tabs).then(cache => cache.match(tabKey(msg.isNetflixTab))).then(found => reply(!!found));
     return true;
   }
 });

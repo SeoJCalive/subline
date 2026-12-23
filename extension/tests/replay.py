@@ -404,6 +404,11 @@ def check(ctx, url):
             expect(status).to_have_text('영어 자막에서만 학습 자막 표시')
             original()
         page.evaluate('show(""); history.pushState(null,"",location.pathname+"1")')
+        # The next episode of a Korean series can open with a name.
+        for line in ['Tom!', 'New York, 1987']:
+            page.evaluate('s => show(s)',line)
+            expect(status).to_have_text('영어 자막에서만 학습 자막 표시')
+            original()
         show('She whispered 안녕 to the guard.')
     page.evaluate('document.querySelector("main").append(menu); history.pushState(null,"","/watch/2")')
     page.bring_to_front()
@@ -492,7 +497,7 @@ def check(ctx, url):
     assert (stored['saved:lantern']['sentence'], stored['saved:lantern']['title']) == ('He carried a lantern.', '새벽 등대')
     prefs.close()
     page.evaluate('window.dispatchEvent(new PageTransitionEvent("pagehide"))'); original()
-    # Switching the extension off and on strands the tab until it is reloaded or leaves the player.
+    # Switching the extension off and on strands the tab, in the next episode too, until it is reloaded or leaves the player.
     page.goto(url)
     show('We are waiting.')
     settings = worker.url.rsplit('/',1)[0]+'/settings.html'
@@ -505,8 +510,11 @@ def check(ctx, url):
     page.bring_to_front(); status_tab.bring_to_front()
     status = status_tab.locator('#status')
     expect(status).to_have_text('이 넷플릭스 탭을 새로고침하세요')
+    page.evaluate('history.pushState(null,"","/watch/3")')
+    status_tab.reload()
+    expect(status).to_have_text('이 넷플릭스 탭을 새로고침하세요')
     page.goto('about:blank')
-    expect(status).to_have_text('새로 연 넷플릭스 영상에서 사용')
+    expect(status).to_have_text('넷플릭스 영상을 열거나 새로고침')
 
 
 def run():
