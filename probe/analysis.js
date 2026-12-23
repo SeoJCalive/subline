@@ -506,9 +506,14 @@
       const clause = t.deprel === 'cop' ? head : t;
       if (label === 'simple-present' && /^\w/.test(t.form) && mainClause(clause) && !/^\?/.test(tokens.at(-1).form) && headword(t.form, 'verb') === word(t.form)
           && kids(tokens, clause).some(v => v.deprel === 'nsubj' && anyone(v, tokens)) && !kids(tokens, clause).some(v => v !== t && auxiliary(v))) return 'imperative';
-      // 'd come is would come or had come.
-      if (label === 'modal-infinitive' && word(t.form) === "'d" && (samePast.test(word(head.form)) || sameParticiple.test(word(head.form)))
-          && !tokens.some(v => /^(?:if|rather|better)$/.test(word(v.form)))) return null;
+      // How'd you like it? asks how you did or would, and nothing in it tells.
+      if (label === 'simple-past' && word(t.form) === "'d" && word(head?.form ?? '') === 'like') return null;
+      if (label === 'modal-infinitive' && word(t.form) === "'d" && !tokens.some(v => /^(?:rather|better)$/.test(word(v.form)))) {
+        // I'd no idea had, by its object. I'd... breaks off before the verb that would tell.
+        if (!head) return kids(tokens, t).some(v => v.deprel === 'obj') ? 'simple-past' : null;
+        // 'd come is would come or had come.
+        if ((samePast.test(word(head.form)) || sameParticiple.test(word(head.form))) && !tokens.some(v => word(v.form) === 'if')) return null;
+      }
       return label;
     };
     const label = (name, ranges) => {
@@ -877,7 +882,7 @@
       const object = tokens.find(v => v.head === verb.id && v.deprel === 'obj');
       // He was put in prison and the box he put on the table have their object elsewhere.
       const moved = /^acl/.test(verb.deprel) || tokens.some(v => v.head === verb.id && /:pass$/.test(v.deprel));
-      if (t.deprel === 'case') {
+      if (t.deprel === 'case' && t.head) {
         const noun = tokens[t.head - 1];
         if (noun.head !== verb.id || noun.id < t.id || object && object !== noun || !/^(?:obj|obl)$/.test(noun.deprel)) continue;
         if (noun.deprel === 'obj' && !travels.test(lemma) || takesObject.test(lemma) && !moved && !ofKind(noun, 'time') ||
@@ -904,7 +909,9 @@
   // once, before anything is named.
   function settleParse(parsed, dictionary, prefix) {
     return parsed.map(sentence => {
-      const tokens = sentence.tokens.map(t => ({...t}));
+      // The parser names a relation even for the one word that has no head. Only an 's still has its own to tell below.
+      const rooted = t => t.head ? t : {...t, deprel: 'root'};
+      let tokens = sentence.tokens.map(t => ({.../^['’]s$/i.test(t.form) ? t : rooted(t)}));
       const kids = t => tokens.filter(v => v.head === t.id);
       const auxiliary = v => /^(?:aux|cop)/.test(v.deprel);
       const subject = t => kids(t).some(v => /^nsubj/.test(v.deprel));
@@ -964,6 +971,7 @@
         // Tom's a liar: whose clitic is the verb is no owner.
         } else if (auxiliary(t) && noun.deprel === 'nmod:poss' && noun.head === t.head) noun.deprel = 'nsubj';
       }
+      tokens = tokens.map(rooted);
       // Does the name Tex Penthollow mean anything: a name right behind a noun is no second subject.
       for (const t of tokens) {
         const noun = tokens[t.id - 2];

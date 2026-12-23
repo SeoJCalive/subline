@@ -280,6 +280,10 @@ async function integration() {
     [['past-perfect-progressive', [[1, 16]]]]);
   assert.deepEqual(only("That's been leaking.", [['That', 'PRON', 4, 'nsubj'], ["'s", 'AUX', 4, 'aux'], ['been', 'AUX', 4, 'aux'], ['leaking', 'VERB', 0, 'root']], 'form'),
     [['present-perfect-progressive', [[4, 19]]]]);
+  // A 'd without a verb behind it is had if it has an object, and stays open where the sentence breaks off.
+  assert.deepEqual(only("They'd no choice.", [['They', 'PRON', 2, 'nsubj'], ["'d", 'VERB', 0, 'root'], ['no', 'DET', 4, 'det'], ['choice', 'NOUN', 2, 'obj']], 'form'), [['simple-past', [[4, 6]]]]);
+  assert.deepEqual(only("They'd! No!", [['They', 'PRON', 2, 'nsubj'], ["'d", 'AUX', 0, 'root'], ['!', 'PUNCT', 2, 'punct'], ['No', 'INTJ', 2, 'discourse'], ['!', 'PUNCT', 2, 'punct']], 'form'), []);
+  assert.deepEqual(only("How'd she like it?", [['How', 'ADV', 4, 'advmod'], ["'d", 'AUX', 4, 'aux'], ['she', 'PRON', 4, 'nsubj'], ['like', 'VERB', 0, 'root'], ['it', 'PRON', 4, 'obj'], ['?', 'PUNCT', 4, 'punct']], 'form'), []);
   const everybody = (verb, more) => [['Everybody', 'PRON', 2, 'nsubj'], [verb, 'VERB', 0, 'root'], ...more];
   assert.deepEqual(only('Everybody put your hands up!', everybody('put', [['your', 'PRON', 4, 'nmod:poss'], ['hands', 'NOUN', 2, 'obj'], ['up', 'ADP', 2, 'compound:prt'], ['!', 'PUNCT', 2, 'punct']]), 'form'), []);
   assert.deepEqual(only('Everybody get down!', everybody('get', [['down', 'ADV', 2, 'advmod'], ['!', 'PUNCT', 2, 'punct']]), 'form'), [['imperative', [[10, 18]]]]);
