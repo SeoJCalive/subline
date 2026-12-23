@@ -283,6 +283,14 @@ def check(ctx, url):
     assert layer.bounding_box()['width'] <= 650
     capture(page,'11-좁은창')
     page.set_viewport_size({'width':1366,'height':768})
+    for line, tense in [("He's gone.",'현재완료'), ("I'm tired.",'현재'), ("I'll call you.",'미래'),
+                        ("Who's that?",'현재'), ("There's no time.",'현재'), ("My dad's hurt his back.",'현재완료')]:
+        show(line)
+        expect(layer.locator('.above').filter(has_text='동사 · '+tense)).to_be_visible()
+    show('Merry Christmas.')
+    expect(layer.locator('.below')).to_be_visible()
+    show('The lazy guard ignored the loud alarm.')
+    expect(layer.locator('.below').filter(has_text='경보')).to_be_visible()
     show('Yes.')
     expect(layer.locator('.above')).to_have_count(0)
     capture(page,'12-불완전')

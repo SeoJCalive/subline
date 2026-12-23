@@ -166,31 +166,79 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
 }
 
 const measure = document.createElement('canvas').getContext('2d');
-function annotate(row, notes, spans, font, above, open) {
-  const taken = [];
+// Pack in reading order. Average the two sweeps so a collision moves both
+// neighbours, including subject and verb sharing a single contraction button.
+function pack(slots, room) {
+  // Subtract the space occupied by labels. The remaining offsets must be
+  // nondecreasing and between zero and the total free space.
+  let used = 0, left = 0;
+  for (const s of slots) {
+    s.base = used+s.width/2;
+    used += s.width;
+    s.gap = Math.min(room,Math.max(0,s.center-s.base));
+    s.left = left = Math.max(left,s.gap);
+  }
+  let right = room;
+  for (let i=slots.length-1; i>=0; i--) {
+    const s = slots[i];
+    right = Math.min(right,s.gap);
+    s.x = s.base+(s.left+right)/2;
+  }
+}
+
+function annotate(row, notes, spans, font, above, open, width) {
+  const slots = [];
   measure.font = font;
-  const width = row.offsetWidth;
+  const margin = (width-row.offsetWidth)/2;
+  const size = label => Math.ceil(measure.measureText(label).width)+10;
+  let room = width;
   for (const item of notes) {
     const parts = spans.filter(s => item.ranges.some(r => intersects(r,s.range)));
     if (!parts.length || item.ranges[0][0] < spans[0].range[0] && !above) continue;
-    const start = parts[0].left, end = parts.at(-1).right;
-    for (const label of item.choices) {
-      const w = Math.ceil(measure.measureText(label).width)+4;
-      if (w > width) continue;
-      const left = Math.max(0, Math.min((start+end-w)/2, width-w));
-      if (taken.some(r => intersects(r,[left,left+w]))) continue;
-      const el = node(above ? 'span' : 'button',label,'sl-note '+(above ? 'above' : 'below'));
-      Object.assign(el.style,{font,color:item.color,left:(left+w/2)+'px'});
-      if (!above) {
-        // A phrase gloss can cover several independently clickable words.
-        if (parts[0].item.word === item.word) el.wordButton = parts[0].el;
-        el.onclick = e => { e.stopPropagation(); open(el,item); };
+    const first = parts[0], label = item.choices.at(-1), w = size(label);
+    const center = margin+(first.left+parts.at(-1).right)/2;
+    slots.push({item,first,center,label,width:w,reach:(parts.at(-1).right-first.left)/2});
+    room -= w;
+  }
+  if (!slots.length) return 0;
+  slots.sort((a,b) => a.center-b.center || a.item.ranges[0][0]-b.item.ranges[0][0]);
+  // Reserve a reading for every target before spending space on longer forms.
+  // Only a row too dense even for those can lose a note.
+  while (room < 0) {
+    let drop = slots.findLastIndex(s => !s.item.family && s.item.label !== 'verb');
+    if (drop < 0) drop = slots.length-1;
+    room += slots.splice(drop,1)[0].width;
+  }
+  for (const s of slots) {
+    const min = s.width;
+    for (const label of s.item.choices) {
+      if (label === s.label) break;
+      s.width = size(label);
+      if (s.width-min <= room) {
+        pack(slots,room+min-s.width);
+        if (slots.every(n => Math.abs(n.x-n.center) <= n.width/2+n.reach)) {
+          room -= s.width-min;
+          s.label = label;
+          break;
+        }
       }
-      row.append(el);
-      taken.push([left,left+w]);
-      break;
+      s.width = min;
     }
   }
+  pack(slots,room);
+  let extent = 0;
+  for (const {item,first,label,x,width:w} of slots) {
+    const el = node(above ? 'span' : 'button',label,'sl-note '+(above ? 'above' : 'below'));
+    Object.assign(el.style,{font,color:item.color,left:(x-margin)+'px'});
+    if (!above) {
+      // A phrase gloss can cover several independently clickable words.
+      if (first.item.word === item.word) el.wordButton = first.el;
+      el.onclick = e => { e.stopPropagation(); open(el,item); };
+    }
+    row.append(el);
+    extent = Math.max(extent,2*Math.abs(x-width/2)+w);
+  }
+  return extent;
 }
 
 const liveActions = {setRule,setSaved};
@@ -209,10 +257,14 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
   const words = resolve(cue.words,o,store);
   for (const item of automatic(words,cue.ranks,o,store)) {
     const prefix = o.posName && !item.mixed ? (fields[item.pos] || copy.other)+' · ' : '';
-    const choices = item.senses.slice(0,Math.min(o.count,item.focus ?? o.count)).map((_,i) => prefix+item.senses.slice(0,i+1).join(' · ')).reverse();
+    const choices = [];
+    for (let n=Math.min(o.count,item.focus ?? o.count); n>0; n--) {
+      const label = item.senses.slice(0,n).join(' · ');
+      if (prefix) choices.push(prefix+label);
+      choices.push(label);
+    }
     below.push({...item,choices,color:o.belowColor});
   }
-  below.sort((a,b) => Boolean(b.family)-Boolean(a.family));
   const breaks = new Set(cue.items.filter(i => o.slash && i.kind === 'boundary').map(i => i.ranges[0][0]));
   const rows = [];
   let offset = 0;
@@ -267,12 +319,16 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
     s.left = s.el.offsetLeft;
     s.right = s.left+s.el.offsetWidth;
   }
+  const natural = layer.offsetWidth, width = Math.max(natural,maxWidth);
+  let extent = natural;
   for (const {row,spans} of rows) {
-    annotate(row,top,spans,`500 ${o.topSize}px/1.2 ${o.topFont}`,true,open);
-    annotate(row,below,spans,`500 ${o.belowSize}px/1.2 ${o.belowFont}`,false,open);
+    extent = Math.max(extent,
+      annotate(row,top,spans,`500 ${o.topSize}px/1.2 ${o.topFont}`,true,open,width),
+      annotate(row,below,spans,`500 ${o.belowSize}px/1.2 ${o.belowFont}`,false,open,width));
     if (!row.querySelector('.sl-note')) row.style.paddingBlock = '3px';
   }
-  const scale = Math.min(1,maxWidth/layer.offsetWidth);
+  if (extent > natural) layer.style.minWidth = extent+'px';
+  const scale = Math.min(1,maxWidth/natural);
   layer.style.zoom = scale;
   root.querySelector('.sl-lookup')?.refresh(store);
   return layer;
