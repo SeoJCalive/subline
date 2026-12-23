@@ -609,7 +609,8 @@
   const speaker = /^[ \t]*[-–—](?=[ \t]|\p{L})/u;
   const singing = /[♩♪♫♬]/;
   const terminal = /[.!?…]+["”’')\]]*(?=\s|$)/g;
-  const captions = /\[[^\]\r\n]*\]|\([^()\r\n.!?]{1,40}\)/g;
+  // (Dr. Lee) has a period inside, (I disagree.) ends in one.
+  const captions = /\[[^\]\r\n]*\]|\((?:[^()\r\n.!?]|\.(?= )){1,40}\)/g;
   // A stammered onset repeats the start of the next word (C-coffee, th-that). A prefix
   // has its own vowel (co-conspirator), and an exact repetition is a word (bye-bye)
   // unless it only holds the sentence together (I-I love you, the-the doctor).

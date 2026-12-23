@@ -304,6 +304,12 @@ async function integration() {
     [['subject', [[4, 6]]], ['complement', [[9, 19]]]]);
   assert.deepEqual(only('Is that why you ran?', [['Is', 'AUX', 5, 'cop'], ['that', 'PRON', 5, 'mark'], ['why', 'ADV', 5, 'advmod'], ['you', 'PRON', 5, 'nsubj'], ['ran', 'VERB', 0, 'root']], 'role').filter(([name]) => name === 'subject'),
     [['subject', [[3, 7]]], ['subject', [[12, 15]]]]);
+  // One comma parts a call from its command, and nothing after a comma is an object.
+  assert.deepEqual(only('Boys, come here.', [['Boys', 'NOUN', 3, 'nsubj'], [',', 'PUNCT', 1, 'punct'], ['come', 'VERB', 0, 'root'], ['here', 'ADV', 3, 'advmod']], 'role'), []);
+  assert.deepEqual(only('The boys, however, ran.', [['The', 'DET', 2, 'det'], ['boys', 'NOUN', 6, 'nsubj'], [',', 'PUNCT', 2, 'punct'], ['however', 'ADV', 6, 'advmod'], [',', 'PUNCT', 4, 'punct'], ['ran', 'VERB', 0, 'root']], 'role'),
+    [['subject', [[0, 8]]]]);
+  assert.deepEqual(only('I told her, Frank.', [['I', 'PRON', 2, 'nsubj'], ['told', 'VERB', 0, 'root'], ['her', 'PRON', 2, 'iobj'], [',', 'PUNCT', 5, 'punct'], ['Frank', 'PROPN', 2, 'iobj']], 'role'),
+    [['subject', [[0, 1]]], ['indirect-object', [[7, 10]]]]);
   assert.deepEqual(only('Are you there?', [['Are', 'AUX', 0, 'root'], ['you', 'PRON', 1, 'nsubj'], ['there', 'ADV', 1, 'expl']], 'role'), [['subject', [[4, 7]]]]);
   assert.deepEqual(only('Is that your car?', [['Is', 'AUX', 0, 'root'], ['that', 'PRON', 4, 'nsubj'], ['your', 'PRON', 4, 'nmod:poss'], ['car', 'NOUN', 1, 'nsubj']], 'role'),
     [['subject', [[3, 7]]], ['complement', [[8, 16]]]]);
@@ -311,7 +317,7 @@ async function integration() {
     [['subject', [[3, 7]]], ['complement', [[8, 11]]]]);
   assert.deepEqual(only('What the hell happened?', [['What', 'PRON', 4, 'obj'], ['the', 'DET', 3, 'det'], ['hell', 'NOUN', 4, 'nsubj'], ['happened', 'VERB', 0, 'root']], 'role'),
     [['subject', [[0, 4]]]]);
-  for (const text of ['(Nurse) Breathe slowly.', '(NURSE KELLY) Breathe slowly.', '(in Spanish) Breathe slowly.']) {
+  for (const text of ['(Nurse) Breathe slowly.', '(NURSE KELLY) Breathe slowly.', '(in Spanish) Breathe slowly.', '(Dr. Lee) Breathe slowly.']) {
     assert.equal(prepareUtterances(text)[0].text.trimStart(), 'Breathe slowly.');
   }
   assert.equal(prepareUtterances('(I disagree.)')[0].text, '(I disagree.)');

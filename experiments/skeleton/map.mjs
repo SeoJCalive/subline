@@ -91,15 +91,26 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0}
     for (const t of tokens) {
       if (base(t) === 'vocative') add(null, phrase(t));
       else if (roles[base(t)] && /^(NOUN|PROPN|INTJ)$/.test(t.upos)) {
-        const parts = phrase(t), start = Math.min(...parts.map(p => p.start));
+        const parts = phrase(t), start = Math.min(...parts.map(p => p.start)), end = Math.max(...parts.map(p => p.end));
         const carried = prefix && start >= prefix && !text.slice(prefix, start).trim() && /^[A-Z]/.test(t.form);
         const duplicate = t.deprel === 'nsubj' && kids(tokens[t.head - 1]).some(d => d !== t && d.deprel === 'nsubj');
-        const listed = kids(t).some(d => /^(?:conj|appos)$/.test(base(d)));
+        const listed = kids(t).some(d => base(d) === 'conj' || carried && base(d) === 'appos');
         const initial = (carried || duplicate && start === tokens[0].start) && !listed && /^\s*,/.test(text.slice(t.end));
-        const final = duplicate && text.slice(0, start).trimEnd().endsWith(',') && /^\s*(?:[,.!?]|$)/.test(text.slice(t.end));
+        // No object follows a comma: I told her, Frank.
+        const final = (duplicate || base(t) !== 'nsubj') && text.slice(0, start).trimEnd().endsWith(',') && /^\s*(?:[,.!?]|$)/.test(text.slice(end));
         // MAN 1: on a line of its own names the speaker, even after an unfinished line.
-        const cue = /\n[ \t]*$/.test(text.slice(0, start)) && /^:(?=\s|$)/.test(text.slice(Math.max(...parts.map(p => p.end))));
-        if (initial || final || cue) add(null, parts);
+        const cue = /\n[ \t]*$/.test(text.slice(0, start)) && /^:(?=\s|$)/.test(text.slice(end));
+        // One comma never parts a subject from its verb: Boys and girls, come on.
+        const called = subtree(t, d => parts.includes(d) || /^(?:conj|cc)$/.test(base(d)) || modifier.test(base(d)));
+        const comma = tokens[Math.max(...called.map(d => d.id))];
+        const verb = comma?.form === ',' && tokens.slice(comma.id).find(d => d.upos !== 'INTJ');
+        const opening = tokens.every(d => d.id > t.id || d.head === t.id || called.includes(d) || /^(?:INTJ|PUNCT|CCONJ)$/.test(d.upos));
+        const parted = base(t) === 'nsubj' && opening && verb && (verb.id === t.head || verb.head === t.head && /^(?:aux|cop)$/.test(base(verb)));
+        if (parted) add(null, called);
+        else if (initial || final || cue) add(null, parts);
+      } else if (/^(NOUN|PROPN)$/.test(t.upos) && tokens[t.id - 2]?.form === ',' && base(tokens[t.id - 3] ?? t) === 'cop' && tokens[t.id - 3].head === t.id) {
+        // You will be, son.
+        add(null, phrase(t));
       }
     }
     // Where the hell is he: the intensifier stands between the question word and its verb.
