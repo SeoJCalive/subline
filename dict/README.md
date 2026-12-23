@@ -62,6 +62,7 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 
 - `take`, `make`, `have`, `get`, `do`, `give`처럼 뜻이 옅은 동사는 나머지 말로 정합니다.
 - 뜻이 여럿이면 사전의 첫 뜻으로 정합니다.
+- 동사 뒤에 명사가 끼면 `phrasal`이 아니라 위의 두 기준으로 정합니다. `have someone's back`은 `idiom`, `keep one's voice down`은 `pair`입니다.
 - 뒤에 전치사가 붙어도 종류는 같습니다(`take care`, `take care of`). 다르게 적으면 빌드가 막습니다.
 - 명사 묶음은 끝말의 한 종류인지부터 봅니다. `police officer`는 `pair`이고, 사자가 아닌 `sea lion`은 `idiom`입니다. `déjà vu` 같은 외국어 구도 `idiom`입니다.
 - `cell phone`처럼 붙여 쓰는 이름이 따로 있으면 그 이름(`cellphone`)으로 적습니다.

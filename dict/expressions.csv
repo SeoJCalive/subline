@@ -2399,7 +2399,7 @@ pair,catch a glimpse
 pair,catch fire
 pair,catch one's breath
 pair,catch one's eye
-pair,catch someone off guard
+idiom,catch someone off guard
 pair,category theory
 pair,caterpillar fungus
 pair,cathode ray tube
@@ -2445,7 +2445,7 @@ pair,chamber music
 pair,chamber of commerce
 pair,chamber pot
 pair,champagne glass
-pair,change of heart
+idiom,change of heart
 pair,change one's mind
 pair,change the subject
 pair,changing room
@@ -4024,7 +4024,7 @@ pair,have in common
 pair,have mercy
 pair,have no clue
 pair,have no idea
-pair,have second thoughts
+idiom,have second thoughts
 pair,have sex
 pair,have someone's attention
 pair,have to do with
@@ -4116,7 +4116,7 @@ pair,his excellency
 pair,his majesty
 pair,his royal highness
 pair,historical linguistics
-pair,hit rock bottom
+idiom,hit rock bottom
 pair,"ho, ho, ho"
 pair,hoar frost
 pair,hoary bamboo rat
@@ -4694,7 +4694,7 @@ pair,least weasel
 pair,leave it alone
 pair,leave me alone
 pair,leave someone alone
-pair,leave someone on read
+idiom,leave someone on read
 pair,lecture theatre
 pair,left bank
 pair,left fielder
@@ -4714,13 +4714,13 @@ pair,less than
 pair,lesser black-backed gull
 pair,lesser kestrel
 pair,lesser white-fronted goose
-pair,let down one's guard
+idiom,let down one's guard
 pair,let go
 pair,let go of
 pair,let me guess
 pair,let me know
 pair,let me see
-pair,let one's guard down
+idiom,let one's guard down
 pair,let there be light
 pair,let's go
 pair,letter case
@@ -5425,7 +5425,7 @@ pair,on one's own
 pair,on parole
 pair,on purpose
 pair,on sale
-pair,on second thought
+idiom,on second thought
 pair,on sight
 pair,on the contrary
 pair,on the phone
@@ -7083,7 +7083,7 @@ pair,three-legged race
 pair,three-point shot
 pair,thresher shark
 pair,threshing floor
-pair,throw a party
+idiom,throw a party
 pair,thumb war
 pair,thumbs up
 pair,thyroid gland
@@ -7894,8 +7894,8 @@ phrasal,get off
 phrasal,get off on
 phrasal,get on
 phrasal,get on with
-phrasal,get one's act together
-phrasal,get one's shit together
+idiom,get one's act together
+idiom,get one's shit together
 phrasal,get out
 phrasal,get out of
 phrasal,get over
@@ -7948,7 +7948,7 @@ phrasal,hang up
 phrasal,hang up on
 phrasal,have in
 phrasal,have on
-phrasal,have someone's back
+idiom,have someone's back
 phrasal,head off
 phrasal,head out
 phrasal,hear from
@@ -7968,12 +7968,12 @@ phrasal,hurry up
 phrasal,insist on
 phrasal,jerk off
 phrasal,join in
-phrasal,keep an eye out
+pair,keep an eye out
 phrasal,keep away
 phrasal,keep in
 phrasal,keep it up
 phrasal,keep on
-phrasal,keep one's voice down
+pair,keep one's voice down
 phrasal,keep out
 phrasal,keep out of
 phrasal,keep up
@@ -8197,7 +8197,7 @@ phrasal,step in
 phrasal,step on
 phrasal,step up
 phrasal,stick around
-phrasal,stick one's neck out
+idiom,stick one's neck out
 phrasal,stick to
 phrasal,stick together
 phrasal,stick up for
@@ -8220,12 +8220,12 @@ phrasal,take down
 phrasal,take in
 phrasal,take off
 phrasal,take on
-phrasal,take one's breath away
+idiom,take one's breath away
 phrasal,take out
 phrasal,take out of
 phrasal,take out on
 phrasal,take over
-phrasal,take someone's breath away
+idiom,take someone's breath away
 phrasal,take up
 phrasal,talk back
 phrasal,talk out of
@@ -8257,7 +8257,7 @@ phrasal,turn on
 phrasal,turn out
 phrasal,turn to
 phrasal,turn up
-phrasal,turn upside down
+idiom,turn upside down
 phrasal,use up
 phrasal,wait up
 phrasal,wake up
@@ -8269,7 +8269,7 @@ phrasal,walk on
 phrasal,walk through
 phrasal,warm up
 phrasal,wash up
-phrasal,watch one's back
+idiom,watch one's back
 phrasal,watch out
 phrasal,watch over
 phrasal,wear off
