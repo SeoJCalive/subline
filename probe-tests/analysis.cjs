@@ -280,6 +280,12 @@ async function integration() {
   const clipped = (verb, more = []) => [['He', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 3, 'aux'], [verb, 'VERB', 0, 'root'], ...more];
   assert.deepEqual(only("He's hurt.", clipped('hurt'), 'form'), [['passive-present', [[2, 9]]]]);
   assert.deepEqual(only("He's put on weight.", clipped('put', [['on', 'ADP', 5, 'case'], ['weight', 'NOUN', 3, 'obl']]), 'form'), []);
+  assert.deepEqual(only("I'd been waiting.", [['I', 'PRON', 4, 'nsubj'], ["'d", 'AUX', 4, 'aux'], ['been', 'AUX', 4, 'aux'], ['waiting', 'VERB', 0, 'root']], 'form'),
+    [['past-perfect-progressive', [[1, 16]]]]);
+  assert.deepEqual(only("We'd better be going.", [['We', 'PRON', 5, 'nsubj'], ["'d", 'AUX', 5, 'aux'], ['better', 'ADV', 5, 'advmod'], ['be', 'AUX', 5, 'aux'], ['going', 'VERB', 0, 'root']], 'form'),
+    [['modal-progressive', [[2, 4], [12, 20]]]]);
+  assert.deepEqual(only('When was the last time you heard it?', [['When', 'ADV', 0, 'root'], ['was', 'AUX', 1, 'cop'], ['the', 'DET', 5, 'det'], ['last', 'ADJ', 5, 'amod'],
+    ['time', 'NOUN', 1, 'nsubj'], ['you', 'PRON', 7, 'nsubj'], ['heard', 'VERB', 5, 'acl:relcl'], ['it', 'PRON', 7, 'obj']], 'form'), [['simple-past', [[5, 8]]], ['simple-past', [[27, 32]]]]);
   // An 's behind the subject is the verb, however the parser labels it.
   assert.deepEqual(only("Part of it's broken.", [['Part', 'NOUN', 5, 'nsubj'], ['of', 'ADP', 3, 'case'], ['it', 'PRON', 1, 'nmod'], ["'s", 'AUX', 3, 'case'], ['broken', 'ADJ', 0, 'root']], 'chunk'),
     [['subject', [[0, 10]]], ['verb', [[10, 12]]], ['complement', [[13, 19]]]]);

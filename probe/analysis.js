@@ -371,13 +371,19 @@
       if (term.suffix === "'s" && perfect(t, tokens)) return {...term, word: 'has'};
       if (term.suffix === "'s" && t.deprel === 'aux:pass') return {...term, word: 'is'};
       // 'd before a plain verb is would; had needs a participle (You'd love it, but He'd seen it).
-      if (term.suffix === "'d" && t.deprel === 'aux' && !/^\s*better\b/i.test(text.slice(term.end))) {
-        const verb = tokens[t.head - 1];
-        if (verb?.upos === 'VERB' && !inverted(tokens, t, verb) && !/PastTense|Participle/.test(at.get(verb.start).tags) && !/(?:ed|en|wn)$/.test(word(verb.form))
+      if (term.suffix === "'d" && t.deprel === 'aux') {
+        if (word(tokens[t.id]?.form ?? '') === 'better') return {...term, word: 'would'};
+        // Whatever comes next decides, and it need not be the main verb: I'd been waiting, I'd be waiting.
+        const verb = kids(tokens, tokens[t.head - 1]).find(v => auxiliary(v) && v.start >= t.end) ?? tokens[t.head - 1];
+        if (/^(?:VERB|AUX)$/.test(verb?.upos) && !inverted(tokens, t, verb) && !/PastTense|Participle/.test(at.get(verb.start).tags) && !/(?:ed|en|wn)$/.test(word(verb.form))
             && !samePast.test(word(verb.form)) && !sameParticiple.test(word(verb.form))) return {...term, word: 'would'};
       }
       // The parser's tags for contractions are unreliable; their relations are not.
       if (term.suffix) return term;
+      // I better go: with had left out, better is what makes it a modal.
+      const verb = tokens[t.head - 1], before = tokens[t.id - 2];
+      if (form === 'better' && (t.deprel === 'aux' || t.deprel === 'advmod' && before?.deprel === 'nsubj' && before.head === t.head
+          && verb.upos === 'VERB' && headword(verb.form, 'verb') === word(verb.form))) return {...term, word: 'should', tags: ['Verb', 'Modal']};
       const tags = tag(term, 'Particle') && !/^(?:ADP|ADV|PART)$/.test(t.upos) ? ['Noun'] : term.tags;
       if (!/^(?:VERB|AUX)$/.test(t.upos)) return tag(term, 'Auxiliary') ? term : {...term, tags, verbal: false, subject: /^nsubj/.test(t.deprel), adverbial: t.deprel === 'advmod' && !tag(term, 'Particle')};
       // Are there seats left? asks with a main verb, which takes no participle.
@@ -465,7 +471,7 @@
       if (/^simple-(?:present|past)$/.test(label) && samePast.test(word(t.form))) return pastOrPresent(t, tokens);
       // 'd come is would come or had come.
       if (label === 'modal-infinitive' && word(t.form) === "'d" && (samePast.test(word(head.form)) || sameParticiple.test(word(head.form)))
-          && !tokens.some(v => /^(?:if|rather)$/.test(word(v.form)))) return null;
+          && !tokens.some(v => /^(?:if|rather|better)$/.test(word(v.form)))) return null;
       return label;
     };
     const label = (name, ranges) => {
@@ -473,7 +479,12 @@
       settled.set(at.get(start)?.token, form);
       return form;
     };
-    return {align, label, clitics};
+    // When was the last time you heard from her?: was asks, and heard belongs to another clause.
+    const linked = (aux, verb) => {
+      const a = at.get(aux.start)?.token, b = at.get(verb.start)?.token;
+      return b?.deprel !== 'acl:relcl' || a?.head === b.id;
+    };
+    return {align, label, clitics, linked};
   }
 
   function verbChunks(terms, text, question, add, finite, evidence) {
@@ -504,14 +515,14 @@
         && terms.slice(0, i).some(term => tag(term, 'QuestionWord') || /^(?:what|which|who|how|where|when|why)(?:'.+)?$/.test(term.word))) && (be.test(first.word)
         || have.test(first.word) || support.test(first.word) || modal.test(first.word))) {
         let k = i + 1, subject = false;
-        while (k < terms.length && gap(terms[k - 1], terms[k]) && !predicate(terms[k])
+        while (k < terms.length && gap(terms[k - 1], terms[k]) && !predicate(terms[k]) && !/^(?:why|how|when|where)$/.test(terms[k].word)
           && (nominal(terms[k]) || modifier(terms[k]) || terms[k].word === 'there')) {
           if (subject && terms[k].verbal !== false && follows(first.word, terms[k])) break;
           subject ||= tag(terms[k], 'Noun') || terms[k].subject || terms[k].word === 'there';
           k++;
         }
         const next = terms[k];
-        if (subject && next && gap(terms[k - 1], next)) {
+        if (subject && next && gap(terms[k - 1], next) && (!evidence || evidence.linked(first, next))) {
           // In colloquial wh-questions 's can stand for do-support.
           if (first.suffix === "'s" && base(next) && !participle(next)) first.word = 'does';
           if (follows(first.word, next) || be.test(first.word) && next.word === 'going' && terms[k + 1]?.word === 'to' && base(terms[k + 2])) {
