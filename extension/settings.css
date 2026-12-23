@@ -157,6 +157,7 @@ input[type=text]:hover { border-color:var(--check-edge); }
 input[type=text]::placeholder { color:var(--off); }
 input[type=text]:focus-visible { outline:none; border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
 .line { padding:8px 0; justify-content:space-between; overflow-wrap:anywhere; }
+.bar .line { padding:0; }
 .line select { flex-shrink:0; }
 .checks { display:grid; grid-template-columns:1fr 1fr; gap:10px 16px; }
 #grammar label { position:relative; }
@@ -288,7 +289,6 @@ aside[inert] { opacity:.45; }
   section > h2:not(:first-child) { margin:14px 0 8px; padding:0; border:none; }
   #style .line { padding:2px 0; }
   #rows { row-gap:4px; padding-block:2px; }
-  #words .line { padding:0; }
   #pause { margin-top:10px; padding-top:8px; }
   dialog { padding:16px 18px; }
   #results .line { padding-block:9px; }
