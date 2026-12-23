@@ -565,8 +565,13 @@
   const singing = /[♩♪♫♬]/;
   const terminal = /[.!?…]+["”’')\]]*(?=\s|$)/g;
   const captions = /\[[^\]\r\n]*\]|\((?:[A-Z][a-z]+ )?[a-z]+(?:[ \t]+[a-z]+){0,4}\)/g;
+  // A stammered onset repeats the start of the next word (C-coffee, th-that). A prefix
+  // has its own vowel (co-conspirator), and an exact repetition is a word (bye-bye).
+  const stammer = /(?<![\p{L}\d'’-])(?:(\p{L}|[^\P{L}aeiou]{2,3})-(?=\1(?:\p{L}|-\1)))+/giu;
   const mask = text => text.replace(speaker, match => ' '.repeat(match.length))
-    .replace(captions, match => ' '.repeat(match.length)).replace(/[♩♪♫♬]/g, ' ');
+    .replace(captions, match => ' '.repeat(match.length)).replace(/[♩♪♫♬]/g, ' ')
+    .replace(stammer, (match, onset, at) => /\p{Lu}/u.test(text[at]) && /\p{Lu}/u.test(text[at + match.length])
+      && /[\p{L}\d,][ \t]+$/u.test(text.slice(0, at)) ? match : ' '.repeat(match.length));
 
   function* speakerTurns(text) {
     let start = 0;

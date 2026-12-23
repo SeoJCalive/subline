@@ -1,7 +1,7 @@
 import {loadParser, loadExpressions} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
-import {markMeanings, lexemes, family} from './meanings.mjs';
+import {markMeanings, joinWords, lexemes, hyphenated, family} from './meanings.mjs';
 import {packURL, readAsset} from './locale.mjs';
 
 const json = async url => (await readAsset(url)).json();
@@ -202,7 +202,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       Object.assign(item,{word,uncertain:true,mixed:matches.length > 1,senses:[...new Set(matches.flatMap(r => r.senses))]});
       if (matches.length === 1 && Object.values(pos).includes(matches[0].pos)) item.pos = matches[0].pos;
     }
-    const words = singles.concat(groups);
+    const words = joinWords(text,tokens,singles,index || {entries:{},forms:{}}).concat(groups);
     // prepareUtterances masks captions for syntax. Resolve them separately for
     // click/Shift+click without creating automatic candidates for metadata.
     // A sound in round brackets still follows its word's own rule.
@@ -221,7 +221,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       const inner = caption[0].slice(1,-1);
       const label = inner.trim();
       const start = caption.index + 1 + (inner.length - inner.trimStart().length);
-      if (!add(label,start)) for (const m of label.matchAll(lexemes)) add(m[0],start+m.index);
+      if (!add(label,start)) for (const m of label.matchAll(hyphenated)) {
+        if (!add(m[0],start+m.index)) for (const part of m[0].matchAll(lexemes)) add(part[0],start+m.index+part.index);
+      }
     }
     return {text, items, words, ranks, unavailable: !usable};
   };

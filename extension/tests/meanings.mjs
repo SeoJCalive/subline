@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {automatic as glosses, markMeanings as mark, marked, resolve} from '../meanings.mjs';
+import {automatic as glosses, joinWords, markMeanings as mark, marked, resolve} from '../meanings.mjs';
 import {settings} from '../preferences.mjs';
 import analysis from '../../probe/analysis.js';
 import {readFileSync} from 'node:fs';
@@ -300,4 +300,33 @@ assert.deepEqual(clause('some kind of tool',"kind of",[['some','DET',2,'det'],['
 assert.deepEqual(clause("Oh, dear.",'oh dear',[['Oh','INTJ',2,'discourse'],['dear','NOUN',0,'root']]),['oh dear']);
 assert.deepEqual(clause('Oh, well done.','oh well',[['Oh','INTJ',3,'discourse'],['well','ADV',3,'advmod'],['done','VERB',0,'root']]),[]);
 
+// One visible word is one entry, whatever the parser split it into.
+const lexicon = {entries:{'father-in-law|noun':['장인'],'coffee|noun':['커피'],'coffee-maker|noun':['커피 메이커']},
+  forms:{'coffee-makers|noun':'coffee-maker'}};
+function joined(text, rows) {
+  let end = 0;
+  const tokens = rows.map(([surface,upos,deprel]) => {
+    const start = text.indexOf(surface,end);
+    end = start+surface.length;
+    return {surface,upos,deprel,ranges:[[start,end]]};
+  });
+  const words = tokens.map(({surface,ranges,upos}) => ({word:surface.toLowerCase(),pos:upos === 'NOUN' ? 'noun' : 'other',ranges,senses:[]}));
+  return joinWords(text,tokens,words,lexicon).map(w => [w.word,text.slice(...w.ranges[0])]);
+}
+assert.deepEqual(joined("She wouldn’t go",[['She','PRON'],['would','AUX'],['n’t','PART'],['go','VERB']]),
+  [['she','She'],["wouldn't",'wouldn’t'],['go','go']]);
+assert.deepEqual(joined("They'd stay",[['They','PRON'],["'d",'AUX'],['stay','VERB']]),[["they'd","They'd"],['stay','stay']]);
+assert.deepEqual(joined("Let's go",[['Let','VERB'],["'s",'PRON'],['go','VERB']]),[["let's","Let's"],['go','go']]);
+assert.deepEqual(joined("The coffee's hot",[['The','DET'],['coffee','NOUN'],["'s",'AUX'],['hot','ADJ']]),
+  [['the','The'],['coffee',"coffee's"],['hot','hot']]);
+assert.deepEqual(joined("nobody's fault",[['nobody','PRON','nmod:poss'],["'s",'PART','case'],['fault','NOUN']]),
+  [['nobody',"nobody's"],['fault','fault']]);
+assert.deepEqual(joined("father-in-law's",[['father','NOUN'],['in','ADP'],['law','NOUN'],["'s",'PART','case']]),
+  [['father-in-law',"father-in-law's"]]);
+assert.deepEqual(joined('coffee-makers',[['coffee','NOUN'],['makers','NOUN']]),[['coffee-maker','coffee-makers']]);
+assert.deepEqual(joined('coffee-lover',[['coffee','NOUN'],['lover','NOUN']]),[['coffee','coffee'],['lover','lover']]);
+assert.deepEqual(joined('C-coffee?',[['coffee','NOUN']]),[['coffee','C-coffee']]);
+const masked = text => analysis.prepareUtterances(text).map(turn => turn.text);
+assert.deepEqual(masked('W-w-water! Th-that'),['    water!    that']);
+assert.deepEqual(masked('Bye-bye, co-conspirator on D-Day'),['Bye-bye, co-conspirator on D-Day']);
 console.log('Meaning spans, discourse, names and manual overrides passed');

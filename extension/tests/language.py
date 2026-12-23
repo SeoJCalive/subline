@@ -694,7 +694,7 @@ def check_readings(ui):
     assert words['It is a glass.|be']['uncertain']
     # Readings of several parts of speech carry no single label.
     assert words["You are welcome.|welcome"]['mixed'] and words['Honey, wait!|honey']['pos'] == 'noun'
-    assert not words['It is a glass.|a']['senses'] and not words["That's right.|'s"]['senses']
+    assert not words['It is a glass.|a']['senses'] and "That's right.|'s" not in words
 
 
 def main(zip_path):

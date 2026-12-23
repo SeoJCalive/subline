@@ -8,7 +8,12 @@ const overlaps = (a,b) => a.ranges.some(r => b.ranges.some(s => intersects(r,s))
 function grammar(cue, o, {labels, formSeparator, notes:formNotes, examples}) {
   const formName = label => labels[label] || label.split('-').map(part => labels[part]).join(formSeparator);
   const {items, text} = cue;
-  const notes = [], chunks = items.filter(i => i.kind === 'chunk');
+  // The pieces of pimple-headed are not constituents of their own. The word after M- in M-Maybe is.
+  const inside = ([[at]]) => {
+    const [piece] = text.slice(0,at).match(/[\p{L}\d]+(?=-$)/u) || [];
+    return piece && !text.slice(at).toLowerCase().startsWith(piece.toLowerCase());
+  };
+  const notes = [], chunks = items.filter(i => i.kind === 'chunk' && !inside(i.ranges));
   const used = new Set();
   // Forms alone are not evidence of a complete sentence. Only annotate actual structure.
   for (const chunk of chunks) {
@@ -147,13 +152,14 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
         {word:match[0].toLowerCase(), senses:[], pos:'other'};
       // A contiguous expression is one target. Never include an intervening object or slash.
       const previous = spans.at(-1);
-      if (previous?.item === item && !breaks.has(a) && !gap.trim()) {
+      const cut = breaks.has(a) && gap !== '-';
+      if (previous?.item === item && !cut && /^(?:\s*|-)$/.test(gap)) {
         previous.el.append(gap,match[0]);
         previous.range[1] = range[1];
         continue;
       }
       row.append(gap);
-      if (breaks.has(a) && spans.length) row.append(node('span','/','sl-slash'));
+      if (cut && spans.length) row.append(node('span','/','sl-slash'));
       const el = node('button',match[0],marked(item,store) && o[item.family] ? 'sl-group' : '');
       const saved = !!store['saved:'+item.word];
       el.title = format(copy.wordHint,{word:item.word, action:saved ? copy.unsave : copy.save, panel:copy.panel});

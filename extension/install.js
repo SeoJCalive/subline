@@ -1,5 +1,6 @@
 chrome.runtime.onInstalled.addListener(({reason}) => {
   if (reason === 'install') chrome.runtime.openOptionsPage();
+  if (reason === 'update') restoreContractions();
 });
 
 // Options occupy a tab themselves. Remember the previous activation across worker suspensions.
@@ -33,3 +34,19 @@ chrome.runtime.onMessage.addListener((msg,{tab},reply) => {
     return true;
   }
 });
+
+// Earlier versions filed can't under the parser's first token, ca. Those stems are not words.
+async function restoreContractions() {
+  const store = await chrome.storage.local.get();
+  const changes = {}, old = [];
+  for (const [key,value] of Object.entries(store)) {
+    const [,kind,stem] = key.match(/^(saved|rule|ruleAdded):(ca|wo|sha|ai)$/) || [];
+    if (!kind) continue;
+    const word = stem+"n't", name = kind+':'+word;
+    if (!(name in store)) changes[name] = kind === 'saved' ? {...value,word} : value;
+    old.push(key);
+  }
+  if (!old.length) return;
+  await chrome.storage.local.set(changes);
+  await chrome.storage.local.remove(old);
+}

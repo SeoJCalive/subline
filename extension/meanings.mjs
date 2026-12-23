@@ -1,7 +1,8 @@
 // Collect candidate spans during analysis. Resolve overlaps once per settings snapshot.
 import {showMeaning} from './preferences.mjs';
 
-export const lexemes = /[\p{L}\d]+(?:['’\-][\p{L}\d]+)*/gu;
+export const lexemes = /[\p{L}\d]+(?:['’][\p{L}\d]+)*/gu;
+export const hyphenated = /[\p{L}\d]+(?:['’\-][\p{L}\d]+)*/gu;
 
 // A noun with its own reading is one lexical word even when it is also a frequent pair.
 export function family(dictionary, word, pos, senses) {
@@ -304,6 +305,64 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
   }
 }
 
+const lexical = ['noun','adj','verb','adv','prep','pron','conj','intj','num','det','particle','phrase'];
+const clitic = /^['’](?:s|d|m|re|ve|ll)?$/i;
+// What the reader sees as one word is one entry. The parser splits can't and mother-in-law.
+export function joinWords(text, tokens, singles, {entries, forms}) {
+  const words = [];
+  let i = 0;
+  const take = end => {
+    const from = i;
+    while (i < tokens.length && tokens[i].ranges[0][0] < end) i++;
+    return from;
+  };
+  function whole(key, ranges, parts) {
+    for (const pos of new Set([parts.at(-1).pos,parts[0].pos,...lexical])) {
+      const word = entries[key+'|'+pos] ? key : forms[key+'|'+pos];
+      if (word) return {word,pos:lexical.indexOf(pos) < 4 ? pos : 'other',ranges,senses:entries[word+'|'+pos],
+        lookupOnly:parts.every(w => w.lookupOnly),covered:parts.every(w => w.covered)};
+    }
+  }
+  for (const m of text.matchAll(hyphenated)) {
+    let start = m.index;
+    const end = start+m[0].length;
+    take(start);
+    const inside = tokens.slice(i).findIndex(t => t.ranges[0][0] >= end);
+    const last = inside < 0 ? tokens.length : i+inside;
+    if (last === i) continue;
+    if (m[0].includes('-')) {
+      const key = m[0].toLowerCase().replaceAll('’',"'"), parts = singles.slice(i,last);
+      const known = whole(key,[[start,end]],parts) || whole(key.replace(/'\w*$/,''),[[start,end]],parts);
+      if (known) {
+        words.push(known);
+        i = last;
+        continue;
+      }
+    }
+    for (const atom of m[0].matchAll(lexemes)) {
+      const b = m.index+atom.index+atom[0].length;
+      const from = take(b);
+      // The masked onset of a stammer (C-coffee) belongs to the word that follows.
+      if (from === i) continue;
+      const host = tokens[from], ranges = [[start,b]];
+      const clitics = tokens.slice(from+1,i);
+      start = b+1;
+      // 's after a content word, and any possessive, leave its headword intact (but not let's).
+      if (!clitics.length || clitics.every(t => clitic.test(t.surface) && t.upos !== 'PRON' &&
+          (t.deprel === 'case' || /^(?:NOUN|PROPN|ADJ|NUM|VERB)$/.test(host.upos)))) words.push({...singles[from],ranges});
+      else {
+        const word = atom[0].toLowerCase().replaceAll('’',"'");
+        // She's still means she; can't doesn't mean can, and let's isn't let.
+        const known = whole(word,ranges,singles.slice(from,i)) || whole(word.replace(/'t$/,'not'),ranges,singles.slice(from,i));
+        if (known) words.push({...known,word,lookupOnly:true});
+        else if (host.upos !== 'VERB' && clitics.every(t => clitic.test(t.surface))) words.push({...singles[from],word,ranges,level:singles[from].word});
+        else words.push({word,pos:'other',ranges,senses:[]});
+      }
+    }
+  }
+  return words;
+}
+
 // A longer entry that only adds these is the same expression (take part / take part in).
 const complement = /^(?:(?:about|against|as|at|be|by|for|from|in|into|of|off|on|onto|over|to|with)(?: |$))+$/;
 const overlap = (a,b) => a.ranges.some(([x,y]) => b.ranges.some(([u,v]) => x < v && u < y));
@@ -335,7 +394,7 @@ export const marked = (w, store) => !!w.family && (!w.registeredOnly || listed(w
 export function* automatic(words, ranks, options, store) {
   for (const w of words) {
     const rule = store['rule:'+w.word];
-    if (!w.senses.length || w.manualOnly || !showMeaning(w,ranks.get(w.word),options,rule)) continue;
+    if (!w.senses.length || w.manualOnly || !showMeaning(w,ranks.get(w.level || w.word),options,rule)) continue;
     if (!rule) {
       if (w.family && !marked(w,store)) continue;
       if (w.lookupOnly || w.uncertain || w.covered || w.extra && !options.extraMeanings) continue;

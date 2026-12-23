@@ -14,6 +14,7 @@
 - 표현의 밑줄, 뜻, 단어 창, 담기, 단어 예외가 같은 결과를 씁니다. `spill the beans`처럼 밑줄만 있거나 뜻만 있던 표현이 없어지고, 켠 종류의 뜻은 네 단계에서 똑같이 나옵니다. `coffee shop` 같은 합성어는 관용구 설정을 따릅니다.
 - `pull over`, `put down`처럼 자동으로 찾지 않는 구동사도 담거나 `항상 뜻 보기`로 정하면 자막에 표시합니다.
 - 자막에서 본 뜻이 단어 창과 외울 단어에서도 맨 앞에 옵니다. `charge my phone`과 `charge my tablet`처럼 같은 쓰임은 같은 뜻으로 나옵니다.
+- `can't`, `mother-in-law`를 한 단어로 담습니다. `ca`, `wo`로 담겼던 단어는 `can't`, `won't`로 바뀝니다. `C-coffee`처럼 더듬는 말은 `coffee`로 읽고, 사전에 없는 단어도 `creaks`와 `creaked`를 한 단어로 담습니다.
 - 문장 뼈대: `There is a problem.`, `Who's that?`에 주어가 둘 붙거나 부르는 말과 `(nurse)` 같은 화자 표시에 이름이 붙던 문제를 고쳤습니다.
 - 시제 이름: `have come`·`was hit`·`She cut it.`처럼 꼴이 같은 동사의 시제를 문장 구조로 가리고, 가릴 수 없으면 시제를 적지 않습니다. 수동은 조동사와 함께 있어도 나오며 언제나 이름 맨 앞에 옵니다. `Turn the light off.`의 `off`에 따로 붙던 `동사`를 없앴습니다.
 
