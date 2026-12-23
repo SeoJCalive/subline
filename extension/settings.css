@@ -8,6 +8,8 @@ header b svg { width:1.25em; height:auto; margin-right:8px; vertical-align:-.2em
 header b svg rect { fill:var(--accent); }
 header b svg path { fill:var(--on-accent); }
 header > span,small { font-size:var(--t-m); color:var(--muted); }
+header > :not(#status) { flex:none; white-space:nowrap; }
+#status { line-height:1.4; word-break:keep-all; }
 #status.failed { color:var(--danger); font-weight:600; }
 #status:is(.active,.failed,.off)::before { content:''; display:inline-block; width:8px; height:8px; margin-right:7px; border-radius:50%; background:currentColor; vertical-align:.06em; }
 #status.active::before { background:var(--accent); }

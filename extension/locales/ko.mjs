@@ -156,8 +156,8 @@ export const settingsText = {
   "exportLabel": "외울 단어 {count}개 내보내기",
   "exportAria": "{format}로 내보내기",
   "disabled": "학습 자막 꺼짐",
-  "statusFallback": "넷플릭스 영상 탭에서 상태를 확인할 수 있어요",
-  "statusReload": "이 넷플릭스 탭을 새로고침해 SubLine을 연결하세요",
+  "statusFallback": "새로 연 넷플릭스 영상에서 사용",
+  "statusReload": "이 넷플릭스 탭을 새로고침하세요",
   "title": "자막 설정",
   "firstTitle": "내게 맞는 자막 고르기",
   "unsaved": "저장 전",
@@ -167,9 +167,9 @@ export const settingsText = {
 
 export const statusText = {
   "preparing": "자막 준비 중",
-  "startupFailed": "자막 준비 실패 · 영상 탭을 새로고침하세요",
-  "readFailed": "잠시 자막을 읽을 수 없어 원래 자막을 표시 중",
-  "dictionaryFailed": "사전 열기 실패 · 문법만 표시 중. 영상 탭을 새로고침하세요",
+  "startupFailed": "자막 준비 실패 · 영상 탭 새로고침",
+  "readFailed": "잠시 원래 자막을 표시 중",
+  "dictionaryFailed": "사전 열기 실패 · 영상 탭 새로고침",
   "showing": "영어 자막 표시 중",
   "extensionDisabled": "학습 자막 꺼짐",
   "disabled": "학습 자막 꺼짐",

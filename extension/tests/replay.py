@@ -412,7 +412,7 @@ def check(ctx, url):
     expect(status).to_have_text('재생 종료')
     page.evaluate('video.currentTime = 0')
     page.evaluate("show('Trigger read failure.')")
-    expect(status).to_have_text('잠시 자막을 읽을 수 없어 원래 자막을 표시 중')
+    expect(status).to_have_text('잠시 원래 자막을 표시 중')
     show('Recovered.')
     expect(status).to_have_text('영어 자막 표시 중')
     status_tab.close()
