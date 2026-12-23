@@ -329,4 +329,8 @@ assert.deepEqual(joined('C-coffee?',[['coffee','NOUN']]),[['coffee','C-coffee']]
 const masked = text => analysis.prepareUtterances(text).map(turn => turn.text);
 assert.deepEqual(masked('W-w-water! Th-that'),['    water!    that']);
 assert.deepEqual(masked('Bye-bye, co-conspirator on D-Day'),['Bye-bye, co-conspirator on D-Day']);
+// Inflections that the dictionary doesn't list still meet at one headword.
+for (const form of ['squelch','squelches','squelched','squelching']) assert.equal(analysis.headword(form,'verb'),'squelch');
+assert.equal(analysis.headword('doohickeys','noun'),'doohickey');
+assert.equal(analysis.headword('chaos','noun'),'chaos');
 console.log('Meaning spans, discourse, names and manual overrides passed');

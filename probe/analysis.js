@@ -1106,7 +1106,16 @@
       queried: targets.length, hits};
   }
 
-  const api = {analyze, prepareUtterances, indexExpressions, lookup, categories, captions};
+  // A headword for one form, so that inflections missing from the dictionary still share it.
+  function headword(surface, pos) {
+    const form = word(surface);
+    if (pos === 'verb') return nlp(form).tag('Verb').verbs().toInfinitive().text() || form;
+    const terms = nlp(form);
+    if (pos === 'noun' && terms.has('#Plural')) return terms.nouns().toSingular().text() || form;
+    return form;
+  }
+
+  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, categories, captions};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();

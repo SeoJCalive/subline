@@ -168,7 +168,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     }
     const singles = tokens.map(({surface,pos,ranges,lemma}) => {
       const hit = hits.find(h => h.ranges === ranges);
-      const word = hit?.word || lemma || surface.toLowerCase(), part = hit?.pos || pos;
+      const word = hit?.word || lemma || api.headword(surface,pos), part = hit?.pos || pos;
       return {word,pos:part,ranges,senses:hit?.senses || [],focus:hit?.focus,reviewed:reviewed.has(word+'|'+part),
         interjection:interjections.has(surface.toLowerCase())};
     });
