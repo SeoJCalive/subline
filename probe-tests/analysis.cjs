@@ -366,6 +366,9 @@ async function integration() {
     [['subject', [[0, 10]]], ['verb', [[10, 12]]], ['complement', [[13, 19]]]]);
   assert.deepEqual(only("My son-in-law's a cop.", [['My', 'PRON', 2, 'nmod:poss'], ['son', 'NOUN', 6, 'nsubj'], ['-', 'PUNCT', 6, 'punct'], ['in', 'ADP', 6, 'case'], ['-', 'PUNCT', 4, 'punct'],
     ['law', 'NOUN', 9, 'nmod'], ["'s", 'PUNCT', 6, 'punct'], ['a', 'DET', 9, 'det'], ['cop', 'NOUN', 0, 'root']], 'role'), [['subject', [[0, 13]]], ['complement', [[16, 21]]]]);
+  // Joining every word of a longer name leaves no two words hanging from each other, which would never finish.
+  assert.deepEqual(only('This is state-of-the-art.', [['This', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], ['state', 'NOUN', 0, 'root'], ['-', 'PUNCT', 9, 'punct'], ['of', 'ADP', 9, 'case'], ['-', 'PUNCT', 9, 'punct'],
+    ['the', 'DET', 9, 'det'], ['-', 'PUNCT', 9, 'punct'], ['art', 'NOUN', 3, 'nmod']], 'role'), [['subject', [[0, 4]]], ['complement', [[8, 24]]]]);
   // A question has one subject; the rest is what is said of it.
   assert.deepEqual(only("No, it's no problem.", [['No', 'INTJ', 4, 'discourse'], [',', 'PUNCT', 1, 'punct'], ['it', 'PRON', 4, 'nsubj'], ["'s", 'VERB', 0, 'root'], ['no', 'DET', 6, 'det'], ['problem', 'NOUN', 4, 'nsubj']], 'role'),
     [['subject', [[4, 6]]], ['complement', [[9, 19]]]]);

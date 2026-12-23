@@ -843,11 +843,15 @@
       const kids = t => tokens.filter(v => v.head === t.id);
       const auxiliary = v => /^(?:aux|cop)/.test(v.deprel);
       const subject = t => kids(t).some(v => /^nsubj/.test(v.deprel));
-      // My son-in-law is one noun.
+      // My son-in-law is one noun, and so is a man-of-the-match.
       for (const t of tokens) {
-        const run = tokens.slice(t.id - 1, t.id + 4), [, , inner, , last] = run;
-        if (t.upos !== 'NOUN' || inner?.upos !== 'ADP' || !last || !run.every((v, i) => (i % 2 === 1) === (v.form === '-') && (!i || v.start === run[i - 1].end))) continue;
-        const outer = [last, t].find(v => !run.some(d => d.id === v.head)), {head, deprel} = outer ?? t;
+        let end = t.id;
+        while (tokens[end]?.form === '-' && tokens[end + 1] && tokens[end + 1].form !== '-' && tokens[end - 1].end === tokens[end].start && tokens[end].end === tokens[end + 1].start) end += 2;
+        const run = tokens.slice(t.id - 1, end), last = run.at(-1);
+        if (t.upos !== 'NOUN' || run[2]?.upos !== 'ADP' || run.length < 5) continue;
+        // It hangs where its highest word did. A lower word may hang from a word that hangs from the noun itself.
+        const within = v => { for (let up = tokens[v.head - 1]; up; up = tokens[up.head - 1]) if (run.includes(up)) return true; };
+        const {head, deprel} = [last, ...run].find(v => !within(v));
         for (const v of kids(last)) if (!run.includes(v)) v.head = t.id;
         for (const v of run.slice(1)) Object.assign(v, {head: t.id, deprel: 'flat'});
         Object.assign(t, {head, deprel: deprel === 'compound' && head < t.id ? 'nmod' : deprel});
