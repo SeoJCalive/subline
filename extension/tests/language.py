@@ -45,7 +45,7 @@ export const preferencesText = {...prefs, columns:['[TEST HEADER]', ...prefs.col
     for name in ('meanings.py','language.py'):
         copy2(dictionary / name,data / name)
     for path in [dictionary / 'release',
-                 *(dictionary / name for name in [profile['notice'], profile['general'], profile['tenses'], *profile['corrections']])]:
+                 *(dictionary / name for name in [profile['notice'], profile['general'], profile['tenses'], profile['choices'], *profile['corrections']])]:
         (data / path.name).symlink_to(path)
     correction = data / 'fixture.csv'
     correction.write_text('pos,lemma,first,second,third\nverb,give up,[TEST MEANING],[TEST ALTERNATIVE],\n')

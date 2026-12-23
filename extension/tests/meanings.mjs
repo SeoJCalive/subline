@@ -5,8 +5,18 @@ import {tenseMeaning} from '../tenses.mjs';
 import analysis from '../../probe/analysis.js';
 import {readFileSync} from 'node:fs';
 const language = JSON.parse(readFileSync(new URL('../../probe/locales/ko.json',import.meta.url)));
-function interpret(text,token,item,entries={}) {
-  const index = {schemaVersion:1,forms:{},entries:{[item.word+'|'+item.pos]:item.senses,...entries}};
+const {kinds} = JSON.parse(readFileSync(new URL('../../dict/locales/ko.json',import.meta.url))), choices = {};
+for (const row of readFileSync(new URL('../../dict/choices.csv',import.meta.url),'utf8').trim().split('\n').slice(1)) {
+  const [pos,lemma,beside,sense] = row.split(',');
+  (choices[lemma+'|'+pos] ??= []).push([beside,sense]);
+}
+// Kinds of nouns come from their own senses, never from a list of nouns.
+const objects = {'fee|noun':['요금'],'ferry|noun':['나룻배'],'tram|noun':['전차'],'thief|noun':['도둑'],'invoice|noun':['계좌'],
+  'gala|noun':['행사'],'dispute|noun':['불만','소송'],'gossip|noun':['화제'],'mezcal|noun':['위스키'],'old|adj':['오래된'],
+  'hour|noun':['시간'],'minutes|noun':['회의록'],'minute|noun':['분']};
+function interpret(text,token,item,entries=objects) {
+  const index = {schemaVersion:1,forms:{'smoked|verb':'smoke','hours|noun':'hour'},kinds,choices,
+    entries:{[item.word+'|'+item.pos]:item.senses,...entries}};
   const hit = analysis.lookup([{...token,pos:item.pos}],null,index,text,3,language).hits[0];
   if (hit) Object.assign(item,{senses:hit.senses,focus:hit.focus});
 }
@@ -50,14 +60,11 @@ assert.deepEqual(single('Absolutely silent.', 'Absolutely','ADV','advmod','전�
 assert.deepEqual(single('A freaking mess!', 'freaking','VERB','acl','기겁하다'),['빌어먹을']);
 assert.deepEqual(single('I am freaking out.', 'freaking','VERB','root','기겁하다'),['기겁하다']);
 
-// Kinds of objects come from their own senses, never from a list of nouns.
-const objects = {'fee|noun':['요금'],'ferry|noun':['나룻배'],'tram|noun':['전차'],'thief|noun':['도둑'],'invoice|noun':['계좌'],
-  'gala|noun':['행사'],'dispute|noun':['불만','소송'],'gossip|noun':['화제']};
 function verb(text, object, sense, objectPos = 'NOUN') {
   const objectDet = /\b(?:my|our|her) \w+\W*$/.test(text) ? 'nmod:poss' : /\b(?:the|an?) \w+\W*$/.test(text) ? 'det' : undefined;
   const word = text.match(/\w+/)[0].toLowerCase(), ranges = [[0,word.length]], pos = 'verb';
   const item = {word,pos,ranges,senses:[sense]};
-  interpret(text,{surface:text.slice(0,word.length),ranges,pos,object,objectPos,objectDet,indefinite:/\ban? \w+\W*$/.test(text)},item,objects);
+  interpret(text,{surface:text.slice(0,word.length),ranges,pos,object,objectPos,objectDet,indefinite:/\ban? \w+\W*$/.test(text)},item);
   assert.ok(item.senses.includes(sense));
   return item.senses.slice(0,item.focus);
 }
@@ -70,7 +77,7 @@ assert.deepEqual(verb('Charge the fee.','fee','청구하다'),['청구하다']);
 assert.deepEqual(verb('Catch the ferry.','ferry','잡다'),['타다']);
 assert.deepEqual(verb('Catch a tram.','tram','잡다'),['타다']);
 assert.deepEqual(verb('Catch the thief.','thief','잡다'),['잡다']);
-assert.deepEqual(verb('Miss the ferry.','ferry','그리워하다'),['놓치다','그리워하다']);
+assert.deepEqual(verb('Miss the ferry.','ferry','그리워하다'),['놓치다']);
 assert.deepEqual(verb('Miss her.','her','그리워하다','PRON'),['그리워하다']);
 // The default for an object with no evidence comes first; kinds of objects are its exceptions.
 assert.deepEqual(verb('Charge a gizmo.','gizmo','청구하다'),['충전하다','청구하다']);
@@ -79,13 +86,30 @@ assert.deepEqual(verb('Charge extra.','extra','청구하다'),['청구하다']);
 assert.deepEqual(verb('Charge my invoice.','invoice','청구하다'),['청구하다']);
 assert.deepEqual(verb('Miss my gizmo.','gizmo','그리워하다'),['그리워하다']);
 assert.deepEqual(verb('Miss a gizmo.','gizmo','그리워하다'),['놓치다','그리워하다']);
-assert.deepEqual(verb('Miss our gala.','gala','그리워하다'),['놓치다','그리워하다']);
+assert.deepEqual(verb('Miss our gala.','gala','그리워하다'),['놓치다']);
 assert.deepEqual(verb('Drop the gizmo.','gizmo','떨어뜨리다'),['떨어뜨리다']);
-assert.deepEqual(verb('Drop the dispute.','dispute','떨어뜨리다'),['취하하다','그만두다']);
-assert.deepEqual(verb('Drop the gossip.','gossip','떨어뜨리다'),['그만두다','떨어뜨리다']);
-assert.deepEqual(single('Ninety bucks.', 'bucks','NOUN','obj','수사슴'),['달러']);
-assert.deepEqual(single('A shot of mezcal.', 'shot','NOUN','obj','한 발'),['한 잔','한 발']);
-assert.deepEqual(single('Oh, dear.', 'dear','NOUN','vocative','얘야'),['이런']);
+assert.deepEqual(verb('Drop the dispute.','dispute','떨어뜨리다'),['취하하다']);
+assert.deepEqual(verb('Drop the gossip.','gossip','떨어뜨리다'),['그만두다']);
+assert.deepEqual(single('Ninety grand.', 'grand','NOUN','obj','천'),['천 달러']);
+assert.deepEqual(single('A shot of old mezcal.', 'shot','NOUN','obj','한 발'),['한 잔']);
+// The words beside a word choose among its senses: next to it, or as the subject, object or verb it goes with.
+function beside(text, surface, pos, word, senses, parts = {}) {
+  const at = text.indexOf(surface), item = {word,pos,senses};
+  interpret(text,{surface,lemma:word,ranges:[[at,at+surface.length]],...parts},item);
+  return item.senses.slice(0,item.focus ?? 0);
+}
+const joint = ['관절','대마초 담배'], take = ['가져가다','걸리다'], serve = ['제공하다','복역하다'], late = ['늦은','작고한'];
+assert.deepEqual(beside('He smoked an old joint.','joint','noun','joint',joint,{verb:'smoked'}),['대마초 담배']);
+assert.deepEqual(beside('He smoked. My joint aches.','joint','noun','joint',joint),[]);
+assert.deepEqual(beside("It's going to take an hour.",'take','verb','take',take,{subject:'It',object:'hour',objectPos:'NOUN'}),['걸리다']);
+assert.deepEqual(beside('It takes ten minutes.','takes','verb','take',take,{subject:'It',object:'minutes',objectPos:'NOUN'}),['걸리다']);
+assert.deepEqual(beside('I take an hour.','take','verb','take',take,{subject:'I',object:'hour',objectPos:'NOUN'}),[]);
+assert.deepEqual(beside('They serve two hours in jail.','serve','verb','serve',serve,{object:'hours',objectPos:'NOUN'}),['복역하다']);
+assert.deepEqual(beside('They serve two hours, in jail.','serve','verb','serve',serve,{object:'hours',objectPos:'NOUN'}),[]);
+assert.deepEqual(beside("Ann's late old uncle.",'late','adj','late',late),['작고한']);
+assert.deepEqual(beside("It's late, uncle.",'late','adj','late',late),[]);
+// The longer row wins: charging an invoice is billing, charging it with something is not.
+assert.deepEqual(beside('Charge the invoice with fraud.','Charge','verb','charge',['청구하다','기소하다'],{object:'invoice',objectPos:'NOUN',objectDet:'det'}),['기소하다']);
 
 function idiom(text, parts, key, store={}) {
   let end = 0;

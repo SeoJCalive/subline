@@ -984,7 +984,6 @@
 
   const quantity = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|few|several|many|couple of)$/i;
   const capital = /^[A-Z][a-z]/;
-  const timeUnit = /^(?:seconds?|minutes?|hours?|days?|nights?|weeks?|months?|years?|decades?|time)$/i;
   const adjectival = t => /^(?:ADJ|ADV)$/.test(t?.upos);
   // Kinds of nouns come from their own leading senses, never from a list of nouns.
   function isKind(form, index, pattern, count = 1) {
@@ -994,18 +993,66 @@
   function personObject(t, index) {
     const noun = word(t.object || '');
     // My Kindle is a thing; only a bare name is a person.
-    return t.objectPos === 'PROPN' && !t.objectDet || /^(?:me|you|him|her|us|them|someone|everyone|anyone|nobody)$/i.test(t.object) ||
+    return t.objectPos === 'PROPN' && !t.objectDet || /^(?:me|you|him|her|us|them|(?:some|every|any|no)(?:one|body))$/i.test(t.object) ||
       nlp('the ' + (index.forms[noun + '|noun'] || noun)).has('(#Person|#Actor)');
   }
+  const clauseEnd = /[.,!?;:…—–"“”()[\]♪]|\n\s*[-‐]/;
+  const unitsOf = text => text.replace(/\bcouple of\b/gi,'few').match(/\$|[\p{L}\d]+(?:['’][\p{L}\d]+)*/gu) || [];
+  const determiner = /^(?:an?|the|this|that|these|those|some|any|no|another|my|your|his|her|its|our|their)$/;
+  // The sense that dict/choices.csv picks for the words beside this one, written around its place:
+  // "~ of", "tell [person] ~". Beside a verb stand also its subject and object, however far away, and
+  // beside a noun the verb that takes it.
+  function chosenSense(t, before, after, key, index) {
+    // Minutes is an entry of its own, but ten minutes are still time.
+    const singular = w => w.replace(/s$/,'');
+    const ofKind = (name, form) => [form,singular(form)].some(noun => isKind(noun,index,...index.kinds[name]));
+    const possessive = w => /^(?:my|your|his|her|its|our|their)$/.test(w) ||
+      /['’]s$/.test(w) && !/^(?:it|he|she|that|there|here|what|who|where|how|let)['’]s$/.test(w);
+    const fits = (name, form, related) => {
+      const w = word(form), noun = w.replace(/['’]s$/,'');
+      if (name === "one's") return possessive(w);
+      if (name === '[number]') return /^\d/.test(w) || quantity.test(w);
+      const object = related && form === t.object;
+      if (name === '[thing]') return object && /^(?:NOUN|PROPN)$/.test(t.objectPos) && (!!t.objectDet || /s$/.test(w)) &&
+        !personObject(t,index) && !ofKind('time',form);
+      const person = object ? personObject(t,index) : personObject({object:noun},index) ||
+        /^\p{Lu}/u.test(form) && !index.entries[noun+'|noun'] && !index.forms[noun+'|noun'];
+      if (name === '[person]') return person;
+      if (name[0] === '[') return !(object && person) && ofKind(name.slice(1,-1),noun);
+      return [w,singular(w),index.forms[w+'|noun'],index.forms[w+'|verb']].includes(name) || name === 'not' && /n['’]t$/.test(w);
+    };
+    const stands = (names, words, related) => {
+      let at = 0;
+      return names.every((name,i) => {
+        if (!i && related && fits(name,related,true)) {
+          at = words.indexOf(related)+1;
+          return true;
+        }
+        // An article or an adjective may come before the noun.
+        const describes = w => determiner.test(w) || quantity.test(w) || !!index.entries[w+'|adj'];
+        if (name[0] === '[') while (at < words.length && !fits(name,words[at]) && describes(word(words[at]))) at++;
+        return at < words.length && fits(name,words[at++]);
+      });
+    };
+    const left = unitsOf(before.split(clauseEnd).at(-1)).reverse(), right = unitsOf(after.split(clauseEnd)[0]);
+    let best, most = 0;
+    for (const [beside,sense] of index.choices[key]) {
+      const [head,tail] = beside.split('~').map(side => side.split(' ').filter(Boolean));
+      // The longer row is the closer one, a word is closer than a kind, and [thing] is only what is left.
+      const weight = [...head,...tail].reduce((n,name) => n+(name === '[thing]' ? 1 : name[0] === '[' ? 3 : 4),0);
+      if (weight > most && stands(head.reverse(),left,t.pos === 'verb' ? t.subject : t.verb) && stands(tail,right,t.object)) {
+        most = weight;
+        best = {sense,focus:tail[0] === '[thing]' ? 2 : 1};
+      }
+    }
+    return best;
+  }
+  // What the place in the sentence, the punctuation or a capital decides, not the words beside it.
   // Only reinterpret an attested entry. Punctuation matters: 'right here',
   // 'the right turn' and 'Right, ...' have different functions in dialogue.
-  // objectIs tests the object's own dictionary senses. Each rule first settles what an
-  // object it has never seen means, and the kinds are the exceptions to that default.
-  function conversationalSense(w, before, after, t, context, word, senses, objectIs, person) {
+  function conversationalSense(w, before, after, t, context, word, senses, index) {
     const edge = !before || /[.!?,:;\]"“—-]$/.test(before);
     const end = !after || /^[.,!?:;…—-]/.test(after);
-    if (w === 'dear' && /\boh\s*,?$/i.test(before) && end) return context.ohDear;
-    if (/^(?:god|gosh|goodness|jesus|christ|heavens)$/.test(w) && end && /\bthank$/i.test(before)) return context.godThank;
     if (end && (edge || /\boh$/i.test(before)) && /^(?:shit|damn|dammit|goddammit|fuck|crap|hell|bollocks|bullshit)$/.test(w))
       return /^(?:bollocks|bullshit)$/.test(w) ? context.swearNonsense : context.swearFrustration;
     if (/^(?:hell|heck|fuck)$/.test(w) && /\b(?:what|who|where|when|why|how) (?:in )?the$/i.test(before)) return context.questionIntensifier;
@@ -1028,67 +1075,30 @@
     if (end && (edge || /\b(?:oh|my|good|dear|jesus)$/i.test(before)) && /^(?:god|gosh|jesus|christ|heavens|goodness|lord)$/.test(w))
       return /^(?:god|jesus|christ|lord)$/.test(w) ? context.religiousExclamation : context.mildExclamation;
     if (edge && !before.endsWith(',') && end && Object.hasOwn(context.replies,w)) return context.replies[w];
-    if (w === 'sick' && /^of\b/i.test(after)) return context.sickOf;
-    if (w === 'positive' && /^(?:that|about)\b/i.test(after)) return context.positiveCertain;
-    if (w === 'straight' && /\b(?:tell|give) (?:it to )?(?:me|us)$/i.test(before)) return context.tellStraight;
-    if (w === 'clean' && /\b(?:come|came)$/i.test(before)) return context.comeClean;
     if (w === 'dead' && t.deprel === 'advmod' && adjectival(t.parent)) return context.deadModifier;
     if (w === 'dear' && edge && /^[A-Z]/.test(after)) return context.dearLetter;
     if (w === 'bloody' && t.deprel === 'amod') return context.bloodyModifier;
-    if (w === 'positive' && /\b(?:test|tested|testing)$/i.test(before)) return context.testPositive;
-    if (w === 'late' && /\b(?:the|my|his|her|our|your|their)$/i.test(before) && /^[A-Z]/.test(after)) return context.deceased;
     if (t.pos === 'noun') {
       if (/^(?:lord|lady|sir|miss)$/.test(w) && /^[A-Z][a-z]/.test(after) && /^[A-Z][a-z]/.test(t.surface))
         return context.titles[w];
       if (w === 'father' && t.upos === 'PROPN' && /^[A-Z]/.test(after)) return context.fatherTitle;
-      if (w === 'crown' && /\bthe$/i.test(before)) return context.theCrown;
       if (w === 'cabinet' && /^[A-Z][a-z]/.test(t.surface)) return context.cabinetOffice;
-      if (w === 'charge' && /^of\b/i.test(after) && /\bin$/i.test(before)) return context.inCharge;
-      if (w === 'spell' && /\b(?:for|a short|a little)$/i.test(before)) return context.forASpell;
-      if (w === 'folks' && /\b(?:my|his|her|your|our|their)$/i.test(before)) return context.familyFolks;
-      if (Object.hasOwn(context.money,w) && (t.quantified || quantity.test(before) || /\ban?$/i.test(before)))
-        return context.money[w];
-      // A bare of-complement permits a measure reading, but can also describe a photo.
-      if (word === 'shot' && /^of\s+(?!(?:an?|the|my|your|his|her|our|their)\b)\w/i.test(after))
-        return [...context.drinkShot,senses[0]];
-      if (word === 'joint' && t.deprel === 'obj' && /\b(?:a|another)$/i.test(before)) return context.objectJoint;
       if (w === 'cheers' && end) return context.cheersReply;
     }
-    if (t.pos === 'verb') {
-      if (word === 'charge' && /^(?:(?:him|her|them|us|me|you) )?with\b/i.test(after)) return context.chargeAccuse;
-      if (word === 'charge' && /^(?:\$|\d|(?:me|you|them|us|him|her) (?:\$|\d|for\b))/i.test(after)) return context.chargeFee;
-      if (word === 'blow' && /^it$/i.test(t.object)) return context.blowIt;
-      if (word === 'hurt' && t.object) return context.hurtObject;
-      if (word === 'move' && t.object) return [...context.moveObject,senses[0]];
-      if (word === 'serve' && (timeUnit.test(t.object) || /^sentences?$/i.test(t.object))) return context.serveTime;
-      if (/^(?:NOUN|PROPN)$/.test(t.objectPos) && !person()) {
-        // One thing or several take a charge. What has no number, a sum or whoever pays is billed.
-        if (word === 'charge' && (t.objectDet || /s$/i.test(t.object)) && !objectIs('amount',3) && !objectIs('payer',2))
-          return [...context.chargeDevice,senses[0]];
-        if (word === 'catch' && objectIs('vehicle')) return context.catchTransport;
-        if (word === 'run' && !timeUnit.test(t.object) && !objectIs('course')) return [...context.runBusiness,senses[0]];
-        if (word === 'deal') return context.dealObject;
-        if (word === 'drop' && objectIs('legal',3)) return context.dropLegal;
-        if (word === 'drop' && objectIs('topic')) return context.dropTopic;
-        // Whatever is one's own, or is missed right now, is longed for. The rest, and any occasion, went by.
-        if (word === 'miss' && (objectIs('occasion') || objectIs('vehicle') || t.indefinite || t.objectDet !== 'nmod:poss' &&
-            !(/^miss(?:es)?$/.test(w) && /(?:^|[.!?,;—-]\s*|\b(?:and|but|so|because|that|if|how|do|does)\s+)(?:i|you|we|they|he|she)(?:\s+(?:really|still|just|do|also|kinda|so|already))*$/i.test(before))))
-          return [...context.missChance,senses[0]];
-      }
-    }
+    // Whatever is one's own, or is missed right now, is longed for. The rest went by.
+    if (t.pos === 'verb' && word === 'miss' && /^(?:NOUN|PROPN)$/.test(t.objectPos) && !personObject(t,index) &&
+        (t.indefinite || t.objectDet !== 'nmod:poss' &&
+        !(/^miss(?:es)?$/.test(w) && /(?:^|[.!?,;—-]\s*|\b(?:and|but|so|because|that|if|how|do|does)\s+)(?:i|you|we|they|he|she)(?:\s+(?:really|still|just|do|also|kinda|so|already))*$/i.test(before))))
+      return [...context.missChance,senses[0]];
     if (w === 'right' && /,$/.test(before) && after.startsWith('?')) return context.rightTag;
     if (w === 'right' && t.deprel === 'advmod' && t.parent?.upos !== 'VERB' && t.parent?.ranges[0][0] > t.ranges[0][0]) return context.rightLocation;
-    if (w === 'right' && /\ball$/i.test(before)) return /^all$/i.test(before) && end ? context.rightAllReply : context.rightAllModifier;
     if (/^(?:hell|heck|fuck)$/.test(w) && /\bthe$/i.test(before) && /^(?:out|off|away|up|down)\b/i.test(after)) return context.particleIntensifier;
     if (w === 'please' && (edge || end) && !/^(?:me|him|her|them|us|yourself)\b/i.test(after)) return context.politePlease;
-    if (w === 'excuse' && /^me\b/i.test(after) && edge) return context.excuseMe;
-    if (w === 'pardon' && (end || /^me\b/i.test(after)) && edge) return after.startsWith('?') ? context.pardonQuestion : context.pardonMe;
+    if (w === 'pardon' && end && edge) return after.startsWith('?') ? context.pardonQuestion : context.pardonMe;
     if (w === 'sure' && edge && end) return context.sureReply;
     if (w === 'fine' && edge && end) return context.fineReply;
     if (w === 'enough' && edge && end) return context.enoughStop;
     if (w === 'look' && edge && after.startsWith(',')) return context.lookAttention;
-    if ((w === 'kind' || w === 'sort') && /^of\b/i.test(after) &&
-      !/\b(?:a|the|what|which|this|that|some|any|no|same|different)$/i.test(before)) return context.kindOf;
     if (end && (edge || t.deprel === 'vocative' || /\b(?:hey|hi|oh)$/i.test(before))) {
       if (w === 'so') return after.startsWith('?') ? context.soQuestion : context.soTransition;
       if (w === 'boy' && edge && after.startsWith(',')) return context.boyExclamation;
@@ -1099,18 +1109,11 @@
     }
     if (w === 'mean' && /(?:^|[.!?,:;\]—-]\s*)i$/i.test(before) && after.startsWith(',')) return context.iMean;
     if (w === 'course' && edge && /^not\b/i.test(after)) return context.ofCourse;
-    if (/^(?:loads|tons|heaps)$/.test(w) && /^of\b/i.test(after) && !quantity.test(before)) return context.loadsOf;
     if (w === 'ex' && /^-\p{L}/u.test(after)) return context.exPrefix;
     if (w === 'better' && /\b(?:had|i|you|we|he|she|they|it|that|[a-z]+['’]d)$/i.test(before) &&
       (t.beforeVerb || /^not\b/i.test(after))) return context.hadBetter;
-    if (w === 'sake' && /\bfor\s+(?:god|christ|heaven|goodness|fuck)(?:['’]s)?$/i.test(before) && end) return context.forSake;
-    if (w === 'supposed' && /^to\b/i.test(after)) return context.supposedTo;
     if (w === 'miss' && /^\p{Lu}\p{Ll}/u.test(after) && t.surface === 'Miss') return context.titleMiss;
-    if (w === 'prime' && /^minister\b/i.test(after)) return context.primeMinisterModifier;
-    if (w === 'minister' && /\bprime$/i.test(before)) return context.primeMinister;
     if (w === 'lord' && /\bmy$/i.test(before)) return context.titleLord;
-    if (w === 'little' && /\ba$/i.test(before) && /^bit\b/i.test(after)) return context.aLittleBit;
-    if (w === 'barely' && /^any\b/i.test(after)) return context.barelyAny;
     if (w === 'why' && /\b(?:that|this|which|it)(?:['’]s| is| was)$/i.test(before)) return context.reasonWhy;
     if (t.beforeInfinitive && /^to\b/i.test(after)) {
       if (have.test(w)) return context.haveTo;
@@ -1118,10 +1121,9 @@
       if (w === 'used' && !/(?:\b(?:am|is|are|was|were|be|been)|['’](?:m|s|re))$/i.test(before)) return context.usedTo;
     }
     if (w === 'known' && /(?:\b(?:be|is|are|was|were|been)|['’]s)$/i.test(before)) return context.beKnown;
-    if (w === 'watch' && /^(?:where|out)\b/i.test(after)) return context.watchOut;
   }
 
-  function displaySenses(target, index, text, {context:gloss, shortNounLength, objectKinds}) {
+  function displaySenses(target, index, text, {context:gloss, shortNounLength}) {
     const {expression, ranges} = target;
     const surface = word(target.surface);
     const before = ranges && text ? text.slice(0, ranges[0][0]).trimEnd() : '';
@@ -1164,9 +1166,10 @@
     }
     const senses = index.entries[lemma + '|' + pos];
     if (!senses) return;
-    const objectIs = (kind, count) => isKind(target.object,index,objectKinds[kind],count);
     if (!expression && ranges && text) {
-      const context = conversationalSense(surface,before,after,target,gloss,lemma,senses,objectIs,() => personObject(target,index));
+      const chosen = index.choices?.[lemma+'|'+pos] && chosenSense(target,before,after,lemma+'|'+pos,index);
+      if (chosen) return {lemma,pos,senses:[...new Set([chosen.sense,...senses])],focus:chosen.focus};
+      const context = conversationalSense(surface,before,after,target,gloss,lemma,senses,index);
       if (context) {
         const first = Array.isArray(context) ? context : [context];
         const alternatives = index.entries[lemma+'|adj'] || [];
@@ -1184,26 +1187,19 @@
         return {lemma, pos, senses:[gloss.gotIt, ...senses]};
       }
     }
-    // Promote a reviewed sense only when the local complement supports it.
+    // Promote a reviewed sense only when its place in the clause supports it.
     let preferred;
     if (surface === 'afraid' && /\bi(?:['’]m| am)$/i.test(before) &&
       /^(?:that|i|you|we|they|he|she|it|there|not|so|the|this|these|those)\b/i.test(after)) preferred = gloss.afraidIntro;
-    if (surface === 'cool' && (/^with\b/i.test(after) || (/^(?:[?.!,]|$)/.test(after) &&
-      /(?:\b(?:that|this|it|we|you|is|are)|['’](?:s|re))$/i.test(before)))) preferred = gloss.coolAgreement;
-    if (lemma === 'cast' && target.object) preferred = objectIs('magic') ? gloss.castMagic : personObject(target,index) && gloss.castActor;
+    if (surface === 'cool' && /^(?:[?.!,]|$)/.test(after) &&
+      /(?:\b(?:that|this|it|we|you|is|are)|['’](?:s|re))$/i.test(before)) preferred = gloss.coolAgreement;
     if (lemma === 'count' && !target.object) {
-      if (/^as\b/i.test(after) || /\b(?:that|it|this|those|these|doesn't|don't|didn't)$/i.test(before)) preferred = gloss.countQualified;
+      if (/\b(?:that|it|this|those|these|doesn't|don't|didn't)$/i.test(before)) preferred = gloss.countQualified;
       else if (/\b(?:every|each)\s+\w+$/i.test(before)) preferred = gloss.countImportance;
     }
     if (lemma === 'copy' && /\b(?:do you|can you|i)$/i.test(before) && /^[.?!]/.test(after)) preferred = gloss.copyRadio;
-    if (surface === 'just' && /^(?:when|as|then|in time)\b/i.test(after)) preferred = gloss.justTime;
-    if (lemma === 'take' && /^(?:(?:a|an|one|two|three|some|\d+)\s+)?(?:time|while|minutes?|seconds?|hours?|days?|years?)\b/i.test(after)) preferred = gloss.takeTime;
-    if (lemma === 'make' && (objectIs('earnings') || after.startsWith('$'))) preferred = gloss.makeMoney;
     if (lemma === 'see' && /^(?:[.!?]|$)/.test(after) && /\bi$/i.test(before)) preferred = gloss.seeUnderstood;
     if (lemma === 'get' && surface === 'got' && /(?:\b(?:have|has)(?:\s+\w+)?|['’](?:s|ve))$/i.test(before)) preferred = gloss.gotPossession;
-    if (lemma === 'then' && /\b(?:back|by|until|since)$/i.test(before)) preferred = gloss.thenTime;
-    if (lemma === 'really' && /(?:\bnot|n't)$/i.test(before)) preferred = gloss.notReally;
-    if (lemma === 'have' && objectIs('meal')) preferred = gloss.haveMeal;
     if (preferred && senses.includes(preferred)) return {lemma, pos, senses: [preferred, ...senses.filter(s => s !== preferred)]};
     return {lemma, pos, senses};
   }

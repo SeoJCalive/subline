@@ -10,7 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from association import build as build_association, count
-from meanings import build_meanings, read_tenses
+from meanings import build_meanings, read_choices, read_tenses
 from frames import compile_frames
 
 
@@ -171,6 +171,25 @@ with TemporaryDirectory() as directory:
                 assert valid, row
             except ValueError:
                 assert not valid, row
+        # A row only picks among the senses of its word, and no two rows claim one place.
+        entries = {'catch|verb': ['잡다', '타다'], 'bus|noun': ['버스'], 'ferry|noun': ['배'], 'cold|noun': ['감기'],
+                   'the|det': ['그'], 'of|prep': ['의']}
+        choices, good = index.with_name('choices.csv'), 'verb,catch,~ [ride],타다'
+        for rows, reason in [(good, None), (good + '\nverb,catch,~ cold,잡다', None), (good + '\nverb,catch,~ ferry,잡다', None),
+                             ('verb,catch,~ [ride]', 'pos,lemma,with,meaning'), ('verb,ketch,~ [ride],타다', 'no verb ketch'),
+                             ('noun,catch,~ [ride],타다', 'no noun catch'), ('verb,catch,~ [ride],탑승하다', '잡다, 타다'),
+                             ('verb,catch,,타다', 'write ~ once'), ('verb,catch,~,타다', 'write ~ once'), ('verb,catch,[ride],타다', 'write ~ once'),
+                             ('verb,catch,~ [boat],타다', 'unknown kind [boat]'), ('verb,catch,~ of [thing],타다', '[thing] is only'),
+                             ('verb,catch,~ buses,타다', 'write bus, not buses'), ('verb,catch,~ bsu,타다', 'unknown word bsu'),
+                             (good + '\n' + good, 'line 2 already has'), (good + '\nverb,catch,~ [ride],잡다', 'line 2 already has'),
+                             (good + '\nverb,catch,~ bus,타다', 'line 2 already picks this sense for bus'),
+                             (good + '\nverb,catch,~ [large],잡다', 'line 2 already picks 타다 for bus')]:
+            choices.write_text(f'pos,lemma,with,meaning\n{rows}\n', encoding='utf-8')
+            try:
+                read_choices(choices, entries, {'buses|noun': 'bus'}, {'ride': ['^(?:버스|배)$', 1], 'large': ['^버스$', 1]})
+                assert reason is None, rows
+            except ValueError as error:
+                assert reason and reason in str(error) and f'line {rows.count(chr(10)) + 2} ' in str(error), (rows, error)
         db.execute('PRAGMA reverse_unordered_selects=ON')
         assert json.dumps(build_meanings(db, [], Path(__file__).with_name('general.csv'))) == json.dumps(reviewed)
         db.execute('PRAGMA reverse_unordered_selects=OFF')

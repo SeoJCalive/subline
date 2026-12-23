@@ -245,8 +245,9 @@ def build_meanings(db, corrections, general=None, language=None):
                      WHERE surface=own.lemma AND pos='verb' AND lemma<>own.lemma)) ORDER BY lemma""")
              if w.isalpha() and w + '|verb' not in entries]
     source['changes'] += ' Listed verbs without a translation.'
-    tenses = ROOT / language['tenses']
-    source['corrections'][tenses.name] = hashlib.sha256(tenses.read_bytes()).hexdigest()
+    tenses, choices = ROOT / language['tenses'], ROOT / language['choices']
+    for path in (tenses, choices):
+        source['corrections'][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
     return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names, fixed=fixed,
                 units=units, variants=variants, reviewed=reviewed_words, corrected=sorted(corrected),
                 interjections=interjections, verbs=' '.join(verbs), adverbEndings=language['adverbEndings'],
@@ -266,6 +267,57 @@ def read_tenses(path):
                 raise ValueError(f'Invalid or duplicate tense: {kind},{name},{meaning}')
             tenses[kind][name] = meaning
     return tenses
+
+
+def read_choices(path, entries, forms, kinds):
+    """Which sense in the dictionary the words beside a word pick, written around its place: "~ of"."""
+    nouns = {name: {key[:-5] for key, senses in entries.items() if key.endswith('|noun')
+                    and any(re.search(pattern, sense) for sense in senses[:count])}
+             for name, (pattern, count) in kinds.items()}
+    headwords = {key.split('|')[0] for key in entries}
+    chosen, lines = defaultdict(dict), {}
+    with path.open(encoding='utf-8', newline='') as f:
+        rows = csv.reader(f)
+        if next(rows) != ['pos', 'lemma', 'with', 'meaning']:
+            raise ValueError(f'Invalid choice header: {path}')
+        for row in rows:
+            def reject(reason):
+                raise ValueError(f'{path.name} line {rows.line_num} ({",".join(row)}): {reason}')
+            if len(row) != 4:
+                reject('a row is pos,lemma,with,meaning')
+            pos, lemma, beside, meaning = row
+            key, parts = lemma + '|' + pos, beside.split(' ')
+            if key not in entries:
+                reject(f'the dictionary has no {pos} {lemma}')
+            if meaning not in entries[key]:
+                reject(f'not a sense of {lemma}; the dictionary has {", ".join(entries[key])}')
+            if parts.count('~') != 1 or len(parts) < 2:
+                reject('write ~ once, where the word stands, with other words beside it')
+            for part in parts:
+                if part.startswith('['):
+                    if part[1:-1] not in {'person', 'thing', 'number', *kinds} or part[-1] != ']':
+                        reject(f'unknown kind {part}')
+                    if part == '[thing]' and (pos != 'verb' or beside != '~ [thing]'):
+                        reject('[thing] is only the object of a verb: ~ [thing]')
+                elif part not in ('~', '$', "one's") and part not in headwords:
+                    root = next((forms[k] for k in (part + '|noun', part + '|verb') if k in forms), None)
+                    reject(f'write {root}, not {part}' if root else f'unknown word {part}')
+            if beside in chosen[key]:
+                reject(f'line {lines[key, beside]} already has these words')
+            # Rows that differ only in one noun can claim the same noun.
+            for other, sense in chosen[key].items():
+                pairs = [pair for pair in zip(parts, other.split(' ')) if pair[0] != pair[1]]
+                if len(parts) != len(other.split(' ')) or len(pairs) != 1:
+                    continue
+                sets = [nouns.get(name[1:-1]) if name.startswith('[') else {name} for name in pairs[0]]
+                shared = None not in sets and sets[0] & sets[1]
+                named = any(not name.startswith('[') for name in pairs[0])
+                if shared and named == (sense == meaning):
+                    reject(f'line {lines[key, other]} already picks {"this sense" if named else sense} for '
+                           + ', '.join(sorted(shared)[:3]))
+            chosen[key][beside] = meaning
+            lines[key, beside] = rows.line_num
+    return {key: list(rows.items()) for key, rows in chosen.items()}
 
 
 def unpack(source, destination):
@@ -291,6 +343,8 @@ if __name__ == '__main__':
         with closing(sqlite3.connect(index.resolve().as_uri() + '?mode=ro', uri=True)) as db:
             db.execute('PRAGMA mmap_size=134217728')
             data = build_meanings(db, corrections, ROOT / language['general'], language)
+    data.update(kinds=language['kinds'],
+                choices=read_choices(ROOT / language['choices'], data['entries'], data['forms'], language['kinds']))
     path = (args.bundle / 'meanings.json' if args.bundle else args.output) or (ROOT / language['index']).with_name('meanings.json')
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

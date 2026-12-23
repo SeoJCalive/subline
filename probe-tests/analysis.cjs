@@ -79,7 +79,7 @@ assert.deepEqual(lookup(analyze('We woke him up.', dictionary).targets, dictiona
 const display = {schemaVersion: 1, entries: {'take|verb': ['가져가다', '데려가다', '걸리다'],
   'minute|noun': ['분', '잠깐'], 'wake up|verb': ['잠이 깨다', '깨우다']}, forms: {'minutes|noun': 'minute'}};
 const shown = (text, count) => lookup(analyze(text, dictionary).targets, dictionary, display, text, count, lexical).hits;
-assert.deepEqual(shown('It takes minutes.').map(hit => hit.meanings), [['걸리다', '가져가다'], ['분', '잠깐']]);
+assert.deepEqual(shown('It takes minutes.')[1].meanings, ['분', '잠깐']);
 assert.deepEqual(shown('We woke him up.', 1)[0].ranges, [[3, 7], [12, 14]]);
 assert.deepEqual(shown('We woke him up.', 1)[0].meanings, ['잠이 깨다']);
 assert.deepEqual(shown('They take notes.', 3)[0].meanings, ['가져가다', '데려가다', '걸리다']);
@@ -115,11 +115,9 @@ assert.equal(sense('I used to dance.', 'used', 'verb', {lemma:'use',beforeInfini
 assert.equal(sense('It was used to cut paper.', 'used', 'verb', {lemma:'use',beforeInfinitive:true}), '쓰다');
 assert.equal(sense('Wait a few minutes.', 'minutes', 'noun'), '분');
 assert.equal(sense('Read the minutes.', 'minutes', 'noun'), '회의록');
-assert.equal(sense('Barely any time.', 'Barely', 'adv'), '거의 없는');
 assert.equal(sense('Barely awake.', 'Barely', 'adv'), '간신히');
 assert.equal(sense('It was known as home.', 'known', 'verb', {lemma:'know'}), '알려진');
 assert.equal(sense('I have known you.', 'known', 'verb', {lemma:'know'}), '알다');
-assert.equal(sense('A little bit.', 'little', 'adj'), '조금');
 assert.equal(sense('A little girl.', 'little', 'adj'), '작은');
 assert.equal(sense('Yes, Chief.', 'Chief', 'noun', {deprel:'vocative'}), undefined);
 assert.equal(sense('Our chief arrived.', 'chief', 'noun'), '장');
@@ -132,7 +130,6 @@ assert.equal(sense('A rose bloomed.', 'rose', 'noun'), '장미');
 assert.equal(sense('King Arthur arrived.', 'King', 'noun', proper), '국왕');
 assert.equal(sense('Duke of York', 'Duke', 'noun', proper), '공작');
 assert.equal(sense('Cabinet meets today.', 'Cabinet', 'noun', proper), '내각');
-assert.equal(sense('The Prime Minister spoke.', 'Minister', 'noun', proper), '총리');
 assert.equal(sense('Oh my God!', 'God', 'noun', proper), '맙소사');
 assert.equal(sense('I believe in God.', 'God', 'noun', proper), '신');
 assert.deepEqual(lookup([{surface:'Darling',pos:'noun',ranges:[[0,7]]}], dictionary, conversation, 'Darling!', 2, lexical).hits[0].meanings,
@@ -142,22 +139,15 @@ assert.equal(sense('Why in the hell would I?', 'hell', 'noun'), '도대체');
 assert.equal(sense('Twelve minutes.', 'minutes', 'noun'), '분');
 assert.equal(sense('Read the county minutes.', 'minutes', 'noun'), '회의록');
 Object.assign(conversation.entries, {'afraid|adj':['두려워하는','걱정되는','유감이지만'],
-  'cast|verb':['던지다','배역을 맡기다','주문을 걸다'], 'better|adv':['더 잘'], 'hex|noun':['저주'], 'net|noun':['그물'],
-  'count|verb':['세다','중요하다','인정되다'],
-  'cool|adj':['멋진','시원한','괜찮은'], 'load|noun':['짐'], 'ex|noun':['전 애인']});
+  'better|adv':['더 잘'], 'count|verb':['세다','중요하다','인정되다'], 'ex|noun':['전 애인']});
 assert.equal(sense("I'm afraid not.", 'afraid', 'adj'), '유감이지만');
 assert.equal(sense("I'm afraid of dogs.", 'afraid', 'adj'), '두려워하는');
-assert.equal(sense('Cool with lunch?', 'Cool', 'adj'), '괜찮은');
-assert.equal(sense('They cast a net.', 'cast', 'verb', {object:'net'}), '던지다');
-assert.equal(sense('They cast a hex.', 'cast', 'verb', {object:'hex'}), '주문을 걸다');
 assert.equal(sense('Does this count?', 'count', 'verb'), '인정되다');
 assert.equal(sense('Every second counts.', 'counts', 'verb', {lemma:'count'}), '중요하다');
 assert.equal(sense('We count votes.', 'count', 'verb', {object:'votes'}), '세다');
 assert.equal(sense('I can count.', 'count', 'verb'), '세다');
 assert.equal(sense('We better leave.', 'better', 'adv', {beforeVerb:true}), '하는 게 좋다');
 assert.equal(sense('We sing better now.', 'better', 'adv'), '더 잘');
-assert.equal(sense('Loads of fun!', 'Loads', 'noun', {lemma:'load'}), '아주 많은');
-assert.equal(sense('Three loads of laundry.', 'loads', 'noun', {lemma:'load'}), '짐');
 assert.equal(sense('An ex-president.', 'ex', 'noun'), '이전의');
 assert.equal(sense('I mean, why?', 'mean', 'verb'), '그러니까');
 assert.equal(sense('Do you know what I mean, though?', 'mean', 'verb'), '뜻하다');

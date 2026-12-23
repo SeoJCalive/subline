@@ -126,10 +126,11 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
             (next?.upos === 'PROPN' && next.head === t.id && next.deprel === 'flat'),
           modifiesNext:next?.upos === 'NOUN' && head === next &&
             (t.upos === 'NOUN' && t.deprel === 'compound' || t.upos === 'ADJ' && t.deprel === 'amod'),
+          subject:t.upos === 'VERB' ? sentence.tokens.find(child => child.head === t.id && /^(?:nsubj|expl)/.test(child.deprel))?.form : undefined,
+          verb:t.deprel === 'obj' ? head?.form : undefined,
           object:object?.form,objectPos:object?.upos,
           objectDet:object && sentence.tokens.find(child => child.head === object.id && /^(?:det|nmod:poss)$/.test(child.deprel))?.deprel,
           indefinite:object && sentence.tokens.some(child => child.head === object.id && /^(?:an?|any|no|every|each|another|single)$/i.test(child.form)),
-          quantified:sentence.tokens[i-1]?.upos === 'NUM',
           beforeVerb:next?.upos === 'VERB',
           beforeInfinitive:next?.upos === 'PART' && next.deprel === 'mark' && sentence.tokens[i+2]?.upos === 'VERB'};
         nodes.set(t,token);

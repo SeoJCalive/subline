@@ -4,7 +4,7 @@ SubLine은 코드와 사전을 이 저장소에서 함께 관리합니다. 제�
 
 | 참여 분야 | 어디서 시작하나요? |
 |---|---|
-| **사전 뜻·표현 보정** | `dict/`의 한국어 보정 CSV(`meanings.csv`, `supplement.csv`, `general.csv`, `everyday.csv`)와 시제 뜻 `tenses.csv` 수정 — 자세한 형식과 검증은 [사전 안내](dict/README.md#사전-기여하기) 참고 |
+| **사전 뜻·표현 보정** | `dict/`의 한국어 보정 CSV(`meanings.csv`, `supplement.csv`, `general.csv`, `everyday.csv`), 시제 뜻 `tenses.csv`, 함께 오는 말로 뜻을 고르는 `choices.csv` 수정 — 자세한 형식과 검증은 [사전 안내](dict/README.md#사전-기여하기) 참고 |
 | **문법·끊어 읽기·묶음 규칙 / 화면·설정 / 버그** | 재현 예문·기대 결과·검사 결과와 함께 PR 제출 |
 | **새 뜻·화면 언어** | 언어 프로필(`dict/locales/`)과 사전 출처·이용 조건을 정리해 이슈에서 먼저 논의 |
 | **시험 장면 제보** | 분석이나 뜻이 어색한 자막 장면은 [시험 장면 건의 양식](https://github.com/SeoJCalive/subline/issues/new?template=test-case.yml)으로 제안 |
