@@ -662,11 +662,15 @@ def check_full(ui,player,worker):
     }''')
     before = worker.evaluate('chrome.storage.local.get()')
     applied, status = ui.locator('#applied'), ui.locator('#listStatus')
+    look = '''e => { const s = getComputedStyle(e), mark = getComputedStyle(e,'::before');
+      return [s.color,s.fontSize,s.fontWeight,mark.content,mark.backgroundColor]; }'''
+    looks = []
     ui.locator('#reset').click()
     ui.locator('nav button').nth(2).click()
     ui.locator('#pauseOnLookup').check()
     ui.locator('#save').click()
     expect(applied).to_have_text('저장 실패')
+    looks.append(applied.evaluate(look))
     ui.locator('#revert').click()
     expect(applied).to_have_text('')
     ui.locator('#enabled').click()
@@ -677,14 +681,19 @@ def check_full(ui,player,worker):
     ui.locator('#search').fill('castle')
     ui.locator('#list select').first.select_option('hide')
     expect(status).to_have_text('저장 실패')
+    looks.append(status.evaluate(look))
     expect(ui.locator('#list select').first).to_have_value('')
     ui.locator('#closeList').click()
     word = player.locator('.sl-layer').get_by_role('button',name='coffee',exact=True)
     word.click()
     expect(player.locator('.sl-result')).to_have_text('저장 실패')
+    looks.append(player.locator('.sl-result').evaluate(look))
     word.click(modifiers=['Shift'])
     player.locator('.sl-lookup select').select_option('hide')
     expect(player.locator('.sl-lookup .sl-result')).to_have_text('저장 실패')
+    looks.append(player.locator('.sl-lookup .sl-result').evaluate(look))
+    # A failure looks the same wherever it is announced.
+    assert all(each == looks[0] for each in looks), looks
     expect(player.locator('.sl-lookup select')).to_have_value('')
     player.locator('.sl-lookup .save').click()
     expect(player.locator('.sl-lookup .save')).to_have_text('+')

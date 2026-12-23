@@ -46,6 +46,10 @@
   --danger:#ff9b8f; --press:inset 0 2px 4px #0006; --lift:inset 0 1px #ffffff12,0 1px 2px #0003;
   --float:0 14px 48px #0009; --card-shadow:0 6px 18px #0004;
 }
+/* 저장·빼기 실패는 설정 화면, 목록 창, 영상 어디에 떠도 같은 모양이다. */
+.failure { display:flex; align-items:center; gap:6px; color:var(--danger); font:600 var(--t-m)/1.5 sans-serif; }
+.failure:empty { display:none; }
+.failure::before { content:'!'; flex:none; width:1.2em; border-radius:50%; background:var(--danger); color:var(--dialog); font:700 .8em/1.2em Arial; text-align:center; }
 :root { color-scheme:var(--scheme); }
 ::-webkit-scrollbar { width:8px; height:8px; }
 ::-webkit-scrollbar-button { display:none; }

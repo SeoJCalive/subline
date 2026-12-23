@@ -124,7 +124,7 @@ for (const button of document.querySelectorAll('.tips button')) {
 $('#sample').onchange = e => example(e.target.selectedIndex);
 function failure(note,message) {
   clearTimeout(note.timer);
-  note.className = '';
+  note.className = 'failure';
   note.textContent = message;
 }
 async function apply(run,remove = false) {
@@ -387,6 +387,7 @@ function renderList() {
   const rows = withRemoved(current);
   const query = search.value.trim().toLowerCase().replace(/\s+/g,' ').replaceAll('’',"'");
   sort.disabled = !rows.length || !!query;
+  $('#listStatus').className = '';
   $('#listStatus').textContent = editingRules && !settings(store).auto ? copy.autoOff : '';
   let shown = [], more = false;
   if (query) {
@@ -541,7 +542,7 @@ $('#confirm').onclick = async () => {
     await local.remove(keys);
     location.reload();
   } catch {
-    $('#scope').append(el('p',removing ? copy.removeError : copy.resetError));
+    $('#scope').append(el('p',removing ? copy.removeError : copy.resetError,'failure'));
   } finally {
     $('#confirm').disabled = false;
   }

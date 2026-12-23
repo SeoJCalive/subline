@@ -75,7 +75,7 @@ async function apply(root, run, message) {
     await run();
   } catch {
     const box = root.querySelector('.sl-lookup');
-    const note = node('div',message,'sl-result');
+    const note = node('div',message,'sl-result failure');
     note.setAttribute('role','alert');
     if (!box) {
       const top = root.querySelector('.sl-layer')?.getBoundingClientRect().top ?? innerHeight/2;

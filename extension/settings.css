@@ -26,9 +26,9 @@ button,select,input { font:inherit; border:1px solid var(--control-edge); border
 button:enabled:hover,select:enabled:hover,input[type=color]:hover { background:var(--control-hover); }
 :is(.bar,.line) button:enabled:active,select:enabled:active { background:var(--control-active); box-shadow:var(--press); }
 :focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
-:is(#applied,#systemStatus) { display:flex; align-items:center; gap:6px; font-size:var(--t-m); color:var(--accent-text); }
+.applied { display:flex; align-items:center; gap:6px; font-size:var(--t-m); color:var(--accent-text); }
 :is(#applied,#systemStatus):empty { display:none; }
-.bar .applied::before { content:''; width:1em; height:1em; background:currentColor;
+.applied::before { content:''; width:1em; height:1em; background:currentColor;
   mask:center / contain no-repeat url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='m3 8 3.5 3.5L13 4.5' fill='none' stroke='black' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.3'/></svg>"); }
 .bar .primary { padding-inline:22px; font-weight:700; }
 .bar .primary:enabled { background:var(--primary); border-color:transparent; color:var(--on-primary); }
