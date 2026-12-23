@@ -126,8 +126,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
           namePart:(head?.upos === 'PROPN' && t.deprel === 'compound') ||
             (next?.upos === 'PROPN' && next.head === t.id && next.deprel === 'flat'),
           actor:capital.test(t.form) && globalThis.nlp('the '+t.form.toLowerCase()).has('#Actor'),
-          modifiesNext:next?.upos === 'NOUN' && head === next &&
-            (t.upos === 'NOUN' && t.deprel === 'compound' || t.upos === 'ADJ' && t.deprel === 'amod'),
+          modifiesNext:/^(?:NOUN|PROPN)$/.test(next?.upos) && head === next && /^(?:compound|amod)$/.test(t.deprel),
           subject:t.upos === 'VERB' ? sentence.tokens.find(child => child.head === t.id && /^(?:nsubj|expl)/.test(child.deprel))?.form : undefined,
           verb:t.deprel === 'obj' ? head?.form : undefined,
           object:object?.form,objectPos:object?.upos,

@@ -166,7 +166,13 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   meaning.classList.add('meaning');
   const controls = node('div','','actions');
   controls.append(select,save,reason);
-  box.append(close,node('strong',item.word),meaning,controls);
+  box.append(close,node('strong',item.word),meaning);
+  if (item.also) {
+    const phrase = node('p',' '+item.also.senses.join(separator),'also');
+    phrase.prepend(node('b',item.also.word));
+    box.append(phrase);
+  }
+  box.append(controls);
   root.append(box);
   let center = .5, top = 1, bottom = 1;
   box.place = () => {

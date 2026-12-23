@@ -419,6 +419,30 @@ assert.deepEqual(clause('some kind of tool',"kind of",[['some','DET',2,'det'],['
 assert.deepEqual(clause("Oh, dear.",'oh dear',[['Oh','INTJ',2,'discourse'],['dear','NOUN',0,'root']]),['oh dear']);
 assert.deepEqual(clause('Oh, well done.','oh well',[['Oh','INTJ',3,'discourse'],['well','ADV',3,'advmod'],['done','VERB',0,'root']]),[]);
 
+// Inside a sentence the same words need the gloss of a verb.
+function told(text, rows) {
+  let end = 0;
+  const tokens = rows.map(([surface,upos,,deprel]) => ({surface,upos,deprel,ranges:[[text.indexOf(surface,end),end = text.indexOf(surface,end)+surface.length]]}));
+  tokens.forEach((t,i) => { t.parent = tokens[rows[i][2]-1]; });
+  const words = tokens.map(({surface,ranges,upos}) => ({word:surface.toLowerCase(),pos:upos === 'VERB' ? 'verb' : 'other',ranges,senses:[]}));
+  markMeanings(text,tokens,words,{'calm it down|phrase':['진정해','조용히 하다'],'calm it down|verb':['진정하다']},names,{'calm it down':'phrase'});
+  return [...automatic(words,new Map(),settings({}),{})].map(w => w.senses.join(' · '));
+}
+const calm = (id, head = 0, deprel = 'root') => [['calm','VERB',head,deprel],['it','PRON',id,'obj'],['down','ADP',id,'compound:prt']];
+assert.deepEqual(told('calm it down!',calm(1)),['진정해 · 조용히 하다']);
+assert.deepEqual(told('We calm it down.',[['We','PRON',2,'nsubj'],...calm(2)]),['진정하다 · 조용히 하다']);
+
+// A noun that begins with -ing is looked up as it is written. After who does something, it is a verb.
+function board(text) {
+  const tokens = [...text.matchAll(/\w+/g)].map(({0:surface,index}) => ({surface,upos:surface.endsWith('ing') ? 'VERB' : 'NOUN',ranges:[[index,index+surface.length]],
+    modifiesNext:surface.endsWith('ing')}));
+  const words = tokens.map(({surface,ranges,upos}) => ({word:surface.replace(/^cutting$/,'cut').replace(/s$/,''),pos:upos.toLowerCase(),ranges,senses:[]}));
+  markMeanings(text,tokens,words,{'cutting board|noun':['도마']},names,{});
+  return [...automatic(words,new Map(),settings({}),{})].map(w => text.slice(...w.ranges[0]));
+}
+assert.deepEqual(board('Those are cutting boards'),['cutting boards']);
+for (const text of ['She was cutting boards','Were you cutting boards','They are still cutting boards']) assert.deepEqual(board(text),[],text);
+
 // Inside a sentence a capital marks a name, but not how one addresses people.
 function capitals(text, surface, upos, deprel, extra = {}) {
   const at = text.indexOf(surface), token = {surface,upos,deprel,ranges:[[at,at+surface.length]],...extra};
@@ -432,6 +456,13 @@ assert.deepEqual(capitals('Thanks, Grant!','Grant','NOUN','parataxis',{actor:tru
 assert.deepEqual(capitals('Ask Mr. Burns.','Burns','PROPN','flat',{word:'burn'}),['burns']);
 assert.deepEqual(capitals('the Snares penguins','Snares','NOUN','compound',{word:'snare'}),['snares']);
 assert.deepEqual(capitals('Lord of the Rings book','Rings','NOUN','compound',{word:'ring'}),['ring','낱뜻']);
+
+// The lookup of a word that moves also tells what the pair can mean.
+const stepped = [{surface:'stepped',upos:'VERB',ranges:[[0,7]]},{surface:'down',upos:'ADV',ranges:[[8,12]]}];
+const steps = stepped.map(({surface,ranges},i) => ({word:surface,pos:i ? 'adv' : 'verb',ranges,senses:['낱뜻']}));
+const stepDown = {word:'step down',family:'phrasal',pos:'verb',ranges:[[0,12]],senses:['물러나다'],registeredOnly:true};
+markMeanings('stepped down',stepped,steps,{},names,{},{},[stepDown]);
+assert.deepEqual(resolve(steps,settings({}),{}).map(w => [w.word,w.also?.word]),[['stepped','step down'],['down','step down']]);
 
 // One visible word is one entry, whatever the parser split it into.
 const lexicon = {entries:{'father-in-law|noun':['장인'],'coffee|noun':['커피'],'coffee-maker|noun':['커피 메이커']},

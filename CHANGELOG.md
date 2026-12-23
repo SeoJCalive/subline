@@ -26,7 +26,7 @@
 - 뜻 없는 표현(`closed the door`, `hit the wall`)에는 밑줄을 긋지 않고, 단어 수준에서 `모두`를 고르면 그 안의 `door` 같은 쉬운 낱말 뜻을 보여 줍니다.
 - 좁거나 낮은 화면과 팝업 미리보기에서 영어보다 주석을 먼저 줄입니다. 줄은 되도록 구문 사이에서 나누고, 두 줄에 걸친 구문의 이름은 한 번만 보입니다.
 - `FBI가 왔어요.`처럼 영어 글자가 섞인 다른 언어 자막에는 학습 자막을 얹지 않습니다.
-- 표현 고르기: `He is a black sheep.`, `air our dirty laundry`처럼 관사나 소유격 뒤에 오는 표현의 뜻이 다시 나옵니다. `He broke his leg.`, `He ran out of the house.`, `I ate a piece of cake.`처럼 글자 그대로인 말에는 표현의 뜻을 붙이지 않습니다. 관용구를 꺼도 그 자리에 `let out of` 같은 다른 표현이 잡히지 않습니다.
+- 표현 고르기: `He is a black sheep.`, `air our dirty laundry`처럼 관사나 소유격 뒤에 오는 표현과 `dining table`, `cutting board`, `flying saucer` 같은 합성어의 뜻이 나옵니다. `I'll take it easy today.`처럼 문장 안에 들어간 말에는 `쉬엄쉬엄하다` 같은 동사 뜻이 붙고, `He stepped down.`의 단어 창에는 `step down`의 뜻도 보입니다. `He broke his leg.`, `He ran out of the house.`, `I ate a piece of cake.`처럼 글자 그대로인 말에는 표현의 뜻을 붙이지 않습니다. 관용구를 꺼도 그 자리에 `let out of` 같은 다른 표현이 잡히지 않습니다.
 - 꺼 둔 표현 속 낱말: 표현의 뜻에 남아 있는 낱말 뜻만 보여 줍니다. `make fun of`의 `fun`처럼 뜻이 달라지는 낱말을 누르면 그 표현의 창이 열립니다. `pay attention to`는 다시 짝꿍 표현입니다.
 - 낱말 뜻: 함께 오는 말이 뜻을 정하면 사전의 뜻 가운데 그 하나만 자막에 보입니다. `catch the last ferry`는 `타다`, `charge him with fraud`는 `기소하다`, `my late father`는 `작고한`입니다. 고르는 기준은 `dict/choices.csv`에 한 줄씩 적혀 있어 누구나 제안할 수 있습니다. 동사의 뜻이 사전에 없으면 자막에 명사 뜻을 대신 보이지 않고, `double-edged`의 `edged`에 `조금씩 움직이다`를 붙이지 않습니다. `I-I love you.`에는 주어를 하나만, `The b-bomb`에는 `주어`를 붙입니다.
 - `make fun of`, `get rid of` 같은 짝꿍 표현의 밑줄과 뜻을 처음부터 보여 줍니다. 스스로 켜거나 꺼서 저장한 설정은 그대로입니다. `All right`는 대답(`좋아`), 확인하는 말(`알겠지`), 강조(`정말로`), 상태(`괜찮은`)를 가려 보여 주고, 칭찬하는 `Well done`에는 `완전히 익힌`을 붙이지 않습니다.

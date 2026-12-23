@@ -115,9 +115,13 @@ const interrogative = /^(?:what|who|whom|which|where|when|why|how)$/i;
 // Come on! and Break a leg! are things to say: they take no subject, auxiliary or inflection.
 export const spoken = (word, t, tokens) => t.surface.toLowerCase() === word.split(' ')[0] &&
   !tokens.some(c => c.parent === t && /^(?:nsubj|aux|mark)/.test(c.deprel));
-// A verb phrase glossed as an utterance, not as a verb or a modifier, is one of those. He broke a leg isn't.
-const misquoted = (word, senses, t, tokens, {predicate, modifier}) => t.upos === 'VERB' &&
-  !new RegExp(predicate+'|'+modifier).test(senses[0]) && !spoken(word,t,tokens);
+// A verb phrase glossed as an utterance, not as a verb or a modifier, is one of those. He broke a leg isn't,
+// and I'll take it easy needs the gloss of a verb.
+function phrasing(word, entries, t, tokens, {predicate, modifier}, inflected) {
+  const senses = entries[word+'|phrase'] || [];
+  if (t.upos !== 'VERB' || new RegExp(predicate+'|'+modifier).test(senses[0]) || !inflected && spoken(word,t,tokens)) return senses;
+  return [...new Set([...entries[word+'|verb'] || [],...senses])].filter(sense => new RegExp(predicate).test(sense));
+}
 
 // Some expressions are several in one spelling: All right, let's go. Let's go, all right? She did it, all right.
 // Where one stands tells them apart: said by itself, asked for consent, stressing a statement, or part of a clause.
@@ -158,6 +162,10 @@ function keeps({senses, focus}, expression, {predicate, light, noun}) {
   };
   return !!focus && whole.includes(senses[0]) || senses.slice(focus).some(sense => !light.includes(sense) && whole.some(gloss => says(gloss,sense)));
 }
+
+// She was cutting board after board: whoever is named before be does something, and is no cutting board.
+const progressive = /(?:\b(?:i|you|he|she|we|they|who)(?:['’](?:m|re|s)|\s+(?:am|are|is|was|were)(?:n['’]t)?)|\b(?:am|are|is|was|were)(?:n['’]t)?\s+(?:i|you|he|she|we|they)|\bbeen)(?:\s+(?:not|just|still|already|\w+ly))*\s+$/i;
+const doing = (text, t) => /ing$/i.test(t.surface) && progressive.test(text.slice(0,t.ranges[0][0]));
 
 // The parser may split don't, God's or ice-cream. Retain the original UTF-16
 // offsets for lookup and manual rules, even when a spelling changes length.
@@ -228,7 +236,8 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
     }
     // Flexible determiners and adverb gaps require a reviewed expression.
     // A translated, shorter particle verb must not defeat a full idiom.
-    const usable = k => fixed[k] && !(fixed[k] === 'phrase' && misquoted(k === prefix ? k : '',entries[k+'|phrase'],tokens[i],tokens,gloss));
+    const meaning = k => fixed[k] === 'phrase' ? phrasing(k,entries,tokens[i],tokens,gloss,k !== prefix) : entries[k+'|'+(fixed[k] || units[k])] || [];
+    const usable = k => fixed[k] && (fixed[k] !== 'phrase' || meaning(k).length);
     const word = keys.find(usable) || keys.find(k => !fixed[k] && units?.[k] &&
       (k === prefix || k === rooted || units[k] === 'noun' || slot.test(k)));
     if (!word) continue;
@@ -236,8 +245,8 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
     if (pos === 'phrase' && !verb && /\b(?:someone|something|oneself)\b/.test(word)) continue;
     if (hyphen && pos !== 'noun') continue;
     if (pos === 'verb' && (!verb || !(anchor.test(word) || slot.test(word) || idiomatic(dictionary,word)))) continue;
-    if (pos === 'noun' && verb && /^(?:in|out|through|off|up|on|over|down|back)$/.test(part)) continue;
-    const senses = entries[word+'|'+pos] || [];
+    if (pos === 'noun' && (verb && /^(?:in|out|through|off|up|on|over|down|back)$/.test(part) || doing(text,tokens[i]))) continue;
+    const senses = meaning(word);
     if (pos === 'noun' && !fixed[word]) {
       if (t.pos !== 'noun') continue;
       // A free adjective before a product isn't necessarily a product name.
@@ -320,7 +329,8 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
   }
   for (let i=groups.length-1; i>=0; i--) {
     const g = groups[i], verb = tokens.find(t => t.ranges[0][0] === g.ranges[0][0]);
-    if (fixed?.[g.word] === 'phrase' && g.senses.length && verb && !g.said && misquoted(g.word,g.senses,verb,tokens,gloss)) groups.splice(i,1);
+    if (verb && (g.pos === 'noun' ? doing(text,verb) : fixed?.[g.word] === 'phrase' && g.pos === 'phrase' && !g.said &&
+        !(g.senses = phrasing(g.word,entries,verb,tokens,gloss)).length)) groups.splice(i,1);
   }
   for (const m of text.matchAll(caption)) {
     const end = m.index + m[0].length;
@@ -344,7 +354,7 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
     for (let i=first; i<singles.length && singles[i].ranges[0][1]<=end; i++) singles[i].uncertain = true;
   }
   for (const [i, t] of tokens.entries()) {
-    const item = singles[i];
+    const item = singles[i], aside = item.lookupOnly;
     // The pipeline may still offer other parts of speech for it on lookup.
     item.bare = item.pos === 'verb' && !item.senses.length;
     const [a,b] = t.ranges[0];
@@ -362,10 +372,11 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       else if (uncertain(t,item,before,after,names)) item.uncertain = true;
     }
     let span = fixed && fixedReading(text,tokens,singles,i,entries,fixed,units,variants,groups,dictionary,gloss);
-    if (!span && t.modifiesNext && /^[ \t]+$/.test(text.slice(b,singles[i+1].ranges[0][0]))) {
-      const next = singles[i+1], word = item.word+' '+next.word;
-      const senses = entries[word+'|noun'];
-      if (senses) span = {word,pos:'noun',senses,ranges:[[a,next.ranges[0][1]]],size:2};
+    if (!span && t.modifiesNext && /^[ \t]+$/.test(text.slice(b,singles[i+1].ranges[0][0])) && !doing(text,t)) {
+      // A dining table is listed as such: dining is neither the headword dine nor a verb here.
+      const next = singles[i+1], word = [t.surface.toLowerCase(),item.word].flatMap(w =>
+        [next.word,tokens[i+1].surface.toLowerCase()].map(noun => w+' '+noun)).find(w => entries[w+'|noun']);
+      if (word) span = {word,pos:'noun',senses:entries[word+'|noun'],ranges:[[a,next.ranges[0][1]]],size:2};
     }
     if (!span) continue;
     if (fixed?.[span.word] === 'phrase' && entries[span.word+'|noun'] && handled(i,span.size)) {
@@ -380,7 +391,8 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
     const end = span.ranges.at(-1)[1];
     const same = groups.find(g => !g.adjacent && g.ranges[0][0] === a && g.ranges.at(-1)[1] === end && g.word === span.word);
     if (span.insert) singles[i+span.insert].extra = true;
-    if (item.lookupOnly) span.lookupOnly = true;
+    // Reed on its own may be a name, but a reed warbler is not.
+    if (aside) span.lookupOnly = true;
     span.family = family(dictionary,span.word,span.pos,span.senses);
     // Pay attention to is pay attention with a complement marker, and belongs where that pair belongs.
     const longer = groups.find(g => g.family === 'pair' && !g.senses.length && g.ranges[0][0] === a &&
@@ -410,7 +422,12 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       // part, looking up that part finds the whole. A pair with a literal use is only a candidate.
       const motion = g.registeredOnly && !g.said && ambiguous.has(head);
       // Come in and walk away still move in and away. Have a way in and have it in here are hardly have in.
-      if (!parts.length || motion && (bodily.has(head) || head === 'have' && g.ranges.length > 1 || keeps(parts[0],g,gloss))) continue;
+      const apart = head === 'have' && g.ranges.length > 1;
+      if (!parts.length || motion && (bodily.has(head) || apart || keeps(parts[0],g,gloss))) {
+        // He stepped down moved or resigned, and the lookup of either word tells both.
+        if (!apart) for (const part of parts) part.also = g;
+        continue;
+      }
       const certain = !g.lookupOnly && !(motion && g.loose) && (!g.registeredOnly || g.said || !literal);
       for (const part of parts) {
         const {surface, upos} = tokens[singles.indexOf(part)];
