@@ -63,6 +63,18 @@ function settleAdjacent(tokens, text) {
   }
 }
 
+// Get 'em, 'tis: the parser takes the mark of a left-out sound for a word. It belongs to the word behind it.
+function settleElision(tokens) {
+  for (const t of tokens) {
+    const next = tokens[t.id], before = tokens[t.id - 2];
+    if (!/^['‘’]$/.test(t.form) || base(t) === 'punct' && t.upos === 'PUNCT' || next?.start !== t.end || before?.end === t.start && before.upos !== 'PUNCT') continue;
+    if (next.head === t.id) Object.assign(next, {head: t.head, deprel: t.deprel});
+    else if (next.head === t.head && roles[base(t)]) next.deprel = t.deprel;
+    for (const d of tokens) if (d.head === t.id) d.head = next.id;
+    Object.assign(t, {upos: 'PUNCT', head: next.id, deprel: 'punct'});
+  }
+}
+
 // Repair missing UD fixed edges here, before a verb or role can claim the words.
 // Unlike a dictionary idiom, each of these acts as one grammatical unit.
 function settleFixed(tokens, text, listedParticle) {
@@ -163,6 +175,8 @@ function ranges(tokens, text) {
   return result;
 }
 
+// Said, / "I can't wait.", Get / 'em: a mark that opens a word stays with it.
+const opening = /(?:(?<=^|\s)\p{P}+|(?<![\p{L}\d])["“‘'([]+)$/u;
 function emit(out, chunks, text, allChunks = true, named = []) {
   const starts = [];
   for (const [name, tokens] of chunks) {
@@ -196,12 +210,13 @@ function emit(out, chunks, text, allChunks = true, named = []) {
   }
   starts.sort((a, b) => a[0] - b[0]);
   for (let i = 1; i < starts.length; i++) {
-    const [start] = starts[i];
+    const [start] = starts[i], before = text.slice(0, start);
     // Keep a suffix label, but never a slash inside the contraction or across sentence punctuation.
     // Well-plated is one word, whatever its halves are.
-    if (!/^[\s\p{P}]/u.test(text.slice(start - 1, start)) || /[\p{L}\d][-‐‑]$/u.test(text.slice(0, start)) || /^[’']/.test(text.slice(start)) ||
+    if (!/[\s\p{P}]$/u.test(before) || /[\p{L}\d][-‐‑]$/u.test(before) || /^[’']/.test(text.slice(start)) && !/\s$/.test(before) ||
         /[.!?][\s\p{P}]*$/u.test(text.slice(starts[i - 1][1], start))) continue;
-    out.boundary.push('/@' + start + ':' + start);
+    const at = start - (before.match(opening)?.[0].length ?? 0);
+    out.boundary.push('/@' + at + ':' + at);
   }
 }
 
@@ -225,6 +240,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         (noun.deprel === 'conj' && noun.head === d.id || d.deprel === 'parataxis' && d.head === noun.id));
       return { ...t, head: said ? said.id : t.head };
     });
+    settleElision(tokens);
     // Inverted contracted auxiliaries leave their subject after n't, not in the preceding clause or predicate.
     for (const aux of tokens) {
       const neg = tokens[aux.id], who = tokens[aux.id + 1], after = tokens[aux.id + 2];

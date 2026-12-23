@@ -397,19 +397,24 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
     for (const match of line.matchAll(lexemes)) {
       const a = offset+match.index, range = [a,a+match[0].length];
       const gap = line.slice(cursor,match.index);
+      // A slash can stand before the quotation mark that opens the word: said, / "I
+      let edge = gap.length;
+      while (edge && !breaks.has(a-gap.length+edge)) edge--;
       cursor = match.index+match[0].length;
       const item = words.find(w => w.ranges.some(r => intersects(r,range))) ||
         {word:match[0].toLowerCase(), senses:[], pos:'other'};
       // A contiguous expression is one target. Never include an intervening object or slash.
       const previous = spans.at(-1);
-      const cut = breaks.has(a) && gap !== '-';
+      const cut = breaks.has(a-gap.length+edge) && gap !== '-';
       if (previous?.item === item && !cut && /^(?:\s*|-)$/.test(gap)) {
         previous.el.append(gap,match[0]);
         previous.range[1] = range[1];
         continue;
       }
-      row.append(gap);
-      if (cut && spans.length) row.append(node('span','/','sl-slash'));
+      if (cut && spans.length) {
+        row.append(gap.slice(0,edge),node('span','/','sl-slash'));
+        if (edge < gap.length) row.append(gap.slice(edge));
+      } else row.append(gap);
       const el = node('button',match[0],marked(item,store) && o[item.family] ? 'sl-group' : '');
       const saved = !!store['saved:'+item.word];
       el.title = format(copy.wordHint,{word:item.word, action:saved ? copy.unsave : copy.save, panel:copy.panel});

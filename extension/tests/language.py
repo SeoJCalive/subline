@@ -1152,6 +1152,18 @@ def check_grammar(ui):
     }""", [[line, previous] for line, previous, _ in cases])
     for (line, _, expected), annotations in zip(cases, actual):
         assert annotations == [list(item) for item in expected], (line, annotations)
+    # The slash is drawn before the quotation mark, not between the mark and its word.
+    drawn = ui.evaluate("""async lines => {
+      const locale = await import('./locales/ko.mjs');
+      const {draw} = await import('./overlay.mjs');
+      const analyze = await (await import('./pipeline.mjs')).prepare('ko',locale);
+      const root = document.body.appendChild(document.createElement('div')), out = [];
+      for (const line of lines) out.push([...draw(root,await analyze(line),{},2000,locale).querySelector('.sl-row').childNodes]
+        .filter(n => n.nodeType === 3 || n.matches('[aria-pressed],.sl-slash')).map(n => n.textContent).join(''));
+      root.remove();
+      return out;
+    }""", ['She said, "We won."',"Leave 'em outside.",'She closed the gate.'])
+    assert drawn == ['She /said, /"We /won."',"Leave /'em /outside.",'She /closed /the gate.'], drawn
 
 
 def check_overlap(ui):

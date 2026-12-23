@@ -391,6 +391,11 @@ async function integration() {
     [['subject', [[0, 8]]]]);
   assert.deepEqual(only('I told her, Frank.', [['I', 'PRON', 2, 'nsubj'], ['told', 'VERB', 0, 'root'], ['her', 'PRON', 2, 'iobj'], [',', 'PUNCT', 5, 'punct'], ['Frank', 'PROPN', 2, 'iobj']], 'role'),
     [['subject', [[0, 1]]], ['indirect-object', [[7, 10]]]]);
+  // A slash stands before the mark that opens a word, and the mark of a left-out sound is no word.
+  agree('She said, "We won."', [['She', 'PRON', 2, 'nsubj'], ['said', 'VERB', 0, 'root'], [',', 'PUNCT', 6, 'punct'], ['"', 'PUNCT', 6, 'punct'], ['We', 'PRON', 6, 'nsubj'], ['won', 'VERB', 2, 'ccomp']],
+    'She / said, / "We / won."', ['simple-past', 'said'], ['simple-past', 'won'], ['subject', 'She'], ['subject', 'We']);
+  agree("Send 'em home.", [['Send', 'VERB', 0, 'root'], ["'", 'PRON', 1, 'obj'], ['em', 'PRON', 1, 'obj'], ['home', 'ADV', 1, 'advmod']],
+    "Send / 'em / home.", ['imperative', 'Send'], ['object', 'em']);
   assert.deepEqual(only('Are you there?', [['Are', 'AUX', 0, 'root'], ['you', 'PRON', 1, 'nsubj'], ['there', 'ADV', 1, 'expl']], 'role'), [['subject', [[4, 7]]]]);
   assert.deepEqual(only('Is that your car?', [['Is', 'AUX', 0, 'root'], ['that', 'PRON', 4, 'nsubj'], ['your', 'PRON', 4, 'nmod:poss'], ['car', 'NOUN', 1, 'nsubj']], 'role'),
     [['subject', [[3, 7]]], ['complement', [[8, 16]]]]);
