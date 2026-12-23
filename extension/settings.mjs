@@ -22,12 +22,12 @@ document.body.innerHTML = markup;
 const popup = chrome.extension.getViews({type:'popup'}).includes(window);
 if (popup) document.body.classList.add('popup');
 // Each toggle jumps to an example in which it changes something (see fieldSamples).
-const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'They made fun of him.', 'In the end, we won.', 'They gave him another pop quiz.',
+const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'They made fun of him.', 'In the end, we won.', "He's reading a book.",
   'A letter, coffee, a shadow, a throne.', 'I watched the waves crash against the shore.',
-  'Her sharp voice echoed softly.', 'They abandoned the castle.', 'We ran eventually out of steam.',
+  'Her sharp voice echoed softly.', 'They abandoned the castle.', 'She works here.',
   'She stood beside him.', 'She knows everyone.'];
 const samples = [6,0,7,0,0];
-const fieldSamples = {feeling:0,phrasal:0,pair:3,idiom:4,chunks:7,count:7,posName:7,noun:7,adj:8,adv:8,verb:9,prep:11,other:12};
+const fieldSamples = {feeling:0,phrasal:0,pair:3,idiom:4,extraMeanings:5,chunks:7,count:7,posName:7,noun:7,adj:8,adv:8,verb:9,prep:11,other:12};
 let cue, analyze, selection = 0, activeTab;
 function el(tag, text = '', cls = '') {
   const element = document.createElement(tag);
@@ -97,7 +97,7 @@ async function example(index) {
   const result = await analyze(examples[index]);
   if (token !== selection) return;
   // Wrap long samples without changing the analysis or its character offsets.
-  cue = narrow.matches ? {...result,text:result.text.replace(/ (a shadow,|crash against|another pop|out of steam)/,'\n$1')} : result;
+  cue = narrow.matches ? {...result,text:result.text.replace(/ (a shadow,|crash against)/,'\n$1')} : result;
   practice = {};
   area.replaceChildren();
   preview();
@@ -192,8 +192,7 @@ function tab(i) {
   activeTab = i;
   tabs.forEach((button,n) => button.setAttribute('aria-pressed',n === i));
   sections.forEach((section,n) => section.hidden = n !== i);
-  const opts = settings(draft);
-  example(i === 2 && opts.extraMeanings ? (opts.idiom ? 10 : 5) : samples[i]);
+  example(i === 2 && settings(draft).extraMeanings ? fieldSamples.extraMeanings : samples[i]);
 }
 tabs.forEach((button,i) => button.onclick = () => tab(i));
 for (const [i,[,word]] of levels.entries()) {
@@ -257,8 +256,7 @@ for (const input of fields) {
     const value = input.type === 'checkbox' ? input.checked : key.endsWith('Size') || key === 'count' ? Number(input.value) : input.value;
     stage(key,value);
     updateControls();
-    // The idiom covers the individual reading of “pop” when enabled.
-    const sample = key === 'extraMeanings' ? (settings(draft).idiom ? 10 : 5) : fieldSamples[key];
+    const sample = fieldSamples[key];
     if (sample != null && $('#sample').selectedIndex !== sample) example(sample);
   };
 }

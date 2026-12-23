@@ -297,9 +297,9 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       (g.pos !== 'verb' || parts.some(w => w.pos === 'noun'));
     for (const part of parts) {
       if (opaque) part.unitPart = true;
-      // Without its own lexical target, a part is a raw token reading (pop in pop quiz).
+      // A raw component reading (pop in pop quiz) is not a gloss for this use.
       if (g.family === 'idiom' && !part.focus && tokens[singles.indexOf(part)].lexical === false &&
-          (/^(?:noun|adj)$/.test(g.pos) || opaque && g.pos === 'verb' && !slot.test(g.word))) part.extra = true;
+          (/^(?:noun|adj)$/.test(g.pos) || opaque && g.pos === 'verb' && !slot.test(g.word))) part.lookupOnly = true;
     }
     if (!opaque && g.family !== 'phrasal') g.registeredOnly = true;
   }
