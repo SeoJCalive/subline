@@ -253,6 +253,9 @@ def check(context, url):
             throw Error(`Popup did not fit: ${doc.body.offsetHeight}px in ${popup.innerHeight}px`);
         };
         await wait(() => doc.querySelector('.sl-layer'));
+        const note = doc.querySelector('#preview .below'), layer = doc.querySelector('.sl-layer');
+        if (doc.querySelectorAll('.sl-row').length !== 2 || !doc.querySelector('.sl-slash') ||
+            parseFloat(getComputedStyle(note).fontSize)*layer.style.zoom < 16) throw Error('Popup shrank the meanings');
         const sample = doc.querySelector('#sample');
         sample.selectedIndex = 1;
         sample.dispatchEvent(new Event('change'));

@@ -323,26 +323,28 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
 .popup nav button { padding-block:7px; }
 .popup #layout { margin-top:8px; gap:10px; }
 .popup aside { gap:6px; }
-.popup #preview { min-height:126px; padding-block:5px; align-items:end; }
+/* Two rows with their meanings at the default size, and a step between the two positions. */
+.popup #preview { min-height:146px; padding-block:5px; align-items:end; }
 .popup #preview:has(.sl-raised) { grid-template-rows:auto; align-items:start; }
 .popup #preview .sl-raised { grid-row:auto; }
 .popup #words label { min-height:28px; }
 .popup #words .checks { row-gap:0; }
 .popup #words h2:not(:first-child) { margin-top:8px; }
+.popup #pause { margin-top:6px; }
 .popup #style .line { padding-block:1px; }
-.popup #style > label { min-height:30px; }
+.popup #style :is(select,input[type=color],label) { height:30px; min-height:30px; padding-block:2px; }
 .popup #rows { row-gap:2px; padding-block:1px; }
 /* Opened rows scroll in the space of five, or the popup would change its size. */
-.popup #recent { max-height:calc(5*var(--row)); overflow-y:auto; }
+.popup #recent { --row:32px; max-height:calc(5*var(--row)); overflow-y:auto; }
 @media (min-height:400px) and (max-height:579px) {
   body.popup { min-height:508px; }
   .popup header { height:42px; }
   .popup nav button { padding-block:4px; }
   .popup #layout { margin-top:4px; gap:6px; }
   .popup aside { gap:4px; }
-  .popup #preview { min-height:104px; }
-  .popup #style :is(select,input[type=color],label) { height:30px; min-height:30px; padding-block:2px; }
-  .popup #recent { --row:32px; }
+  /* Only the tab of the word levels, whose example has two rows, can spare the height for them. */
+  .popup #layout:has(section:first-child[hidden]) #preview { min-height:104px; }
+  .popup #levels label { min-height:30px; padding-block:3px; }
 }
 @media (max-width:610px) {
   body { padding-inline:14px; }
