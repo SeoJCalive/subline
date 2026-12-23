@@ -487,6 +487,21 @@ def check(ctx, url):
     assert (stored['saved:lantern']['sentence'], stored['saved:lantern']['title']) == ('He carried a lantern.', '새벽 등대')
     prefs.close()
     page.evaluate('window.dispatchEvent(new PageTransitionEvent("pagehide"))'); original()
+    # Switching the extension off and on strands the tab until it is reloaded or leaves the player.
+    page.goto(url)
+    show('We are waiting.')
+    settings = worker.url.rsplit('/',1)[0]+'/settings.html'
+    manager = ctx.new_page()
+    manager.goto('chrome://extensions')
+    for on in (False,True):
+        manager.evaluate('([id,on]) => chrome.management.setEnabled(id,on)',[settings.split('/')[2],on])
+    status_tab = ctx.new_page()
+    status_tab.goto(settings)
+    page.bring_to_front(); status_tab.bring_to_front()
+    status = status_tab.locator('#status')
+    expect(status).to_have_text('이 넷플릭스 탭을 새로고침하세요')
+    page.goto('about:blank')
+    expect(status).to_have_text('새로 연 넷플릭스 영상에서 사용')
 
 
 def run():

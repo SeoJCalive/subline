@@ -162,10 +162,10 @@
   addEventListener('resize',reposition);
   document.addEventListener('fullscreenchange',reposition);
   for (const event of ['seeking','seeked','ended']) document.addEventListener(event,() => sample(),true);
-  const announce = netflixTab => chrome.runtime.id && chrome.runtime.sendMessage({netflixTab});
-  announce(true);
-  addEventListener('pagehide',() => { paused = true; reset('waitingPlayback'); announce(false); });
-  addEventListener('pageshow',() => { paused = false; sample(); announce(true); });
+  const announce = () => chrome.runtime.id && chrome.runtime.sendMessage('netflixTab');
+  announce();
+  addEventListener('pagehide',() => { paused = true; reset('waitingPlayback'); });
+  addEventListener('pageshow',() => { paused = false; sample(); announce(); });
   chrome.runtime.onMessage.addListener((msg,_,reply) => {
     if (msg === 'status') reply(status);
   });

@@ -14,11 +14,16 @@ chrome.tabs.onActivated.addListener(({windowId,tabId}) => {
   });
 });
 // Content scripts report in, so a tab that lost its script (extension toggled) can be told from other sites.
+// Without the tabs permission a page change shows no address: unless a script answers, forget the tab.
 // Neither storage area fits: session storage is cleared by a toggle, and local writes reach every storage.onChanged listener.
 const tabs = () => caches.open('netflix-tabs');
 const tabKey = id => 'https://tab.invalid/'+id; // Cache keys must be http(s) URLs
 chrome.runtime.onStartup.addListener(() => caches.delete('netflix-tabs'));
-chrome.tabs.onRemoved.addListener(id => tabs().then(cache => cache.delete(tabKey(id))));
+const forget = id => tabs().then(cache => cache.delete(tabKey(id)));
+chrome.tabs.onRemoved.addListener(forget);
+chrome.tabs.onUpdated.addListener((id,{status}) => {
+  if (status === 'loading') chrome.tabs.sendMessage(id,'status').catch(() => forget(id));
+});
 chrome.runtime.onMessage.addListener((msg,{tab},reply) => {
   if (msg === 'previousStatusTab' && tab) {
     const key = 'active:'+tab.windowId;
@@ -27,8 +32,8 @@ chrome.runtime.onMessage.addListener((msg,{tab},reply) => {
     });
     return true;
   }
-  if (msg.netflixTab !== undefined && tab) {
-    tabs().then(cache => msg.netflixTab ? cache.put(tabKey(tab.id),new Response()) : cache.delete(tabKey(tab.id)));
+  if (msg === 'netflixTab' && tab) {
+    tabs().then(cache => cache.put(tabKey(tab.id),new Response()));
   } else if (msg.isNetflixTab !== undefined) {
     tabs().then(cache => cache.match(tabKey(msg.isNetflixTab))).then(found => reply(!!found));
     return true;
