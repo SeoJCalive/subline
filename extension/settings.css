@@ -355,6 +355,8 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
   #preview { background-size:cover; }
   .tips { font-size:var(--t-s); }
   #demoSave { flex-direction:column; gap:1px; padding-inline:0; }
+  /* The heading keeps its distance by itself. A wide font needs these pixels to stay beside the picker. */
+  aside .bar { column-gap:0; }
   .lookup-tips { display:grid; grid-template-columns:1fr 1fr; gap:1px 0; padding-top:4px; }
   .lookup-tips b { grid-column:1 / -1; text-align:center; }
   .lookup-tips button { padding:0 0 4px; }
