@@ -385,6 +385,22 @@ def check(ctx, url):
     page.evaluate('document.querySelector("[data-uia=subtitle-item-off]").click()')
     expect(status).to_have_text('영상 자막 꺼짐 · 영어 자막을 켜세요')
     page.evaluate('document.querySelector("[data-uia=subtitle-item-english]").click(); document.querySelector("[data-uia=subtitle-item-english]").lang="en"')
+    # Without the menu, the next episode has only its captions to tell the language.
+    page.evaluate("""() => {
+        window.menu = document.querySelector('[data-uia=subtitle-menu]');
+        menu.remove();
+        history.pushState(null,'','/watch/21');
+    }""")
+    for lines in [['TV 좀 꺼 줘.','OK, 알겠어요.'], ['TVを消して。'], ['Это FBI.']]:
+        show('We are waiting.')
+        page.evaluate('show(""); history.pushState(null,"",location.pathname+"1")')
+        for line in lines:
+            page.evaluate('s => show(s)',line)
+            expect(status).to_have_text('영어 자막에서만 학습 자막 표시')
+            original()
+        page.evaluate('show(""); history.pushState(null,"",location.pathname+"1")')
+        show('She whispered 안녕 to the guard.')
+    page.evaluate('document.querySelector("main").append(menu); history.pushState(null,"","/watch/2")')
     page.bring_to_front()
     page.wait_for_function('Number.isFinite(video.duration)')
     page.evaluate('''async () => {

@@ -3,6 +3,7 @@
   const url = chrome.runtime.getURL.bind(chrome.runtime);
   let status = 'preparing', store, draw, analyze, current, result, running, last = '', episodeId, paused = false;
   let selectLanguage, activeTag, languageChange, initializationFailed = false;
+  let track, recent, foreign;
   const host = document.createElement('subline-view');
   host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483646;pointer-events:none;display:block';
   const root = host.attachShadow({mode:'closed'});
@@ -77,6 +78,20 @@
       }
     } finally { running = false; }
   }
+  // The player does not always tell which language is on. One caption is weak evidence: Korean ones
+  // have English letters (FBI가 왔어요) and English ones quote 김치. Judge by the last ten as well.
+  const latin = /\p{Script=Latin}+/gu, other = /(?:(?!\p{Script=Latin})[\p{L}\p{M}])+/gu;
+  const balance = text => (text.match(latin)?.length ?? 0)-(text.match(other)?.length ?? 0);
+  const english = text => !foreign && balance(text) >= 0 && balance(recent.join('\n')) > 0;
+  // French or Spanish shares the letters. Chrome tells them apart once there are ten.
+  async function detect() {
+    const captions = recent;
+    const {isReliable,languages} = await chrome.i18n.detectLanguage(captions.join('\n'));
+    const found = isReliable && languages[0].language !== 'en';
+    if (captions !== recent || found === foreign) return;
+    foreign = found;
+    sample();
+  }
   function sample(redraw = false) {
     try {
       if (!chrome.runtime?.id) {
@@ -92,11 +107,21 @@
       if (episodeId !== next.episode.id) {
         clearCue(analyze ? 'waitingEnglish' : 'preparing');
         episodeId = next.episode.id;
+        track = null;
       }
       if (next.status === 'seeking') return clearCue(next.status);
       if (next.status) return reset(next.status);
       const {visibleText:text, nodes} = next;
-      if (!/[a-z]/i.test(text)) {
+      if (track !== next.track) {
+        ({track} = next);
+        recent = [];
+        foreign = false;
+      }
+      if (text && text !== recent.at(-1)) {
+        recent = [...recent.slice(-9),text];
+        if (!next.language && recent.length > 9) detect();
+      }
+      if (!/[a-z]/i.test(text) || !next.language && !english(text)) {
         if (current) { current = result = null; restore(); }
         status = /\p{L}/u.test(text) ? 'nonEnglish' : analyze ? 'waitingEnglish' : 'preparing';
         return;

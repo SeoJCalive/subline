@@ -159,7 +159,7 @@
       const status = video?.ended ? 'playbackEnded' : video?.seeking ? 'seeking'
         : lastSelection?.off ? 'subtitlesOff' : language && !/^en(?:-|$)/i.test(language) ? 'nonEnglish' : null;
       if (status) return {episode, status};
-      return {...read(), episode};
+      return {...read(), episode, language, track: lastSelection?.label || ''};
     };
     return;
   }
