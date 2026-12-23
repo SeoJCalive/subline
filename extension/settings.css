@@ -205,7 +205,13 @@ dialog .bar { flex:none; justify-content:flex-end; }
 #results button { flex-shrink:0; }
 #list .line > div { margin-right:auto; min-width:0; }
 #list .reading-summary { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#list summary.reading-summary { cursor:pointer; }
+/* The chevron follows the meanings, so every word starts at the same edge. */
+#list summary.reading-summary { position:relative; width:fit-content; max-width:100%; padding-right:20px; list-style:none; cursor:pointer; }
+#list summary.reading-summary::after {
+  content:''; position:absolute; right:6px; top:.45em; width:6px; height:6px; rotate:45deg;
+  border:solid var(--muted); border-width:0 1.5px 1.5px 0;
+}
+#list .readings[open] summary::after { top:.7em; rotate:225deg; }
 #list .readings[open] .reading-summary { white-space:normal; }
 #list .reading-rest { margin:4px 0 0; color:var(--muted); overflow-wrap:anywhere; }
 #list select { margin-left:auto; }
