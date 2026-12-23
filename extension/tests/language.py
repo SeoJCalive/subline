@@ -1044,6 +1044,12 @@ def check_toggles(ui,worker):
     expect(ui.locator('#preview .sl-lookup .meaning')).to_contain_text('그녀')
     ui.locator('#other').uncheck()
     expect(ui.locator('#preview .below')).to_have_count(0)
+    # An expression follows its own switches, so it bears the name of no part of speech.
+    ui.locator('#verb').uncheck()
+    ui.locator('#posName').check()
+    ui.locator('#sample').select_option(label='커피 끊기')
+    expect(ui.locator('#preview .below')).to_have_text(['표현 · 포기하다 · 그만두다','명사 · 커피'])
+    ui.locator('#revert').click()
     # The preview keeps the marks of a video of the usual size, however large the letters. A narrow window has a narrow video.
     viewport = ui.viewport_size
     ui.locator('nav button').nth(3).click()

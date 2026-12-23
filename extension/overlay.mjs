@@ -409,7 +409,8 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
   const top = grammar(cue,o,locale.grammarText), below = [];
   const words = resolve(cue.words,o,store);
   for (const item of automatic(words,cue.ranks,o,store)) {
-    const prefix = o.posName && !item.mixed ? (fields[item.pos] || copy.other)+' · ' : '';
+    // The switches for parts of speech do not reach an expression, so it bears none of their names.
+    const prefix = o.posName && !item.mixed ? (fields[item.family ? 'phrase' : item.pos] || copy.other)+' · ' : '';
     const choices = [];
     for (let n=Math.min(o.count,!item.open && item.focus || o.count); n>0; n--) {
       const label = item.senses.slice(0,n).join(' · ');
