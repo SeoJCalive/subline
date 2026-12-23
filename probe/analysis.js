@@ -16,6 +16,8 @@
   const spatialPreposition = /^(?:at|in|into|on|onto|out|over|through|under)$/i;
   const expressionSlots = ['someone', 'something'];
   const tag = (term, name) => term?.tags.includes(name);
+  // The parser sometimes leaves a clitic (Here's, What's) as punctuation although it is a verb.
+  const looseClitic = t => t.upos === 'PUNCT' && /^['’](?:s|re|m|ve|ll|d)$/i.test(t.form);
   const verbTagged = term => term && (tag(term, 'Verb') && !tag(term, 'Particle') && term.word !== 'to'
     || (term.verbal && !/^(?:will|may)$/.test(term.word) || !tag(term, 'ProperNoun')) && (be.test(term.word) || modal.test(term.word) || support.test(term.word) || have.test(term.word)));
   const predicate = term => term?.verbal !== false && verbTagged(term);
@@ -348,12 +350,15 @@
     const auxiliary = t => /^(?:aux|aux:pass|cop)$/.test(t?.deprel);
     const progressive = t => /in[g'’]?$/i.test(t.form);
     // He's hit me and he's run away say has. Bare 's broken stays as tagged.
+    // A clitic the parser left as punctuation (What's happened?) has no relation of its own, but a verb
+    // with an active subject was not passivized.
     const perfect = (aux, tokens) => {
-      if (aux.deprel !== 'aux') return false;
-      const t = tokens[aux.head - 1], tags = at.get(t.start).tags;
+      const t = tokens[aux.head - 1], loose = looseClitic(aux) && t.upos === 'VERB' && kids(tokens, t).some(v => v.deprel === 'nsubj');
+      if (aux.deprel !== 'aux' && !loose) return false;
+      const tags = at.get(t.start).tags;
       return t.upos === 'VERB' && !progressive(t) && !inverted(tokens, aux, t)
         && (samePast.test(word(t.form)) || sameParticiple.test(word(t.form)) || /PastTense|Participle|Adjective/.test(tags))
-        && (sameParticiple.test(word(t.form)) || kids(tokens, t).some(v => v.deprel === 'obj'));
+        && (loose || sameParticiple.test(word(t.form)) || kids(tokens, t).some(v => v.deprel === 'obj'));
     };
     const settleTerm = term => {
       const row = at.get(term.start);
@@ -376,11 +381,14 @@
       if (added) return {...term, tags: [...term.tags, 'Verb', added]};
       return samePast.test(form) && !tag(term, 'Verb') ? {...term, tags: ['Verb', 'Infinitive']} : term;
     };
+    const clitics = new Set();
     const align = terms => {
       const all = [];
       for (const [i, term] of terms.entries()) {
         const row = at.get(term.start), start = term.end - 2;
         if (row) row.tags = term.tags.join();
+        // Only a copula stands alone: before a verb (Gursky's gonna give) the clitic belongs to that verb.
+        if (term.suffix && row && looseClitic(row.token) && !(terms[i + 1] && (predicate(terms[i + 1]) || /^(?:gonna|gotta|wanna)$/.test(terms[i + 1].word)))) clitics.add(term.start);
         all.push(term);
         // Dad's sleeping: tagged as a possessive, the auxiliary has no term of its own.
         if (!term.suffix && word(text.slice(start, term.end)) === "'s" && terms[i + 1]?.start !== start && auxiliary(at.get(start)?.token))
@@ -415,7 +423,7 @@
       const {token: t, tokens} = row;
       const prev = tokens[t.id - 2], next = tokens[t.id], head = tokens[t.head - 1];
       const single = ranges.length === 1 && t.end === end;
-      if (single && !/^(?:VERB|AUX)$/.test(t.upos) && !auxiliary(t)) return;
+      if (single && !/^(?:VERB|AUX)$/.test(t.upos) && !auxiliary(t) && !clitics.has(t.start)) return;
       if (single && t.deprel === 'aux' && next && word(next.form) === 'better') return 'modal-infinitive';
       // It's made up is, but she's broken up has.
       if (single && word(t.form) === "'s" && t.deprel === 'aux' && kids(tokens, head).some(v => v.deprel === 'compound:prt')) return null;
@@ -451,7 +459,7 @@
       settled.set(at.get(start)?.token, form);
       return form;
     };
-    return {align, label};
+    return {align, label, clitics};
   }
 
   function verbChunks(terms, text, question, add, finite, evidence) {
@@ -602,7 +610,10 @@
     for (const turn of speakerTurns(text)) {
       const current = mask(turn.text);
       if (!current.trim()) continue;
-      const prefix = turn.start === 0 && context && !speaker.test(turn.text) && !singing.test(turn.text) ? context + ' ' : '';
+      // A capitalized subject pronoun with its verb opens a clause of its own. Spliced onto an open verb
+      // it turns into an object (found + You look beautiful.), while a name or noun can finish the tail.
+      const continues = !/^[^\p{L}]*(?:I|You|He|She|It|We|They)(?:['’]\p{L}|\s+\p{L})/u.test(current);
+      const prefix = turn.start === 0 && context && continues && !speaker.test(turn.text) && !singing.test(turn.text) ? context + ' ' : '';
       turns.push({text: prefix + current, start: turn.start, prefix: prefix.length});
     }
     return turns;
@@ -654,6 +665,12 @@
       && !/^(?:been|done|gone|gotten|seen|shown|taken|written)$|ing$/i.test(token.form);
   }
 
+  // Compromise says which of those are verbs. Give those the relation they lack, so that they head a verb
+  // group like any other: auxiliary of a verb, copula elsewhere.
+  const settleClitics = (parsed, verbal) => !verbal?.size ? parsed : parsed.map(sentence => ({...sentence,
+    tokens: sentence.tokens.map(t => !verbal.has(t.start) ? t
+      : {...t, upos: 'AUX', deprel: sentence.tokens[t.head - 1]?.upos === 'VERB' ? 'aux' : 'cop'})}));
+
   // parse[i] is the UD sentence array for prepareUtterances(text, previousCue)[i].
   // mapDependencies is the same mapper in Node and the parser-enabled browser bundle.
   function analyze(text, dictionary, {previousCue, parse, mapDependencies} = {}) {
@@ -686,7 +703,7 @@
         if (structureKinds.has(kind)) pending.push({kind, label, ranges});
         else add(kind, label, ranges);
       };
-      analyzeUtterance(raw, dictionary && !singing.test(source) ? dictionary : undefined, collect, target, parsed, source, prefix, recordPredicate);
+      const verbal = analyzeUtterance(raw, dictionary && !singing.test(source) ? dictionary : undefined, collect, target, parsed, source, prefix, recordPredicate);
       if (parsed) {
         for (const {tokens} of parsed) for (const token of tokens) {
           if (sentenceAt(token.start)?.reason === 'no-predicate' && parsedPredicate(token, tokens)) recordPredicate(token.start);
@@ -704,7 +721,7 @@
         }
       }
       if (parsed && sentences.some(sentence => !sentence.reason)) {
-        for (const [kind, annotations] of Object.entries(mapDependencies(parsed, source, {prefix}))) {
+        for (const [kind, annotations] of Object.entries(mapDependencies(settleClitics(parsed, verbal), source, {prefix}))) {
           for (const annotation of annotations) {
             const [label, spans] = annotation.split('@');
             collect(kind, label, spans.split('+').map(span => span.split(':').map(Number)));
@@ -845,6 +862,7 @@
           : tags.includes('Adjective') ? 'adj' : tags.includes('Adverb') && !tags.includes('Negative') ? 'adv' : null;
         if (pos) target({pos}, [bounds(term)]);
       }
+      return evidence?.clitics;
   }
 
   // Capitalization and PROPN also apply to ranks, offices and institutions.

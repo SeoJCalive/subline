@@ -253,6 +253,16 @@ async function integration() {
   assert.deepEqual(only("Mum's shed it.", [
     ['Mum', 'NOUN', 3, 'nsubj'], ["'s", 'PART', 3, 'aux'], ['shed', 'VERB', 0, 'root'], ['it', 'PRON', 3, 'obj'],
   ], 'form'), [['present-perfect', [[3, 10]]]]);
+  // A clitic the parser left as punctuation is still the verb that Compromise reads.
+  assert.deepEqual(only("What's happened?", [
+    ['What', 'PRON', 3, 'nsubj'], ["'s", 'PUNCT', 3, 'punct'], ['happened', 'VERB', 0, 'root'], ['?', 'PUNCT', 3, 'punct'],
+  ], 'form'), [['present-perfect', [[4, 15]]]]);
+  const loose = [['Here', 'ADV', 0, 'root'], ["'s", 'PUNCT', 1, 'punct'], ['your', 'PRON', 4, 'nmod:poss'], ['coat', 'NOUN', 1, 'nsubj']];
+  assert.deepEqual(only("Here's your coat.", loose, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[4, 6]]]]);
+  assert.deepEqual(only("Here's your coat.", loose, 'form'), [['simple-present', [[4, 6]]]]);
+  assert.deepEqual(only("This is Mum's coat.", [
+    ['This', 'PRON', 5, 'nsubj'], ['is', 'AUX', 5, 'cop'], ['Mum', 'NOUN', 5, 'nmod:poss'], ["'s", 'PUNCT', 3, 'punct'], ['coat', 'NOUN', 0, 'root'],
+  ], 'form'), [['simple-present', [[5, 7]]]]);
   const drop = [['Drop', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['kids', 'NOUN', 1, 'obj'], ['off', 'ADP', 1, 'compound:prt']];
   assert.deepEqual(only('Drop the kids off.', drop, 'form'), [['imperative', [[0, 4]]]]);
   assert.deepEqual(only('Drop the kids off.', drop, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[0, 4]]]]);
@@ -418,6 +428,10 @@ async function integration() {
   assert.equal(prepareUtterances('- The parcels.', 'Nora carried')[0].prefix, 0);
   assert.equal(prepareUtterances('the parcels.', '♪ Nora sang')[0].prefix, 0);
   assert.equal(prepareUtterances('the parcels.', '– I waited.\n– Nora carried')[0].prefix, 13);
+  // A subject pronoun starts its own clause instead of becoming an object of the open verb.
+  assert.equal(prepareUtterances('You look beautiful.', 'They opened the door and found')[0].prefix, 0);
+  assert.equal(prepareUtterances("I'm sure.", 'They opened the door and found')[0].prefix, 0);
+  assert.equal(prepareUtterances('You, sir.', 'They opened the door and found')[0].prefix, 31);
   assert.deepEqual(labels(analyze('repaired the clock.', dictionary, {previousCue: 'Nora has'}), 'form'),
     [['present-perfect', [[0, 8]]]]);
 
