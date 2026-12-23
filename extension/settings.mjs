@@ -1,6 +1,6 @@
 import {appearance, complete, forget, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
 import {draw, readings, rulePicker} from './overlay.mjs';
-import {resolve} from './meanings.mjs';
+import {automatic, resolve} from './meanings.mjs';
 import {prepare, wordSearch, wordSenses} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, loadMeanings, packURL, readAsset, readLanguages} from './locale.mjs';
 
@@ -76,7 +76,13 @@ function preview() {
   // In the popup, leave space for both positions even when two rows fill the preview.
   const height = popup ? parseFloat(getComputedStyle(area).minHeight)-22 : innerHeight;
   const layer = draw(area,cue,Object.assign(data,practice),area.clientWidth-10,locale,demoActions,height);
-  $('#demoMeaning').disabled = !layer.querySelector('.below');
+  const glossed = layer.querySelector('.below');
+  $('#demoMeaning').disabled = !glossed;
+  // Kinds of words that are off can leave every level looking the same.
+  const {partsOfSpeech} = groups, every = Object.fromEntries(partsOfSpeech.map(key => [key,true]));
+  const off = glossed ? [] : [...automatic(resolve(cue.words,opts,data),cue.ranks,{...opts,...every},data)].map(w => w.pos);
+  levelOff.textContent = off.length ? format(copy.fieldOff,{field:partsOfSpeech.some(key => opts[key])
+    ? [...new Set(off)].map(key => preferencesText.fields[key]).join(separator) : copy.everyPart}) : '';
   $('#demoSave').disabled = $('#demoShift').disabled = !layer.querySelector('[aria-pressed]');
   const remove = demoWord()?.getAttribute('aria-pressed') === 'true';
   $('#demoSave b').textContent = remove ? '− '+copy.remove : '+ '+copy.save;
@@ -196,7 +202,9 @@ for (const [i,[key,,word]] of levels.entries()) {
   label.append(radio,preferencesText.levelNames[i],el('span',word ? format(copy.levelFrom,{word}) : copy.levelNone));
   $('#levels').append(label);
 }
-const partsOff = el('small',copy.allOff);
+const partsOff = el('small'), levelOff = el('p','','reason');
+levelOff.id = 'levelReason';
+$('#levels').after(levelOff);
 for (const [group,fields] of Object.entries(groups)) {
   const title = preferencesText.groupTitles[group];
   const heading = el('h2',title+' '), grid = el('div','','checks');
@@ -212,8 +220,10 @@ for (const [group,fields] of Object.entries(groups)) {
     grid.append(label);
   }
   if (group === 'partsOfSpeech') {
-    const heading = el('h2',title+' ');
+    heading.id = 'partsTitle';
     heading.append(partsOff);
+    grid.setAttribute('role','group');
+    grid.setAttribute('aria-labelledby',heading.id);
     $('#pause').before(heading,grid);
   }
   else $('#grammar').append(heading,grid);
@@ -655,7 +665,7 @@ function updateControls() {
   // Turning SubLine off greys out everything that only shapes the subtitles. Showing no meanings greys out
   // which of them to show. How a meaning looks still matters to the words that have a rule.
   const on = store.enabled !== false, none = opts.level === 'none';
-  partsOff.hidden = !none;
+  partsOff.textContent = none ? copy.allOff : '';
   for (const field of fields) {
     if (field.type === 'checkbox') field.checked = opts[field.id];
     else field.value = opts[field.id];

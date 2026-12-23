@@ -976,11 +976,20 @@ def check_toggles(ui,worker):
     # The kinds of words to choose from are greyed out, next to the reason.
     ui.locator('nav button').nth(2).click()
     expect(ui.locator('#noun')).to_be_disabled()
-    expect(ui.locator('#words h2 small')).to_be_visible()
+    expect(ui.locator('#words h2 small')).to_have_text('모든 뜻 안 띄움')
     expect(ui.locator('#count')).to_be_enabled()
     # The switches of earlier versions move to the scale once, and do not come back.
     ui.locator('#revert').click()
-    expect(ui.locator('#words h2 small')).to_be_hidden()
+    expect(ui.locator('#words h2 small')).to_have_text('')
+    # Without the kinds of words in the example, every level looks the same and says why.
+    reason = ui.locator('#levels + .reason')
+    worker.evaluate('() => chrome.storage.local.remove("rule:coffee")')
+    ui.locator('#noun').uncheck()
+    ui.locator('nav button').first.click()
+    expect(ui.locator('#preview .below')).to_have_count(0)
+    expect(reason).to_have_text('명사 뜻 안 띄움')
+    ui.locator('#revert').click()
+    expect(reason).to_have_text('')
     # A word that was saved under another one gets its name back from its sentence, and the other meaning goes.
     artistic = {'word':'autistic','meaning':'자폐증적','sentence':'She is artistic.','title':'Test','addedAt':1}
     worker.evaluate('row => chrome.storage.local.set({"saved:autistic":row,"rule:autistic":"show"})',artistic)

@@ -143,6 +143,7 @@ export const settingsText = {
   "levelNone": "없음",
   "allOff": "모든 뜻 안 띄움",
   "fieldOff": "{field} 뜻 안 띄움",
+  "everyPart": "모든 품사",
   "recentHint": "영상에서 단어를 클릭하거나 {search} 담으세요.",
   "recentSearch": "사전에서 찾아",
   "noResults": "사전에 없는 단어나 표현입니다.",

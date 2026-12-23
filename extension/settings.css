@@ -143,7 +143,7 @@ input:disabled { cursor:default; }
 label:has(input:enabled):hover { color:var(--strong); }
 #levels:has(:disabled) { opacity:.55; }
 /* One scale: the further up, the more meanings. */
-#levels { margin-bottom:34px; background:var(--card); border-radius:var(--r-l); box-shadow:0 0 0 1px var(--card-edge); overflow:hidden; }
+#levels { background:var(--card); border-radius:var(--r-l); box-shadow:0 0 0 1px var(--card-edge); overflow:hidden; }
 #levels label { padding:12px 18px; white-space:nowrap; }
 #levels label:hover { background:var(--hover); }
 #levels label:has(:checked) { background:var(--accent-soft); font-weight:bold; }
@@ -175,6 +175,9 @@ input[type=text]:focus-visible { outline:none; border-color:var(--accent); box-s
 #grammar h2:has(+ .checks > :first-child:hover) small,#grammar h2:has(+ .checks:not(:hover) > :first-child :focus-visible) small { display:block; }
 section > h2:not(:first-child) { margin:28px 0 16px; border-top:1px solid var(--line); padding-top:26px; }
 section > h2 small { font-weight:400; line-height:1; margin-left:5px; }
+/* Beside the other headings stands why a group changes nothing now. Here the list button leaves no room for it on a
+   narrow window, so it goes under the whole group. Its line is always kept, and nothing moves. */
+.reason { height:1em; margin:12px 0 0; font-size:var(--t-m); line-height:1; color:var(--muted); white-space:nowrap; }
 #words .checks { grid-template-columns:repeat(3,1fr); }
 #style .line select:first-of-type { margin-left:auto; }
 /* A name keeps to one line. Where a wide font leaves no room, the pickers give way. */
@@ -290,7 +293,8 @@ aside[inert] { opacity:.45; }
   #sample { padding:2px 4px; }
   label { gap:9px; min-height:34px; }
   #recent { --row:34px; }
-  #levels { display:grid; grid:repeat(3,auto) / auto-flow 1fr; margin-bottom:18px; }
+  #levels { display:grid; grid:repeat(3,auto) / auto-flow 1fr; }
+  .reason { font-size:var(--t-s); }
   #levels label { padding:8px 14px; } #levels span { font-size:var(--t-m); }
   .checks { grid-template-columns:repeat(3,1fr); gap:4px 12px; }
   select,button,input { padding:5px 10px; }
