@@ -229,6 +229,7 @@ def check(context, url):
     expect(ui.locator('#list .add')).to_be_visible()
     ui.keyboard.press('Escape')
     check_preview(ui,worker)
+    check_keyboard(ui,player,worker)
     check_lists(ui,worker,saved)
     check_list_meanings(ui,worker)
     check_bulk(ui,worker)
@@ -359,6 +360,108 @@ def check_preview(ui,worker):
     ui.set_viewport_size(viewport)
     worker.evaluate('keys => chrome.storage.local.remove(keys)',list(data))
     expect(ui.locator('#recent .row')).to_have_count(0)
+
+
+def check_keyboard(ui,player,worker):
+    before = worker.evaluate('chrome.storage.local.get()')
+
+    def pick(page, select):
+        select.press('Enter')
+        page.wait_for_function('e => e.matches(":open")',arg=select.element_handle())
+        page.keyboard.press('ArrowDown')
+        page.keyboard.press('Enter')
+        expect(select).to_have_value('hide')
+        assert not select.evaluate('e => e.matches(":open")')
+
+    # Enter opens the same native picker over the video, in the preview and in the lists.
+    ui.bring_to_front()
+    ui.locator('nav button').first.click()
+    ui.locator('#demoShift').focus()
+    ui.keyboard.press('Shift+Tab')
+    ui.keyboard.press('Tab')
+    ui.keyboard.press('Enter')
+    pick(ui,ui.locator('#preview .sl-lookup select'))
+    ui.keyboard.press('Escape')
+    expect(ui.locator('#demoShift')).to_be_focused()
+    ui.locator('#rules').click()
+    ui.locator('#search').fill('castle')
+    pick(ui,ui.locator('#list select').first)
+    ui.locator('#choose').click()
+    ui.locator('#chooseAll').check()
+    ui.locator('#changeRule').press('Enter')
+    ui.wait_for_function('document.querySelector("#changeRule").matches(":open")')
+    ui.keyboard.press('ArrowDown')
+    ui.keyboard.press('Enter')
+    expect(ui.locator('#list .line > span')).to_have_text(['항상 뜻 보기'])
+    ui.locator('#closeList').click()
+
+    player.bring_to_front()
+    player.evaluate("show('He carried a lantern.')")
+    layer, box = player.locator('.sl-layer'), player.locator('.sl-lookup')
+    word = layer.get_by_role('button',name='lantern',exact=True)
+    gloss = layer.locator('.below').last
+    expect(gloss).to_be_visible()
+    ring = 'e => e.matches(":focus-visible") && getComputedStyle(e).outlineStyle !== "none"'
+    player.evaluate('''() => {
+      window.spaces = 0;
+      addEventListener('keydown',e => { if (e.key === ' ') spaces++; });
+    }''')
+    layer.evaluate('e => { e.tabIndex = -1; e.focus(); }')
+    for opener, keys in [(word,'Shift+Enter'),(gloss,'Enter')]:
+        while not opener.evaluate(ring):
+            player.keyboard.press('Tab')
+        for close in ['Escape','Enter']:
+            player.keyboard.press(keys)
+            expect(box.locator('.close')).to_be_focused()
+            player.keyboard.press(close)
+            expect(box).to_have_count(0)
+            assert opener.evaluate(ring)
+            # Space goes on to the player. It neither saves the word nor opens the lookup again.
+            player.keyboard.press('Space')
+            expect(box).to_have_count(0)
+            expect(word).to_have_attribute('aria-pressed','false')
+    assert player.evaluate('spaces') == 4
+    # The words are redrawn while the lookup is open, and the gloss it came from is gone.
+    player.keyboard.press('Enter')
+    pick(player,box.locator('select'))
+    expect(layer.locator('.below').filter(has_text='등')).to_have_count(0)
+    player.keyboard.press('Escape')
+    expect(word).to_be_focused()
+    assert word.evaluate(ring)
+    # After the mouse, keys belong to the player.
+    word.click(modifiers=['Shift'])
+    expect(box).to_be_visible()
+    player.keyboard.press('Escape')
+    player.mouse.move(0,0)
+    player.evaluate("show('We saw a ferry.')")
+    ferry = layer.get_by_role('button',name='ferry',exact=True)
+    ferry.click(modifiers=['Shift'])
+    player.keyboard.press('Escape')
+    expect(layer).to_be_focused()
+
+    # Between subtitles, a resized window keeps the lookup above where they appear.
+    viewport = player.viewport_size
+    player.evaluate("visible.style.cssText = 'position:fixed;left:0;right:0;bottom:16%;text-align:center'")
+    player.wait_for_function('document.querySelector("subline-view").shadowRoot.querySelector(".sl-layer").getBoundingClientRect().top > innerHeight/2')
+    ferry.click(modifiers=['Shift'])
+    top = layer.bounding_box()['y']/viewport['height']
+    player.evaluate("show('')")
+    expect(layer).to_have_count(0)
+    for width, height in [(1000,560),(420,720),(1920,1080)]:
+        player.set_viewport_size({'width':width,'height':height})
+        player.wait_for_function('''([width,height,top]) => {
+          const box = document.querySelector('subline-view').shadowRoot.querySelector('.sl-lookup').getBoundingClientRect();
+          return innerWidth === width && box.left >= 0 && box.right <= width && box.top >= 0 && Math.abs(box.bottom-(top*height-8)) < 1;
+        }''',arg=[width,height,top])
+    player.set_viewport_size(viewport)
+    box.locator('.close').click()
+    player.evaluate("visible.style.cssText = ''; show('She has given up coffee.')")
+    expect(layer).to_be_visible()
+    added = [key for key in worker.evaluate('chrome.storage.local.get()') if key not in before]
+    worker.evaluate('keys => chrome.storage.local.remove(keys)',added)
+    assert worker.evaluate('chrome.storage.local.get()') == before
+    ui.bring_to_front()
+    ui.locator('nav button').last.click()
 
 
 def check_reset(ui,worker):

@@ -86,6 +86,11 @@ async function apply(root, run, message) {
   }
 }
 
+// A redraw replaces every button. A word and its gloss keep their place in the subtitle.
+function again(layer, el) {
+  return [...layer.querySelectorAll(`[data-at="${el.dataset.at}"]`)].at(el.matches('.below') ? -1 : 0);
+}
+
 // The player may take focus while a lookup remains open in its shadow tree.
 let lookupRoot;
 addEventListener('keydown',e => {
@@ -105,10 +110,19 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   close.title = copy.close;
   close.setAttribute('aria-label',copy.close);
   lookupRoot = root;
-  close.onclick = () => {
+  const opener = root.getRootNode().activeElement, keyboard = opener?.matches(':focus-visible');
+  close.onclick = e => {
     box.remove();
-    const target = root.querySelector('.sl-layer') || root.host || root;
-    target.tabIndex = -1;
+    const layer = root.querySelector('.sl-layer');
+    // Return a keyboard user to the place they opened it from. After a click, keys belong to the player.
+    let target;
+    if (keyboard && !e.detail) {
+      target = opener.isConnected && !opener.disabled ? opener : layer?.text === cue.text && again(layer,anchor);
+    }
+    if (!target) {
+      target = layer || root.host || root;
+      target.tabIndex = -1;
+    }
     target.focus({preventScroll:true});
   };
   box.onkeydown = e => e.stopPropagation();
@@ -238,6 +252,7 @@ function annotate(row, notes, spans, font, above, open, width) {
     if (!above) {
       // A phrase gloss can cover several independently clickable words.
       if (first.item.word === item.word) el.wordButton = first.el;
+      el.dataset.at = first.range[0];
       el.onclick = e => { e.stopPropagation(); open(el,item); };
     }
     row.append(el);
@@ -276,6 +291,10 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
   const o = settings(store);
   root.host?.setAttribute('data-theme',o.theme);
   const layer = node('div','','sl-layer');
+  layer.text = cue.text;
+  // Space belongs to the player even on a focused word, and one press of Enter acts once.
+  layer.onkeyup = e => { if (e.key === ' ') e.preventDefault(); };
+  layer.onkeydown = e => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); };
   if (o.position === 'up') layer.classList.add('sl-raised');
   if (o.background) layer.classList.add('sl-backdrop');
   const open = (el,item) => {
@@ -324,6 +343,7 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
       const saved = !!store['saved:'+item.word];
       el.title = format(copy.wordHint,{word:item.word, action:saved ? copy.unsave : copy.save, panel:copy.panel});
       el.setAttribute('aria-pressed',saved);
+      el.dataset.at = a;
       el.onclick = e => {
         e.stopPropagation();
         if (e.shiftKey) open(el,item);
@@ -338,9 +358,9 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
     rows.push({row,spans});
     offset += line.length+1;
   }
-  // Keep a keyboard user on the word. After a click, keys belong to the player again.
+  // Keep a keyboard user on the word or gloss. After a click, keys belong to the player again.
   const old = root.querySelector('.sl-layer');
-  const kept = old ? [...old.querySelectorAll('[aria-pressed]')].findIndex(el => el.matches(':focus-visible')) : -1;
+  const kept = old?.querySelector('button:focus-visible');
   old?.remove();
   root.append(layer);
   // A video reserves 12px on each edge. Keep its original lines from 800px up.
@@ -355,8 +375,6 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
       fitRows(rows,maxWidth);
     }
   }
-  // Moving a focused word to another row would blur it.
-  layer.querySelectorAll('[aria-pressed]')[kept]?.focus({preventScroll:true});
   for (const {spans} of rows) for (const s of spans) {
     s.left = s.el.offsetLeft;
     s.right = s.left+s.el.offsetWidth;
@@ -372,6 +390,7 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
   if (extent > natural) layer.style.minWidth = extent+'px';
   const scale = Math.min(1,maxWidth/natural,maxHeight/layer.offsetHeight);
   layer.style.zoom = scale;
+  if (kept) again(layer,kept)?.focus({preventScroll:true});
   root.querySelector('.sl-lookup')?.refresh(store);
   return layer;
 }
