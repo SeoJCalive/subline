@@ -318,6 +318,7 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
   .popup aside { gap:4px; }
   .popup #preview { min-height:104px; }
   .popup #style :is(select,input[type=color],label) { height:30px; min-height:30px; padding-block:2px; }
+  .popup #recent { --row:32px; }
 }
 @media (max-width:610px) {
   body { padding-inline:14px; }
@@ -360,5 +361,5 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
   .bar:has(.view) { gap:6px; }
   .view { gap:6px; padding-inline:6px; font-size:var(--t-s); }
   .bar:has(.view) h2 { font-size:var(--t-m); }
-  #system span { position:absolute; clip-path:inset(50%); }
+  #system span { display:none; }
 }

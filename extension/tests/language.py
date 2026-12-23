@@ -335,6 +335,7 @@ def check_preview(ui,worker):
     expect(ui.locator('#recent b')).to_have_count(5)
     viewport = ui.viewport_size
     ui.set_viewport_size({'width':320,'height':700})
+    ui.wait_for_function('innerWidth === 320 && document.documentElement.scrollWidth <= innerWidth')
     for i, sample in enumerate(['단어 수준','커피 끊기','단어 뜻','커피 끊기']):
         ui.locator('nav button').nth(i).click()
         expect(ui.locator('#sample option:checked')).to_have_text(sample)
