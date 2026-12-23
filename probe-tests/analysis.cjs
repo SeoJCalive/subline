@@ -90,7 +90,7 @@ const meaningsFor = text => lookup(analyze(text, dictionary).targets, dictionary
 assert.deepEqual(meaningsFor("I've got an umbrella."), [['가지고 있다', '받다']]);
 assert.deepEqual(meaningsFor('You know, I know.'), [['알다']]);
 assert.deepEqual(meaningsFor("It's just a joke."), [['그냥', '방금']]);
-const conversation = {schemaVersion:1, forms:{'guys|noun':'guy'}, entries:{
+const conversation = {schemaVersion:1, forms:{'guys|noun':'guy'}, entries:{'will|noun':['의지','유언'],
   'right|adj':['오른쪽의'], 'guy|noun':['남자'], 'minutes|noun':['회의록'], 'minute|noun':['분'],
   'chief|noun':['장'], 'hell|noun':['지옥'], 'shut|verb':['닫다'], 'mean|verb':['뜻하다'],
   'have|verb':['가지고 있다'], 'there|adv':['거기'], 'use|verb':['쓰다'], 'so|adv':['너무'],
@@ -109,6 +109,9 @@ assert.equal(sense('Two guys walked in.', 'guys', 'noun'), '남자');
 assert.equal(sense('So, where next?', 'So', 'adv'), '그럼');
 assert.equal(sense('So cold!', 'So', 'adv'), '너무');
 assert.equal(sense("There's a queue.", 'There', 'other', {upos:'PRON',deprel:'expl'}), undefined);
+assert.equal(sense('He left a will.', 'will', 'noun', {upos:'NOUN',deprel:'obj'}), '의지');
+assert.equal(sense('No, not my Will.', 'Will', 'noun', {upos:'NOUN',deprel:'root'}), undefined);
+assert.equal(sense('I will.', 'will', 'noun', {upos:'AUX',deprel:'aux'}), undefined);
 assert.equal(sense('I have to leave.', 'have', 'verb', {beforeInfinitive:true}), '해야 하다');
 assert.equal(sense('All I have to my name.', 'have', 'verb'), '가지고 있다');
 assert.equal(sense('I used to dance.', 'used', 'verb', {lemma:'use',beforeInfinitive:true}), '하곤 했다');

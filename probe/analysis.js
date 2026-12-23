@@ -1396,7 +1396,7 @@
       if (surface === "let's" || (surface === 'know' && /\byou$/i.test(before) && /^[,.?]/.test(after))) return;
       if (target.upos === 'PROPN' && /^[A-Z][a-z]/.test(target.surface) && personalNames.has(surface) &&
         !/\b(?:a|an|the|my|your|his|her|our|their|this|that|last|next|in|on)$/i.test(before)) return;
-      if (pos === 'noun' && /^(?:will|can|may|might|would|could|should|shall|anyone|someone|everyone|anything|something|everything)$/.test(surface)) return;
+      if (pos === 'noun' && !(target.upos === 'NOUN' && /^[a-z]/.test(target.surface)) && /^(?:will|can|may|might|would|could|should|shall|anyone|someone|everyone|anything|something|everything)$/.test(surface)) return;
       if (surface === 'there' && /^(?:is|are|was|were|(?:must|may|can|might|will)\s+be)\b/i.test(after)) return;
       if (pos !== 'other' && /^(?:here|there|later|just)$/.test(surface)) pos = 'adv';
       if (surface === 'next' && pos === 'noun') pos = 'adj';
