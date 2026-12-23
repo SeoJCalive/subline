@@ -1,8 +1,17 @@
-// Display evidence only: keep the parser's groups and the original word buttons intact.
+// Collect candidate spans during analysis. Resolve overlaps once per settings snapshot.
 import {showMeaning} from './preferences.mjs';
-import * as korean from './locales/ko.mjs';
 
 export const lexemes = /[\p{L}\d]+(?:['’\-][\p{L}\d]+)*/gu;
+
+// A noun with its own reading is one lexical word even when it is also a frequent pair.
+export function family(dictionary, word, pos, senses) {
+  if (pos === 'noun' && senses.length) return 'idiom';
+  const [head,tail] = word.split(' ');
+  const entries = dictionary?.heads.get(head)?.get(tail)?.filter(e => e.lemma === word) || [];
+  const frame = (entries.find(e => e.pos === pos) || entries[0])?.frame || 'fixed';
+  if (frame.startsWith('particle')) return 'phrasal';
+  return frame === 'fixed' || frame === 'verb' ? 'idiom' : 'pair';
+}
 
 const title = /^(?:mr|mrs|ms|miss|sir|madam|lady|lord|king|queen|prince|princess|duke|duchess|saint|father|mother|uncle|aunt|dr|doctor|professor|judge|officer|captain|general|president|mayor|minister|chief|detective|sergeant|colonel|major|reverend)$/i;
 const capital = /^[A-Z][a-z]/;
@@ -18,91 +27,6 @@ function personal(t, before, after, names) {
   if (!names.has(t.surface.toLowerCase())) return false;
   return t.deprel === 'vocative' || /(?:,|\bhey|\bhi)$/i.test(before) ||
     (!before && /^(?:[,!?]|$)/.test(after)) || /[a-z]$/i.test(before);
-}
-
-// A short reply is a speech act, not necessarily the literal adjective/adverb.
-const replyWords = new Set([
-  'absolutely', 'certainly', 'definitely', 'exactly', 'precisely', 'indeed', 'seriously', 'obviously', 'surely',
-  'perfect', 'brilliant', 'excellent', 'lovely', 'wonderful', 'fantastic', 'cool', 'awesome',
-  'unbelievable', 'ridiculous', 'impossible', 'agreed', 'deal', 'done', 'terrific', 'fabulous',
-]);
-
-function dialogue(t, before, after, word, {context, replies}) {
-  const w = t.surface.toLowerCase();
-  const edge = !before || /[.!?:;—\]-]$/.test(before);
-  const end = !after || /^[,.!?;:…]/.test(after);
-  const address = end && (t.deprel === 'vocative' || /,$/.test(before) || edge);
-  if (address && /^(?:dear|honey|sweetheart|darling|babe|sweetie|love|sugar|angel|baby)$/.test(w)) return context.dearAddress;
-  if (address && /^(?:buddy|pal|mate|dude|bro|bud|champ|kiddo|sonny)$/.test(w)) return context.friendAddress;
-  if (address && /^(?:folks|guys|ladies|gentlemen)$/.test(w)) return context.groupAddress[w];
-  if (address && w === 'sir') return context.sirAddress;
-  if (address && /^(?:madam|ma’am|ma'am)$/.test(w)) return context.madamAddress;
-  if (end && (edge || /\b(?:oh|my|good|dear)$/i.test(before)) && /^(?:god|gosh|jesus|christ|heavens|goodness|lord)$/.test(w))
-    return /^(?:god|jesus|christ|lord)$/.test(w) ? context.religiousExclamation : context.mildExclamation;
-  if (edge && end && replyWords.has(w)) return [replies[w]];
-  if (w === 'sick' && /^of\b/i.test(after)) return context.sickOf;
-  if (w === 'positive' && /^(?:that|about)\b/i.test(after)) return context.positiveCertain;
-  if (w === 'straight' && /\b(?:tell|give) (?:it to )?(?:me|us)$/i.test(before)) return context.tellStraight;
-  if (w === 'clean' && /\b(?:come|came)$/i.test(before)) return context.comeClean;
-  if (w === 'dead' && /^(?:sure|right|wrong|serious|quiet|silent|tired|set)\b/i.test(after)) return context.deadModifier;
-  if (w === 'dear' && edge && /^[A-Z]/.test(after)) return context.dearLetter;
-  if (w === 'bloody' && t.deprel === 'amod') return context.bloodyModifier;
-  if (w === 'positive' && /\b(?:test|tested|testing)$/i.test(before)) return context.testPositive;
-  if (w === 'late' && /\b(?:the|my|his|her|our|your|their)$/i.test(before) && /^[A-Z]/.test(after)) return context.deceased;
-  if (t.pos === 'noun') {
-    if (/^(?:lord|lady|sir|miss)$/.test(w) && /^[A-Z][a-z]/.test(after) && capital.test(t.surface))
-      return context.titles[w];
-    if (w === 'father' && t.upos === 'PROPN' && /^[A-Z]/.test(after)) return context.fatherTitle;
-    if (w === 'crown' && /\bthe$/i.test(before)) return context.theCrown;
-    if (w === 'cabinet' && capital.test(t.surface)) return context.cabinetOffice;
-    if (w === 'party' && /\b(?:republican|democratic|labour|conservative|liberal|communist)$/i.test(before)) return context.politicalParty;
-    if (w === 'subject' && /\b(?:loyal|royal)$/i.test(before)) return context.royalSubject;
-    if (w === 'charge' && /^of\b/i.test(after) && /\bin$/i.test(before)) return context.inCharge;
-    if (w === 'spell' && /\b(?:for|a short|a little)$/i.test(before)) return context.forASpell;
-    if (w === 'folks' && /\b(?:my|his|her|your|our|their)$/i.test(before)) return context.familyFolks;
-    if (/^(?:bucks|grand|quid|dimes)$/.test(w) && /\b(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty|hundred|thousand|million|few|couple of)$/i.test(before))
-      return context.money[w];
-    if (word === 'charge' && /\b(?:drop|face|file|press|criminal|felony|murder|drug)$/i.test(before)) return context.criminalCharges;
-    if (word === 'shot' && /^of (?:whiskey|whisky|vodka|tequila|rum)\b/i.test(after)) return context.drinkShot;
-    if (word === 'joint' && /\b(?:roll|smoke|light|pass)(?: (?:a|the|that|another))?$/i.test(before)) return context.weedJoint;
-    if (word === 'sentence' && /\b(?:prison|life|death|shorter|lighter|suspended)$/i.test(before)) return context.prisonSentence;
-    if (w === 'cheers' && end) return context.cheersReply;
-  }
-  if (t.pos === 'verb') {
-    if (word === 'charge' && /^(?:phone|battery|laptop)$/i.test(t.object)) return context.chargeDevice;
-    if (word === 'charge' && /^(?:(?:him|her|them|us|me|you) )?with\b/i.test(after)) return context.chargeAccuse;
-    if (word === 'charge' && /^(?:\$|\d|(?:me|you|them|us|him|her) (?:\$|\d|for\b))/i.test(after)) return context.chargeFee;
-    if (word === 'hurt' && t.object) return context.hurtObject;
-    if (word === 'serve' && /^(?:time|sentence|years?|months?)$/i.test(t.object)) return context.serveSentence;
-    if (word === 'run' && /^(?:business|company|shop|store|place|show|bar|restaurant|operation)$/i.test(t.object)) return context.runBusiness;
-    if (word === 'deal' && /^(?:drugs|dope|coke|weed)$/i.test(t.object)) return context.dealDrugs;
-    if (word === 'move' && /^(?:money|cash|funds|assets)$/i.test(t.object)) return context.moveMoney;
-    if (word === 'catch' && /^(?:bus|train|flight|plane)$/i.test(t.object)) return context.catchTransport;
-    if (word === 'drop' && /^(?:charges|case|lawsuit|complaint)$/i.test(t.object)) return context.dropCharges;
-    if (word === 'blow' && /^it$/i.test(t.object)) return context.blowIt;
-    if (word === 'miss' && /^(?:train|bus|flight|opportunity|chance|point)$/i.test(t.object)) return context.missChance;
-    if (word === 'shoot' && /^(?:scene|film|movie|video|picture|photo)$/i.test(t.object)) return context.shootFilm;
-  }
-}
-
-function reading(t, before, after, context) {
-  const w = t.surface.toLowerCase();
-  const end = !after || /^[,.!?;:…]/.test(after);
-  const edge = !before || /[.!?,:;—\]-]$/.test(before);
-  if (end && (edge || /\boh$/i.test(before)) && /^(?:shit|damn|dammit|goddammit|fuck|crap|hell|bollocks|bullshit)$/.test(w))
-    return /^(?:bollocks|bullshit)$/.test(w) ? context.swearNonsense : context.swearFrustration;
-  if (/^(?:hell|heck|fuck)$/.test(w) && /\b(?:what|who|where|when|why|how) (?:in )?the$/i.test(before)) return context.questionIntensifier;
-  if (/^(?:damn|damned|fucking|freaking|goddamn|bloody)$/.test(w)) {
-    if (w !== 'bloody' && !end && /\b(?:the|this|that|these|those|my|your|his|her|our|their|a)$/i.test(before) && t.deprel !== 'advmod') return context.curseModifier;
-    if (t.deprel === 'advmod' || /\b(?:so|too|pretty)$/i.test(before) && !end) return context.degreeIntensifier;
-    if (t.deprel === 'amod' && w !== 'bloody') return context.curseModifier;
-  }
-  if (/\b(?:your|his|her|their)$/i.test(before) && capital.test(t.surface)) {
-    if (w === 'majesty') return context.titleMajesty;
-    if (w === 'highness' || w === 'grace') return context.titleGrace;
-    if (w === 'honor' || w === 'honour') return context.titleJudge;
-  }
-  if (w === 'dear' && /\boh$/i.test(before) && end) return context.ohDear;
 }
 
 // Frequency alone also admits compositional pairs (e.g. chronic disease).
@@ -133,9 +57,41 @@ function frameKeys(keys, phrase, verb) {
   }
 }
 
+// A dictionary phrase stands for one constituent. Reject the same words when the parse
+// shows them as pieces of a larger clause: "that's all right", "you know how I hate it".
+function constituent(text, tokens, from, to, nominal) {
+  const span = tokens.slice(from,to+1), last = span.at(-1);
+  const after = /^\s*(?:$|[.,!?…:;—–\-\])"”])/.test(text.slice(last.ranges[0][1]));
+  if (after && /(?:^|[.,!?…:;—–\-\]("“])\s*$/.test(text.slice(0,span[0].ranges[0][0]))) return true;
+  // A function word may open a slot for an object that still belongs to the phrase.
+  const outer = span.filter(t => !span.includes(t.parent) &&
+    !(/^(?:case|mark|cc|det)$/.test(t.deprel) && t.parent && span.includes(t.parent.parent)));
+  // As if, might as well and what the hell attach word by word instead.
+  if (outer.length > 1 && !span.some(t => t.deprel === 'cc') && !interrogative.test(span[0].surface) &&
+      (outer.length < span.length && outer.some(t => t.parent !== outer[0].parent) ||
+      !outer.every(t => /^(?:case|mark|fixed|advmod|det|aux)$/.test(t.deprel)) &&
+      !outer.every(t => t.deprel === 'discourse'))) return false;
+  const root = outer[0];
+  const own = (deprel, parent) => span.some(t => t.parent === parent && deprel.test(t.deprel));
+  if (root && /^acl/.test(root.deprel) && own(/^nsubj/,root)) return false;
+  return !tokens.some(t => {
+    const head = t.parent;
+    if (span.includes(t) || !span.includes(head)) return false;
+    // The kind of person, a good day to die: an ordinary noun, unless the entry is one.
+    if (head === root && root.upos === 'NOUN' && !nominal && /^(?:det|nmod:poss)$/.test(t.deprel)) return true;
+    if (/^(?:aux|mark)$/.test(t.deprel)) return own(/^nsubj/,head);
+    if (after) return false;
+    if (/^(?:nsubj|cop)/.test(t.deprel)) return head === last && interrogative.test(last.surface);
+    if (/^(?:obj|iobj|ccomp|xcomp)$/.test(t.deprel) && own(/^nsubj/,head)) return true;
+    // Make it our home fills a slot that make it doesn't have.
+    return t.deprel === 'xcomp' && span.some(o => o.parent === head && o.deprel === 'obj' && o.upos === 'PRON');
+  });
+}
+const interrogative = /^(?:what|who|whom|which|where|when|why|how)$/i;
+
 // The parser may split don't, God's or ice-cream. Retain the original UTF-16
 // offsets for lookup and manual rules, even when a spelling changes length.
-function fixedReading(text, tokens, singles, i, entries, fixed, units, variants) {
+function fixedReading(text, tokens, singles, i, entries, fixed, units, variants, groups, dictionary) {
   const first = singles[i], start = first.ranges[0][0];
   const verb = first.pos === 'verb' || tokens[i].upos === 'VERB';
   let prefix = '', rooted = '', match, count = 0, hyphen = false, insert;
@@ -155,12 +111,13 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants)
         if (first.pos !== 'noun' || !variants) continue;
         const word = variants.joined[part] || variants.joined[first.word] ||
           (part.endsWith('s') && variants.joined[part.slice(0,-1)]);
-        if (word && fixed[word] === 'noun')
-          match = {word,pos:'noun',ranges:[[a,b]],senses:entries[word+'|noun'],size:1};
+        // cellphones is a spelling of one headword, not an expression.
+        if (word && fixed[word] === 'noun') Object.assign(first,{word,senses:entries[word+'|noun']});
         continue;
       }
       if (/^[-‐‑]$/.test(gap)) hyphen = true;
-      else if (!/^[ \t]+$/.test(gap)) break;
+      // "Oh, dear" and "Oh dear" are one interjection.
+      else if (!/^[ \t]+$/.test(gap) && !(tokens[j-1].upos === 'INTJ' && /^,[ \t]+$/.test(gap))) break;
       if (verb && !insert && (tokens[j].upos === 'ADV' && /ly$/.test(part) ||
           /^(?:right|straight|way|much|damn|freaking|fucking|bloody|all)$/.test(part)))
         insert = {at:rooted.length, length:part.length+1, token:j};
@@ -174,6 +131,15 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants)
     if (t.pos === 'noun' && t.word === part && /[a-z]s$/.test(part)) {
       keys.push(rooted.slice(0,-1));
       if (part.endsWith('es')) keys.push(rooted.slice(0,-2));
+    }
+    // Retain exact dictionary prefixes even if the parser prefers a longer
+    // construction or the particle is too ambiguous for automatic marking.
+    for (const key of keys) {
+      const pos = fixed[key] || (entries[key+'|verb'] ? 'verb' : entries[key+'|noun'] ? 'noun' : 'phrase');
+      const senses = entries[key+'|'+pos];
+      if (!senses || groups.some(g => g.word === key && g.ranges[0][0] === start && g.ranges.at(-1)[1] === b)) continue;
+      groups.push({word:key,pos,senses,ranges:[[start,b]],registeredOnly:true,adjacent:true,
+        family:family(dictionary,key,pos,senses)});
     }
     const literal = keys.length;
     if (count >= 3 || verb) {
@@ -204,13 +170,10 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants)
     }
     if (pos === 'name' && !(capital.test(tokens[i].surface) && capital.test(tokens[j].surface) &&
         (institution.test(tokens[j].surface) || tokens[i].upos === 'PROPN' && tokens[j].upos === 'PROPN'))) continue;
+    if (!constituent(text,tokens,i,j,entries[word+'|noun'])) continue;
     // An untranslated extension is not a better reading of a translated prefix.
     if (!senses.length && match?.senses.length) continue;
     match = {word,pos,ranges:[[start,b]],senses,size:j-i+1};
-    // A reviewed adverbial can be harder than all its words. Require the exact
-    // spelling and a single reading, not a slot or an inflection guess.
-    if (pos === 'phrase' && word === prefix && units?.[word] === 'adv' && senses.length === 1)
-      match.adverbial = true;
     if (keys.indexOf(word) >= contiguous) {
       const n = insert.token;
       match.ranges = [[start,singles[n-1].ranges[0][1]],[singles[n+1].ranges[0][0],b]];
@@ -263,7 +226,8 @@ function uncertain(t, item, before, after, names) {
 const caption = /(?:^|[-‐‑–—])[ \t]*[A-Z][A-Z0-9 .'’\-]*:(?=\s|$)|\((?:[A-Z][a-z]+ )?[a-z]+(?:[ \t]+[a-z]+){0,4}\)/gm;
 const nameRun = /(?<=[a-z] )([A-Z][a-z]+)(?:[ \t]+[A-Z][a-z]+)+\b/g;
 
-export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[], variants, copy=korean) {
+// Collect every candidate expression and note which readings it makes unsafe.
+export function markMeanings(text, tokens, singles, entries, names, fixed, units, groups=[], variants, dictionary) {
   for (const m of text.matchAll(caption)) {
     const end = m.index + m[0].length;
     for (const items of [singles, groups]) for (const w of items) {
@@ -279,93 +243,104 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
     const end = m.index + m[0].length;
     for (let i=first; i<singles.length && singles[i].ranges[0][1]<=end; i++) singles[i].uncertain = true;
   }
-  // Underlines can be off. Protect only the attested lexical parts, never a
-  // skipped object, ordinary verb + preposition or a compositional predicate.
-  for (const g of groups) {
-    if (g.family !== 'idiom' && !(g.family === 'pair' && g.pos === 'noun')) continue;
-    if (!['verb','noun','phrase'].includes(g.pos)) continue;
-    if (g.ranges.length === 1 && !anchor.test(g.word) && !g.senses?.length && g.pos !== 'phrase') continue;
-    const parts = singles.filter(w => g.ranges.some(([a,b]) => a <= w.ranges[0][0] && b >= w.ranges[0][1]));
-    if (g.pos === 'verb' && !parts.some(w => w.pos === 'noun')) continue;
-    for (const part of parts) part.unitPart = true;
-  }
   for (const [i, t] of tokens.entries()) {
     const item = singles[i];
+    // The pipeline may still offer other parts of speech for it on lookup.
+    item.bare = item.pos === 'verb' && !item.senses.length;
     const [a,b] = t.ranges[0];
     if (item.senses.length) {
       const before = text.slice(0,a).trimEnd(), after = text.slice(b).trimStart();
-      const sense = reading(t,before,after,copy.context);
-      const display = sense ? [sense] : dialogue(t,before,after,item.word,copy);
-      if (display) item.display = display;
-      else if (personal(t,before,after,names) || named(text,tokens,i) ||
-          (t.deprel === 'discourse' && /^(?:like|well|so|right|yeah|okay|man|boy)$/i.test(t.surface)))
+      if (!item.focus && (personal(t,before,after,names) || named(text,tokens,i) ||
+          (t.deprel === 'discourse' && /^(?:like|well|so|right|yeah|okay|man|boy)$/i.test(t.surface))))
         item.lookupOnly = true;
       else if (uncertain(t,item,before,after,names)) item.uncertain = true;
-      // A lexical unit without a gloss can leave a raw token reading behind.
-      // Keep separately identified targets and contextual readings unchanged.
-      if (t.lexical === false && !item.display) item.extra = groups.some(g =>
-        g.family === 'idiom' && !g.senses?.length &&
-        (g.pos === 'noun' || g.pos === 'adj' || (g.pos === 'verb' && item.unitPart && !slot.test(g.word))) &&
-        g.ranges.some(([x,y]) => x <= a && b <= y && (x < a || b < y)));
     }
-    if (fixed) {
-      item.compound = fixedReading(text,tokens,singles,i,entries,fixed,units,variants);
-      if (item.compound) {
-        const span = item.compound, end = span.ranges.at(-1)[1];
-        // Keep the boundary, but do not consume a nested reading or an enabled
-        // particle verb when there is no replacement to display.
-        if (!span.senses.length) {
-          for (let k=0; k<span.size; k++) if (k !== span.insert) singles[i+k].unitPart = true;
-          continue;
-        }
-        for (const g of groups) {
-          if (span.pos !== 'phrase' || g.ranges[0][0] < a || g.ranges.at(-1)[1] > end) continue;
-          if (g.ranges[0][0] > a || g.ranges.at(-1)[1] < end || g.ranges.length > 1 && !span.insert) {
-            g.insideUnit = true;
-            // Common words can still form an enabled phrasal verb. Inherit its
-            // eligibility for the reviewed whole, not for any single word.
-            if (g.family === 'phrasal' && g.senses?.length) span.phrasal = g;
-          }
-        }
-        continue;
-      }
+    let span = fixed && fixedReading(text,tokens,singles,i,entries,fixed,units,variants,groups,dictionary);
+    if (!span && t.modifiesNext && /^[ \t]+$/.test(text.slice(b,singles[i+1].ranges[0][0]))) {
+      const next = singles[i+1], word = item.word+' '+next.word;
+      const senses = entries[word+'|noun'];
+      if (senses) span = {word,pos:'noun',senses,ranges:[[a,next.ranges[0][1]]],size:2};
     }
-    const next = singles[i+1];
-    if (!t.modifiesNext || !/^[ \t]+$/.test(text.slice(b,next.ranges[0][0]))) continue;
-    const word = item.word+' '+next.word;
-    const senses = entries[word+'|noun'];
-    if (senses) item.compound = {word, pos:'noun', senses, ranges:[[a,next.ranges[0][1]]]};
+    if (!span) continue;
+    if (!span.senses.length) {
+      for (let k=0; k<span.size; k++) if (k !== span.insert) singles[i+k].unitPart = true;
+      continue;
+    }
+    const end = span.ranges.at(-1)[1];
+    const same = groups.find(g => !g.adjacent && g.ranges[0][0] === a && g.ranges.at(-1)[1] === end && g.word === span.word);
+    if (span.insert) singles[i+span.insert].extra = true;
+    if (item.lookupOnly) span.lookupOnly = true;
+    span.family = family(dictionary,span.word,span.pos,span.senses);
+    if (!same) groups.push(span);
+    else if (!same.senses.length) Object.assign(same,{senses:span.senses,pos:span.pos,family:span.family});
+  }
+  for (const g of groups) {
+    const parts = singles.filter(w => g.ranges.some(([a,b]) => a <= w.ranges[0][0] && b >= w.ranges[0][1]));
+    // Go back to is go back with a complement marker.
+    if (g.family === 'phrasal' && !g.senses.length) {
+      const [head,particle,marker] = g.word.split(' ');
+      if (complement.test(marker)) g.senses = entries[head+' '+particle+'|verb'] || [];
+    }
+    if (g.adjacent) continue;
+    if (g.senses.length) {
+      // The whole has its own meaning, whether its setting is on or off.
+      // Only sit down, when it isn't marked, may leave sit with the sense they share.
+      for (const part of parts) part.covered ||= !(g.registeredOnly && part.senses.some(s => g.senses.includes(s)));
+      continue;
+    }
+    // Without a meaning, keep the group only where a literal reading would mislead.
+    // Never let it hide the readings of a compositional pair.
+    const opaque = (g.family === 'idiom' || g.family === 'pair' && g.pos === 'noun') &&
+      ['verb','noun','phrase','prep_phrase'].includes(g.pos) &&
+      (g.ranges.length > 1 || anchor.test(g.word) || /phrase$/.test(g.pos)) &&
+      (g.pos !== 'verb' || parts.some(w => w.pos === 'noun'));
+    for (const part of parts) {
+      if (opaque) part.unitPart = true;
+      // Without its own lexical target, a part is a raw token reading (pop in pop quiz).
+      if (g.family === 'idiom' && !part.focus && tokens[singles.indexOf(part)].lexical === false &&
+          (/^(?:noun|adj)$/.test(g.pos) || opaque && g.pos === 'verb' && !slot.test(g.word))) part.extra = true;
+    }
+    if (!opaque && g.family !== 'phrasal') g.registeredOnly = true;
   }
 }
 
-// The overlay has already resolved enabled groups. A manual rule on a component
-// takes precedence; disabling a compound does not re-enable its literal pieces.
+// A longer entry that only adds these is the same expression (take part / take part in).
+const complement = /^(?:(?:about|against|as|at|be|by|for|from|in|into|of|off|on|onto|over|to|with)(?: |$))+$/;
+const overlap = (a,b) => a.ranges.some(([x,y]) => b.ranges.some(([u,v]) => x < v && u < y));
+const start = w => w.ranges[0][0], end = w => w.ranges.at(-1)[1];
+const size = w => w.ranges.reduce((n,[a,b]) => n+b-a,0);
+const listed = (w, store) => !!(store['rule:'+w.word] || store['saved:'+w.word]);
+
+// The single decision on which expression or word occupies each part of the cue.
+// Include hidden expressions so the very same button can undo the rule.
+export function resolve(words, options, store) {
+  // A verb without a meaning must not stand in for a translated expression.
+  const bare = w => w.senses.length && !w.adjacent && words.some(s => s.bare && start(s) === start(w));
+  const enabled = words.filter(w => w.family &&
+    (listed(w,store) || (w.registeredOnly ? bare(w) : options[w.family])));
+  const own = new Set(enabled.filter(w => listed(w,store) && !enabled.some(l =>
+    l.senses.length && start(l) <= start(w) && end(w) <= end(l) && l.word.length > w.word.length &&
+    !(l.word.startsWith(w.word+' ') && complement.test(l.word.slice(w.word.length+1))))));
+  enabled.sort((a,b) => own.has(b)-own.has(a) || !!b.senses.length-!!a.senses.length ||
+    (end(b)-start(b))-(end(a)-start(a)) || size(b)-size(a) || !!a.registeredOnly-!!b.registeredOnly);
+  const chosen = [];
+  for (const group of enabled) if (!chosen.some(w => overlap(w,group))) chosen.push(group);
+  for (const w of words) if (!w.family && !chosen.some(g => overlap(g,w))) chosen.push(w);
+  return chosen;
+}
+
+// An unlisted candidate can be looked up, but is never marked or glossed by itself.
+export const marked = (w, store) => !!w.family && (!w.registeredOnly || listed(w,store));
+
 export function* automatic(words, ranks, options, store) {
-  const rule = w => store['rule:'+w.word];
-  const eligible = w => showMeaning(w,ranks.get(w.word),options,rule(w));
-  for (let i=0; i<words.length; i++) {
-    const w = words[i], span = w.compound;
-    if (span?.senses.length) {
-      const size = span.size || 2;
-      const parts = words.slice(i,i+size);
-      const phrase = span.pos === 'phrase';
-      if (parts.length === size && parts.at(-1).ranges[0][1] === span.ranges.at(-1)[1] && !parts.some(rule)) {
-        if (!parts.some(p => p.lookupOnly) &&
-            (rule(span) || parts.some(eligible) ||
-              (span.phrasal ? eligible(span.phrasal) : span.adverbial && options.adv)) &&
-            (phrase ? options.auto && rule(span) !== 'hide' : eligible(span))) {
-          // A closed spelling is still one word for selection, level and lookup.
-          yield size === 1 ? {...w,senses:span.senses} : span;
-        }
-        const extra = parts[span.insert];
-        if (extra?.senses.length && !extra.lookupOnly && !extra.uncertain && (options.extraMeanings || rule(extra)) && eligible(extra))
-          yield extra.display ? {...extra,senses:extra.display} : extra;
-        i += parts.length-1;
-        continue;
-      }
+  for (const w of words) {
+    const rule = store['rule:'+w.word];
+    if (!w.senses.length || w.manualOnly || !showMeaning(w,ranks.get(w.word),options,rule)) continue;
+    if (!rule) {
+      if (w.family && !marked(w,store)) continue;
+      if (w.lookupOnly || w.uncertain || w.covered || w.extra && !options.extraMeanings) continue;
+      if (w.unitPart && !w.reviewed && !w.focus) continue;
     }
-    const literal = w.unitPart && !w.reviewed && !w.display;
-    if (!w.senses.length || w.manualOnly || ((w.lookupOnly || w.uncertain || literal || w.extra && !options.extraMeanings) && !rule(w)) || !eligible(w)) continue;
-    yield w.display ? {...w, senses:w.display} : w;
+    yield w;
   }
 }

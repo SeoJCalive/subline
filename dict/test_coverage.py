@@ -126,9 +126,6 @@ with TemporaryDirectory() as directory:
         db.executemany('INSERT INTO entry VALUES (?,?)', [
             ('spill the beans', 'verb'), ('shaving cream', 'noun'), ('wooden chair', 'noun')])
         db.execute("INSERT INTO entry VALUES ('cut someone loose','verb')")
-        db.executemany('INSERT INTO entry VALUES (?,?)', [
-            ('bit by bit', 'adv'), ('bit by bit', 'adj'), ('once more', 'adv'), ('once more', 'noun'),
-            ('as a rule', 'adv'), ('rather briskly', 'adv')])
         db.executemany('INSERT INTO form VALUES (?,?,?)', [
             ('twisted', 'verb', 'twist'), ('cellphones', 'noun', 'cellphone'),
             ('tea-cups', 'noun', 'tea-cup')])
@@ -150,8 +147,6 @@ with TemporaryDirectory() as directory:
         assert reviewed['units']['shaving cream'] == 'noun' and 'wooden chair' not in reviewed['units']
         assert reviewed['units']['spill the beans'] == 'verb'
         assert reviewed['units']['cut someone loose'] == 'verb'
-        assert reviewed['units']['bit by bit'] == 'adv'
-        assert not {'once more', 'as a rule', 'rather briskly'}.intersection(reviewed['units'])
         assert reviewed['variants']['verbs']['twisted'] == 'twist'
         assert reviewed['variants']['joined']['cellphone'] == 'cell phone'
         assert reviewed['units']['tea cup'] == 'noun'

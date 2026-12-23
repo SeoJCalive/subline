@@ -97,13 +97,7 @@ card ticket pass permit license licence plan policy insurance service care treat
 support delivery rental loan account fee tax bill rate fund check transfer order report record form'''.split())
 
 
-# These heads also start ordinary complements, questions and quantity phrases.
-OPEN_HEADS = set('''about above across after against along around as at before behind below beneath beside
-between beyond by during for from in into of off on out over through to under up with within without
-if why what how when who where a any'''.split())
-
-
-def unit_index(db, fixed):
+def unit_index(db):
     units = {}
     for lemma, pos in db.execute("""SELECT lemma,pos FROM entry WHERE instr(lemma,' ')>0
             AND pos IN ('verb','noun','name') ORDER BY lemma,pos"""):
@@ -117,13 +111,6 @@ def unit_index(db, fixed):
             units[lemma] = pos
         elif pos == 'name' and parts[0] not in ('a', 'the'):
             units[lemma] = pos
-    # Flag an existing reviewed phrase, never introduce a new match. An adjective
-    # reading is compatible, but a competing noun or verb can change the span.
-    for lemma, in db.execute("""SELECT lemma FROM entry WHERE pos='adv' AND instr(lemma,' ')>0
-            AND NOT EXISTS (SELECT 1 FROM entry AS other WHERE other.lemma=entry.lemma
-                            AND other.pos NOT IN ('adv','adj')) ORDER BY lemma"""):
-        if fixed.get(lemma) == 'phrase' and lemma.split(' ', 1)[0] not in OPEN_HEADS:
-            units[lemma] = 'adv'
     return units
 
 
@@ -223,8 +210,7 @@ def build_meanings(db, corrections, general=None, language=None):
     source['changes'] += ' General dialogue and verb review; proper-name collisions (see DATA-LICENSE.md).'
     source['changes'] += ' Indexed multiword names, idiomatic verb frames and product/service compounds.'
     source['changes'] += ' Added pronoun frames, compound spelling variants and unit-only verb roots.'
-    units = unit_index(db, fixed)
-    source['changes'] += ' Flagged reviewed adverbial expressions using independent part-of-speech evidence.'
+    units = unit_index(db)
     variants = unit_variants(db, fixed, units)
     # Display evidence only; keep sense order, level and the lookup index independent.
     reviewed_words = [key for key in reviewed if ' ' not in key]

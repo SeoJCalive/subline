@@ -273,7 +273,7 @@ def check(ctx, url):
     show('30,000 bees gather around the queen,')
     expect(layer.get_by_role('button',name='벌',exact=True)).to_be_visible()
     expect(layer.locator('.below').filter(has_text='밀봉')).to_have_count(0)
-    for caption,word,meaning in [('midwife','midwife','산파'),('stage manager','manager','무대감독')]:
+    for caption,word,meaning in [('midwife','midwife','산파'),('stage manager','stage manager','무대감독')]:
         show(f'[{caption}] Breathe, Your Grace.')
         button = layer.get_by_role('button',name=word,exact=True)
         expect(layer.locator('.below').filter(has_text=meaning)).to_have_count(0)

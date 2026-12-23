@@ -1,7 +1,7 @@
 import {loadParser, loadExpressions} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
-import {markMeanings, lexemes} from './meanings.mjs';
+import {markMeanings, lexemes, family} from './meanings.mjs';
 import {packURL, readAsset} from './locale.mjs';
 
 const json = async url => (await readAsset(url)).json();
@@ -11,10 +11,6 @@ const pos = {NOUN:'noun', PROPN:'noun', VERB:'verb', ADJ:'adj', ADV:'adv', ADP:'
 const otherParts = {PRON:'pron', CCONJ:'conj', SCONJ:'conj', INTJ:'intj', NUM:'num', DET:'det', PART:'particle', AUX:'verb'};
 const dictionaryParts = [...new Set([...Object.values(pos), 'phrase','prep_phrase', ...Object.values(otherParts)])];
 const transitiveReading = new Map([['get together','gather'], ['break in','train'], ['piss off','anger']]);
-function family(frame) {
-  if (frame.startsWith('particle')) return 'phrasal';
-  return frame === 'fixed' || frame === 'verb' ? 'idiom' : 'pair';
-}
 
 export async function loadMeanings(tag) {
   const index = await json(packURL(tag,'meanings.json')).catch(() => null);
@@ -97,14 +93,16 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   const names = new Set(index?.names);
   const reviewed = new Set(index?.reviewed), interjections = new Set(index?.interjections);
   // The dictionary owns the order. Retain all supplied senses for manual lookup.
-  function entry(lemma, surface, part, ranges, group) {
-    const key = surface.toLowerCase().replaceAll('’',"'");
-    const word = lemma || (usable && index.forms[key+'|'+part]) || key;
-    const senses = usable && index.entries[word+'|'+part];
-    return {word,pos:part,ranges,senses:senses || [],family:group};
+  function expression(word, part, ranges, gloss) {
+    const pos = index?.fixed?.[word] || part;
+    let senses = index?.entries[word+'|'+pos] || index?.entries[word+'|phrase'] || [];
+    const group = family(dictionary,word,part,senses);
+    // Keep secondary readings for pairs, not unrelated homographs of fixed idioms.
+    if (usable && gloss && (!senses.length || group === 'pair')) senses = [...new Set([...senses,...gloss.split('; ')])];
+    return {word,pos,ranges,family:family(dictionary,word,part,senses),senses};
   }
   const analyze = async (text, previousCue = '') => {
-    const parse = [], tokens = [], phrasals = [];
+    const parse = [], tokens = [], phrasals = [], nodes = new Map();
     for (const turn of api.prepareUtterances(text, previousCue)) {
       const sentences = await parser.parse(turn.text);
       parse.push(sentences);
@@ -114,21 +112,26 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         const a = turn.start + t.start - turn.prefix, b = a + t.end - t.start;
         const next = sentence.tokens[i+1];
         const head = sentence.tokens[t.head-1];
-        tokens.push({surface:text.slice(a,b),pos:pos[t.upos] || 'other',ranges:[[a,b]],upos:t.upos,deprel:t.deprel,
+        const object = t.upos === 'VERB' && sentence.tokens.find(child => child.head === t.id && child.deprel === 'obj');
+        const token = {surface:text.slice(a,b),pos:pos[t.upos] || 'other',ranges:[[a,b]],upos:t.upos,deprel:t.deprel,parent:head,
           namePart:(head?.upos === 'PROPN' && t.deprel === 'compound') ||
             (next?.upos === 'PROPN' && next.head === t.id && next.deprel === 'flat'),
           modifiesNext:next?.upos === 'NOUN' && head === next &&
             (t.upos === 'NOUN' && t.deprel === 'compound' || t.upos === 'ADJ' && t.deprel === 'amod'),
-          object:t.upos === 'VERB' && sentence.tokens.find(child => child.head === t.id && child.deprel === 'obj')?.form,
+          object:object?.form,objectPos:object?.upos,
+          quantified:sentence.tokens[i-1]?.upos === 'NUM',
           beforeVerb:next?.upos === 'VERB',
-          beforeInfinitive:next?.upos === 'PART' && next.deprel === 'mark' && sentence.tokens[i+2]?.upos === 'VERB'});
+          beforeInfinitive:next?.upos === 'PART' && next.deprel === 'mark' && sentence.tokens[i+2]?.upos === 'VERB'};
+        nodes.set(t,token);
+        tokens.push(token);
       }
     }
+    for (const token of tokens) token.parent = nodes.get(token.parent);
     const {items, targets} = api.analyze(text, dictionary, {parse, previousCue, mapDependencies});
-    let words = [];
+    const groups = [];
     for (const {kind,label,ranges} of items) {
       if (kind !== 'expression') continue;
-      const target = targets.find(t => t.expression && t.lemma === label);
+      const target = targets.find(t => t.expression && t.lemma === label && t.ranges[0][0] === ranges[0][0]);
       if (!target) continue;
       // A lexical entry can include the intervening object. Prefer the parser's
       // separated verb spans for the underline when both edges coincide.
@@ -137,14 +140,11 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         i.kind === 'verb' && i.ranges.length === 2 && i.ranges[0][0] === ranges[0][0] &&
         i.ranges[1][1] === ranges.at(-1)[1]);
       const name = split ? parts[0]+' '+parts[2] : label;
-      const [a,b] = name.split(' ');
-      const match = dictionary.heads.get(a)?.get(b)?.find(e => e.lemma === name && e.pos === target.pos);
-      const item = entry(name,target.surface,target.pos,split?.ranges || ranges,family(match?.frame || 'fixed'));
-      if (usable && !item.senses.length && target.gloss) item.senses = target.gloss.split('; ');
-      words.push(item);
+      const item = expression(name,target.pos,split?.ranges || ranges,target.gloss);
+      // Only findPhrasals can mark a plain verb and particle. Others wait until the user lists them.
+      if (item.family === 'phrasal' && (parts.length === 2 || split || !item.senses.length)) item.registeredOnly = true;
+      groups.push(item);
     }
-    // Even when underlines are off, use the particle to disambiguate the verb.
-    // Keep the original token's word, rank and range; never cover a split object.
     for (const token of tokens) {
       const start = token.ranges[0][0];
       token.lexical = false;
@@ -153,30 +153,26 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         if (t.ranges.length === 1 && t.ranges[0][1] === token.ranges[0][1]) token.lexical = true;
         return t.pos === token.pos && t.surface === token.surface;
       });
-      token.lemma = target?.lemma;
-      if (token.pos === 'verb') token.phrasal = words.find(w => w.family === 'phrasal' &&
-        w.pos === 'verb' && w.ranges[0][0] === start);
+      if (target?.lemma && !target.lemma.includes(' ')) token.lemma = target.lemma;
     }
     const hits = usable ? api.lookup(tokens,dictionary,index,text,3,lexical).hits : [];
-    // Replace only the underline candidates, after the original verb hints have been consumed.
-    const original = words;
-    words = phrasals.map(({word,ranges}) => {
-      const known = original.find(w => w.word === word && w.pos === 'verb');
-      const item = known ? {...known, ranges, family:'phrasal'} : entry(word,word,'verb',ranges,'phrasal');
+    for (const {word,ranges,registeredOnly} of phrasals) {
+      const known = groups.find(w => w.word === word && w.ranges[0][0] === ranges[0][0]);
+      const item = known || expression(word,'verb',ranges);
+      Object.assign(item,{ranges,registeredOnly,family:'phrasal'});
       // A direct object changes the reading, not the detected verb or its spans.
       const transitive = locale.transitiveSenses[transitiveReading.get(word)];
       if (transitive && item.senses.includes(transitive) && tokens.find(t => t.ranges[0][0] === ranges[0][0])?.object)
         item.senses = [transitive, ...item.senses.filter(s => s !== transitive)];
-      return item;
-    });
-    for (const item of original) if (item.family !== 'phrasal') words.push(item);
+      if (!known) groups.push(item);
+    }
     const singles = tokens.map(({surface,pos,ranges,lemma}) => {
       const hit = hits.find(h => h.ranges === ranges);
       const word = hit?.word || lemma || surface.toLowerCase(), part = hit?.pos || pos;
-      return {word,pos:part,ranges,senses:hit?.meanings || [],reviewed:reviewed.has(word+'|'+part),
+      return {word,pos:part,ranges,senses:hit?.senses || [],focus:hit?.focus,reviewed:reviewed.has(word+'|'+part),
         interjection:interjections.has(surface.toLowerCase())};
     });
-    if (usable) markMeanings(text,tokens,singles,index.entries,names,index.fixed,index.units,words,index.variants,locale);
+    if (usable) markMeanings(text,tokens,singles,index.entries,names,index.fixed,index.units,groups,index.variants,dictionary);
     // Fill the remaining entries last, so that they cannot displace a reading chosen above.
     if (usable) for (const [i,item] of singles.entries()) {
       const {surface,upos,deprel} = tokens[i], key = surface.toLowerCase().replaceAll('’',"'");
@@ -184,6 +180,15 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       if (item.senses.length || key.startsWith("'")) continue;
       const slot = upos === 'PRON' && deprel === 'nmod:poss' ? 'det' : otherParts[upos];
       const [own] = readings(index,key,upos === 'INTJ' ? ['intj','particle'] : [slot]);
+      // "Honey, wait!" uses honey as "Thanks, honey." does, however the parser tags it.
+      const spoken = upos === 'INTJ' && readings(index,key).map(r =>
+        api.lookup([{...tokens[i],pos:r.pos}],dictionary,index,text,3,lexical).hits[0]).find(hit => hit?.focus);
+      if (spoken) {
+        const {word,senses,focus} = spoken;
+        Object.assign(item,own ? {word:own.word,focus,senses:[...new Set([...senses.slice(0,focus),...own.senses,...senses])]}
+          : {word,senses,focus,pos:spoken.pos});
+        continue;
+      }
       if (own && upos !== 'AUX') {
         Object.assign(item,{word:own.word,senses:own.senses});
         continue;
@@ -197,7 +202,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       Object.assign(item,{word,uncertain:true,mixed:matches.length > 1,senses:[...new Set(matches.flatMap(r => r.senses))]});
       if (matches.length === 1 && Object.values(pos).includes(matches[0].pos)) item.pos = matches[0].pos;
     }
-    words.push(...singles);
+    const words = singles.concat(groups);
     // prepareUtterances masks captions for syntax. Resolve them separately for
     // click/Shift+click without creating automatic candidates for metadata.
     // A sound in round brackets still follows its word's own rule.

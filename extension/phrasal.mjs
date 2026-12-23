@@ -40,6 +40,7 @@ const ambiguous = new Set([
 ]);
 
 // Coordinates are local to the parsed turn, including any previous-cue prefix.
+// Ambiguous pairs are candidates only: registeredOnly means the user must ask for them.
 export function findPhrasals(tokens, {heads, roots}, turn, text) {
   const matches = [];
   const offset = turn.start - turn.prefix;
@@ -59,16 +60,18 @@ export function findPhrasals(tokens, {heads, roots}, turn, text) {
         const pair = lemma+' '+part;
         const longer = next && pair+' '+next.form.toLowerCase();
         const full = complements.has(longer) && clean(t,next);
+        let registeredOnly = false;
         if (!full && !(prep && !gap && prepositional.has(pair))) {
           if (!direct) continue;
-          const listed = particles.has(pair) || (!ambiguous.has(lemma) && heads.get(lemma)?.get(part)?.some(e =>
-            e.words.length === 2 && e.frame.startsWith('particle')));
-          if (!listed) continue;
+          const known = particles.has(pair) || heads.get(lemma)?.get(part)?.some(e =>
+            e.words.length === 2 && e.frame.startsWith('particle'));
+          if (!known) continue;
+          registeredOnly = !particles.has(pair) && ambiguous.has(lemma);
         }
         const end = offset + (full ? next : t).end;
         const ranges = gap ? [[offset + verb.start, offset + verb.end], [offset + t.start, end]]
           : [[offset + verb.start, end]];
-        matches.push({word:full ? longer : pair, ranges});
+        matches.push({word:full ? longer : pair, ranges, registeredOnly});
         break search;
       }
       // Up to five intervening tokens, with an object or modifier attached to the verb.

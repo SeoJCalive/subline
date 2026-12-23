@@ -1,5 +1,5 @@
 import {settings, setRule, toggle} from './preferences.mjs';
-import {automatic, lexemes} from './meanings.mjs';
+import {automatic, lexemes, marked, resolve} from './meanings.mjs';
 import {format} from './locale.mjs';
 
 const intersects = ([a,b], [x,y]) => a < y && x < b;
@@ -122,14 +122,10 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
     if (actions === liveActions && o.pauseOnLookup) document.querySelector('video')?.pause();
   };
   const top = grammar(cue,o,locale.grammarText), below = [];
-  const groups = cue.words.filter(w => w.family && (o[w.family] || store['rule:'+w.word] === 'show'));
-  const resolve = enabled => [...enabled, ...cue.words.filter(w => !w.family && !enabled.some(g => overlaps(g,w)))];
-  const words = resolve(groups);
-  // Keep underlines and click targets. Only automatic glosses prefer the longer unit.
-  const readings = groups.some(g => g.insideUnit) ? resolve(groups.filter(g => !g.insideUnit || store['rule:'+g.word])) : words;
-  for (const item of automatic(readings,cue.ranks,o,store)) {
+  const words = resolve(cue.words,o,store);
+  for (const item of automatic(words,cue.ranks,o,store)) {
     const prefix = o.posName && !item.mixed ? (fields[item.pos] || copy.other)+' · ' : '';
-    const choices = item.senses.slice(0,o.count).map((_,i) => prefix+item.senses.slice(0,i+1).join(' · ')).reverse();
+    const choices = item.senses.slice(0,Math.min(o.count,item.focus ?? o.count)).map((_,i) => prefix+item.senses.slice(0,i+1).join(' · ')).reverse();
     below.push({...item,choices,color:o.belowColor});
   }
   below.sort((a,b) => Boolean(b.family)-Boolean(a.family));
@@ -151,14 +147,14 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions) 
         {word:match[0].toLowerCase(), senses:[], pos:'other'};
       // A contiguous expression is one target. Never include an intervening object or slash.
       const previous = spans.at(-1);
-      if (item.family && previous?.item === item && !breaks.has(a) && !gap.trim()) {
+      if (previous?.item === item && !breaks.has(a) && !gap.trim()) {
         previous.el.append(gap,match[0]);
         previous.range[1] = range[1];
         continue;
       }
       row.append(gap);
       if (breaks.has(a) && spans.length) row.append(node('span','/','sl-slash'));
-      const el = node('button',match[0],item.family && o[item.family] ? 'sl-group' : '');
+      const el = node('button',match[0],marked(item,store) && o[item.family] ? 'sl-group' : '');
       const saved = !!store['saved:'+item.word];
       el.title = format(copy.wordHint,{word:item.word, action:saved ? copy.unsave : copy.save, panel:copy.panel});
       el.setAttribute('aria-pressed',saved);
