@@ -239,8 +239,9 @@ dialog .bar { flex:none; justify-content:flex-end; }
   mask:center / contain no-repeat url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path d='M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4' stroke='black' stroke-width='2' fill='none'/></svg>"); }
 .bar .close { padding:0; width:34px; height:34px; font:24px/1 Arial; color:var(--muted); }
 :is(#list,#recent) :is(.add,.remove) { flex:none; width:34px; height:34px; padding:0; color:var(--muted); font:22px/1 Arial; }
-#recent button { margin-left:auto; background:none; border:none; }
-#recent button:focus-visible { outline-offset:-3px; }
+#recent .row button { margin-left:auto; background:none; border:none; }
+#recent .row button:focus-visible { outline-offset:-3px; }
+#recent p button { padding:0; border:0; background:none; text-decoration:underline; }
 :is(#list,#recent) .add { color:var(--accent-text); }
 :is(#list,#recent) .remove:hover { color:var(--danger); background:var(--control-hover); }
 #sheet { overflow:auto; overscroll-behavior:contain; margin-top:8px; }
@@ -249,7 +250,7 @@ dialog .bar { flex:none; justify-content:flex-end; }
 #sheet .line > :first-child { margin-right:auto; }
 #sheet .line > :last-child { margin-left:auto; text-align:right; }
 #sheet :is(button,label) { white-space:nowrap; }
-#sheet a { color:var(--accent-text); text-underline-offset:.2em; }
+#sheet a,#recent p button { color:var(--accent-text); text-underline-offset:.2em; }
 aside[inert] { opacity:.45; }
 #empty { position:relative; top:45%; margin:0; text-align:center; color:var(--muted); word-break:keep-all; }
 #empty.plain { top:36%; }

@@ -72,7 +72,8 @@ function preview() {
     for (const {word} of cue.words) data['rule:'+word] = store['rule:'+word];
   } else if (activeTab === 4) {
     for (const {word} of cue.words) data['saved:'+word] = store['saved:'+word];
-    if (!cue.words.some(w => data['saved:'+w.word])) data['saved:coffee'] = true;
+    // Show what the mark looks like only to a reader who has saved a word.
+    if (saved.length && !cue.words.some(w => data['saved:'+w.word])) data['saved:coffee'] = true;
   } else {
     for (const key in appearance) data['option:'+key] = draft['option:'+key];
   }
@@ -329,8 +330,14 @@ function renderRecent() {
     row.append(el('b',word),gloss,wordAction(item,mine,() => setSaved(store,item,listed,!mine)));
     return row;
   }));
+  if (!rows.length) {
+    const hint = el('p'), link = el('button',copy.recentSearch), [before,after] = copy.recentHint.split('{search}');
+    // The list button stays when the first word replaces this hint, so it takes the focus back.
+    link.onclick = () => { $('#saved').focus(); $('#saved').click(); };
+    hint.append(before,link,after);
+    recent.append(hint);
+  }
   recent.children[focused]?.querySelector('button').focus();
-  if (!rows.length) recent.append(el('p',copy.recentHint));
 }
 let dictionarySenses = () => [];
 const listed = {language:tag,sensesOf:word => dictionarySenses(word)};
@@ -632,7 +639,7 @@ function updateControls() {
 }
 function update() {
   if (!system.open) resetDisplay();
-  updateControls(); lists(); status();
+  lists(); updateControls(); status();
 }
 function reloadLanguage() {
   if (chooseLanguage(languages,store.language,browser).tag === tag) return false;
