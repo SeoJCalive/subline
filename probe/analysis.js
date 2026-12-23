@@ -349,7 +349,7 @@
   // Compromise supplies the inflection, but its tags miss homographs. Settle what is
   // a verb or a participle from aligned UD evidence before verbs are grouped, without
   // changing lookup terms.
-  function verbEvidence(sentences, text) {
+  function verbEvidence(sentences, text, prefix) {
     const at = new Map();
     for (const {tokens} of sentences) {
       for (const token of tokens) at.set(token.start, {token, tokens});
@@ -388,6 +388,9 @@
       if (form === 'better' && (t.deprel === 'aux' || t.deprel === 'advmod' && before?.deprel === 'nsubj' && before.head === t.head
           && verb.upos === 'VERB' && headword(verb.form, 'verb') === word(verb.form))) return {...term, word: 'should', tags: ['Verb', 'Modal']};
       if (names.test(form) && t.upos === 'PROPN') return {...term, tags: ['Noun', 'ProperNoun'], verbal: false};
+      if (t.start === prefix && t.upos === 'AUX' && t.deprel === 'aux' && names.test(form) && tag(term, 'ProperNoun')) {
+        return {...term, tags: ['Verb', 'Modal']};
+      }
       const tags = tag(term, 'Particle') && !/^(?:ADP|ADV|PART)$/.test(t.upos) ? ['Noun'] : term.tags;
       if (!/^(?:VERB|AUX)$/.test(t.upos)) return tag(term, 'Auxiliary') ? term : {...term, tags, verbal: false, subject: /^nsubj/.test(t.deprel), adverbial: t.deprel === 'advmod' && !tag(term, 'Particle')};
       // There have been reported cases: the participle belongs to its noun.
@@ -482,6 +485,16 @@
       if (single && t.upos === 'VERB' && /^simple-/.test(label) && !/[^s]s$/i.test(t.form)
           && kids(tokens, t).some(v => v.end <= start && !(be.test(word(v.form)) && inverted(tokens, v, t) && !text.includes('?')) && (v.deprel === 'aux:pass' || v.deprel === 'aux'
             && (/^(?:did|having|'.+)$/.test(word(v.form)) || modal.test(word(v.form)) || be.test(word(v.form)) || have.test(word(v.form)))))) return;
+      // Adverbs can open a command (Just call, Never do that), without supplying a subject.
+      if ((label === 'simple-present' || label === 'simple-past' && samePast.test(word(t.form))) && t.upos === 'VERB' && mainClause(t) &&
+          headword(t.form, 'verb') === word(t.form) && tokens.at(-1).form !== '?' &&
+          !kids(tokens, t).some(v => /^nsubj/.test(v.deprel) || auxiliary(v))) {
+        const leading = tokens.slice(0, t.id - 1);
+        // Uncapitalized fragments can be continuations; aspectual still and stance adverbs also introduce omitted subjects.
+        if (leading.some(v => v.deprel === 'advmod' && v.head === t.id && !/(?:ly$|^still$)/i.test(v.form)) &&
+            /^\p{Lu}/u.test(leading.find(v => /^\p{L}/u.test(v.form))?.form ?? '') &&
+            leading.every(v => /^(?:ADV|PUNCT|INTJ|CCONJ)$/.test(v.upos) || v.deprel === 'vocative')) return 'imperative';
+      }
       if (/^simple-(?:present|past)$/.test(label) && samePast.test(word(t.form))) return pastOrPresent(t, tokens);
       // Everybody get down!: a singular subject without -s takes no present.
       const clause = t.deprel === 'cop' ? head : t;
@@ -519,7 +532,7 @@
     return {align, label, clitics, linked, said, groups: []};
   }
 
-  function verbChunks(terms, text, question, add, finite, evidence) {
+  function verbChunks(terms, text, question, add, finite, evidence, prefix) {
     const gap = (left, right) => !text.slice(left.end, right.start).trim();
     const before = (i, pattern) => pattern.test(terms[i - 1]?.word || '') && gap(terms[i - 1], terms[i]);
     const base = term => term && (/^(?:be|have|do)$/.test(term.word)
@@ -559,7 +572,9 @@
       const infinitive = before(start, /^to$/) && base(first);
       const chain = [first], included = infinitive ? terms.slice(start - 1, i + 1) : [first];
       let j = i;
-      if (question && !first.main && (clauseStart || terms.slice(0, i).every(term => !predicate(term))
+      const cueQuestion = prefix && first.start === prefix && (modal.test(first.word) || support.test(first.word)) &&
+        /^(?:i|you|he|she|it|we|they|there)$/.test(terms[i + 1]?.word);
+      if (question && !first.main && (clauseStart || cueQuestion || terms.slice(0, i).every(term => !predicate(term))
         && terms.slice(0, i).some(term => tag(term, 'QuestionWord') || /^(?:what|which|who|how|where|when|why)(?:'.+)?$/.test(term.word))) && (be.test(first.word)
         || have.test(first.word) || support.test(first.word) || modal.test(first.word))) {
         let k = i + 1, subject = false;
@@ -822,7 +837,7 @@
   // The parser reads the names Will and May as auxiliaries, and an 's behind a noun as a possessive or a
   // punctuation mark, even where the rest of its own tree leaves no room for that. Read both off the tree
   // once, before anything is named.
-  function settleParse(parsed, dictionary) {
+  function settleParse(parsed, dictionary, prefix) {
     return parsed.map(sentence => {
       const tokens = sentence.tokens.map(t => ({...t}));
       const kids = t => tokens.filter(v => v.head === t.id);
@@ -845,7 +860,8 @@
         // one; Will?, Will Byers, Will didn't know and Did Will leave? have none.
         const verb = head && tokens.find(v => v.start >= t.end && word(v.form) !== "n't" && (v === head && /^(?:VERB|AUX)$/.test(v.upos) || v.head === t.head && auxiliary(v)));
         const plain = verb && !modal.test(word(verb.form)) && headword(verb.form, 'verb') === word(verb.form);
-        const inside = t.id > 1 && tokens[t.id - 2].upos !== 'PUNCT' && tokens.some(v => /^[a-z]{4}/.test(v.form));
+        const cueQuestion = t.start === prefix && tokens.at(-1).form === '?' && /^(?:i|you|he|she|it|we|they|there)$/.test(word(next?.form ?? ''));
+        const inside = !cueQuestion && t.id > 1 && tokens[t.id - 2].upos !== 'PUNCT' && tokens.some(v => /^[a-z]{4}/.test(v.form));
         if (t.deprel === 'aux' && plain && !inside && next.upos !== 'PUNCT' && !kids(head).some(v => v.id < t.id && auxiliary(v))) continue;
         t.upos = 'PROPN';
         if (!/^(?:aux|discourse|punct)/.test(t.deprel)) continue;
@@ -903,7 +919,7 @@
     const turns = prepareUtterances(text, previousCue);
     for (let i = 0; i < turns.length; i++) {
       const {text: raw, start, prefix} = turns[i];
-      const parsed = parse?.[i] && settleParse(parse[i], dictionary);
+      const parsed = parse?.[i] && settleParse(parse[i], dictionary, prefix);
       const project = !start && !prefix ? ranges => ranges : ranges => ranges
         .filter(([a, b]) => a === b ? a >= prefix : b > prefix)
         .map(([a, b]) => [start + Math.max(a - prefix, 0), start + b - prefix]);
@@ -993,7 +1009,7 @@
       const covered = new Set();
       const chunks = [];
       const syntax = dictionary && parsed && expressionSyntax(parsed);
-      const evidence = parsed && verbEvidence(parsed, text);
+      const evidence = parsed && verbEvidence(parsed, text, prefix);
       for (const sentence of sentences) {
         const visible = [], grammar = [];
         for (const term of sentence.terms) {
@@ -1009,7 +1025,7 @@
               start: start - suffix.length, end, index: grammar.length});
           }
         }
-        verbChunks(evidence ? evidence.align(grammar) : grammar, text, sentence.text.endsWith('?'), add, finite, evidence);
+        verbChunks(evidence ? evidence.align(grammar) : grammar, text, sentence.text.endsWith('?'), add, finite, evidence, prefix);
         matchExpressions(visible, source, prefix, dictionary, add, target, covered, syntax);
         const sentenceIndex = sentence.terms[0]?.index[0];
         let groups = verbs.filter(group => group.terms[0].index[0] === sentenceIndex);

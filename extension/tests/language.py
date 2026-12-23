@@ -228,6 +228,7 @@ def check(context, url):
     check_save(ui,player,worker)
     check_toggles(ui,worker)
     check_readings(ui)
+    check_grammar(ui)
     check_overlap(ui)
     check_theme(ui,player,worker)
     worker.evaluate('chrome.action.openPopup()')
@@ -1098,6 +1099,34 @@ def check_readings(ui):
     # Every other noun has an article, and every other verb a to: their meanings wait for a click.
     assert words['It is a glass.|a']['senses'][0] == '하나의' and words['It is a glass.|a']['uncertain'] and words['I need to leave.|to']['uncertain']
     assert "That's right.|'s" not in words
+
+
+def check_grammar(ui):
+    cases = [
+        ('Just close the curtains.', '', [('form', 'imperative', 'Just close', None), ('role', 'object', 'the curtains', None)]),
+        ('I just close the curtains.', '', [('role', 'subject', 'I', None), ('form', 'simple-present', 'just close', None), ('role', 'object', 'the curtains', None)]),
+        ("Wasn't this your ticket?", '', [('form', 'simple-past', "Wasn't", None), ('role', 'subject', 'this', None), ('role', 'complement', 'your ticket', None)]),
+        ("You bought it, didn't you?", '', [('role', 'subject', 'You', None), ('form', 'simple-past', 'bought', None), ('role', 'object', 'it', None), ('form', 'simple-past', "didn't", None), ('role', 'subject', 'you', None)]),
+        ('Drop it, you coward!', '', [('form', 'imperative', 'Drop', None), ('role', 'object', 'it', None)]),
+        ('Your Honor, I object.', '', [('role', 'subject', 'I', None), ('form', 'simple-present', 'object', None)]),
+        ("The window hasn't been cleaned.", '', [('role', 'subject', 'The window', None), ('form', 'passive-present-perfect', "hasn't been cleaned", None)]),
+        ('Will you lend me a pen?', 'I need your answer before', [('form', 'simple-future', 'Will…lend', None), ('role', 'subject', 'you', None), ('role', 'indirect-object', 'me', None), ('role', 'object', 'a pen', None)]),
+        ('Are you glad you came out?', 'I like it', [('form', 'simple-present', 'Are', None), ('role', 'subject', 'you', None), ('role', 'complement', 'glad', None), ('role', 'subject', 'you', None), ('form', 'simple-past', 'came out', None)]),
+    ]
+    actual = ui.evaluate("""async cases => {
+      const {prepare} = await import('./pipeline.mjs');
+      const analyze = await prepare('ko', await import('./locales/ko.mjs'));
+      const result = [];
+      for (const [line, previous] of cases) {
+        const {items} = await analyze(line, previous);
+        result.push(items.filter(i => i.kind === 'form' || i.kind === 'role')
+          .sort((a,b) => a.ranges[0][0] - b.ranges[0][0])
+          .map(i => [i.kind,i.label,i.ranges.map(r => line.slice(...r)).join('…'),i.meaning ?? null]));
+      }
+      return result;
+    }""", [[line, previous] for line, previous, _ in cases])
+    for (line, _, expected), annotations in zip(cases, actual):
+        assert annotations == [list(item) for item in expected], (line, annotations)
 
 
 def check_overlap(ui):

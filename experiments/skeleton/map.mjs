@@ -5,6 +5,7 @@ const be = /^(?:am|is|are|was|were|be|been|being|'m|'re|'s)$/i;
 const base = token => token.deprel?.split(':')[0];
 const surface = token => token.form.replaceAll('’', "'").toLowerCase();
 const owner = /^['’]s?$/i;
+const subjectPronoun = /^(?:i|you|he|she|it|we|they|this|that|these|those|there)$/;
 const direction = /^(?:up|out|off|on|in|away|back|over|around|down|along|by|through|together|apart|aside|ahead|forward)$/;
 const limit = /^(?:just|only|even|not|almost|nearly|about|exactly|precisely|quite|merely|roughly|hardly|barely|right|straight|halfway|far|all|more)$/;
 const localDirection = /^(?:up|down|in|out|over|back|around)$/;
@@ -224,6 +225,30 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         (noun.deprel === 'conj' && noun.head === d.id || d.deprel === 'parataxis' && d.head === noun.id));
       return { ...t, head: said ? said.id : t.head };
     });
+    // Inverted contracted auxiliaries leave their subject after n't, not in the preceding clause or predicate.
+    for (const aux of tokens) {
+      const neg = tokens[aux.id], who = tokens[aux.id + 1], after = tokens[aux.id + 2];
+      if (aux.upos !== 'AUX' || !neg || surface(neg) !== "n't" || !who || !subjectPronoun.test(surface(who))) continue;
+      const before = tokens[aux.id - 2];
+      if (before?.form === ',' && after?.form === '?') {
+        const outer = aux.head === who.id ? who.head : aux.head;
+        const head = outer < aux.id ? outer : 0;
+        Object.assign(aux, {head, deprel: head ? 'parataxis' : 'root'});
+        Object.assign(neg, {head: aux.id, deprel: 'advmod'});
+        Object.assign(who, {upos: 'PRON', head: aux.id, deprel: 'nsubj'});
+      } else if ((!before || before.end <= prefix || /^[.!?]$/.test(before.form)) && be.test(surface(aux)) && after &&
+          !/^(?:PUNCT|ADP)$/.test(after.upos) && !/^(?:nsubj|expl)/.test(who.deprel) && surface(who) !== 'there') {
+        const predicate = tokens[aux.head - 1] ?? tokens.find(d => d.id > who.id && /^(?:nsubj|obj)$/.test(d.deprel) && (d.head === aux.id || d.head === neg.id));
+        if (!predicate || predicate.id <= who.id || predicate.upos === 'VERB') continue;
+        const root = tokens.find(d => d.deprel === 'root');
+        if (root === aux || root === neg || predicate.head === aux.id || predicate.head === neg.id) {
+          Object.assign(predicate, {head: 0, deprel: 'root'});
+        }
+        Object.assign(aux, {head: predicate.id, deprel: 'cop'});
+        Object.assign(neg, {head: predicate.id, deprel: 'advmod'});
+        Object.assign(who, {upos: 'PRON', head: predicate.id, deprel: 'nsubj'});
+      }
+    }
     // He's not like that, In case you wonder: a preposition is the case of the noun behind it.
     for (const t of tokens) {
       const behind = base(t) === 'mark' && tokens.find(d => d.id > t.id && d.head === t.head && /^(?:obl|nmod)$/.test(d.deprel));
@@ -339,27 +364,47 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     // A carried-over clause need not have a comma before the new cue's address.
     for (const t of tokens) {
       if (base(t) === 'vocative') add(null, phrase(t));
-      else if (roles[base(t)] && /^(NOUN|PROPN|INTJ)$/.test(t.upos)) {
-        const parts = phrase(t), start = Math.min(...parts.map(p => p.start)), end = Math.max(...parts.map(p => p.end));
+      else if (surface(t) === 'you' && /^(?:NOUN|PROPN|VERB)$/.test(tokens[t.id]?.upos ?? '') &&
+          /^(?:parataxis|vocative)$/.test(tokens[t.id].deprel) && /^[.!]$/.test(tokens[t.id + 1]?.form ?? '') &&
+          verbs.some(v => v.name === 'imperative' && v.ranges.at(-1)[1] <= t.start) &&
+          !kids(tokens[t.id]).some(d => d !== t && /^(?:nsubj|obj|aux|cop)$/.test(base(d)))) {
+        // An address after a command is not a second clause. Leave its existing word boundaries alone.
+        add(null, [t]);
+        add(null, [tokens[t.id]]);
+      } else if (/^(?:NOUN|PROPN|INTJ|ADJ)$/.test(t.upos) && !modifier.test(base(t))) {
+        const whole = phrase(t), parts = prefix && t.start >= prefix ? whole.filter(v => v.start >= prefix) : whole;
+        const start = parts[0].start, end = parts.at(-1).end;
         const carried = prefix && start >= prefix && !text.slice(prefix, start).trim() && /^[A-Z]/.test(t.form);
         const duplicate = t.deprel === 'nsubj' && kids(tokens[t.head - 1]).some(d => d !== t && d.deprel === 'nsubj');
         const listed = kids(t).some(d => base(d) === 'conj' || carried && base(d) === 'appos');
-        const initial = (carried || duplicate && start === tokens[0].start) && !listed && /^\s*,/.test(text.slice(t.end));
-        // No object follows a comma: I told her, Frank.
-        const final = (duplicate || base(t) !== 'nsubj') && text.slice(0, start).trimEnd().endsWith(',') && /^\s*(?:[,.!?]|$)/.test(text.slice(end));
+        const next = tokens[parts.at(-1).id], commaAfter = next?.form === ',', after = commaAfter ? tokens[next.id] : next;
+        const subjectFollows = after?.deprel.startsWith('nsubj') && after.head > after.id && !parts.includes(tokens[after.head - 1]);
+        const atOpening = start === tokens[0].start || carried;
+        const possessor = kids(t).some(d => d.deprel === 'nmod:poss');
+        const detached = atOpening && subjectFollows && !/^(?:obl|advmod)$/.test(base(t)) &&
+          !kids(t).some(d => d.start >= start && /^(?:case|acl)/.test(d.deprel)) &&
+          (commaAfter && (t.upos === 'PROPN' || possessor || base(t) === 'dislocated') ||
+            possessor && duplicate && /^(?:PRON|PROPN)$/.test(after.upos));
+        const secondObject = commaAfter && subjectFollows && base(t) === 'obj' && kids(tokens[t.head - 1]).some(d => d.id < t.id && d.deprel === 'obj');
+        const initial = !listed && commaAfter && roles[base(t)] && (carried || duplicate && atOpening);
+        // No object follows a comma: I told her, Frank. Neither does a bare nominal complement after a complete verb.
+        const final = (duplicate || base(t) !== 'nsubj') && text.slice(0, start).trimEnd().endsWith(',') &&
+          /^\s*(?:[,.!?]|$)/.test(text.slice(end)) && (roles[base(t)] && t.upos !== 'ADJ' ||
+            /^(?:conj|xcomp)$/.test(base(t)) && !kids(t).some(d => /^(?:case|cc)$/.test(base(d))) &&
+            (t.upos === 'PROPN' || possessor || nominal.test(t.upos) && /^\s*[.!?]/.test(text.slice(end))));
         // MAN 1: on a line of its own names the speaker, even after an unfinished line.
-        const cue = /\n[ \t]*$/.test(text.slice(0, start)) && /^:(?=\s|$)/.test(text.slice(end));
+        const cue = roles[base(t)] && /\n[ \t]*$/.test(text.slice(0, start)) && /^:(?=\s|$)/.test(text.slice(end));
         // One comma never parts a subject from its verb: Boys and girls, come on.
         const called = subtree(t, d => parts.includes(d) || /^(?:conj|cc)$/.test(base(d)) || modifier.test(base(d)));
         const comma = tokens[Math.max(...called.map(d => d.id))];
         const verb = comma?.form === ',' && tokens.slice(comma.id).find(d => d.upos !== 'INTJ');
         const opening = tokens.every(d => d.id > t.id || d.head === t.id || called.includes(d) || /^(?:INTJ|PUNCT|CCONJ)$/.test(d.upos));
         const parted = base(t) === 'nsubj' && opening && verb && (verb.id === t.head || verb.head === t.head && /^(?:aux|cop)$/.test(base(verb)));
+        // You will be, son. An adjective before an address can be tagged as a separate object.
+        const copulaAddress = nominal.test(t.upos) && tokens[t.id - 2]?.form === ',' && base(tokens[t.id - 3] ?? t) === 'cop' && tokens[t.id - 3].head === t.id;
+        const vocativeTail = base(next ?? t) === 'vocative' && text.slice(0, start).trimEnd().endsWith(',') && /^\s*(?:[.!?]|$)/.test(text.slice(next.end));
         if (parted) add(null, called);
-        else if (initial || final || cue) add(null, parts);
-      } else if (/^(NOUN|PROPN)$/.test(t.upos) && tokens[t.id - 2]?.form === ',' && base(tokens[t.id - 3] ?? t) === 'cop' && tokens[t.id - 3].head === t.id) {
-        // You will be, son.
-        add(null, phrase(t));
+        else if (initial || detached || secondObject || final || cue || copulaAddress || vocativeTail) add(null, detached ? whole : parts);
       }
     }
     const addresses = new Set(chunks.flatMap(([name, parts]) => name === null ? parts : []));
