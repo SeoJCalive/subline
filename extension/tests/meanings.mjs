@@ -561,6 +561,8 @@ assert.deepEqual(joined("She wouldn’t go",[['She','PRON'],['would','AUX'],['n�
   [['she','She'],["wouldn't",'wouldn’t'],['go','go']]);
 assert.deepEqual(joined("They'd stay",[['They','PRON'],["'d",'AUX'],['stay','VERB']]),[["they'd","They'd"],['stay','stay']]);
 assert.deepEqual(joined("Let's go",[['Let','VERB'],["'s",'PRON'],['go','VERB']]),[["let's","Let's"],['go','go']]);
+// However the parser reads the 's.
+assert.deepEqual(joined("Let's go!",[['Let','VERB'],["'s",'PART','case'],['go','VERB']]),[["let's","Let's"],['go','go']]);
 assert.deepEqual(joined("The coffee's hot",[['The','DET'],['coffee','NOUN'],["'s",'AUX'],['hot','ADJ']]),
   [['the','The'],['coffee',"coffee's"],['hot','hot']]);
 assert.deepEqual(joined("nobody's fault",[['nobody','PRON','nmod:poss'],["'s",'PART','case'],['fault','NOUN']]),
@@ -650,6 +652,16 @@ for (const [before,sentence,now] of [['been','I have been ill.','been'],['miss',
   ['diningroom','','dining room'],['French horn','A French horn.','french horn'],['drew','Will you help Drew?','drew'],['drew','She drew it.','draw'],['fel','They felled it.','fell'],
   ['croutons','With croutons, please.','crouton'],['croutons','','croutons'],['croutons','croutons','croutons'],['teagues','Ms. Teagues!','teagues'],['mornin','Each mornin’, I wake.','morning']])
   assert.equal(currentName(later(),before,sentence),now,before+': '+sentence);
+// Words that stood alone in an earlier version may be one with others now. Only a sentence without the word by itself,
+// or a meaning that the whole alone has, tells so. Titles are one word whoever they belong to.
+const grouped = () => ({entries:{'ex|noun':['전 애인'],'ex-wife|noun':['전처'],'load|noun':['짐'],'loads of|phrase':['아주 많은'],'god|noun':['신'],'oh my god|phrase':['맙소사'],'look|verb':['보다'],'look for|verb':['찾다'],
+  'water bottle|noun':['물병'],'hot water bottle|noun':['탕파'],'majesty|noun':['폐하','위엄'],'your majesty|noun':['폐하'],'repress|verb':['억누르다'],'repressed|adj':['억눌린'],'i|pron':['나'],'do|verb':['하다']},
+  forms:{'loads|noun':'load','bottles|noun':'bottle','repressed|verb':'repress','did|verb':'do'},variants:{joined:{},closed:{},titles:{'your majesty':'majesty'}},renamed:{},verbs:new Set()});
+for (const [before,sentence,now,meaning] of [['ex','Lonnie’s ex-wife.','ex-wife'],['ex','My ex met his ex-wife.','ex'],['ex','','ex'],['i','I’m late.',"i'm"],['i','I know I’m late.','i'],['i',"I'm sure I'll go.",'i'],['do','He didn’t go.',"didn't"],
+  ['load','There’s loads of stuff.','loads of','아주 많은'],['load','There’s loads of stuff.','load','짐'],['load','Loads of men load it.','load','아주 많은'],['god','Oh my god.','god','신'],['look','I look for it.','look','보다'],
+  ['water bottle','Hot water bottles, sir.','hot water bottle','물병 · 물통'],['water bottle','A water bottle.','water bottle'],['your majesty','','majesty'],['majesty','Your Majesty.','majesty','폐하'],
+  ['repress','My sexually repressed friend.','repressed'],['repress','He repressed it.','repress']])
+  assert.equal(currentName(grouped(),before,sentence,meaning),now,before+': '+sentence);
 // An expression has its own tense meaning wherever its verb form, its adverbs and a contraction leave it in place.
 const tenses = {form:{'present-perfect':'이름','past-perfect':'이름','modal-perfect':'이름','passive-present':'이름',
   'passive-present-perfect':'이름','present-progressive':'이름'},

@@ -1055,11 +1055,15 @@ def check_toggles(ui,worker):
     row = lambda word, meaning, sentence: {'word':word,'meaning':meaning,'sentence':sentence,'title':'Test','addedAt':1}
     before = {'saved:cause':row('cause','원인 · 일으키다',"He quit 'cause he was tired."),'saved:em':row('em','그들을 · 그것들을',''),'saved:them':row('them','그들을','I saw them.'),
               'saved:bout':row('bout','','The bout lasted an hour.'),'saved:round':row('round','라운드',"'Round two,' he said."),'saved:til':row('til','',''),'rule:shoulda':'hide','rule:cause':'show',
-              'saved:lap top':row('lap top','노트북','My lap top.'),'saved:diningroom':row('diningroom','','In the diningroom.'),'rule:cell phone':'hide','ruleAdded:cell phone':3}
+              'saved:lap top':row('lap top','노트북','My lap top.'),'saved:diningroom':row('diningroom','','In the diningroom.'),'rule:cell phone':'hide','ruleAdded:cell phone':3,
+              'saved:load':row('load','아주 많은',"There's loads of stuff."),'saved:his majesty':row('his majesty','폐하','His Majesty left.'),
+              'saved:your majesty':row('your majesty','폐하','Your Majesty.'),'rule:your highness':'hide'}
     after = {'saved:because':{**before['saved:cause'],'word':'because','meaning':''},'saved:them':before['saved:them'],'saved:bout':before['saved:bout'],
              'saved:round':before['saved:round'],'saved:until':{**before['saved:til'],'word':'until'},"rule:should've":'hide','rule:because':'show',
              'saved:laptop':{**before['saved:lap top'],'word':'laptop'},'saved:dining room':{**before['saved:diningroom'],'word':'dining room'},
-             'rule:cellphone':'hide','ruleAdded:cellphone':3}
+             'rule:cellphone':'hide','ruleAdded:cellphone':3,'saved:loads of':{**before['saved:load'],'word':'loads of','meaning':''},
+             # Of two rows for one word, the second keeps its sentence under its old name.
+             'saved:majesty':{**before['saved:his majesty'],'word':'majesty','meaning':''},'saved:your majesty':before['saved:your majesty'],'rule:highness':'hide'}
     # The old rows go last.
     worker.evaluate('''async rows => {
       await chrome.storage.local.set(rows);

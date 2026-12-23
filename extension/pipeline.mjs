@@ -34,7 +34,8 @@ export function wordSearch(index) {
   const sensesOf = wordSenses(index);
   return (query, limit = 0) => {
     const matches = new Map();
-    function add(word, tier) {
+    function add(name, tier) {
+      const word = index.variants?.titles?.[name] || name;
       if (!matches.has(word)) matches.set(word,tier);
     }
     const [head,...rest] = query.split(' ');
