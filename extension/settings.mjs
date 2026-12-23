@@ -64,8 +64,8 @@ const demoActions = {
 function preview() {
   if (!cue) return;
   // Every tab previews the same draft. Only the last one marks saved words.
-  const data = {level:draft.level};
-  for (const {id} of fields) data['option:'+id] = draft['option:'+id];
+  const opts = chosen(), data = {level:opts.level};
+  for (const {id} of fields) data['option:'+id] = opts[id];
   for (const {word} of cue.words) data['rule:'+word] = store['rule:'+word];
   if (activeTab === 4) {
     for (const {word} of cue.words) data['saved:'+word] = store['saved:'+word];
@@ -140,21 +140,17 @@ $('#enabled').onchange = e => apply(() => local.set({enabled:e.target.checked}))
 // Only edited keys shadow the live store. A word action or another view can still update everything else.
 let draft;
 const defaults = settings({});
-function stage(field,value) {
-  if (field === 'topColor' || field === 'verbColor') {
-    const saved = settings(store), next = settings(draft);
-    next[field] = value;
-    const unchanged = next.topColor === saved.topColor && next.verbColor === saved.verbColor;
-    for (const color of ['topColor','verbColor']) {
-      if (unchanged) delete draft['option:'+color];
-      else draft['option:'+color] = next[color];
-    }
-    return;
+const verbColor = 'option:verbColor';
+const stage = (field,value) => { draft[field === 'level' ? field : 'option:'+field] = value; };
+// A choice is unsaved only while it differs from what is stored now, whoever stored it.
+function settle() {
+  for (const key of Object.keys(draft)) {
+    const stored = key === verbColor ? settings(store).verbColor : store[key] ?? defaults[key.replace('option:','')];
+    if (draft[key] === stored) delete draft[key];
   }
-  const key = field === 'level' ? field : 'option:'+field;
-  if ((store[key] ?? defaults[field]) === value) delete draft[key];
-  else draft[key] = value;
 }
+// Legacy profiles keep one colour for both marks. Choosing the grammar colour leaves the verbs as they were.
+const chosen = () => ({...settings(draft),verbColor:draft[verbColor] === store[verbColor] ? settings(store).verbColor : draft[verbColor]});
 $('#revert').onclick = () => {
   draft = Object.create(store);
   $('#applied').textContent = '';
@@ -163,6 +159,7 @@ $('#revert').onclick = () => {
 $('#done').onclick = $('#save').onclick = async e => {
   const finish = e.currentTarget.id === 'done';
   const changes = {...draft};
+  if ('option:topColor' in changes) changes[verbColor] = chosen().verbColor;
   if (finish) changes.configured = true;
   $('main').inert = true;
   try {
@@ -513,26 +510,28 @@ dialog.onclose = () => { clearRemoved(); renderRecent(); };
 // Like the draft, only what was chosen here and differs from what is in use.
 let display = {};
 function displaySettings() {
-  const dirty = picker.value !== tag || theme.value !== settings(store).theme;
+  const used = {language:tag,'option:theme':settings(store).theme};
+  for (const [select,key] of [[picker,'language'],[theme,'option:theme']]) {
+    if (display[key] === used[key]) delete display[key];
+    select.value = display[key] ?? used[key];
+  }
+  const dirty = Object.keys(display).length > 0;
   document.documentElement.dataset.theme = theme.value;
   $('#saveSystem').disabled = $('#revertSystem').hidden = !dirty;
-  $('#systemStatus').textContent = '';
+  if (dirty) $('#systemStatus').textContent = '';
 }
 function resetDisplay() {
-  picker.value = tag;
-  theme.value = settings(store).theme;
+  display = {};
+  $('#systemStatus').textContent = '';
   displaySettings();
 }
-picker.onchange = theme.onchange = displaySettings;
+picker.onchange = () => { display.language = picker.value; displaySettings(); };
+theme.onchange = () => { display['option:theme'] = theme.value; displaySettings(); };
 $('#revertSystem').onclick = resetDisplay;
 $('#saveSystem').onclick = async () => {
-  const changes = {};
-  if (picker.value !== tag) changes.language = picker.value;
-  if (theme.value !== settings(store).theme) changes['option:theme'] = theme.value;
   $('#saveSystem').disabled = true;
   try {
-    await local.set(changes);
-    $('#revertSystem').hidden = true;
+    await local.set({...display});
     flashApplied($('#systemStatus'));
   } catch {
     failure($('#systemStatus'),copy.saveError);
@@ -634,7 +633,8 @@ async function status() {
   $('#status').classList.toggle('off',off);
 }
 function updateControls() {
-  const opts = settings(draft);
+  settle();
+  const opts = chosen();
   const changed = new Set(Object.keys(draft).map(key =>
     (key === 'level' ? $('#levels') : document.getElementById(key.slice(7))).closest('section')));
   tabs.forEach((button,i) => {
@@ -663,13 +663,14 @@ function updateControls() {
   preview();
 }
 function update() {
-  if (!system.open) resetDisplay();
+  if (system.open) displaySettings();
+  else resetDisplay();
   lists(); updateControls(); status();
 }
 function reloadLanguage() {
   if (chooseLanguage(languages,store.language,browser).tag === tag) return false;
   history.replaceState({tab:tabs.findIndex(button => button.getAttribute('aria-pressed') === 'true'),
-    sample:$('#sample').selectedIndex, system:system.open, focus:document.activeElement === picker, draft:{...draft}},'');
+    sample:$('#sample').selectedIndex, system:system.open, focus:document.activeElement === picker, draft:{...draft}, display},'');
   location.reload();
   return true;
 }
@@ -679,7 +680,8 @@ draft = Object.assign(Object.create(store),restored?.draft);
 tab(restored?.tab ?? 0);
 if (restored) $('#sample').selectedIndex = restored.sample;
 if (restored?.system) {
-  resetDisplay();
+  display = restored.display;
+  displaySettings();
   system.showModal();
   if (restored.focus) picker.focus();
 }
