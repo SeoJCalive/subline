@@ -23,11 +23,12 @@ document.body.innerHTML = markup;
 const popup = chrome.extension.getViews({type:'popup'}).includes(window);
 if (popup) document.body.classList.add('popup');
 // Each toggle jumps to an example in which it changes something (see fieldSamples). In the popup and beside the
-// settings each fits its preview at the default size, or the slashes would go.
+// settings each fits its preview at the default size, or the slashes would go. No level hides the words that the
+// last five are about.
 const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'They made fun of him.', 'In the end, we won.',
-  'Books, letters, coffee,\na shadow, the throne.', 'Waves crash on a shore.',
-  'Her sharp voice echoed softly.', 'They abandoned the castle.',
-  'She stood beside him.', 'She knows everyone.'];
+  'Books, letters, coffee,\na shadow, the throne.', 'Beasts crawl on a shore.',
+  'Her eerie voice echoed softly.', 'They besieged the castle.',
+  'She stood underneath it.', 'She knows everyone.'];
 const samples = [5,0,6,0,0];
 const fieldSamples = {tense:0,feeling:0,verbs:0,roles:0,slash:0,phrasal:0,pair:3,idiom:4,chunks:6,count:6,posName:6,noun:6,adj:7,adv:7,verb:8,prep:9,other:10};
 let cue, analyze, selection = 0, activeTab;

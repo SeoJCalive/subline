@@ -253,6 +253,9 @@ def check(context, url):
             throw Error(`Popup did not fit: ${doc.body.offsetHeight}px in ${popup.innerHeight}px`);
         };
         await wait(() => doc.querySelector('.sl-layer'));
+        const note = doc.querySelector('#preview .below'), layer = doc.querySelector('.sl-layer');
+        if (doc.querySelectorAll('.sl-row').length !== 2 || !doc.querySelector('.sl-slash') ||
+            parseFloat(getComputedStyle(note).fontSize)*layer.style.zoom < 16) throw Error('Popup shrank the meanings');
         const sample = doc.querySelector('#sample');
         sample.selectedIndex = 1;
         sample.dispatchEvent(new Event('change'));
@@ -364,7 +367,7 @@ def check_preview(ui,worker):
         expect(ui.locator('#demoMeaning')).to_be_disabled()
         if i in (0,2):
             # With every gloss hidden, practice still takes a word that has one.
-            word = ui.get_by_role('button',name=['Books','','Waves'][i],exact=True)
+            word = ui.get_by_role('button',name=['Books','','Beasts'][i],exact=True)
             for pressed in ['true','false']:
                 ui.locator('#demoSave').click()
                 expect(word).to_have_attribute('aria-pressed',pressed)
@@ -496,8 +499,19 @@ def check_keyboard(ui,player,worker):
           const box = document.querySelector('subline-view').shadowRoot.querySelector('.sl-lookup').getBoundingClientRect();
           return innerWidth === width && box.left >= 0 && box.right <= width && box.top >= 0 && Math.abs(box.bottom-(top*height-8)) < 1;
         }''',arg=[width,height,top])
-    player.set_viewport_size(viewport)
     player.keyboard.press('Escape')
+    # On the lowest pictures the name and the first meaning come before the buttons.
+    player.evaluate("show('We saw a ferry.\\n- They took it.')")
+    for width, height in [(500,281),(380,214)]:
+        player.set_viewport_size({'width':width,'height':height})
+        player.wait_for_function('([width,height]) => innerWidth === width && innerHeight === height',arg=[width,height])
+        ferry.click(modifiers=['Shift'])
+        assert box.evaluate('''box => [box.querySelector('strong'),box.querySelector('.reading-summary')].every(e => {
+          const {left,top,bottom} = e.getBoundingClientRect();
+          return [top+2,bottom-2].every(y => e.contains(box.getRootNode().elementFromPoint(left+2,y)));
+        })'''), (width,height)
+        player.keyboard.press('Escape')
+    player.set_viewport_size(viewport)
     player.evaluate("visible.style.cssText = ''; show('She has given up coffee.')")
     expect(layer).to_be_visible()
     # Closed between subtitles, the lookup leaves the next words within reach of Tab.
@@ -964,7 +978,7 @@ def check_toggles(ui,worker):
     ui.locator('nav button').nth(2).click()
     ui.locator('#prep').check()
     expect(sample).to_have_text('전치사')
-    expect(ui.locator('#preview .below')).to_have_text(['옆에'])
+    expect(ui.locator('#preview .below')).to_have_text(['밑에 · 아래에'])
     ui.locator('#prep').uncheck()
     expect(ui.locator('#preview .below')).to_have_count(0)
     ui.locator('#other').check()
@@ -974,6 +988,17 @@ def check_toggles(ui,worker):
     expect(ui.locator('#preview .sl-lookup .meaning')).to_contain_text('그녀')
     ui.locator('#other').uncheck()
     expect(ui.locator('#preview .below')).to_have_count(0)
+    # Even at the level that hides the most words, each kind has a meaning to turn off.
+    ui.locator('nav button').first.click()
+    ui.locator('#levels input[value="3"]').check()
+    ui.locator('nav button').nth(2).click()
+    for kind, meaning in [('noun','짐승 · 괴물'),('verb','포위하다'),('adj','으스스한 · 섬뜩한'),('adv','부드럽게'),('prep','밑에 · 아래에')]:
+        for shown in (False, True):
+            ui.locator('#'+kind).set_checked(shown)
+            expect(ui.locator('#preview .below').filter(has_text=meaning)).to_have_count(int(shown))
+    ui.locator('#count').select_option('3')
+    expect(ui.locator('#preview .below').filter(has_text='짐승 · 괴물 · 야수')).to_be_visible()
+    ui.locator('#revert').click()
     # Each step to the right shows one meaning fewer, down to the words that have a rule of their own.
     worker.evaluate('chrome.storage.local.remove("rule:book").then(() => chrome.storage.local.set({"rule:coffee":"show"}))')
     ui.locator('nav button').first.click()

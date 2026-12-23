@@ -25,6 +25,7 @@
 /* Meanings scroll behind the buttons on a low picture. The bottom padding of the box belongs to this row. */
 .sl-lookup .actions { position:sticky; bottom:-16px; display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 -18px -16px; padding:0 18px 16px; background:var(--dialog); box-shadow:0 -6px 6px var(--dialog); }
 .sl-lookup .more { box-shadow:0 -1px var(--edge),0 -10px 10px -4px rgb(0 0 0 / 22%); }
+.sl-lookup .last { position:static; box-shadow:none; }
 @media (max-height:420px) {
   .sl-lookup { padding-block:10px; }
   .sl-lookup .meaning, .sl-lookup .also { margin:4px 0 6px; }
