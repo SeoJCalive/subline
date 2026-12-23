@@ -17,6 +17,20 @@ import build
 from smoke import HTTPServer, Player
 
 TAG = 'qaa-XA'  # ISO 639 reserved for local use, created only under TemporaryDirectory.
+# In the preview every size of the English is one visible step larger, and the names and meanings stay as they are.
+CHECK_SIZES = '''doc => {
+  const steps = [28,32,36,40,44,48].map(size => {
+    const select = doc.querySelector('#mainSize');
+    select.value = size;
+    select.dispatchEvent(new Event('change'));
+    return ['.sl-row button','.above','.below'].map(name => {
+      const e = doc.querySelector('.sl-layer '+name);
+      return parseFloat(getComputedStyle(e).fontSize)*e.currentCSSZoom;
+    });
+  });
+  if (steps.some((step,i) => i && (step[0] < steps[i-1][0]*1.06 || step.some((px,n) => n && Math.abs(px/steps[0][n]-1) > .03))))
+    throw Error('Preview hides the sizes: '+JSON.stringify(steps));
+}'''
 
 
 def add_fixture(ext, dictionary, work):
@@ -242,7 +256,7 @@ def check(context, url):
     check_overlap(ui)
     check_theme(ui,player,worker)
     worker.evaluate('chrome.action.openPopup()')
-    ui.evaluate('''async () => {
+    ui.evaluate('async () => { const checkSizes = '+CHECK_SIZES+''';
         const popup = chrome.extension.getViews({type:'popup'})[0];
         const doc = popup.document;
         const wait = async predicate => {
@@ -273,6 +287,14 @@ def check(context, url):
             await wait(() => doc.body.offsetHeight === popup.innerHeight &&
                 doc.documentElement.scrollHeight === popup.innerHeight && popup.innerWidth === 650);
         }
+        // Not even a dialogue, which fills the popup, hides a size.
+        doc.querySelectorAll('nav button')[3].click();
+        await wait(() => doc.querySelectorAll('.sl-row').length === 1);
+        sample.selectedIndex = 1;
+        sample.dispatchEvent(new Event('change'));
+        await wait(() => doc.querySelectorAll('.sl-row').length === 2);
+        checkSizes(doc);
+        doc.querySelector('#revert').click();
         // The list window sits inside the popup and does not resize it.
         doc.querySelector('#saved').click();
         await new Promise(requestAnimationFrame);
@@ -1060,11 +1082,13 @@ def check_toggles(ui,worker):
     viewport = ui.viewport_size
     ui.locator('nav button').nth(3).click()
     ui.locator('#mainSize').select_option('48')
-    for width, slashes in [(1000,2),(360,0),(viewport['width'],2)]:
+    for width, slashes in [(1000,2),(700,2),(360,0),(viewport['width'],2)]:
         ui.set_viewport_size({'width':width,'height':viewport['height']})
         ui.wait_for_function('''width => innerWidth === width &&
           document.querySelector('.sl-layer').getBoundingClientRect().width <= document.querySelector('#preview').clientWidth''',arg=width)
         expect(ui.locator('#preview .sl-slash')).to_have_count(slashes)
+        if width in (1000,700):
+            ui.evaluate(f'() => ({CHECK_SIZES})(document)')
     ui.locator('#revert').click()
     # Even at the level that hides the most words, each kind has a meaning to turn off.
     ui.locator('nav button').first.click()

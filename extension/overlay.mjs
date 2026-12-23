@@ -304,6 +304,7 @@ function annotate(row, notes, spans, {family,size:full,grow}, above, open, width
       el.onclick = e => { e.stopPropagation(); open(el,item); };
     }
     row.append(el);
+    item.width = w;
     item.choices = [label];
     item.meaning = '';
     extent = Math.max(extent,2*Math.abs(x-width/2)+w);
@@ -312,7 +313,7 @@ function annotate(row, notes, spans, {family,size:full,grow}, above, open, width
 }
 
 // Below this many pixels the strokes of Korean run together.
-const legible = 10;
+export const legible = 10;
 const rowPadding = 24;
 
 // English keeps its size first. The notes give way down to a legible size, and only then does
@@ -346,9 +347,11 @@ function layouts({row,spans}, edges, maxWidth) {
   add();
   const {left} = row.getBoundingClientRect();
   if (total > maxWidth) for (const [index,{el,range:[start]}] of spans.entries()) {
-    const text = el.previousSibling, gap = text.textContent;
-    if (!index || !/\s$/.test(gap)) continue;
-    // The space at the cut is not drawn.
+    if (!index) continue;
+    const before = el.previousSibling, slash = before.className === 'sl-slash';
+    const text = slash ? before.firstChild : before, gap = text.textContent;
+    if (!slash && !/\s$/.test(gap)) continue;
+    // The space at the cut is not drawn. A slash ends the row before it.
     range.setStart(text,gap.trimEnd().length);
     range.setEnd(text,gap.length);
     // Without a parsed boundary, at least keep an article or preposition with what follows it.
@@ -361,26 +364,31 @@ function layouts({row,spans}, edges, maxWidth) {
   return [...best.values()];
 }
 
+// Names and meanings that are already chosen need their room too.
+const roomFor = own => Math.max(0,...own.flat().map(notes => notes.reduce((n,{width=0}) => n+width,0)));
+
 // Another row, or a broken phrase, must each make the English larger by about one step of the size
 // setting (44 to 48px), the least a reader sees. Wrapped rows may cover half the picture. Move existing
 // nodes: a word keeps its click target, and the halves are not analysed as separate sentences.
 const visibleGain = 1.1;
-function wrap(rows, edges, share, maxWidth, maxHeight, o) {
+function wrap(rows, edges, share, maxWidth, maxHeight, o, {wrapped = maxHeight/2, gain = visibleGain, narrow = true} = {}) {
+  const crowded = roomFor(share(rows.map(row => row.spans))) > maxWidth;
   const plans = rows.reduce((plans,row) => {
-    const own = layouts(row,edges,maxWidth);
+    const own = layouts(row,edges,crowded ? 0 : maxWidth);
     return plans.flatMap(plan => own.map(layout => [...plan,layout]));
   },[[]]).map(plan => {
-    const lines = lanes(share(plan.flatMap(({at},i) => [0,...at].map((from,n) => rows[i].spans.slice(from,at[n])))));
-    const {scale} = fit(lines,Math.max(...plan.map(l => l.widest)),maxWidth,
-      lines.length > rows.length ? maxHeight/2 : maxHeight,true,o);
+    const own = share(plan.flatMap(({at},i) => [0,...at].map((from,n) => rows[i].spans.slice(from,at[n]))));
+    const {scale} = fit(lanes(own),Math.max(roomFor(own),...plan.map(l => l.widest)),maxWidth,
+      own.length > rows.length ? wrapped : maxHeight,narrow,o);
     // Both lines of a dialogue have to break before either grows. That counts as one more row.
-    return {plan,worth:scale/visibleGain**plan.reduce((n,l) => n+l.broken,Math.max(...plan.map(l => l.at.length)))};
+    return {plan,worth:scale/gain**plan.reduce((n,l) => n+l.broken,Math.max(...plan.map(l => l.at.length)))};
   });
   const {plan} = plans.reduce((a,b) => b.worth > a.worth ? b : a);
   for (let i=rows.length-1; i>=0; i--) for (const cut of plan[i].at.toReversed()) {
     const {row,spans} = rows[i], next = row.cloneNode(false), tail = spans.splice(cut);
     const gap = tail[0].el.previousSibling;
-    gap.textContent = gap.textContent.trimEnd();
+    if (gap.className === 'sl-slash') gap.style.margin = 0;
+    else gap.textContent = gap.textContent.trimEnd();
     while (gap.nextSibling) next.append(gap.nextSibling);
     row.after(next);
     rows.splice(i+1,0,{row:next,spans:tail});
@@ -391,7 +399,7 @@ const lanes = own => own.map(row => row.map(notes => notes.length > 0));
 const liveActions = {setRule,setSaved};
 // A video narrower than this drops the slashes of a line that does not fit and breaks it.
 export const narrowVideo = 800;
-// With a box, everything a video of the given size shows is made to fit the box.
+// With a box, everything a video of the given size shows is made to fit the box, no larger than the scale of the box.
 export function draw(root, cue, store, maxWidth, locale, actions = liveActions, maxHeight = innerHeight, box) {
   const {lookupText:copy, preferencesText:{fields}} = locale;
   const o = settings(store);
@@ -489,26 +497,27 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
     }
     return own;
   };
+  const lines = rows.length, edges = new Set(cue.items.filter(i => i.kind === 'boundary').map(i => i.ranges[0][0]));
   if (narrow) {
     for (const {row} of rows) {
       if (row.offsetWidth > maxWidth) for (const slash of row.querySelectorAll('.sl-slash')) slash.remove();
     }
-    const lines = rows.length;
-    wrap(rows,new Set(cue.items.filter(i => i.kind === 'boundary').map(i => i.ranges[0][0])),share,maxWidth,maxHeight,o);
+    wrap(rows,edges,share,maxWidth,maxHeight,o);
     if (rows.length > lines) maxHeight /= 2;
   }
-  for (const {spans} of rows) for (const s of spans) {
-    s.left = s.el.offsetLeft;
-    s.right = s.left+s.width;
-  }
-  const own = share(rows.map(row => row.spans));
-  // Rows keep room on both sides of the English, unless that room would cost its size.
-  const natural = layer.offsetWidth, used = lanes(own);
-  const spaced = used.map(row => row.includes(true) ? [true,true] : row);
-  let scale, extent = natural;
+  let scale, natural, extent;
   const place = (maxWidth, maxHeight, small) => {
+    for (const {spans} of rows) for (const s of spans) {
+      s.left = s.el.offsetLeft;
+      s.right = s.left+s.width;
+    }
+    const own = share(rows.map(row => row.spans));
+    natural = layer.offsetWidth;
+    extent = Math.max(natural,roomFor(own));
+    // Rows keep room on both sides of the English, unless that room would cost its size.
+    const used = lanes(own), spaced = used.map(row => row.includes(true) ? [true,true] : row);
     const [loose,tight] = [spaced,used].map(lines => ({lines,...fit(lines,extent,maxWidth,maxHeight,small,o)}));
-    const fitted = small && tight.scale > loose.scale ? tight : loose, {lines,grow} = fitted;
+    const fitted = (small || box) && tight.scale > loose.scale ? tight : loose, {lines,grow} = fitted;
     ({scale} = fitted);
     const width = Math.max(extent,maxWidth/scale);
     for (const [i,{row,spans}] of rows.entries()) {
@@ -521,9 +530,14 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
   };
   place(maxWidth,maxHeight,narrow);
   if (box) {
-    // The names and meanings are chosen by now. Only their size gives way.
+    // The slashes, names and meanings are chosen by now. Rows break before anything shrinks, and then all three
+    // lines shrink alike, or a larger one would seem to make the others smaller. Rows that the video broke itself
+    // stay as they are there while the box is nearly as wide.
+    const {scale:most = 1} = box, width = box.width/most, height = box.height/most;
     for (const note of layer.querySelectorAll('.sl-note')) note.remove();
-    place(box.width,box.height,true);
+    wrap(rows,edges,share,width,height,o,{wrapped:height,gain:rows.length > lines ? visibleGain : 1.02,narrow:false});
+    place(width,height,false);
+    scale *= most;
     layer.style.position = '';
   }
   if (extent > natural) layer.style.minWidth = extent+'px';

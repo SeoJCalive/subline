@@ -1,5 +1,5 @@
 import {appearance, complete, forget, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
-import {draw, glossed, narrowVideo, readings, rulePicker} from './overlay.mjs';
+import {draw, glossed, legible, narrowVideo, readings, rulePicker} from './overlay.mjs';
 import {resolve} from './meanings.mjs';
 import {prepare, wordSearch, wordSenses} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, loadMeanings, packURL, readAsset, readLanguages} from './locale.mjs';
@@ -78,12 +78,20 @@ function preview() {
     if (saved.length && !resolve(cue.words,settings(data),data).some(w => data['saved:'+w.word])) data['saved:coffee'] = true;
   }
   // In the popup, leave space for both positions even when two rows fill the preview.
-  const width = area.clientWidth-10, height = popup ? parseFloat(getComputedStyle(area).minHeight)-22 : innerHeight;
+  const width = area.clientWidth-2, height = popup ? parseFloat(getComputedStyle(area).minHeight)-22 : innerHeight;
   Object.assign(data,practice);
   // The small box takes no mark away. Only a window as narrow as a narrow video previews one.
-  const layer = popup || innerWidth >= narrowVideo ?
-    draw(area,cue,data,usualVideo.width-24,locale,demoActions,usualVideo.height,{width,height}) :
-    draw(area,cue,data,width,locale,demoActions,height);
+  const video = popup || innerWidth >= narrowVideo ? usualVideo : {width:innerWidth,height:innerHeight};
+  const show = (data, scale) => draw(area,cue,data,video.width-24,locale,demoActions,video.height,{width,height,scale});
+  let scale = 1;
+  // Where the sizes are chosen, one scale with room for the largest English shows every step up to it, unless the
+  // usual names would be too small to read.
+  if (activeTab === 3 && video === usualVideo) {
+    const {topSize,belowSize} = defaults;
+    const largest = {...data,'option:mainSize':+$('#mainSize').lastChild.value,'option:topSize':topSize,'option:belowSize':belowSize};
+    scale = Math.max(legible/topSize,show(largest).style.zoom);
+  }
+  const layer = show(data,scale);
   const gloss = layer.querySelector('.below');
   $('#demoMeaning').disabled = !gloss;
   // Kinds of words that are off can leave every level looking the same.

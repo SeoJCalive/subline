@@ -299,6 +299,8 @@ aside[inert] { opacity:.45; }
   aside { display:flex; flex-direction:column; gap:8px; }
   aside .bar { min-height:0; margin:0; gap:4px; }
   #preview { min-height:116px; padding-block:8px; background-size:108% auto; background-position:left 25%; }
+  /* Two rows of the largest English, so that a larger size does not push away the picker that chose it. */
+  body:not(.popup) #layout:has(#style:not([hidden])) #preview { min-height:214px; }
   .tips { margin:0; }
   .tips button { padding-block:4px; }
   #sample { padding:2px 4px; }
