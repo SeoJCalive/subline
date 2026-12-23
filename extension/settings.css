@@ -336,6 +336,7 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
 .popup #rows { row-gap:2px; padding-block:1px; }
 /* Opened rows scroll in the space of five, or the popup would change its size. */
 .popup #recent { --row:32px; max-height:calc(5*var(--row)); overflow-y:auto; }
+.popup #recent .row button { height:calc(var(--row) - 2px); margin-block:0; }
 @media (min-height:400px) and (max-height:579px) {
   body.popup { min-height:508px; }
   .popup header { height:42px; }
