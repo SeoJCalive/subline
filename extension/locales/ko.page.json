@@ -27,6 +27,7 @@
   "recentHeading": "최근 외울 단어",
   "levelHeading": "내 단어 수준",
   "levelHint": "뜻이 표시되는 단어 예시",
+  "levelOff": "뜻 자동 표시 꺼짐 · 단어 뜻 탭에서 켜세요",
   "meaningHeading": "한국어 뜻",
   "auto": "자막 아래에 자동으로 표시",
   "extra": "추가 뜻 표시",

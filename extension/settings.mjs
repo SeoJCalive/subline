@@ -627,6 +627,9 @@ function updateControls() {
   $('#done').hidden = Boolean(store.configured);
   $('h1').textContent = store.configured ? copy.title : copy.firstTitle;
   $(`#levels input[value="${opts.level}"]`).checked = true;
+  // Without automatic meanings, every level shows the same subtitles.
+  $('#levelHint').hidden = !opts.auto;
+  $('#levelOff').hidden = opts.auto;
   // Turning SubLine off greys out everything that only shapes the subtitles, like turning off the meanings does.
   const on = store.enabled !== false;
   for (const field of fields) {

@@ -864,6 +864,13 @@ def check_toggles(ui,worker):
     expect(ui.locator('#preview .sl-lookup p')).to_contain_text('그녀')
     ui.locator('#other').uncheck()
     expect(ui.locator('#preview .below')).to_have_count(0)
+    # Without automatic meanings every level is the same. The level tab says so before saving, too.
+    for auto in (False, True):
+        ui.locator('nav button').nth(2).click()
+        ui.locator('#auto').set_checked(auto)
+        ui.locator('nav button').first.click()
+        expect(ui.locator('#levelOff')).to_be_visible(visible=not auto)
+        expect(ui.locator('#levelHint')).to_be_visible(visible=auto)
     # The practice note says what the preview does not do. It never mentions saving settings.
     expect(ui.locator('aside h2 small')).to_have_text('연습용 · 목록에 안 담김')
     worker.evaluate('keys => chrome.storage.local.remove(keys)',['option:pair','option:feeling','option:prep','option:other'])
