@@ -19,7 +19,7 @@ header label:has(input) { font-weight:600; }
 h1,h2 { margin:0 auto 0 0; line-height:1.4; }
 h1 { font-size:34px; letter-spacing:-1px; color:var(--strong); }
 h2 { font-size:var(--t-xl); }
-label:has(input:enabled:not(:checked)):not(:hover),.line:not(:has(:disabled)) { color:var(--text-2); }
+label:has(input:enabled:not(:checked)):not(:hover),.line { color:var(--text-2); }
 main > .bar { margin:36px 0 24px; }
 .heading { margin-right:auto; }
 main:has(#done[hidden]) .heading small,.popup .heading small { display:none; }
@@ -38,7 +38,10 @@ button:enabled:hover,select:enabled:hover,input[type=color]:hover { background:v
 .bar .primary:enabled:active { background:var(--primary-active); }
 .bar :is(#revert,#revertSystem,#choose,#stopChoosing) { border-color:transparent; background:none; box-shadow:none; }
 #choose:enabled,#stopChoosing { color:var(--accent-text); font-weight:600; }
-button:disabled,select:disabled,label:has(:disabled),.line:has(:disabled) label { color:var(--off); cursor:default; }
+/* Whatever cannot be changed now fades in one way: its name, its hint and its value. A list row whose picker
+   lacks one choice can still be changed. */
+button:disabled,select:disabled,:is(label,.line):has(:is(input,select):disabled),
+:is(label,.line):has(:is(input,select):disabled) :is(label,small) { color:var(--off); cursor:default; }
 button:disabled,select:disabled { background:var(--control-off); box-shadow:none; }
 nav { gap:clamp(24px,3vw,48px); border-bottom:1px solid var(--line); }
 nav button { padding:12px 0; border:none; font-weight:600; background:none; color:var(--muted); border-radius:0; }
@@ -138,10 +141,10 @@ input:disabled { cursor:default; }
   #chooseAll:indeterminate { background:linear-gradient(var(--on-accent) 0 0) center / 10px 2px no-repeat var(--accent); }
   label:hover input:enabled { border-color:var(--strong); }
   label:active input:enabled { filter:brightness(.75); }
-  input[type=checkbox]:disabled { filter:grayscale(1); opacity:.47; }
+  input:disabled { opacity:.47; }
+  input:is([type=checkbox],[type=radio]):disabled { filter:grayscale(1); }
 }
 label:has(input:enabled):hover { color:var(--strong); }
-#levels:has(:disabled) { opacity:.55; }
 /* One scale: the further up, the more meanings. */
 #levels { background:var(--card); border-radius:var(--r-l); box-shadow:0 0 0 1px var(--card-edge); overflow:hidden; }
 #levels label { padding:12px 18px; white-space:nowrap; }
@@ -153,6 +156,8 @@ label:has(input:enabled):hover { color:var(--strong); }
 #levels label:active { box-shadow:var(--press); }
 #levels span { margin-left:auto; font:var(--t-l) Arial; color:var(--muted); }
 #levels label:has(:checked) span { color:var(--accent-text); }
+#levels label:has(:disabled) span { color:inherit; }
+#levels label:has(:checked:disabled) { background:var(--hover); }
 input[type=text] { flex:1; min-width:0; cursor:text; background:var(--field); border-color:var(--field-edge); }
 input[type=text]:hover { border-color:var(--check-edge); }
 input[type=text]::placeholder { color:var(--off); }
