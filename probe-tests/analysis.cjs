@@ -146,6 +146,7 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   assert.equal(settle(['Head','NOUN','root',0],['home','ADV','advmod',1],['?','PUNCT','punct',1])[0].upos, 'NOUN');
   // Back off! is what the dictionary lists, and the dictionary tells what be makes a state of.
   assert.deepEqual([['off','compound:prt'],['home','advmod']].map(([form,deprel]) => settle(['Back','ADV','root',0],[form,'ADV',deprel,1])[0].upos), ['VERB','ADV']);
+  assert.deepEqual(settle(['lost','VERB','root',0],['paid','VERB','conj',1]).map(t => !!t.state), [true,false]);
   assert.equal(settle(['It','PRON','nsubj',4],['does','AUX','aux',4],["n't",'PART','advmod',4],['matter','NOUN','root',0])[3].upos, 'VERB');
   assert.equal(settle(['It','PRON','nsubj',4],['will','AUX','aux',4],['be','AUX','cop',4],['matter','NOUN','root',0])[3].upos, 'NOUN');
   assert.equal(settle(['He','PRON','nsubj',2],["'s",'AUX','root',0],['on','PART','case',4],['leave','VERB','xcomp',2])[3].upos, 'NOUN');
@@ -420,6 +421,10 @@ async function integration() {
   agree('She is fibbing.', said('fibbing', 'ADJ'), 'She / is fibbing.', ['present-progressive', 'is fibbing'], ['subject', 'She']);
   agree('She is charming.', said('charming', 'ADJ'), 'She / is / charming.', ['simple-present', 'is'], ['subject', 'She'], ['complement', 'charming']);
   agree('She is gone.', said('gone', 'VERB'), 'She / is / gone.', ['simple-present', 'is'], ['subject', 'She'], ['complement', 'gone']);
+  // He's gone is short for He has gone only where he went somewhere.
+  const gone = (...more) => [['Nora', 'PROPN', 3, 'nsubj'], ["'s", 'AUX', 3, 'aux'], ['gone', 'VERB', 0, 'root'], ...more];
+  agree("Nora's gone.", gone(), "Nora's / gone.", ['simple-present', "'s"], ['subject', 'Nora'], ['complement', 'gone']);
+  agree("Nora's gone home.", gone(['home', 'ADV', 3, 'advmod']), "Nora's gone / home.", ['present-perfect', "'s gone"], ['subject', 'Nora']);
   agree('She is outnumbered.', said('outnumbered', 'VERB'), 'She / is outnumbered.', ['passive-present', 'is outnumbered'], ['subject', 'She']);
   const goods = (subject, noun, verb) => [[subject, 'PRON', 4, 'nsubj'], ['are', 'AUX', 4, 'cop'], [verb, 'NOUN', 4, 'compound'], [noun, 'NOUN', 0, 'root']];
   agree('We are painting fences.', goods('We', 'fences', 'painting'), 'We / are painting / fences.', ['present-progressive', 'are painting'], ['subject', 'We'], ['object', 'fences']);

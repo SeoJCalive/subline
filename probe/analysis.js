@@ -388,6 +388,8 @@
       if (term.suffix === "'s" && t.deprel === 'aux' && word(tokens[t.head - 1].form) === 'born') return {...term, word: 'is'};
       // As with 'd below, what comes next decides first: only has stands before been.
       if (term.suffix === "'s" && (word(tokens[t.id]?.form ?? '') === 'been' || perfect(t, tokens))) return {...term, word: 'has'};
+      // Where's he gone? asks where he went.
+      if (term.suffix === "'s" && word(tokens[t.id - 2]?.form ?? '') === 'where' && word(tokens[t.head - 1]?.form ?? '') === 'gone') return {...term, word: 'has'};
       if (term.suffix === "'s" && t.deprel === 'aux:pass') return {...term, word: 'is'};
       // 'd before a plain verb is would; had needs a participle (You'd love it, but He'd seen it).
       if (term.suffix === "'d" && t.deprel === 'aux') {
@@ -845,6 +847,9 @@
   // Compromise knows these only as adjectives.
   const irregular = /^(?:done|drunk|frozen|left|lost|understood|worn)$/;
 
+  // He's gone now and She's gone forever tell since when somebody is gone, not where to somebody went.
+  const since = /^(?:now|already|again|forever|too|anyway|though|either)$/;
+
   // Hang a word below another one. If that one hung below it, the two change places, so that no two words hang from each other.
   function hang(tokens, t, head) {
     for (let up = tokens[head.head - 1]; up; up = tokens[up.head - 1]) if (up === t) {
@@ -897,13 +902,16 @@
       } else if (t.upos === 'VERB' && !samePast.test(form) && !irregular.test(form) && headword(form, 'verb') === form) {
         // You're obstinate and I'm Bear, but All we can do is wait: nobody is a bare verb.
         const name = /^[A-Z][a-z]/.test(t.form);
-        if ((aux.deprel === 'cop' || name) && subject && isPerson(subject)) Object.assign(t, {upos: name ? 'PROPN' : 'ADJ'}), aux.deprel = 'cop';
+        if ((aux.deprel === 'cop' || name) && subject && isPerson(subject) && !own.some(v => v.deprel === 'obj')) Object.assign(t, {upos: name ? 'PROPN' : 'ADJ'}), aux.deprel = 'cop';
       } else if (t.upos === 'VERB') {
-        // Nobody goes or finishes a person: They were gone, I'm done and Are you finished? say how someone is.
-        // But He's gone is short for He has gone.
-        const clipped = word(aux.form) === "'s", lone = intransitive.test(form);
-        const state = lone ? !clipped : /^(?:done|finished)$/.test(form) && !own.some(v => /^(?:obj|obl:agent|ccomp)$/.test(v.deprel))
-          && (aux.deprel === 'cop' || !clipped && !!subject && personal.test(word(subject.form)));
+        // Nobody goes a person, and the dictionary marks what else be turns into a state: They were gone, I'm done and
+        // Are you lost? say how someone is, and so does The job is finished. with nothing behind it.
+        // But He's gone home is short for He has gone home. He's gone. is not.
+        const clipped = word(aux.form) === "'s", lone = intransitive.test(form), stops = !next || next.upos === 'PUNCT';
+        const absent = form === 'gone' && !!subject && subject.start < aux.start && (stops || next.deprel === 'advmod' && next.head === t.id && since.test(word(next.form)))
+          && !own.some(v => /^(?:obl|obj|ccomp|xcomp|advcl|conj)$/.test(v.deprel) && !(v.deprel === 'conj' && kids(v).some(d => /^nsubj/.test(d.deprel))));
+        const state = lone ? !clipped || absent : t.state && !own.some(v => /^(?:obj|obl:agent|ccomp)$/.test(v.deprel) && !(stops && v.id > t.id) || word(v.form) === 'how')
+          && (aux.deprel === 'cop' || (!!subject && isPerson(subject) ? stops || !clipped || aux.deprel !== 'aux' : stops && !own.some(v => v.deprel === 'mark' || helps.test(word(v.form)))));
         if (state) t.upos = 'ADJ';
         if (state) aux.deprel = 'cop';
         else if (aux.deprel === 'cop') aux.deprel = lone ? 'aux' : 'aux:pass';
@@ -961,6 +969,8 @@
     }
     for (const t of tokens) {
       const form = word(t.form), before = tokens[t.id - 2];
+      // Be broke and be lost have a sense of their own in the dictionary, and are what somebody or something is.
+      if (index.choices?.[form + '|adj']?.some(([beside]) => /(?:^| )be ~$/.test(beside))) t.state = true;
       // It doesn't matter: what do or a modal stands before is a verb.
       if (/^(?:NOUN|ADJ)$/.test(t.upos) && index.entries[form + '|verb']) {
         const aux = !tokens.some(v => v.head === t.id && v.deprel === 'cop') && tokens.find(v => v.head === t.id && v.deprel === 'aux' && v.id < t.id);
@@ -1686,7 +1696,7 @@
     return form;
   }
 
-  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, beside, settleParticles, tagWords, categories, captions};
+  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, beside, settleParticles, settleParse, tagWords, categories, captions};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();

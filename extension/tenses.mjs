@@ -27,6 +27,11 @@ export function tenseMeaning({label,ranges}, text, tokens, {form, expression}) {
   if (/^(?:have|be)$/.test(words[0])) for (const {surface,upos,ranges:[[a,b]]} of tokens) {
     if (a < end) continue;
     if (!/^\s+$/.test(text.slice(end,a))) break;
+    // She's really gone.
+    if (adverbs.some(([from]) => from === a)) {
+      end = b;
+      continue;
+    }
     if (upos === 'PART') {
       // Be about to leave: the infinitive marker follows be's separate predicate, not a participle in the group.
       if (words[0] === 'be' && end > groupEnd && surface.toLowerCase() === 'to') words.push('to');

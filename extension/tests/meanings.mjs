@@ -692,6 +692,12 @@ assert.equal(tense('simple-present',"I'm about to leave.","'m",'PART'),'막 하�
 assert.equal(tense('simple-present',"I'm not about to leave.","'m not",'PART'),undefined);
 assert.equal(tense('simple-past','I got used to it.','used'),undefined);
 assert.equal(tense('present-perfect',"I've got a gun.","'ve got"),undefined);
+// So does an adverb behind the group: She is really gone.
+{
+  const text = 'She is really gone.', tokens = [['She','PRON'],['is','AUX'],['really','ADV'],['gone','ADJ']].map(([surface,upos]) =>
+    ({surface,upos,ranges:[[text.indexOf(surface),text.indexOf(surface)+surface.length]]}));
+  assert.equal(tenseMeaning({label:'simple-present',ranges:[[4,6]]},text,tokens,{form:{},expression:{'be gone':'없음'}}),'없음');
+}
 // Nobody is baking says as little of baking as She is not baking does.
 const baking = (text, subject, determiner) => {
   const token = (surface,deprel,parent) => ({surface,upos:'X',deprel,parent,ranges:[[text.indexOf(surface),text.indexOf(surface)+surface.length]]});

@@ -9,13 +9,17 @@ adj,clear,[place] be ~ already .,비어 있는
 adj,clear,[place] be ~ of,비어 있는
 adj,clear,area be ~,비어 있는
 adj,clear,coast be ~,비어 있는
+adj,closed,be ~,닫힌
 adj,cool,~ with [person],괜찮은
 adj,cool,~ with it,괜찮은
 adj,cool,~ with that,괜찮은
 adj,cool,~ with this,괜찮은
+adj,divorced,be ~,이혼한
+adj,done,be ~,끝난
 adj,fair,~ complexion,밝은
 adj,fair,~ hair,밝은
 adj,fair,~ skin,밝은
+adj,finished,be ~,끝난
 adj,free,[ingredient] ~,없는
 adj,free,[ingredient] ~ [drink],없는
 adj,free,[ingredient] ~ [meal],없는
@@ -29,11 +33,17 @@ adj,late,one's ~ [family],작고한
 adj,late,the ~ king,작고한
 adj,late,the ~ president,작고한
 adj,late,the ~ queen,작고한
+adj,lost,[person] be ~,길을 잃은
+adj,lost,be ~,잃어버린
+adj,married,be ~,결혼한
 adj,positive,test ~,양성인
 adj,positive,~ that [person],확신하는
 adj,positive,~ that it,확신하는
+adj,retired,be ~,은퇴한
+adj,screwed,[person] be ~,큰일 난
 adj,sick,~ of,질린
 adj,tired,~ of,싫증 난
+adj,wasted,[person] be ~,만취한
 adv,barely,~ any,거의 없는
 adv,just,not ~ when,그냥
 adv,just,~ as,딱

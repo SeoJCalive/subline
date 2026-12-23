@@ -163,7 +163,8 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
             phrasals.push({word:t.maybe,ranges:[[from,at+t.end]],registeredOnly:true,maybe:true});
         }
       }
-      for (const sentence of sentences) for (const [i,t] of sentence.tokens.entries()) {
+      const settled = api.settleParse(sentences,dictionary,turn.prefix);
+      for (const [n,sentence] of sentences.entries()) for (const [i,t] of sentence.tokens.entries()) {
         if (t.start < turn.prefix || /^(PUNCT|SYM|SPACE)$/.test(t.upos)) continue;
         const a = turn.start + t.start - turn.prefix, b = a + t.end - t.start;
         const next = sentence.tokens[i+1];
@@ -171,9 +172,10 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         const kids = sentence.tokens.filter(child => child.head === t.id), taken = kids.find(child => child.deprel === 'obj');
         const be = kids.some(child => /^(?:aux|cop)/.test(child.deprel) && /^(?:['’](?:m|re|s)|am|is|are|was|were|be|been|being|get|gets|got|getting)$/i.test(child.form));
         // I'll sweeten the pot, Don't baby me: what takes an object, and is no such adjective or preposition, is a verb.
+        // They were gone: behind be the meaning reads the word as the name above it does.
         let upos = taken && /^(?:NOUN|ADJ|ADP)$/.test(t.upos) && usable && index.entries[t.form.toLowerCase()+'|verb'] &&
-          !readings(index,t.form.toLowerCase(),[pos[t.upos]]).length ? 'VERB' : t.upos;
-        const full = shortened(text,a,b,upos);
+          !readings(index,t.form.toLowerCase(),[pos[t.upos]]).length ? 'VERB' : be ? settled[n].tokens[i].upos : t.upos;
+        const full = t.form === '&' ? {word:'and',pos:'conj'} : shortened(text,a,b,upos);
         if (full && full.pos !== partOf(upos)) upos = tagOf[full.pos];
         // No fuckin' idea: beside a noun it describes, whatever the parser makes of the rest.
         else if (full && t.deprel === 'compound' && readings(index,full.word,['adj']).length) upos = 'ADJ';
