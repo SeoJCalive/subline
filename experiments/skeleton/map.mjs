@@ -604,6 +604,13 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         } else add('verb', group);
       }
     }
+    // Turn on the radio: the parser may call the on a preposition, but the verb chunk holds it, so the radio is what is turned on.
+    for (const t of tokens) {
+      if (used.has(t) || t.deprel !== 'obl' || !nominal.test(t.upos)) continue;
+      const own = phrase(t);
+      if (chunks.some(([name, parts]) => name === 'verb' && parts.includes(tokens[t.head - 1]) &&
+          parts.some(d => d.id === own[0].id - 1 && (d.head === t.id && base(d) === 'case' || d.head === t.head && /^(?:compound:prt|advmod)$/.test(d.deprel))))) add('object', own);
+    }
     for (const t of tokens) {
       if (used.has(t) || /^(?:PUNCT|SYM)$/.test(t.upos)) continue;
       const own = withCases(t);
