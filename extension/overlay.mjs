@@ -121,11 +121,12 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
     if (keyboard && !e.detail) {
       target = opener.isConnected && !opener.disabled ? opener : layer?.text === cue.text && again(layer,anchor);
     }
-    if (!target) {
-      target = layer || root.host || root;
+    if (!target && layer) {
+      target = layer;
       target.tabIndex = -1;
     }
-    target.focus({preventScroll:true});
+    // Between subtitles nothing is left to focus. On the host, a tabindex would skip every later word.
+    if (target) target.focus({preventScroll:true});
   };
   box.onkeydown = e => e.stopPropagation();
   box.onclick = e => e.stopPropagation();

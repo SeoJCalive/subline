@@ -471,9 +471,16 @@ def check_keyboard(ui,player,worker):
           return innerWidth === width && box.left >= 0 && box.right <= width && box.top >= 0 && Math.abs(box.bottom-(top*height-8)) < 1;
         }''',arg=[width,height,top])
     player.set_viewport_size(viewport)
-    box.locator('.close').click()
+    player.keyboard.press('Escape')
     player.evaluate("visible.style.cssText = ''; show('She has given up coffee.')")
     expect(layer).to_be_visible()
+    # Closed between subtitles, the lookup leaves the next words within reach of Tab.
+    player.evaluate('document.activeElement.blur()')
+    for _ in range(30):
+        player.keyboard.press('Tab')
+        if layer.locator(':focus-visible').count():
+            break
+    assert layer.locator(':focus-visible').count() == 1
     added = [key for key in worker.evaluate('chrome.storage.local.get()') if key not in before]
     worker.evaluate('keys => chrome.storage.local.remove(keys)',added)
     assert worker.evaluate('chrome.storage.local.get()') == before
