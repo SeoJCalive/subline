@@ -184,8 +184,8 @@ function ranges(tokens, text) {
   for (const { start, end } of [...tokens].sort((a, b) => a.start - b.start)) {
     const last = result.at(-1);
     const gap = last && text.slice(last[1], start), onset = gap?.match(/^\s+((\p{L}+)-)+$/u)?.[2];
-    // The b-bomb is one phrase, although the parser never sees the stammer.
-    if (last && (/^(?:\s*|[-‐‑])$/.test(gap) || onset && text.slice(start).toLowerCase().startsWith(onset.toLowerCase()))) last[1] = end;
+    // The b-bomb and rock 'n' roll are one phrase each, although the parser never sees the stammer or the marks.
+    if (last && (/^(?:\s*|[-‐‑]|\s+['’‘]|['’‘]\s+)$/.test(gap) || onset && text.slice(start).toLowerCase().startsWith(onset.toLowerCase()))) last[1] = end;
     else result.push([start, end]);
   }
   return result;

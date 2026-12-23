@@ -739,8 +739,11 @@
   // has its own vowel (co-conspirator), and an exact repetition is a word (bye-bye)
   // unless it only holds the sentence together (I-I love you, the-the doctor).
   const stammer = /(?<![\p{L}\d'’-])(?:(?:(i|you|he|she|it|we|they|my|your|his|her|our|their|this|that|there|a|the|and|but|if|to|in|of|is|are|was|were|do|did|can|what|who|where|when|why|how|just)-(?=\1(?:-\1|['’]\p{L}|\s+\p{L})))+|(?:(\p{L}|[^\P{L}aeiou]{2,3})-(?=\2(?:\p{L}|-\2)))+)/giu;
+  // Rock 'n' roll: neither the parser nor Compromise knows what is left of and, but both know its sign. A bare N is one
+  // only between two names, for vitamin N is a letter.
+  const joining = /(?<=[\p{L}\d]\s+)(?:['’‘][nN]['’‘]?|[nN]['’‘]|n)(?=\s+[\p{L}\d])|(?<=\p{Lu}\p{L}+\s+)N(?=\s+\p{Lu})/gu;
   const mask = text => text.replace(speaker, match => ' '.repeat(match.length))
-    .replace(captions, match => ' '.repeat(match.length)).replace(/[♩♪♫♬]/g, ' ')
+    .replace(captions, match => ' '.repeat(match.length)).replace(/[♩♪♫♬]/g, ' ').replace(joining, match => match.replace(/n/i, '&').replace(/[^&]/g, ' '))
     .replace(stammer, (match, repeated, onset, at) => !repeated && /\p{Lu}/u.test(text[at]) && /\p{Lu}/u.test(text[at + match.length])
       && /[\p{L}\d,][ \t]+$/u.test(text.slice(0, at)) ? match : ' '.repeat(match.length));
 

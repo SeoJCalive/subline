@@ -1223,7 +1223,8 @@ def check_readings(ui):
          'He ran right away.','Go over the plan.','He was put in prison.',"I've got your back.",'Check, please.','Ring the bell.','He ran into the wall.','They ran into the house.',
          'Boys, come on.','Come on, we have to go.','The boys come on at six.','What are you looking for?','The bill went through.','This place brings back memories.','He brought back a map.',
          'She let her guard down.',"Wasn't that Kevin?",'I know that he lied.','Mr. Raikes is here.','The computer charged me twice.','He served in Iraq.','Dinner is served in the hall.',
-         'Turn the lamp out.','It turned out a disaster.','They hid the map.','They hid in the barn.','Ugh, gross!','Oh, sweet.','Oh, honey.','His Majesty left.'])
+         'Turn the lamp out.','It turned out a disaster.','They hid the map.','They hid in the barn.','Ugh, gross!','Oh, sweet.','Oh, honey.','His Majesty left.',
+         'Look out!','Look out at the sea.',"They play rock 'n' roll.",'Cheer her up.','We are lost.','They lost.','Have you seen it?','They have a car.'])
     # A noun is no reading of a verb that lacks one.
     assert not words['They bandage it.|bandage']['senses'] and words['They object to it.|object']['senses'][0] == '반대하다'
     # The name of a verb group and the word say one part of speech. What a hobby is stays a noun, and willing an adjective.
@@ -1252,6 +1253,13 @@ def check_readings(ui):
     # Come on urges whoever is called, and the lights only come on. What is asked for stays with its verb.
     for line, sense in {'Boys, come on.':'어서','Come on, we have to go.':'어서','The boys come on at six.':'시작되다'}.items():
         assert words[line]['phrases']['come on'] == sense, line
+    # It is said, and so stands under the words as Hang on. does.
+    assert words['Boys, come on.']['groups'] == ['come on'] and words['The boys come on at six.']['groups'] == []
+    assert words['Look out!']['phrases']['look out'] == '조심해' and words['Look out!']['groups'] == ['look out'] and words['Look out at the sea.']['phrases']['look out'] == '내다보다'
+    assert words["They play rock 'n' roll."]['groups'] == ['rock and roll'] and words['Cheer her up.']['phrases']['cheer up'] == '기운을 북돋다'
+    # The meaning reads a word behind be as the name above it does, and a have that helps owns nothing.
+    for key, sense in {'We are lost.|lost':'길을 잃은','They lost.|lose':'잃다','Have you seen it?|have':'했다','They have a car.|have':'가지고 있다'}.items():
+        assert words[key]['senses'][0] == sense, (key,words[key]['senses'])
     assert words['This place brings back memories.']['phrases']['bring back'] == '떠올리게 하다'
     assert words['What are you looking for?']['groups'] == ['look for'] and words['This place brings back memories.']['groups'] == ['bring back']
     assert words['The bill went through.']['groups'] == words['He brought back a map.']['groups'] == []

@@ -221,7 +221,7 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
       }
       if (/^[-‐‑]$/.test(gap)) hyphen = true;
       // "Oh, dear" and "Oh dear" are one interjection.
-      else if (!/^[ \t]+$/.test(gap) && !(tokens[j-1].cut && /^['’][ \t]+$/.test(gap)) &&
+      else if (!/^[ \t]+$/.test(gap) && !(tokens[j-1].cut && /^['’][ \t]+$/.test(gap)) && !(tokens[j].cut && /^[ \t]+['’‘]$/.test(gap)) &&
         !((tokens[j-1].upos === 'INTJ' || /^please$/i.test(tokens[j].surface)) && /^,[ \t]+$/.test(gap))) break;
       if (verb && !insert && (tokens[j].upos === 'ADV' && /ly$/.test(part) ||
           /^(?:right|straight|way|much|damn|freaking|fucking|bloody|all)$/.test(part)))

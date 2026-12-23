@@ -587,6 +587,8 @@ assert.deepEqual(joined('C-coffee?',[['coffee','NOUN']]),[['coffee','C-coffee']]
 const masked = text => analysis.prepareUtterances(text).map(turn => turn.text);
 assert.deepEqual(masked('W-w-water! Th-that'),['    water!    that']);
 assert.deepEqual(masked('Bye-bye, co-conspirator on D-Day'),['Bye-bye, co-conspirator on D-Day']);
+// What is left of and is one, whichever marks it keeps. Vitamin N is a letter.
+assert.deepEqual(["Rock 'n' roll",'Rock n’ roll','Rock n roll','Vitamin N is'].map(text => masked(text)[0]),['Rock  &  roll','Rock &  roll','Rock & roll','Vitamin N is']);
 assert.deepEqual(masked("Well, I-I know. We-we'll see the-the door. A so-so no-no"),["Well,   I know.    we'll see     the door. A so-so no-no"]);
 // Inflections that the dictionary doesn't list still meet at one headword.
 for (const form of ['squelch','squelches','squelched','squelching']) assert.equal(analysis.headword(form,'verb'),'squelch');
