@@ -96,7 +96,7 @@ export const settingsText = {
   "examples": {
     "verbs": "has given up 위의 ‘동사’",
     "tense": "현재완료 · 수동 등",
-    "feeling": "현재완료 → 지금까지 이어짐",
+    "feeling": "현재완료 → 지금과 이어진 일",
     "roles": "She → 주어, coffee → 목적어",
     "slash": "She / has given up / coffee.",
     "chunks": "against the shore → 전치사구",
