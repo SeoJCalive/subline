@@ -592,17 +592,19 @@ search.oninput = sort.onchange = e => {
   renderList();
   results.scrollTop = 0;
 };
-// One step for each Escape. Without a click in between, Chrome closes a window on the second one whatever its cancel
-// event says, so the key is taken before it gets there. The last step is Chrome's own.
+// One step for each Escape, and the last one closes the window. Left to Chrome, the key closes a window on the second
+// press whatever its cancel event says, and the popup along with the window.
 addEventListener('keydown',e => {
-  if (e.key !== 'Escape' || e.isComposing || !dialog.open || confirmation.open) return;
-  if (!bulk.hidden) choose(false);
+  const top = [confirmation,dialog,system].find(d => d.open);
+  if (e.key !== 'Escape' || e.isComposing || !top) return;
+  e.preventDefault();
+  if (top !== dialog) top.close();
+  else if (!bulk.hidden) choose(false);
   else if (search.value) {
     search.value = '';
     search.oninput();
     search.focus();
-  } else return;
-  e.preventDefault();
+  } else top.close();
 });
 dialog.onkeydown = e => {
   if (e.isComposing || e.altKey || e.target !== search && !list.contains(e.target)) return;

@@ -558,6 +558,13 @@ def check_reset(ui,player,worker):
     ui.locator('#cancel').click()
     expect(ui.locator('#confirmation')).to_be_hidden()
     assert worker.evaluate('chrome.storage.local.get()') == before
+    # Escape closes the question alone. A key left to Chrome closes the popup too.
+    ui.evaluate("addEventListener('keydown',e => { window.taken = e.key === 'Escape' && e.defaultPrevented; })")
+    ui.locator('#resetAll').click()
+    ui.keyboard.press('Escape')
+    expect(ui.locator('#confirmation')).to_be_hidden()
+    expect(ui.locator('#systemWindow')).to_be_visible()
+    assert ui.evaluate('taken')
     ui.locator('#resetAll').click()
     ui.locator('#confirm').click()
     expect(ui.locator('#done')).to_be_visible()
@@ -686,6 +693,7 @@ def check_lists(ui,worker,saved):
     assert worker.evaluate('() => chrome.storage.local.get("saved:bear")')['saved:bear']['sentence'] == ''
     ui.locator('#list').get_by_role('button',name='bear 빼기',exact=True).click()
     # Escape ends one thing at a time. Ask nothing in between, for that counts as a click to Chrome.
+    ui.evaluate("addEventListener('keydown',e => { window.taken = e.key === 'Escape' && e.defaultPrevented; })")
     ui.locator('#choose').click()
     ui.keyboard.press('Escape')
     ui.keyboard.press('Escape')
@@ -694,6 +702,7 @@ def check_lists(ui,worker,saved):
     expect(ui.locator('#bulk')).to_be_hidden()
     ui.keyboard.press('Escape')
     expect(ui.locator('#listWindow')).to_be_hidden()
+    assert ui.evaluate('taken')
     # The tab previews the five newest words, then undated rows alphabetically.
     worker.evaluate('data => chrome.storage.local.set(data)',{'saved:'+w:{**legacy,'word':w,'addedAt':i+2} for i,w in enumerate(['cat','dog','eel'])})
     ui.locator('nav button').last.click()
