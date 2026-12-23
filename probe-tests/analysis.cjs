@@ -390,12 +390,30 @@ async function integration() {
   assert.deepEqual(only('The boys, however, ran.', [['The', 'DET', 2, 'det'], ['boys', 'NOUN', 6, 'nsubj'], [',', 'PUNCT', 2, 'punct'], ['however', 'ADV', 6, 'advmod'], [',', 'PUNCT', 4, 'punct'], ['ran', 'VERB', 0, 'root']], 'role'),
     [['subject', [[0, 8]]]]);
   assert.deepEqual(only('I told her, Frank.', [['I', 'PRON', 2, 'nsubj'], ['told', 'VERB', 0, 'root'], ['her', 'PRON', 2, 'iobj'], [',', 'PUNCT', 5, 'punct'], ['Frank', 'PROPN', 2, 'iobj']], 'role'),
-    [['subject', [[0, 1]]], ['indirect-object', [[7, 10]]]]);
+    [['subject', [[0, 1]]], ['object', [[7, 10]]]]);
+  // An indirect object stands beside another one, or beside the sentence that is told.
+  const told = (verb, more = []) => [['We', 'PRON', 2, 'nsubj'], [verb, 'VERB', 0, 'root'], ['him', 'PRON', 2, 'iobj'], ...more];
+  agree('We trusted him.', told('trusted'), 'We / trusted / him.', ['simple-past', 'trusted'], ['subject', 'We'], ['object', 'him']);
+  agree('We told him this twice.', told('told', [['this', 'PRON', 2, 'iobj'], ['twice', 'ADV', 2, 'advmod']]), 'We / told / him / this / twice.',
+    ['simple-past', 'told'], ['subject', 'We'], ['indirect-object', 'him'], ['object', 'this']);
+  const late = [[',', 'PUNCT', 6, 'punct'], ['it', 'PRON', 6, 'nsubj'], ['works', 'VERB', 2, 'parataxis']];
+  agree('We told him, it works.', told('told', late), 'We / told / him, / it / works.',
+    ['simple-past', 'told'], ['simple-present', 'works'], ['subject', 'We'], ['indirect-object', 'him'], ['subject', 'it']);
+  agree('We believed him, it works.', told('believed', late), 'We / believed / him, / it / works.',
+    ['simple-past', 'believed'], ['simple-present', 'works'], ['subject', 'We'], ['object', 'him'], ['subject', 'it']);
+  const gap = (who, upos, whose) => [['The', 'DET', 2, 'det'], ['news', 'NOUN', 7, 'nsubj'], [who, upos, 4, 'nsubj'], [whose, 'VERB', 2, 'acl:relcl'], ['us', 'PRON', 4, 'iobj'], ['was', 'AUX', 7, 'cop'], ['bad', 'ADJ', 0, 'root']];
+  assert.deepEqual(only('The news they told us was bad.', gap('they', 'PRON', 'told'), 'role')[2], ['indirect-object', [[19, 21]]]);
+  assert.deepEqual(only('The news that reached us was bad.', gap('that', 'PRON', 'reached'), 'role')[2], ['object', [[22, 24]]]);
   // A slash stands before the mark that opens a word, and the mark of a left-out sound is no word.
   agree('She said, "We won."', [['She', 'PRON', 2, 'nsubj'], ['said', 'VERB', 0, 'root'], [',', 'PUNCT', 6, 'punct'], ['"', 'PUNCT', 6, 'punct'], ['We', 'PRON', 6, 'nsubj'], ['won', 'VERB', 2, 'ccomp']],
     'She / said, / "We / won."', ['simple-past', 'said'], ['simple-past', 'won'], ['subject', 'She'], ['subject', 'We']);
   agree("Send 'em home.", [['Send', 'VERB', 0, 'root'], ["'", 'PRON', 1, 'obj'], ['em', 'PRON', 1, 'obj'], ['home', 'ADV', 1, 'advmod']],
     "Send / 'em / home.", ['imperative', 'Send'], ['object', 'em']);
+  // All right set apart by its commas is said as okay is.
+  const right = [['All', 'ADV', 2, 'advmod'], ['right', 'ADV', 4, 'advmod'], [',', 'PUNCT', 2, 'punct'], ['close', 'VERB', 0, 'root'], ['it', 'PRON', 4, 'obj']];
+  assert.deepEqual(only('All right, close it.', right, 'chunk').map(([name]) => name), ['verb', 'object']);
+  assert.deepEqual(only('We did all right, Tom.', [['We', 'PRON', 2, 'nsubj'], ['did', 'VERB', 0, 'root'], ['all', 'ADV', 4, 'advmod'], ['right', 'ADV', 2, 'advmod'], [',', 'PUNCT', 2, 'punct'], ['Tom', 'PROPN', 2, 'vocative']], 'chunk').at(-1),
+    ['adverbial', [[7, 16]]]);
   assert.deepEqual(only('Are you there?', [['Are', 'AUX', 0, 'root'], ['you', 'PRON', 1, 'nsubj'], ['there', 'ADV', 1, 'expl']], 'role'), [['subject', [[4, 7]]]]);
   assert.deepEqual(only('Is that your car?', [['Is', 'AUX', 0, 'root'], ['that', 'PRON', 4, 'nsubj'], ['your', 'PRON', 4, 'nmod:poss'], ['car', 'NOUN', 1, 'nsubj']], 'role'),
     [['subject', [[3, 7]]], ['complement', [[8, 16]]]]);

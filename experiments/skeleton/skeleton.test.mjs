@@ -23,7 +23,7 @@ for (const candidate of ['slopsift', 'wink']) {
     assert.ok(!signs.boundary.includes('/@15:15')); // no slash before the next speaker
     assert.ok((await analyze('[🔔 distant bells]')).chunk.length === 0);
     const copular = 'The atlas is near the window.';
-    assert.ok((await analyze(copular)).role.includes(tag('complement', 'near the window', copular)));
+    assert.ok((await analyze(copular)).chunk.includes(tag('prepositional-phrase', 'near the window', copular)));
     const discourse = 'Well, I saw her.';
     const unlabelled = await analyze(discourse);
     assert.ok(unlabelled.role.includes(tag('subject', 'I', discourse)));
@@ -42,7 +42,9 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['The lantern stood next to the atlas.', 'prepositional-phrase', 'next to the atlas'],
     ['Mira found a way out of attending the banquet.', 'prepositional-phrase', 'out of'],
     ['The gardener over here is waving.', 'adverbial', 'over here'],
-    ['Is she up to it?', 'complement', 'up to it'],
+    ['Is she up to it?', 'prepositional-phrase', 'up to it'],
+    ["He's at home.", 'prepositional-phrase', 'at home'],
+    ['Has he been to Paris?', 'prepositional-phrase', 'to Paris'],
     ['The reed is kind of bending in the wind.', 'adverbial', 'kind of'],
     ['They filed the cards one by one.', 'adverbial', 'one by one'],
     ['We asked Miss Vale to wait.', null, 'Miss Vale'],

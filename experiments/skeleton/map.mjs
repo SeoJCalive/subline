@@ -9,6 +9,8 @@ const subjectPronoun = /^(?:i|you|he|she|it|we|they|this|that|these|those|there)
 const direction = /^(?:up|out|off|on|in|away|back|over|around|down|along|by|through|together|apart|aside|ahead|forward)$/;
 const limit = /^(?:just|only|even|not|almost|nearly|about|exactly|precisely|quite|merely|roughly|hardly|barely|right|straight|halfway|far|all|more)$/;
 const localDirection = /^(?:up|down|in|out|over|back|around)$/;
+// What one tells or asks can follow as a sentence or a to-infinitive in place of a second object.
+const tells = /^(?:tell|told|ask|promis|show|teach|taught)/;
 const title = /^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Sir|Dame|Lord|Lady|Captain|Colonel|General|President|King|Queen)$/;
 const capital = /^\p{Lu}/u;
 const spaced = (text, a, b) => /^\s+$/.test(text.slice(a.end, b.start));
@@ -114,6 +116,12 @@ function settleFixed(tokens, text, listedParticle) {
       attach(t, next);
     } else if (word === 'ever' && nextTo === 'since' && base(t) === 'advmod' &&
         (t.head === next.id || t.head === tokens[next.head - 1]?.head) && /^(?:mark|case)$/.test(base(next))) {
+      attach(next, t);
+    } else if (word === 'all' && nextTo === 'right' && !/^(?:amod|compound|nsubj|obj)/.test(next.deprel) && /(?:^|[^\p{L}\d\s.…])\s*$/u.test(text.slice(0, t.start)) &&
+        !tokens.some(d => d.head === next.id && /^(?:nsubj|cop|aux)/.test(d.deprel))) {
+      // All right, let's go: set apart from the clause, it is said as okay is. She did all right is not.
+      if (next.head === t.id) Object.assign(next, {head: t.head, deprel: t.deprel});
+      next.upos = 'INTJ';
       attach(next, t);
     } else if (word === 'all' && nextTo === 'right' && after?.form === ',' && base(t) === 'advmod' && next.deprel === 'advmod' && t.head === next.head) {
       attach(next, t);
@@ -267,6 +275,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     }
     // He's not like that, In case you wonder: a preposition is the case of the noun behind it.
     for (const t of tokens) {
+      // He told me himself: the one who told, not what was told.
+      if (base(t) === 'iobj' && /sel(?:f|ves)$/.test(surface(t)) && tokens.some(d => d.id < t.id && d.head === t.head && base(d) === 'iobj')) t.deprel = 'obl:unmarked';
       const behind = base(t) === 'mark' && tokens.find(d => d.id > t.id && d.head === t.head && /^(?:obl|nmod)$/.test(d.deprel));
       if (behind && tokens.slice(t.id, behind.id - 1).every(d => d.head === behind.id && base(d) !== 'case')) Object.assign(t, { head: behind.id, deprel: 'case' });
       const noun = t.upos === 'ADP' && tokens.find(d => d.head === t.id && base(d) === 'obj' && d.id > t.id);
@@ -364,6 +374,9 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const own = phrase(t, true);
       return [...own, ...kids(t).filter(d => base(d) === 'case' && !own.includes(d))];
     };
+    // He is at home and He's at home: a phrase that a preposition opens is named by its form, whatever its tree says of be.
+    const predicate = t => add(kids(t).some(d => base(d) === 'case' && d.id < t.id && !owner.test(d.form) && !(d.upos === 'ADV' && limit.test(surface(d))))
+      ? 'prepositional-phrase' : 'complement', withCases(t));
     // The word that this one belongs to names them both.
     const inside = t => tokens.some(d => d !== t && !used.has(d) && phrase(d).includes(t));
     const cry = t => base(t) === 'discourse' || t.upos === 'INTJ' && base(t) !== 'vocative';
@@ -465,6 +478,27 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const next = !subject && kids(head).find(d => d.deprel === 'xcomp' || surface(d) === 'going');
       return next ? postponed(next) : [head, subject];
     };
+    // The parser calls the one that is told or paid an indirect object even where the verb has no other: Trust me.
+    // Another one stands beside it, follows as a clause, or went ahead: What did he tell you?, the thing I wanted to tell you.
+    const receives = t => {
+      const verb = tokens[t.head - 1], told = tells.test(surface(verb));
+      const other = d => d !== t && !addresses.has(d);
+      const comma = d => /,/.test(text.slice(t.end, tokens.find(v => v.id > t.id && (v === d || v.head === d.id) && v.upos !== 'PUNCT').start));
+      if (kids(verb).some(d => d.id < t.id && base(d) === 'iobj' && other(d))) return false;
+      if (/^g[ia]v/.test(surface(verb)) || kids(verb).some(d => other(d) && (/^i?obj$/.test(base(d)) || d.id > t.id && (base(d) === 'ccomp' ||
+          base(d) === 'xcomp' && told || (base(d) === 'parataxis' || /^(?:yes|no)$/.test(surface(d))) && !comma(d) ||
+          base(d) === 'advcl' && told && /^\s+(?:if|whether)\b/i.test(text.slice(t.end)))))) return true;
+      for (let up = verb; told && up; up = base(up) === 'xcomp' ? tokens[up.head - 1] : null) {
+        if (kids(up).some(d => d.id > t.id && /^(?:ccomp|parataxis)$/.test(base(d)))) return true;
+      }
+      for (let up = verb; up; up = /^[xc]comp$/.test(base(up)) ? tokens[up.head - 1] : null) {
+        if (up !== verb && kids(up).some(d => d.id < up.id && base(d) === 'obj')) return true;
+        // The man who paid me lacks a subject, and the guy you told me about the object of about.
+        if (up.deprel === 'acl:relcl') return kids(up).some(d => d.deprel === 'nsubj' && !/^(?:who|that|which)$/.test(surface(d))) &&
+          !kids(verb).some(d => d.id > t.id && d.upos === 'ADP' && d.deprel !== 'compound:prt');
+      }
+      return false;
+    };
     for (const t of tokens) {
       if (used.has(t) || surface(t) === "n't") continue;
       const next = tokens[t.id];
@@ -503,7 +537,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         continue;
       }
       const name = roles[base(t)] ?? (base(t) === 'expl' && surface(t) === 'it' ? 'subject' : null);
-      if (name) add(name, phrase(t));
+      if (name) add(name === 'indirect-object' && !receives(t) ? 'object' : name, phrase(t));
     }
     for (const t of tokens) {
       const dependents = kids(t);
@@ -512,9 +546,9 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const aux = dependents.filter(d => ['aux', 'cop'].includes(base(d)) ||
         d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to'));
       if (t.upos !== 'VERB' && !be.test(surface(t)) && !negates(t) && dependents.some(d => base(d) === 'cop')) {
-        add('complement', withCases(t));
+        predicate(t);
       } else if (base(t) === 'xcomp' && /^(ADJ|NOUN|PROPN)$/.test(t.upos)) {
-        add('complement', withCases(t));
+        predicate(t);
       }
       const verbal = t.upos === 'VERB' || t.upos === 'AUX' && !['aux', 'cop'].includes(base(t));
       if (verbal || aux.length) {
@@ -630,7 +664,7 @@ export function mapPos(sentences, text) {
         previousVerb = null;
       }
       if (name === 'verb') { previousVerb = part; continue; }
-      if (/^(prepositional-phrase|adverbial)$/.test(name) && chunks[i - 1]?.[1] === previousVerb &&
+      if (name === 'adverbial' && chunks[i - 1]?.[1] === previousVerb &&
           previousVerb?.length === 1 && be.test(surface(previousVerb[0])) && part.length > 1) {
         chunks[i][0] = 'complement';
         continue;
