@@ -24,6 +24,9 @@ assert.deepEqual(detect('give up', [particle], {start:4,prefix:0}),
 dictionary.heads.set('put',new Map([['away',[{words:['put','away'],frame:'particle'}]]]));
 assert.deepEqual(detect('put away', [particle]), [{word:'put away',ranges:[[0,8]],candidate:true}]);
 assert.deepEqual(detect('put it away', [['PRON','obj'],particle]), [{word:'put away',ranges:[[0,3],[7,11]],candidate:true}]);
+// She looked up at the sky and looked nothing up.
+assert.deepEqual(detect('look up', [['ADV','advmod']]), [{word:'look up',ranges:[[0,7]],candidate:true}]);
+assert.deepEqual(detect('look it up', [['PRON','obj'],particle]), [{word:'look up',ranges:[[0,4],[8,10]]}]);
 // So can any other pair in the dictionary, whatever the parser calls its last word.
 const listed = {'think over|verb':[],'give back|verb':[],'let go|verb':[]};
 const candidate = (word, ...ranges) => [{word,ranges,candidate:true}];

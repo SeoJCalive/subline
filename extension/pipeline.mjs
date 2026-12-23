@@ -87,7 +87,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   const api = globalThis.SubLineAnalysis;
   const usable = !!index, sensesOf = wordSenses(index);
   const names = new Set(index?.names);
-  const reviewed = new Set(index?.reviewed), interjections = new Set(index?.interjections);
+  const proper = new Set(index?.proper), reviewed = new Set(index?.reviewed), interjections = new Set(index?.interjections);
   // The dictionary owns the order. Retain all supplied senses for manual lookup.
   function expression(word, part, ranges) {
     const reviewed = index?.fixed?.[word];
@@ -99,7 +99,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   }
   // Ran out of the house, went through the door and came across the street only move. Out of also moves
   // out of any one thing: a supply that runs out is a mass or a plural (ran out of milk, of the pills).
-  const {movement} = lexical.objectKinds, place = index?.kinds.place;
+  const {movement} = lexical.objectKinds, places = [index?.kinds.place,index?.kinds.way];
   function literalMotion(word, senses, particle, tokens) {
     const noun = particle?.deprel === 'case' && particle.parent;
     if (!/^(?:run|back|come|go|turn|get) .*(?:of|into|through|across|over|to)$/.test(word) || noun?.upos !== 'NOUN') return;
@@ -107,7 +107,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     if (!det || !word.endsWith(' of') && /^an?$/i.test(det.surface)) return;
     const thing = word === 'run out of' && /^(?:an?|the|this|that)$/i.test(det.surface) && !index.forms[noun.surface.toLowerCase()+'|noun'];
     const compound = tokens.find(t => t.parent === noun && t.deprel === 'compound');
-    if (thing || [noun.surface,compound?.surface+' '+noun.surface].some(name => api.isKind(name,index,...place)) ||
+    if (thing || [noun.surface,compound?.surface+' '+noun.surface].some(name => places.some(kind => api.isKind(name,index,...kind))) ||
         !api.isKind(noun.surface,index,'')) return new RegExp(movement);
   }
   const surfaceKey = t => t.surface.toLowerCase().replaceAll('’',"'");
@@ -127,12 +127,12 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   // the first (That will bore them), and somebody who does it without an -s did it (He ground his teeth).
   function homograph(t, kids, tokens) {
     const form = t.form.toLowerCase();
-    const past = usable && index.entries[form+'|verb'] && dictionary.roots.get(form)?.find(root => root !== form && index.entries[root+'|verb']);
+    const past = usable && index.entries[form+'|verb'] && dictionary.roots.get(form)?.find(root => root !== form && root !== 'be' && index.entries[root+'|verb']);
     if (!past) return;
     const helper = kids.findLast(child => /^(?:aux|mark)/.test(child.deprel) && child.id < t.id)?.form.toLowerCase().replaceAll('’',"'");
     if (/^(?:to|do|does|did|will|'ll|wo|would|can|ca|could|may|might|must|shall|should|gonna)$/.test(helper)) return form;
-    if (/^(?:have|has|had|having|'ve|be|been|being|is|are|was|were)$/.test(helper)) return past;
-    const subject = !kids.some(child => /^aux/.test(child.deprel)) && kids.find(child => child.deprel === 'nsubj'), who = subject?.form.toLowerCase();
+    if (/^(?:have|has|had|having|'ve|'s|'re|'m|am|be|been|being|is|are|was|were)$/.test(helper)) return past;
+    const subject = !kids.some(child => /^aux/.test(child.deprel)) && kids.find(child => child.deprel === 'nsubj'), who = subject && subject.form.toLowerCase();
     if (subject && (subject.upos === 'PRON' ? /^(?:he|she|it|this|that|who|(?:some|every|any|no)(?:one|body|thing))$/.test(who)
       : /^(?:NOUN|PROPN)$/.test(subject.upos) && !index.forms[who+'|noun'] && !tokens.some(c => c.head === subject.id && c.deprel === 'conj'))) return past;
   }
@@ -143,8 +143,17 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     const parse = [], tokens = [], phrasals = [], nodes = new Map();
     for (const turn of api.prepareUtterances(text, previousCue)) {
       const sentences = await parser.parse(turn.text);
+      if (usable) for (const {tokens} of sentences) api.settleParticles(tokens,dictionary,index);
       parse.push(sentences);
-      for (const {tokens} of sentences) phrasals.push(...findPhrasals(tokens,dictionary,turn,text,index?.entries));
+      for (const {tokens} of sentences) {
+        phrasals.push(...findPhrasals(tokens,dictionary,turn,text,index?.entries));
+        const at = turn.start-turn.prefix;
+        for (const t of tokens) {
+          const from = t.maybe && at+tokens[t.id-2].start;
+          if (t.maybe && from >= turn.start && !phrasals.some(p => p.word === t.maybe && p.ranges[0][0] === from))
+            phrasals.push({word:t.maybe,ranges:[[from,at+t.end]],registeredOnly:true,maybe:true});
+        }
+      }
       for (const sentence of sentences) for (const [i,t] of sentence.tokens.entries()) {
         if (t.start < turn.prefix || /^(PUNCT|SYM|SPACE)$/.test(t.upos)) continue;
         const a = turn.start + t.start - turn.prefix, b = a + t.end - t.start;
@@ -160,22 +169,29 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         else if (full && t.deprel === 'compound' && readings(index,full.word,['adj']).length) upos = 'ADJ';
         else if (/^like$/i.test(t.form) && (/^(?:INTJ|ADJ|ADV|AUX)$/.test(upos) || upos === 'VERB' && /(?:['’]s|\b(?:is|are|was|were|be|been))\s+$/i.test(text.slice(0,a))))
           upos = pausing(text,a,b) ? 'INTJ' : upos === 'ADJ' ? upos : 'ADP';
+        // Daddy, look! The parser may take whoever is called for a cry.
+        else if (upos === 'INTJ' && api.isKind(t.form,index,...index.kinds.family)) upos = 'NOUN';
+        // I'm Bear: nobody is a bare verb.
+        else if (upos === 'VERB' && capital.test(t.form) && !taken && !/(?:ing|ed|en|ne)$/.test(t.form) && nameCue({surface:t.form,upos,ranges:[[a]]},text) &&
+          kids.some(child => child.id < t.id && /^(?:aux|cop)$/.test(child.deprel) && /^(?:['’](?:m|re|s)|am|is|are|was|were)$/i.test(child.form))) upos = 'NOUN';
         const object = upos === 'VERB' && taken;
         const surface = !full ? text.slice(a,b) : capital.test(t.form) ? full.word[0].toUpperCase()+full.word.slice(1) : full.word;
-        const token = {surface,cut:!!full,pos:pos[upos] || 'other',ranges:[[a,b]],upos,deprel:t.deprel,parent:head,
+        const token = {surface,cut:!!full,pos:pos[upos] || 'other',ranges:[[a,b]],upos,deprel:t.deprel,parent:head,literal:t.literal,
           namePart:(head?.upos === 'PROPN' && t.deprel === 'compound') ||
             (next?.upos === 'PROPN' && next.head === t.id && next.deprel === 'flat'),
+          proper:capital.test(t.form) && (globalThis.nlp(t.form).has('(#Demonym|#Date)') || proper.has(t.form.toLowerCase()) && !globalThis.nlp('I told '+t.form+' about it').has('#Person') ||
+            api.isKind(t.form,index,...index.kinds.family)),
           actor:capital.test(t.form) && globalThis.nlp('the '+t.form.toLowerCase()).has('#Actor'),
           modifiesNext:/^(?:NOUN|PROPN)$/.test(next?.upos) && head === next && /^(?:compound|amod)$/.test(t.deprel),
           subject:upos === 'VERB' ? kids.find(child => /^(?:nsubj|expl)/.test(child.deprel))?.form : undefined,
-          determined:kids.some(child => /^(?:det|nmod:poss)$/.test(child.deprel)),
+          determined:kids.some(child => /^(?:det|nmod:poss)$/.test(child.deprel)),passive:kids.some(child => /^(?:aux|cop)/.test(child.deprel) && /^(?:['’](?:m|re|s)|am|is|are|was|were|be|been|being|get|gets|got|getting)$/i.test(child.form)),named:kids.some(child => child.id < t.id && /^(?:compound|flat)$/.test(child.deprel)),
           root:upos === 'VERB' ? homograph(t,kids,sentence.tokens) : undefined,
           verb:t.deprel === 'obj' ? head?.form : undefined,
           object:object?.form,objectPos:object?.upos,
           objectDet:object && sentence.tokens.find(child => child.head === object.id && /^(?:det|nmod:poss)$/.test(child.deprel))?.deprel,
           indefinite:object && sentence.tokens.some(child => child.head === object.id && /^(?:an?|any|no|every|each|another|single)$/i.test(child.form)),
           beforeVerb:next?.upos === 'VERB',
-          beforeInfinitive:next?.upos === 'PART' && next.deprel === 'mark' && sentence.tokens[i+2]?.upos === 'VERB'};
+          beforeInfinitive:next?.upos === 'PART' && next.deprel === 'mark' && /^(?:VERB|AUX)$/.test(sentence.tokens[i+2]?.upos)};
         nodes.set(t,token);
         tokens.push(token);
       }
@@ -212,6 +228,10 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       if (doing(text,token) || subject && api.isPerson({object:subject.surface,objectPos:subject.upos},index))
         Object.assign(token,{pos:'verb',upos:'VERB',modifiesNext:false,object:object?.surface,objectPos:object?.upos});
     }
+    // Who starts painting paints. The parser takes what is started for a thing.
+    for (const token of tokens) if (usable && token.upos === 'NOUN' && token.deprel === 'obj' && /ing$/i.test(token.surface) && !token.determined && !token.named &&
+        /^(?:start|begin|stop|keep|finish|quit)/i.test(token.verb) && (inflected(token.surface,'verb') || index.forms[token.surface.toLowerCase()+'|verb']))
+      Object.assign(token,{pos:'verb',upos:'VERB'});
     for (const token of tokens) {
       const start = token.ranges[0][0];
       token.lexical = false;
@@ -231,7 +251,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       if (usable && token.pos === 'adv') addAdverb(index,token.surface.toLowerCase());
     }
     const hits = usable ? api.lookup(tokens,dictionary,index,text,3,lexical).hits : [];
-    for (const {word,ranges,registeredOnly,loose} of phrasals) {
+    for (const {word,ranges,registeredOnly,loose,maybe} of phrasals) {
       const known = groups.find(w => w.word === word && w.ranges[0][0] === ranges[0][0]);
       const verb = tokens.find(t => t.ranges[0][0] === ranges[0][0]);
       const item = known || expression(word,'verb',ranges);
@@ -246,10 +266,13 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       // Come on! is not The lights come on.
       const cry = index?.entries[word+'|intj'];
       if (cry && verb && !verb.object && spoken(word,verb,tokens)) Object.assign(item,{said:true,senses:[...new Set([...cry,...item.senses])]});
-      Object.assign(item,{ranges,registeredOnly,loose,family:'phrasal'});
+      Object.assign(item,{ranges,registeredOnly,loose,maybe,family:'phrasal'});
       // A direct object changes the reading, not the detected verb or its spans.
       const transitive = locale.transitiveSenses[transitiveReading.get(word)];
-      if (transitive && item.senses.includes(transitive) && verb?.object)
+      // The words around it choose the sense of a verb with its particle as they do for a word alone.
+      const beside = usable && !cry && verb && api.beside({...verb,pos:'verb',ranges},word,index,text);
+      if (beside) item.senses = beside.senses;
+      else if (transitive && item.senses.includes(transitive) && verb?.object)
         item.senses = [transitive, ...item.senses.filter(s => s !== transitive)];
       else if (verb?.object) item.senses = api.withObject(item.senses,lexical.context.causative);
       if (!known) groups.push(item);
@@ -259,7 +282,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       const hit = hits.find(h => h.ranges === ranges);
       const root = !hit && !name && inflected(surface,pos);
       const word = hit?.word || root || (name ? surfaceKey(token) : lemma || api.headword(surface,pos)), part = hit?.pos || root && 'verb' || pos;
-      return {word,pos:part,ranges,senses:hit?.senses || [],focus:hit?.focus,reviewed:reviewed.has(word+'|'+part),
+      return {word,pos:part,ranges,senses:hit?.senses || [],focus:hit?.focus,open:hit?.open,reviewed:reviewed.has(word+'|'+part),
         interjection:interjections.has(surface.toLowerCase())};
     });
     if (usable) markMeanings(text,tokens,singles,index.entries,names,index.fixed,index.units,groups,index.variants,dictionary,lexical);

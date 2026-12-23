@@ -162,6 +162,9 @@ def synonym_preference(glosses, familiar, language):
     return preference
 
 
+PARTICLES = set('about against as at away by down for from in into of off on out over through to up with'.split())
+
+
 # Display boundaries only. Keep lexicalized product/service heads, not arbitrary
 # noun pairs. A missing translation must not turn a component into a gloss.
 PRODUCTS = set('''cream lotion gel soap spray shampoo conditioner polish remover cleaner detergent bleach
@@ -320,6 +323,8 @@ def build_meanings(db, corrections, general=None, language=None):
     acting = {surface for surface, in db.execute("SELECT surface FROM form WHERE pos='verb' AND instr(lemma,' ')=0")}
     names = [lemma for lemma, in db.execute("SELECT lemma FROM entry WHERE pos='name' ORDER BY lemma")
              if lemma in nouns or lemma in acting]
+    # Christmas means the same with its capital, while Chase is no chase.
+    proper = [lemma for lemma in names if ' ' not in lemma and any(gloss == entries.get(lemma + '|noun', [None])[0] for gloss, _ in glosses.get((lemma, 'name'), ()))]
     # A saved word that an earlier version filed under another word (artistic under autistic) has a way back.
     renamed = defaultdict(list)
     for surface, pos, lemma in db.execute("SELECT * FROM unrelated ORDER BY surface,pos,lemma"):
@@ -330,6 +335,13 @@ def build_meanings(db, corrections, general=None, language=None):
     source['changes'] += ' Indexed multiword names, idiomatic verb frames and product/service compounds.'
     source['changes'] += ' Added pronoun frames, compound spelling variants and unit-only verb roots.'
     units = unit_index(db)
+    # Hide and seek and put on weight have one meaning of their own as a whole. Take out of is a verb and its particles.
+    for key in entries:
+        lemma, pos = key.split('|')
+        if pos == 'noun' and lemma.count(' ') > 1:
+            fixed.setdefault(lemma, pos)
+        elif pos == 'verb' and lemma.count(' ') > 1 and lemma.split()[-1] not in PARTICLES:
+            units.setdefault(lemma, pos)
     variants = unit_variants(db, fixed, units, joined)
     # Display evidence only; keep sense order, level and the lookup index independent.
     reviewed_words = [key for key in reviewed if ' ' not in key]
@@ -345,7 +357,7 @@ def build_meanings(db, corrections, general=None, language=None):
     tenses, choices = ROOT / language['tenses'], ROOT / language['choices']
     for path in (tenses, choices):
         source['corrections'][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
-    return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names, fixed=fixed,
+    return dict(schemaVersion=1, source=source, entries=entries, forms=forms, names=names, proper=proper, fixed=fixed,
                 units=units, variants=variants, reviewed=reviewed_words, corrected=sorted(corrected),
                 interjections=interjections, verbs=' '.join(verbs), renamed=renamed, adverbEndings=language['adverbEndings'],
                 tenses=read_tenses(tenses))
@@ -393,13 +405,15 @@ def read_choices(path, entries, forms, kinds):
                 reject(f'not a sense of {lemma}; the dictionary has {", ".join(entries[key])}')
             if parts.count('~') != 1 or len(parts) < 2:
                 reject('write ~ once, where the word stands, with other words beside it')
+            if '.' in parts[1:-1]:
+                reject('. stands first or last, where the sentence begins or the clause ends')
             for part in parts:
                 if part.startswith('['):
                     if part[1:-1] not in {'person', 'thing', 'number', *kinds} or part[-1] != ']':
                         reject(f'unknown kind {part}')
                     if part == '[thing]' and (pos != 'verb' or beside != '~ [thing]'):
                         reject('[thing] is only the object of a verb: ~ [thing]')
-                elif part not in ('~', '$', "one's") and part not in headwords:
+                elif part not in ('~', '$', '.', "one's") and part not in headwords:
                     root = next((forms[k] for k in (part + '|noun', part + '|verb') if k in forms), None)
                     reject(f'write {root}, not {part}' if root else f'unknown word {part}')
             if beside in chosen[key]:

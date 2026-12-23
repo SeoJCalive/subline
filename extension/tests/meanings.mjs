@@ -12,7 +12,7 @@ for (const row of readFileSync(new URL('../../dict/choices.csv',import.meta.url)
 }
 // Kinds of nouns come from their own senses, never from a list of nouns.
 const objects = {'fee|noun':['요금'],'customer|noun':['손님'],'ferry|noun':['나룻배'],'tram|noun':['전차'],'thief|noun':['도둑'],'invoice|noun':['계좌'],
-  'gala|noun':['행사'],'dispute|noun':['불만','소송'],'gossip|noun':['화제'],'mezcal|noun':['위스키'],'old|adj':['오래된'],
+  'gala|noun':['행사'],'dispute|noun':['불만','소송'],'gossip|noun':['화제'],'cello|noun':['첼로'],'navy|noun':['해군'],'brunch|noun':['브런치'],'arson|noun':['방화'],'knee|noun':['무릎'],'uncle|noun':['삼촌'],'mezcal|noun':['위스키'],'old|adj':['오래된'],
   'hour|noun':['시간'],'minutes|noun':['회의록'],'minute|noun':['분']};
 function interpret(text,token,item,entries=objects) {
   const index = {schemaVersion:1,forms:{'smoked|verb':'smoke','hours|noun':'hour'},kinds,choices,
@@ -70,23 +70,23 @@ function verb(text, object, sense, objectPos = 'NOUN') {
 }
 assert.equal(verb('Charge her with fraud.','her','청구하다','PRON')[0],'기소하다');
 assert.deepEqual(verb('Charge her $10.','her','청구하다','PRON'),['청구하다']);
-assert.deepEqual(verb('Charge the phone.','phone','청구하다'),['충전하다','청구하다']);
-assert.deepEqual(verb('Charge my speaker.','speaker','청구하다'),['충전하다','청구하다']);
+assert.deepEqual(verb('Charge the phone.','phone','청구하다'),['충전하다']);
+assert.deepEqual(verb('Charge my speaker.','speaker','청구하다'),['충전하다']);
 assert.deepEqual(verb('Charge the customer.','customer','청구하다'),['청구하다']);
 assert.deepEqual(verb('Charge the fee.','fee','청구하다'),['청구하다']);
 assert.deepEqual(verb('Catch the ferry.','ferry','잡다'),['타다']);
 assert.deepEqual(verb('Catch a tram.','tram','잡다'),['타다']);
 assert.deepEqual(verb('Catch the thief.','thief','잡다'),['잡다']);
-assert.deepEqual(verb('Miss the ferry.','ferry','그리워하다'),['놓치다']);
+assert.deepEqual(verb('Miss the ferry.','ferry','그리워하다'),['놓치다','그리워하다']);
 assert.deepEqual(verb('Miss her.','her','그리워하다','PRON'),['그리워하다']);
 // The default for an object with no evidence comes first; kinds of objects are its exceptions.
-assert.deepEqual(verb('Charge a gizmo.','gizmo','청구하다'),['충전하다','청구하다']);
-assert.deepEqual(verb('Charge gizmos.','gizmos','청구하다'),['충전하다','청구하다']);
+assert.deepEqual(verb('Charge a gizmo.','gizmo','청구하다'),['충전하다']);
+assert.deepEqual(verb('Charge gizmos.','gizmos','청구하다'),['충전하다']);
 assert.deepEqual(verb('Charge extra.','extra','청구하다'),['청구하다']);
 assert.deepEqual(verb('Charge my invoice.','invoice','청구하다'),['청구하다']);
 assert.deepEqual(verb('Miss my gizmo.','gizmo','그리워하다'),['그리워하다']);
 assert.deepEqual(verb('Miss a gizmo.','gizmo','그리워하다'),['놓치다','그리워하다']);
-assert.deepEqual(verb('Miss our gala.','gala','그리워하다'),['놓치다']);
+assert.deepEqual(verb('Miss our gala.','gala','그리워하다'),['놓치다','그리워하다']);
 assert.deepEqual(verb('Drop the gizmo.','gizmo','떨어뜨리다'),['떨어뜨리다']);
 assert.deepEqual(verb('Drop the dispute.','dispute','떨어뜨리다'),['취하하다']);
 assert.deepEqual(verb('Drop the gossip.','gossip','떨어뜨리다'),['그만두다']);
@@ -120,6 +120,30 @@ for (const [text,sense] of [['I miss this place.','그리워하다'],["I'll miss
   const [surface] = text.match(/miss(?:ed|ing)?/), object = text.match(/(\w+)\W*$/)[1];
   assert.deepEqual(beside(text,surface,'verb','miss',['그리워하다','놓치다'],{object,objectPos:'NOUN',objectDet:'det'}).slice(0,1),sense === '놓치다' ? [sense] : [],text);
 }
+// A train or a show is longed for only by who misses it now.
+for (const [text,passed] of [['I miss our gala.',false],["I'll miss our gala.",true],['If we miss our ferry.',true],['I miss the ferry.',false]])
+  assert.equal(beside(text,'miss','verb','miss',['그리워하다','놓치다'],{object:text.match(/(\w+)\W*$/)[1],objectPos:'NOUN',objectDet:'nmod:poss'})[0] === '놓치다',passed,text);
+// A row asks for the object itself, a kind of noun or the end of the clause, and the other senses follow the chosen one.
+const play = ['놀다','연주하다'], have = ['가지고 있다','먹다'], service = ['제공하다','복무하다'];
+assert.deepEqual(beside('She plays an old cello.','plays','verb','play',play,{object:'cello',objectPos:'NOUN'}),['연주하다']);
+assert.deepEqual(beside('He served in the navy.','served','verb','serve',service),['복무하다']);
+assert.deepEqual(beside('We had a late brunch.','had','verb','have',have,{object:'brunch',objectPos:'NOUN'}),['먹다']);
+assert.deepEqual(beside('I have brunch plans.','have','verb','have',have,{object:'plans',objectPos:'NOUN'}),[]);
+assert.deepEqual(beside('The band played poker.','played','verb','play',play,{subject:'band',object:'poker',objectPos:'NOUN'}),[]);
+assert.deepEqual(beside('He hurt his knee.','hurt','verb','hurt',['아프다','다치다'],{object:'knee',objectPos:'NOUN'}),['다치다']);
+assert.deepEqual(beside('They charged me for arson.','charged','verb','charge',['청구하다','기소하다'],{object:'me',objectPos:'PRON'}),['기소하다']);
+assert.deepEqual(beside('Tell me straight.','straight','adv','straight',['곧장','솔직히']),['솔직히']);
+assert.deepEqual(beside('Tell me straight away.','straight','adv','straight',['곧장','솔직히']),[]);
+{
+  const text = 'I am sick of it.', target = {surface:'sick',lemma:'sick',pos:'adj',ranges:[[5,9]]};
+  const [hit] = analysis.lookup([target],null,{schemaVersion:1,forms:{},kinds,choices,entries:{'sick|adj':['아픈','질린']}},text,3,language).hits;
+  assert.deepEqual([hit.senses,hit.focus,hit.open],[['질린','아픈'],1,true]);
+}
+// Who is called and what the capital names inside a sentence, with the word a reader would look for.
+const kin = {schemaVersion:1,forms:{},kinds,choices,entries:{'pop|noun':['대중음악','아빠','펑 소리']}};
+const called = (text,surface,extra) => analysis.lookup([{surface,lemma:surface,pos:'noun',ranges:[[text.indexOf(surface),text.indexOf(surface)+surface.length]],...extra}],null,kin,text,3,language).hits[0].senses[0];
+assert.deepEqual([called('Be right back, Pop.','Pop'),called('Pop, wait!','Pop'),called('I told Pop.','Pop'),called('I like pop.','pop'),called('Pop is loud.','Pop')],
+  ['아빠','아빠','아빠','대중음악','대중음악']);
 // An object asks for the sense that makes somebody do it, and only for the causative of the first one.
 assert.deepEqual(analysis.withObject(['진정하다','진정시키다'],language.context.causative),['진정시키다','진정하다']);
 assert.deepEqual(analysis.withObject(['미루다','정떨어지게 하다'],language.context.causative),['미루다','정떨어지게 하다']);
@@ -355,6 +379,9 @@ assert.deepEqual(single('Tut, tut!', 'Tut','NOUN','root','낱뜻'),[]);
 assert.deepEqual(single('Tut, tut!', 'tut','NOUN','root','낱뜻'),[]);
 assert.deepEqual(single('Professor Clay arrived.', 'Clay','NOUN','nsubj','점토'),[]);
 assert.deepEqual(single('We used Clay.', 'Clay','NOUN','obj','점토'),['점토']);
+for (const [text,shown] of [['Ask Grant.',false],['We told Grant, too.',false],['Dr. Grant is in.',false],['He said, "Grant is gone."',true],['The Grant is ready.',true]])
+  assert.deepEqual(single(text,'Grant','NOUN','obj','보조금'),shown ? ['보조금'] : [],text);
+assert.deepEqual(single('Listen, Colonel. Grant me time.','Grant','VERB','root','허락하다'),['허락하다']);
 
 // Non-speech spans must not suppress the adjacent dialogue or manual lookup.
 assert.deepEqual(display('RADIO HOST: Welcome!',[]),['welcome']);
@@ -577,11 +604,11 @@ for (const [before,sentence,now] of [['cause','He quit ’cause he was tired.','
   ['singin','She’s singin’ again.','sing'],['nothin','Nothin’ here.','nothing'],["darlin'",'','darling'],['n','Rock ’n’ roll.','and'],['round',"They said 'round' twice.",'round'],['win','He said ‘win’ twice.','win'],['erin','Erin’s here.','erin']])
   assert.equal(currentName(short(),before,sentence),now,before+': '+sentence);
 // A name follows what the subtitles call the word, where the sentence leaves no doubt.
-const later = () => ({entries:{'being|noun':['존재'],'elect|verb':['선출하다'],'elected|adj':['선출된'],'laptop|noun':['노트북'],'dining room|noun':['식당'],'french horn|noun':['호른'],
+const later = () => ({entries:{'been|verb':['있었다'],'be|verb':['이다'],'miss|verb':['그리워하다'],'missing|adj':['실종된'],'being|noun':['존재'],'elect|verb':['선출하다'],'elected|adj':['선출된'],'laptop|noun':['노트북'],'dining room|noun':['식당'],'french horn|noun':['호른'],
   'draw|verb':['그리다'],'fell|verb':['베다'],'morning|noun':['아침']},
-  forms:{'been|verb':'be','being|verb':'be','elected|verb':'elect','lap top|noun':'laptop','drew|verb':'draw','felled|verb':'fell'},
+  forms:{'being|verb':'be','missing|verb':'miss','elected|verb':'elect','lap top|noun':'laptop','drew|verb':'draw','felled|verb':'fell'},
   variants:{joined:{diningroom:'dining room'},closed:{'lap top':'laptop'}},renamed:{},verbs:new Set()});
-for (const [before,sentence,now] of [['been','I have been ill.','be'],['being','I’m just being kind.','be'],['being','A human being.','being'],['being','','being'],
+for (const [before,sentence,now] of [['been','I have been ill.','been'],['miss','He is missing.','missing'],['miss','Two are missing from here.','missing'],['miss','She is missing a tooth.','miss'],['miss','I miss her.','miss'],['being','I’m just being kind.','be'],['being','A human being.','being'],['being','','being'],
   ['elect','Our elected leaders.','elected'],['elect','They were elected.','elect'],['elect','They elect him.','elect'],['lap top','','laptop'],['laptop','My laptop.','laptop'],
   ['diningroom','','dining room'],['French horn','A French horn.','french horn'],['drew','Will you help Drew?','drew'],['drew','She drew it.','draw'],['fel','They felled it.','fell'],
   ['croutons','With croutons, please.','crouton'],['croutons','','croutons'],['croutons','croutons','croutons'],['teagues','Ms. Teagues!','teagues'],['mornin','Each mornin’, I wake.','morning']])

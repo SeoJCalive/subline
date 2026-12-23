@@ -23,17 +23,31 @@ const midway = /[a-z\d,;]['"’”]?\s+["“‘]?$/;
 export const nameCue = (t, text) => capital.test(t.surface) &&
   (t.upos === 'PROPN' || midway.test(text.slice(0,t.ranges[0][0])));
 
-function personal(t, before, after, names) {
+// A quotation and a line of a song begin with one as well.
+const inside = /[a-z\d,;]['"’”]?[ \t]+$/;
+
+function personal(t, text, before, after, names) {
   if (!capital.test(t.surface) || title.test(t.surface) || /^(?:God|Jesus|Christ|Heaven)$/.test(t.surface)) return false;
+  // Dr. Strange, whatever the parser takes strange for, but not General Election.
+  const prior = before.match(/([a-z]+)\.?$/i)?.[1], named = names.has(t.surface.toLowerCase());
+  if (t.upos !== 'PROPN' && prior && capital.test(prior) && title.test(prior) && !/^(?:General|Major)$/.test(prior) && !t.actor &&
+    (!before.endsWith('.') || /^(?:Mr|Mrs|Ms|Dr)$/.test(prior))) return true;
+  const listed = /\b(?:the|a|an|my|our|his|her|your|their|this|that)$/i.test(before);
+  // Ask Chase. Where is Clay? A bare noun is written small there, unless the dictionary knows it by its capital,
+  // it is an office, or it describes the next word: on Earth, thanks, Chef, a Coke can, Step 3.
+  if (t.upos !== 'PROPN' && named && !listed && !t.actor && !t.proper && !t.determined && !t.named && !t.object && !institution.test(t.surface) &&
+      !(t.upos === 'ADJ' && t.deprel === 'amod') && !/^(?:ADV|ADP|DET|PRON|SCONJ|CCONJ|NUM)$/.test(t.upos) && !/s$/.test(t.surface) &&
+      !(t.modifiesNext && /^[a-z]/.test(after)) && !/^\d/.test(after) && inside.test(text.slice(0,t.ranges[0][0]))) return true;
+  // Faith, come here.
+  if (t.upos === 'NOUN' && t.deprel === 'nsubj' && !before && after.startsWith(',') && named && !t.actor && !t.proper) return true;
   // My son, Hop. The parser often takes who is addressed or introduced there for a noun or a verb.
   if (t.upos !== 'PROPN') return /[a-z],$/i.test(before) && /^(?:[.!?…]|$)/.test(after) && !t.actor &&
-    (t.upos === 'VERB' || t.upos === 'NOUN' && names.has(t.surface.toLowerCase()));
+    (t.upos === 'VERB' || t.upos === 'NOUN' && named);
   // Do not interpret an ordinary capitalized noun after a determiner as a name.
-  const prior = before.match(/([a-z]+)\.?$/i)?.[1];
   if (prior && title.test(prior)) return true;
-  if (/\b(?:the|a|an|my|our|his|her|your|their|this|that)$/i.test(before)) return false;
+  if (listed) return false;
   if (t.deprel === 'flat' || t.namePart) return true;
-  if (!names.has(t.surface.toLowerCase())) return false;
+  if (!named || t.proper) return false;
   return t.deprel === 'vocative' || /(?:,|\bhey|\bhi)$/i.test(before) ||
     (!before && /^(?:[,!?]|$)/.test(after)) || /[a-z]$/i.test(before);
 }
@@ -74,10 +88,14 @@ function frameKeys(keys, phrase, verb) {
   }
 }
 
+// The best man for the job is no groom's man.
+const ranked = (text, t, end) => /^best\s+m[ae]n$/i.test(text.slice(t.ranges[0][0],end)) && /^\s+(?:for|to|in|i|you|we|he|she|they|who|that)\b/i.test(text.slice(end));
+
 // A dictionary phrase stands for one constituent. Reject the same words when the parse
 // shows them as pieces of a larger clause: "that's all right", "you know how I hate it".
 function constituent(text, tokens, from, to, nominal) {
   const span = tokens.slice(from,to+1), last = span.at(-1);
+  if (ranked(text,span[0],last.ranges[0][1])) return false;
   const after = /^\s*(?:$|[.,!?…:;—–\-\])"”])/.test(text.slice(last.ranges[0][1]));
   if (after && /(?:^|[.,!?…:;—–\-\]("“])\s*$/.test(text.slice(0,span[0].ranges[0][0]))) return true;
   // A function word may open a slot for an object that still belongs to the phrase.
@@ -190,7 +208,8 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
       if (++count > 7) break;
       if (j === i) {
         prefix = part;
-        rooted = verb ? (first.word === part && variants?.verbs[part]) || first.word : part;
+        // I'm all ears is be all ears.
+        rooted = verb ? (first.word === part && variants?.verbs[part]) || first.word : tokens[j].upos === 'AUX' && /^(?:'m|'re|'s|am|is|are|was|were|been)$/.test(part) ? 'be' : part;
         if (first.pos !== 'noun' || !variants) continue;
         const word = variants.joined[part] || variants.joined[first.word] ||
           (part.endsWith('s') && variants.joined[part.slice(0,-1)]);
@@ -200,7 +219,7 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
       }
       if (/^[-‐‑]$/.test(gap)) hyphen = true;
       // "Oh, dear" and "Oh dear" are one interjection.
-      else if (!/^[ \t]+$/.test(gap) && !(tokens[j-1].upos === 'INTJ' && /^,[ \t]+$/.test(gap))) break;
+      else if (!/^[ \t]+$/.test(gap) && !(tokens[j-1].cut && /^['’][ \t]+$/.test(gap)) && !(tokens[j-1].upos === 'INTJ' && /^,[ \t]+$/.test(gap))) break;
       if (verb && !insert && (tokens[j].upos === 'ADV' && /ly$/.test(part) ||
           /^(?:right|straight|way|much|damn|freaking|fucking|bloody|all)$/.test(part)))
         insert = {at:rooted.length, length:part.length+1, token:j};
@@ -221,7 +240,7 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
       const pos = fixed[key] && !(fixed[key] === 'noun' && verb) ? fixed[key]
         : entries[key+'|verb'] ? 'verb' : entries[key+'|noun'] ? 'noun' : 'phrase';
       const word = named(key,pos), senses = entries[word+'|'+pos];
-      if (!senses || groups.some(g => g.word === word && g.ranges[0][0] === start && g.ranges.at(-1)[1] === b)) continue;
+      if (!senses || count === 2 && t.pos !== 'noun' && tokens[j].literal || groups.some(g => g.word === word && g.ranges[0][0] === start && g.ranges.at(-1)[1] === b)) continue;
       groups.push({word,pos,senses,ranges:[[start,b]],registeredOnly:true,adjacent:true,
         family:family(dictionary,key,pos,senses)});
     }
@@ -233,7 +252,8 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
     const [head,tail] = rooted.split(' ');
     if (dictionary?.heads.get(head)?.get(tail)?.some(e => e.lemma === rooted)) keys.length = literal;
     const contiguous = keys.length;
-    if (insert && insert.token < j) {
+    // He ran right away is no run away.
+    if (insert && insert.token < j && !fixed[rooted.slice(insert.at+1)]) {
       const {at,length} = insert;
       const short = rooted.slice(0,at)+rooted.slice(at+length);
       keys.push(short);
@@ -249,7 +269,7 @@ function fixedReading(text, tokens, singles, i, entries, fixed, units, variants,
     const pos = fixed[word] || units[word];
     if (pos === 'phrase' && !verb && /\b(?:someone|something|oneself)\b/.test(word)) continue;
     if (hyphen && pos !== 'noun') continue;
-    if (pos === 'verb' && (!verb || !(anchor.test(word) || slot.test(word) || idiomatic(dictionary,word)))) continue;
+    if (pos === 'verb' && (!verb || !(meaning(word).length || anchor.test(word) || slot.test(word) || idiomatic(dictionary,word)))) continue;
     if (pos === 'noun' && (verb && /^(?:in|out|through|off|up|on|over|down|back)$/.test(part) || doing(text,tokens[i]))) continue;
     const senses = meaning(word);
     if (pos === 'noun' && !fixed[word]) {
@@ -365,7 +385,7 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
     const [a,b] = t.ranges[0];
     if (item.senses.length) {
       const before = text.slice(0,a).trimEnd(), after = text.slice(b).trimStart();
-      const key = t.surface.toLowerCase(), person = !item.focus && personal(t,before,after,names);
+      const key = t.surface.toLowerCase(), person = !item.focus && personal(t,text,before,after,names);
       // Mr. Burns is no burn, and an ordinary noun is not plural in front of the one it describes: the Snares penguins.
       if (item.word !== key && (person && t.deprel === 'flat' ||
           capital.test(t.surface) && title.test(before.match(/([a-z]+)\.?$/i)?.[1]) ||
@@ -377,7 +397,7 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       else if (uncertain(t,item,before,after,names)) item.uncertain = true;
     }
     let span = fixed && fixedReading(text,tokens,singles,i,entries,fixed,units,variants,groups,dictionary,gloss);
-    if (!span && t.modifiesNext && /^[ \t]+$/.test(text.slice(b,singles[i+1].ranges[0][0])) && !doing(text,t)) {
+    if (!span && t.modifiesNext && /^[ \t]+$/.test(text.slice(b,singles[i+1].ranges[0][0])) && !doing(text,t) && !ranked(text,t,singles[i+1].ranges[0][1])) {
       // A dining table is listed as such: dining is neither the headword dine nor a verb here.
       const next = singles[i+1], word = [t.surface.toLowerCase(),item.word].flatMap(w =>
         [next.word,tokens[i+1].surface.toLowerCase()].map(noun => variants?.closed?.[w+' '+noun] || w+' '+noun)).find(w => entries[w+'|noun']);
@@ -428,7 +448,7 @@ export function markMeanings(text, tokens, singles, entries, names, fixed, units
       const motion = g.registeredOnly && !g.said && ambiguous.has(head);
       // Come in and walk away still move in and away. Have a way in and have it in here are hardly have in.
       const apart = head === 'have' && g.ranges.length > 1;
-      if (!parts.length || motion && (bodily.has(head) || apart || keeps(parts[0],g,gloss))) {
+      if (!parts.length || g.maybe || motion && (bodily.has(head) || apart || keeps(parts[0],g,gloss))) {
         // He stepped down moved or resigned, and the lookup of either word tells both.
         if (!apart) for (const part of parts) part.also = g;
         continue;
@@ -588,7 +608,8 @@ export function currentName(index, word, sentence = '') {
     if (same.length) return !reading(index,word,'adj') && same.every(({before}) => progressive.test(before)) && /ing$/.test(word) && forms[word+'|verb'] || word;
     // Our elected leaders and so depressed were filed under elect and depress, before they had a meaning of their own.
     const described = seen.filter(({form}) => forms[form.toLowerCase()+'|verb'] === word), [{form,before,after} = {}] = described;
-    return described.length === 1 && reading(index,form.toLowerCase(),'adj') && (/\b(?:very|so|too|quite|more|most|pretty)\s+$/i.test(before) ||
+    // Whoever is missing without an object misses nobody, as in the subtitle.
+    return described.length === 1 && reading(index,form.toLowerCase(),'adj') && (/^missing$/i.test(form) && /^\s*(?:$|[^\s\p{L}]|(?:from|in|since|for|and|or|again|now|too)\b)/u.test(after) || /\b(?:very|so|too|quite|more|most|pretty)\s+$/i.test(before) ||
       /\b(?:an?|the|my|your|his|its|our|their)\s+$/i.test(before) && /^\s+[a-z]/i.test(after)) ? form.toLowerCase() : word;
   }
   // French horn and lap top have one spelling now.

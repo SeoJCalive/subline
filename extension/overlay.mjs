@@ -379,7 +379,7 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
   for (const item of automatic(words,cue.ranks,o,store)) {
     const prefix = o.posName && !item.mixed ? (fields[item.pos] || copy.other)+' · ' : '';
     const choices = [];
-    for (let n=Math.min(o.count,item.focus ?? o.count); n>0; n--) {
+    for (let n=Math.min(o.count,!item.open && item.focus || o.count); n>0; n--) {
       const label = item.senses.slice(0,n).join(' · ');
       if (prefix) choices.push(prefix+label);
       choices.push(label);

@@ -218,6 +218,7 @@ with TemporaryDirectory() as directory:
                              ('verb,catch,,타다', 'write ~ once'), ('verb,catch,~,타다', 'write ~ once'), ('verb,catch,[ride],타다', 'write ~ once'),
                              ('verb,catch,~ [boat],타다', 'unknown kind [boat]'), ('verb,catch,~ of [thing],타다', '[thing] is only'),
                              ('verb,catch,~ buses,타다', 'write bus, not buses'), ('verb,catch,~ bsu,타다', 'unknown word bsu'),
+                             ('verb,catch,~ cold .,타다', None), ('verb,catch,. ~ cold,타다', None), ('verb,catch,~ . cold,타다', '. stands first or last'),
                              (good + '\n' + good, 'line 2 already has'), (good + '\nverb,catch,~ [ride],잡다', 'line 2 already has'),
                              (good + '\nverb,catch,~ bus,타다', 'line 2 already picks this sense for bus'),
                              (good + '\nverb,catch,~ [large],잡다', 'line 2 already picks 타다 for bus')]:

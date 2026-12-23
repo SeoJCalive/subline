@@ -191,15 +191,17 @@
             || t.deprel === 'advmod' && root.deprel === 'root' && t.start >= end
             || t.deprel === 'amod' && above(root)?.upos === 'VERB' && allTokens.some(c => above(c) === root && c.deprel === 'case')));
       }
-      if (entry.pos === 'adj' && (root.upos !== 'ADJ' || root.deprel === 'parataxis')) return false;
+      // In the same boat is listed as an adjective.
+      const prepositional = entry.pos === 'prep_phrase' || entry.pos === 'adj' && first.deprel === 'case';
+      if (entry.pos === 'adj' && !prepositional && (root.upos !== 'ADJ' || root.deprel === 'parataxis')) return false;
       if (frame === 'predicative' && !allTokens.some(t => above(t) === root && t.deprel === 'cop')) return false;
-      if (entry.pos === 'prep_phrase') {
+      if (prepositional) {
         // A to-infinitive or an ordinary PP with a pronoun is not a lexical adverbial.
         if (first.deprel === 'mark' || root.upos === 'VERB' || root.upos === 'PRON' && matched.length === 2) return false;
         if (root.deprel === 'nmod' && above(root)?.upos === 'NOUN'
             || allTokens.some(t => above(t) === root && t.deprel === 'case' && !inside(t))) return false;
       }
-      if (entry.pos === 'prep_phrase' && first.deprel === 'case') {
+      if (prepositional && first.deprel === 'case') {
         // The parser can make either the wh-pronoun or the PP noun the head of a locative question.
         const interrogative = t => t?.upos === 'PRON' && /^(?:what|which|who|where)$/i.test(t.form);
         const governor = above(root);
@@ -286,7 +288,8 @@
         const afterObject = syntax.objectEnd(terms, i + 1, first);
         if (afterObject > i + 1 && terms[afterObject]) attempt(terms[afterObject].word, afterObject);
         const modifierAt = Math.max(i + 1, afterObject), part = terms[modifierAt + 1];
-        if (part && cleanGap(terms[modifierAt - 1], terms[modifierAt]) && syntax.adverb(terms[modifierAt], first, part))
+        // Ran right away is no run away.
+        if (part && !heads.get(terms[modifierAt].word)?.get(part.word)?.some(e => e.pos === 'adv') && cleanGap(terms[modifierAt - 1], terms[modifierAt]) && syntax.adverb(terms[modifierAt], first, part))
           attempt(part.word, modifierAt + 1, true);
       } else if (!syntax && isVerb) {
         // Without UD, only skip a short, uninterrupted nominal object.
@@ -810,8 +813,9 @@
           if (aux.deprel === 'cop') aux.deprel = 'aux';
         } else if (t.upos === 'VERB') t.upos = 'ADJ';
       } else if (t.upos === 'VERB' && !samePast.test(form) && !irregular.test(form) && headword(form, 'verb') === form) {
-        // You're obstinate, but All we can do is wait: nobody is a bare verb.
-        if (aux.deprel === 'cop' && subject && isPerson(subject)) t.upos = 'ADJ';
+        // You're obstinate and I'm Bear, but All we can do is wait: nobody is a bare verb.
+        const name = /^[A-Z][a-z]/.test(t.form);
+        if ((aux.deprel === 'cop' || name) && subject && isPerson(subject)) Object.assign(t, {upos: name ? 'PROPN' : 'ADJ'}), aux.deprel = 'cop';
       } else if (t.upos === 'VERB') {
         // Nobody goes or finishes a person: They were gone, I'm done and Are you finished? say how someone is.
         // But He's gone is short for He has gone.
@@ -842,6 +846,54 @@
     Object.assign(verb, {upos: 'AUX', head: t.id, deprel: 'aux'});
     Object.assign(head, {head: t.id, deprel: 'obj'});
     hang(tokens, whole && ![t, verb, head].includes(whole) ? whole : subject, t).deprel = 'nsubj';
+  }
+
+  // Verbs that go somewhere by themselves, those that nothing goes with unless it is their object, and those that work a machine.
+  const travels = /^(?:climb|come|crawl|drive|fall|fly|get|go|head|jump|look|move|point|ride|run|slide|step|swim|travel|turn|walk)$/;
+  const takesObject = /^(?:bring|carry|give|hand|lay|put|send|take|throw)$/;
+  const switches = /^(?:leave|switch|turn)$/, fits = /^(?:break|have|leave|try)$/;
+
+  // On the TV may be a place, and so the parser wavers between Turn on / the TV and Turn / on the TV, and between
+  // turned / down a road and turned down / a road. The dictionary says which particles a verb takes, and the verb and
+  // the kind of the noun whether this is one.
+  function settleParticles(tokens, dictionary, index) {
+    const ofKind = (noun, ...names) => names.some(name => isKind(noun.form, index, ...index.kinds[name]));
+    for (const t of tokens) {
+      const next = tokens[t.id], after = next && tokens[next.id], noun = next && tokens[next.head - 1];
+      // Table the motion. Hand over the money: nothing but a verb stands right before an article at the start.
+      if (t.upos !== 'NOUN' || t.deprel !== 'root' || t.id > 1 && tokens[t.id - 2].upos !== 'PUNCT' || !index.entries[word(t.form) + '|verb']) continue;
+      const bare = /^(?:DET|PRON)$/.test(next?.upos) && noun?.head === t.id;
+      const over = next?.deprel === 'case' && noun?.head === t.id && takesObject.test(word(t.form)) && /^(?:DET|PRON)$/.test(after?.upos);
+      if (bare && noun.id > next.id || over) Object.assign(t, {upos: 'VERB'}), noun.deprel = 'obj';
+    }
+    for (const t of tokens) {
+      const verb = tokens[t.id - 2], part = word(t.form);
+      if (verb?.upos !== 'VERB' || !particle.test(part)) continue;
+      const lemma = [word(verb.form), ...dictionary.roots.get(word(verb.form)) || []].find(root => index.entries[root + ' ' + part + '|verb']);
+      if (!lemma) continue;
+      const object = tokens.find(v => v.head === verb.id && v.deprel === 'obj');
+      // He was put in prison and the box he put on the table have their object elsewhere.
+      const moved = /^acl/.test(verb.deprel) || tokens.some(v => v.head === verb.id && /:pass$/.test(v.deprel));
+      if (t.deprel === 'case') {
+        const noun = tokens[t.head - 1];
+        if (noun.head !== verb.id || noun.id < t.id || object && object !== noun || !/^(?:obj|obl)$/.test(noun.deprel)) continue;
+        if (noun.deprel === 'obj' && !travels.test(lemma) || takesObject.test(lemma) && !moved && !ofKind(noun, 'time') ||
+            switches.test(lemma) && ofKind(noun, 'machine') || fits.test(lemma) && ofKind(noun, 'wear')) {
+          Object.assign(t, {head: verb.id, deprel: 'compound:prt'});
+          noun.deprel = 'obj';
+        // A saved turn down is not in turned down the road either.
+        } else if (travels.test(lemma) && ofKind(noun, 'way')) t.literal = true;
+        // Go over the plan or the fence: neither the verb nor the noun decides, and the lookup tells both.
+        else if (noun.upos === 'NOUN' && !ofKind(noun, 'time', 'place', 'body') && !nlp('the ' + noun.form).has('(#Person|#Actor)') &&
+            dictionary.heads.get(lemma)?.get(part)?.some(e => e.words.length === 2 && e.frame === 'particle' && e.valency !== 'no-object')) t.maybe = lemma + ' ' + part;
+      } else if (t.head === verb.id && t.deprel === 'compound:prt' && travels.test(lemma)) {
+        const noun = tokens.find(v => v.head === verb.id && v.id > t.id && /^(?:obj|obl)$/.test(v.deprel));
+        const between = noun && tokens.slice(t.id, noun.id - 1);
+        if (!noun || !between.length || !between.every(v => v.head === noun.id && v.deprel !== 'case') || !ofKind(noun, 'way')) continue;
+        Object.assign(t, {head: noun.id, deprel: 'case', literal: true});
+        noun.deprel = 'obl';
+      }
+    }
   }
 
   // The parser reads the names Will and May as auxiliaries, and an 's behind a noun as a possessive or a
@@ -1177,7 +1229,7 @@
     const possessive = w => /^(?:my|your|his|her|its|our|their)$/.test(w) ||
       /['’]s$/.test(w) && !/^(?:it|he|she|that|there|here|what|who|where|how|let)['’]s$/.test(w);
     const fits = (name, form, related) => {
-      const w = word(form), noun = w.replace(/['’]s$/,'');
+      const w = word(form).replace(/'(?:re|ll|ve|m)$/,''), noun = w.replace(/['’]s$/,'');
       if (name === "one's") return possessive(w);
       if (name === '[number]') return /^\d/.test(w) || quantity.test(w);
       const object = related && form === t.object;
@@ -1185,13 +1237,14 @@
         !personObject(t,index) && !ofKind('time',form);
       const person = object ? personObject(t,index) : personObject({object:noun},index) ||
         /^\p{Lu}/u.test(form) && !index.entries[noun+'|noun'] && !index.forms[noun+'|noun'];
-      if (name === '[person]') return person;
+      if (name === '[person]') return person || /^(?:i|he|she|we|they)$/.test(w);
       if (name[0] === '[') return !(object && person) && ofKind(name.slice(1,-1),noun);
       return [w,singular(w),index.forms[w+'|noun'],index.forms[w+'|verb']].includes(name) || name === 'not' && /n['’]t$/.test(w);
     };
     const stands = (names, words, related) => {
       let at = 0;
       return names.every((name,i) => {
+        if (name === '.') return at === words.length && (words !== left || begins);
         if (!i && related && fits(name,related,true)) {
           at = words.indexOf(related)+1;
           return true;
@@ -1203,26 +1256,30 @@
       });
     };
     const left = unitsOf(before.split(clauseEnd).at(-1)).reverse(), right = unitsOf(after.split(clauseEnd)[0]);
+    // A comma ends a clause, but no sentence begins behind it.
+    const begins = !/[,;:][^.!?…]*$/.test(before);
     const near = t.pos === 'verb' ? t.subject : t.verb, begun = new Map();
+    // Lunch plans are no lunch, and who serves the king some wine doesn't serve the king: a noun by itself behind a verb is its object.
+    const elsewhere = tail => t.pos === 'verb' && right.includes(t.object) && (!tail.length || tail.length === 1 && (tail[0][0] === '[' || !!index.entries[tail[0]+'|noun']) && ![true,false].some(related => fits(tail[0],t.object,related)));
     let best, most = 0;
     for (const [beside,sense] of index.choices[key]) {
       const [head,tail] = beside.split('~').map(side => side.split(' ').filter(Boolean));
       // The longer row is the closer one, a word is closer than a kind, and [thing] is only what is left.
       const weight = [...head,...tail].reduce((n,name) => n+(name === '[thing]' ? 1 : name[0] === '[' ? 3 : 4),0);
-      if (weight > most && stands(head.reverse(),left,near) && stands(tail,right,t.object)) {
+      if (weight > most && !elsewhere(tail) && stands(head.reverse(),left,near) && stands(tail,right,t.object)) {
         most = weight;
-        best = {senses:[sense],focus:tail[0] === '[thing]' ? 2 : 1};
+        best = {senses:[sense],focus:1};
       } else if (!head.length && tail.length > 1 && tail[0][0] === '[') begun.set(tail[0],(begun.get(tail[0]) || new Set()).add(sense));
     }
     // He served ten years leaves open what the longer rows tell apart, in prison or in the army: it is one of those.
     if (!best) for (const [name,senses] of begun) if (senses.size > 1 && stands([name],right,t.object)) return {senses:[...senses],focus:senses.size};
     return best;
   }
-  // The senses of a word in the order that the words beside it ask for, if they ask for any.
+  // The senses of a word in the order that the words beside it ask for, if they ask for any. The others follow.
   function beside(t, lemma, index, text) {
     const key = lemma + '|' + t.pos, chosen = index.choices?.[key] &&
       chosenSense(t,text.slice(0,t.ranges[0][0]).trimEnd(),text.slice(t.ranges.at(-1)[1]).trimStart(),key,index);
-    return chosen && {senses:[...new Set([...chosen.senses,...index.entries[key]])],focus:chosen.focus};
+    return chosen && {senses:[...new Set([...chosen.senses,...index.entries[key]])],focus:chosen.focus,open:true};
   }
   const start = '(?:^|[.!?,;—-]\\s*|\\b(?:and|but|so|because|that|if|how)\\s+)', somebody = '(?:i|you|we|they|he|she)';
   const always = '(?:\\s+(?:really|still|just|do|also|kinda|so|already|always|never))*$';
@@ -1231,7 +1288,7 @@
   // What the place in the sentence, the punctuation or a capital decides, not the words beside it.
   // Only reinterpret an attested entry. Punctuation matters: 'right here',
   // 'the right turn' and 'Right, ...' have different functions in dialogue.
-  function conversationalSense(w, before, after, t, context, word, senses, index) {
+  function conversationalSense(w, before, after, t, context, lemma, senses, index) {
     const edge = !before || /[.!?,:;\]"“—-]$/.test(before);
     const end = !after || /^[.,!?:;…—-]/.test(after);
     if (end && (edge || /\boh$/i.test(before)) && /^(?:shit|damn|dammit|goddammit|fuck|crap|hell|bollocks|bullshit)$/.test(w))
@@ -1269,10 +1326,15 @@
       if (w === 'apple' && t.upos === 'PROPN' && capital.test(t.surface)) return context.appleCompany;
       if (w === 'cheers' && end) return context.cheersReply;
     }
-    // Whatever is one's own is longed for, and so is what somebody misses, will miss or has missed. The rest went by.
-    if (t.pos === 'verb' && word === 'miss' && /^(?:NOUN|PROPN)$/.test(t.objectPos) && !personObject(t,index) &&
-        (t.indefinite || t.objectDet !== 'nmod:poss' && !(w === 'missed' ? hasMissed.test(before) : /^miss(?:es)?$/.test(w) && misses.test(before))))
-      return [...context.missChance,senses[0]];
+    // Whatever is one's own is longed for, and so is what somebody misses, will miss or has missed. The rest went by,
+    // and so does a train or a show, unless somebody misses it now.
+    if (t.pos === 'verb' && lemma === 'miss' && /^(?:NOUN|PROPN)$/.test(t.objectPos) && !personObject(t,index)) {
+      const longed = w === 'missed' ? hasMissed.test(before) : /^miss(?:es)?$/.test(w) && misses.test(before);
+      const passes = ['vehicle','event'].some(name => isKind(t.object,index,...index.kinds[name]));
+      const now = /^miss(?:es)?$/.test(w) && !/(?:['’](?:ll|d)|\b(?:will|would|won['’]t|gonna|going\s+to|(?:if|when|unless)\s+\w+))(?:\s+\w+)?$/i.test(before);
+      if (passes ? !longed || !now && !index.forms[word(t.object)+'|noun'] : t.indefinite || t.objectDet !== 'nmod:poss' && !longed)
+        return [...context.missChance,senses[0]];
+    }
     if (w === 'right' && /,$/.test(before) && after.startsWith('?')) return context.rightTag;
     if (w === 'right' && t.deprel === 'advmod' && t.parent?.upos !== 'VERB' && t.parent?.ranges[0][0] > t.ranges[0][0]) return context.rightLocation;
     if (/^(?:hell|heck|fuck)$/.test(w) && /\bthe$/i.test(before) && /^(?:out|off|away|up|down)\b/i.test(after)) return context.particleIntensifier;
@@ -1291,11 +1353,17 @@
       if (w === 'well' || w === 'like' && t.upos === 'INTJ' && t.pos === 'conj') return context.pause;
       if (w === 'right') return after.startsWith(',') ? context.rightTransition : context.rightReply;
     }
+    // Pop, wait! and I told Pop are about a father, whatever pop means first.
+    if (t.pos === 'noun' && !t.modifiesNext && !/^[A-Z]/.test(after) && (address || capital.test(t.surface) && !t.determined && /[a-z\d,;]$/.test(before))) {
+      const kin = senses.filter(sense => new RegExp(index.kinds.family[0]).test(sense));
+      if (kin.length) return kin;
+    }
     if (w === 'mean' && /(?:^|[.!?,:;\]—-]\s*)i$/i.test(before) && after.startsWith(',')) return context.iMean;
     if (w === 'course' && edge && /^not\b/i.test(after)) return context.ofCourse;
     if (w === 'ex' && /^-\p{L}/u.test(after)) return context.exPrefix;
-    if (w === 'better' && /\b(?:had|i|you|we|he|she|they|it|that|[a-z]+['’]d)$/i.test(before) &&
-      (t.beforeVerb || /^not\b/i.test(after))) return context.hadBetter;
+    // This better be good: nothing but advice stands before a bare be.
+    if (w === 'better' && (/^be\b/i.test(after) || /\b(?:had|i|you|we|he|she|they|it|that|this|these|those|there|[a-z]+['’]d)$/i.test(before) &&
+      (t.beforeVerb || /^not\b/i.test(after)))) return context.hadBetter;
     if (w === 'miss' && /^\p{Lu}\p{Ll}/u.test(after) && t.surface === 'Miss') return context.titleMiss;
     if (w === 'lord' && /\bmy$/i.test(before)) return context.titleLord;
     if (w === 'why' && /\b(?:that|this|which|it)(?:['’]s| is| was)$/i.test(before)) return context.reasonWhy;
@@ -1332,6 +1400,10 @@
       // He opened the safe: with an article and no noun behind it, the word is the noun.
       if (pos === 'adj' && index.entries[surface+'|noun'] && (titled(target,before,after,index) ||
         target.determined && /^(?:i?obj|obl|nmod|nsubj)/.test(target.deprel))) pos = 'noun';
+      // Our elected leaders: in front of a noun the participle describes, if the dictionary knows it as an adjective.
+      if (pos === 'verb' && target.deprel === 'amod' && !target.object && index.entries[surface+'|adj']) pos = 'adj';
+      // Whoever is hurt is so, whether it hurts or somebody hurts him.
+      if (surface === 'hurt' && pos === 'verb' && target.passive && !target.object && index.entries['hurt|adj']) pos = 'adj';
       // Miss takes an object, so whoever is missing without one is gone.
       if (surface === 'missing' && pos === 'verb' && !target.object && target.deprel !== 'acl:relcl' && index.entries['missing|adj']) pos = 'adj';
       if (pos === 'noun' && /^(?:good|okay|sure|pretty|nice|cool|sorry|great|wrong|right|alright)$/.test(surface) &&
@@ -1408,7 +1480,7 @@
         && h.ranges[0][0] === target.ranges[0][0] && h.ranges[0][1] === target.ranges[0][1])) continue;
       const meanings = senses.slice(0, count);
       const hit = {word, pos: display?.pos || pos, gloss: meanings.join('; ')};
-      if (index) Object.assign(hit, {meanings, senses, focus:display?.focus, ranges:target.ranges, surface, expression:!!target.expression});
+      if (index) Object.assign(hit, {meanings, senses, focus:display?.focus, open:display?.open, ranges:target.ranges, surface, expression:!!target.expression});
       hits.push(hit);
     }
     return {source: index ? 'meanings' : dictionary ? 'wiktionary' : 'unavailable',
@@ -1424,7 +1496,7 @@
     return form;
   }
 
-  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, beside, tagWords, categories, captions};
+  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, beside, settleParticles, tagWords, categories, captions};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();

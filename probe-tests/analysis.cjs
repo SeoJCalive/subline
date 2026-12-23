@@ -95,7 +95,7 @@ const conversation = {schemaVersion:1, forms:{'guys|noun':'guy'}, entries:{
   'chief|noun':['장'], 'hell|noun':['지옥'], 'shut|verb':['닫다'], 'mean|verb':['뜻하다'],
   'have|verb':['가지고 있다'], 'there|adv':['거기'], 'use|verb':['쓰다'], 'so|adv':['너무'],
   'barely|adv':['간신히'], 'know|verb':['알다'], 'little|adj':['작은','어린'],
-}};
+}, kinds:require('../dict/locales/ko.json').kinds};
 function sense(text, surface, pos, extra = {}) {
   const a = text.indexOf(surface);
   const target = {surface, pos, ranges:[[a,a+surface.length]], ...extra};
@@ -373,6 +373,8 @@ async function integration() {
   assert.deepEqual(only("She's a therapist.", [['She', 'PRON', 4, 'nsubj'], ["'s", 'PART', 0, 'case'], ['a', 'DET', 4, 'det'], ['therapist', 'NOUN', 2, 'nmod']], 'role'), [['subject', [[0, 3]]], ['complement', [[6, 17]]]]);
   assert.deepEqual(only('He is painting houses.', [['He', 'PRON', 0, 'root'], ['is', 'AUX', 4, 'cop'], ['painting', 'NOUN', 4, 'compound'], ['houses', 'NOUN', 1, 'acl']], 'role'), [['subject', [[0, 2]]], ['object', [[15, 21]]]]);
   assert.deepEqual(only('Will Byers is here.', [['Will', 'AUX', 4, 'aux'], ['Byers', 'PROPN', 1, 'flat'], ['is', 'AUX', 4, 'cop'], ['here', 'ADV', 0, 'root']], 'role'), [['subject', [[0, 10]]], ['complement', [[14, 18]]]]);
+  // Nobody is a bare verb.
+  assert.deepEqual(only("I'm Bear.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'aux'], ['Bear', 'VERB', 0, 'root']], 'role'), [['subject', [[0, 1]]], ['complement', [[4, 8]]]]);
   // A question has one subject; the rest is what is said of it.
   assert.deepEqual(only("No, it's no problem.", [['No', 'INTJ', 4, 'discourse'], [',', 'PUNCT', 1, 'punct'], ['it', 'PRON', 4, 'nsubj'], ["'s", 'VERB', 0, 'root'], ['no', 'DET', 6, 'det'], ['problem', 'NOUN', 4, 'nsubj']], 'role'),
     [['subject', [[4, 6]]], ['complement', [[9, 19]]]]);

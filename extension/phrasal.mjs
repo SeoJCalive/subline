@@ -93,7 +93,8 @@ export function findPhrasals(tokens, {heads, roots}, turn, text, entries = {}) {
           const known = particles.has(pair) || heads.get(lemma)?.get(part)?.some(e =>
             e.words.length === 2 && e.frame.startsWith('particle'));
           if (!known) continue;
-          registeredOnly = !particles.has(pair) && ambiguous.has(lemma);
+          // She looked up at the sky looks nothing up.
+          registeredOnly = !particles.has(pair) && ambiguous.has(lemma) || lemma === 'look' && !tokens.some(c => c.head === verb.id && /^(?:obj|obl)$/.test(c.deprel) && !tokens.some(p => p.head === c.id && p.deprel === 'case'));
         }
         const end = offset + (full ? next : t).end;
         const ranges = gap ? [[offset + verb.start, offset + verb.end], [offset + t.start, end]]

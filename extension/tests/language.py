@@ -84,6 +84,10 @@ def check(context, url):
     layer = player.locator('.sl-layer')
     expect(layer.locator('.above').filter(has_text='현재완료')).to_be_visible()
     old = layer.locator('.below').filter(has_text='포기하다')
+    # The sense that the words beside it pick leads, and the others follow.
+    player.evaluate("show('I am sick of waiting.')")
+    expect(layer.locator('.below').filter(has_text='질린 · 아픈')).to_be_visible()
+    player.evaluate("show('She has given up coffee.')")
     expect(old).to_be_visible()
     player.bring_to_front()
     layer.get_by_role('button',name='given up',exact=True).click()
@@ -1062,7 +1066,11 @@ def check_readings(ui):
          "He quit 'cause he was tired.","He's 'round the corner.",'One more round.','The bout lasted an hour.',"Lots o' luck.","I'm doin' fine.","You got no fuckin' idea.","'Round two,' he said.",
          'I was, like, obsessed with her.',"It's like you have superpowers.",'Give it back.','Later on we can talk.','I need to leave.','There is a spider.','There they are.',
          'My laptop broke.','My lap top broke.','The diningroom is dark.','They tuck away at the bottom.','You came home.',"I know what it's like to be alone.",
-         'Wait, you read Italian?','Thanks for coming.','[door closes]','[train whistle]','[screeching stops]','[man on radio]','[sighs]','[cheers]','Cheers!'])
+         'Wait, you read Italian?','Thanks for coming.','[door closes]','[train whistle]','[screeching stops]','[man on radio]','[sighs]','[cheers]','Cheers!',
+         'It hurts.','He was hurt in the crash.','Daddy, look at me!',"I'm Bear.",'Did you see Faith?','Our elected leaders failed.','I have been there.','This better be good.',
+         'Table the motion.','Start painting.',"He's found it.",'Turn on the TV.','Put on your coat.','They called off the wedding.','Hand over the money.','The car turned down a narrow road.',
+         'She looked up at the sky.','Turn down the music.','He turned down the offer.','I slept like a log.',"We're all in the same boat.","I'm all ears.",'They played hide and seek.',
+         'He ran right away.','Go over the plan.','He was put in prison.'])
     # A noun is no reading of a verb that lacks one.
     assert not words['They bandage it.|bandage']['senses'] and words['They object to it.|object']['senses'][0] == '반대하다'
     # The name of a verb group and the word say one part of speech. What a hobby is stays a noun, and willing an adjective.
@@ -1077,6 +1085,20 @@ def check_readings(ui):
                        'My parents might ground me.|ground':'외출 금지하다','He will bore her.|bore':'지루하게 하다',"Don't baby him.|baby":'아기 취급하다'}.items():
         assert words[key]['senses'][0] == sense, key
     assert words['He acts like me.|like']['pos'] == 'prep'
+    # Hurt is felt, done to somebody or a state. A name has no meaning of its own on screen, and family who is called has.
+    for key, sense in {'It hurts.|hurt':'아프다','He was hurt in the crash.|hurt':'다친','Daddy, look at me!|daddy':'아빠','Our elected leaders failed.|elected':'선출된',
+                       'I have been there.|been':'있었다','This better be good.|better':'하는 게 좋다','Table the motion.|table':'미루다','Start painting.|paint':'칠하다',"He's found it.|find":'찾다'}.items():
+        assert words[key]['senses'][0] == sense, (key,words[key]['senses'])
+    assert words["I'm Bear.|bear"]['lookupOnly'] and words['Did you see Faith?|faith']['lookupOnly'] and not words['Daddy, look at me!|daddy'].get('lookupOnly')
+    # What follows decides whether a particle belongs to the verb, not how the parser reads it.
+    for line, group in {'Turn on the TV.':'turn on','Put on your coat.':'put on','They called off the wedding.':'call off','Hand over the money.':'hand over','Turn down the music.':'turn down',
+                        'I slept like a log.':'sleep like a log',"We're all in the same boat.":'in the same boat',"I'm all ears.":'be all ears','They played hide and seek.':'hide and seek',
+                        'He ran right away.':'right away'}.items():
+        assert words[line]['groups'] == [group], (line,words[line]['groups'])
+    assert words['The car turned down a narrow road.']['groups'] == words['She looked up at the sky.']['groups'] == words['Go over the plan.']['groups'] == words['He was put in prison.']['groups'] == []
+    assert 'turn down' not in words['The car turned down a narrow road.']['phrases']
+    assert words['Turn down the music.']['phrases']['turn down'] == '줄이다' and words['He turned down the offer.']['phrases']['turn down'] == '거절하다'
+    assert words['Go over the plan.|go']['also']['word'] == 'go over'
     # A short form is its whole word. Without an entry for its part of speech, a word shows the closest one it has.
     for key, sense in {"He quit 'cause he was tired.|because":'왜냐하면',"He's 'round the corner.|around":'주위에','One more round.|round':'차례',"'Round two,' he said.|round":'차례','The bout lasted an hour.|bout':'한바탕',
                        "Lots o' luck.|of":'의',"I'm doin' fine.|do":'하다',"You got no fuckin' idea.|fucking":'빌어먹을','I was, like, obsessed with her.|like':'음',
