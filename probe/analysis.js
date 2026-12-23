@@ -15,7 +15,8 @@
   const intransitive = /^(?:gone|fallen|risen|arisen|happened|occurred|arrived|slept|died|disappeared|quit|burst)$/;
   const particle = /^(?:up|down|out|off|on|over|away|back|around|through|along|apart|aside|in|by|together)$/;
   // I'm here begging you: these belong to be and not to the verb behind them, and so does the like of It's like flying.
-  const place = /^(?:here|there|home|nearby|(?:up|down)stairs|(?:in|out)side|like)$/;
+  // Else is said of the word before it: Who else knows?
+  const place = /^(?:here|there|home|nearby|(?:up|down)stairs|(?:in|out)side|like|else)$/;
   const possessive = /^(?:my|your|his|her|its|our|their|.+['’]s)$/;
   const person = /^(?:me|you|him|her|us|them|someone|somebody)$/;
   const spatialPreposition = /^(?:at|in|into|on|onto|out|over|through|under)$/i;
@@ -874,6 +875,11 @@
           }
         // Tom's a liar: whose clitic is the verb is no owner.
         } else if (auxiliary(t) && noun.deprel === 'nmod:poss' && noun.head === t.head) noun.deprel = 'nsubj';
+      }
+      // Does the name Tex Penthollow mean anything: a name right behind a noun is no second subject.
+      for (const t of tokens) {
+        const noun = tokens[t.id - 2];
+        if (t.upos === 'PROPN' && t.deprel === 'nsubj' && noun?.upos === 'NOUN' && noun.deprel === 'nsubj' && noun.head === t.head) Object.assign(t, {head: noun.id, deprel: 'appos'});
       }
       for (const t of tokens) settleBe(tokens, t, dictionary);
       return {...sentence, tokens};

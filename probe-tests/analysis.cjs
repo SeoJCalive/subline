@@ -182,7 +182,7 @@ async function integration() {
   assert.deepEqual(only('Who the heck is she?', [
     ['Who', 'PRON', 0, 'root'], ['the', 'DET', 3, 'det'], ['heck', 'NOUN', 1, 'nsubj'],
     ['is', 'AUX', 1, 'cop'], ['she', 'PRON', 1, 'nsubj'],
-  ], 'role'), [['complement', [[0, 3]]], ['subject', [[16, 19]]]]);
+  ], 'role'), [['complement', [[0, 12]]], ['subject', [[16, 19]]]]);
   assert.deepEqual(only('You are who you are.', [
     ['You', 'PRON', 3, 'nsubj:outer'], ['are', 'AUX', 3, 'cop'], ['who', 'PRON', 0, 'root'],
     ['you', 'PRON', 3, 'nsubj'], ['are', 'AUX', 3, 'cop'],
@@ -190,7 +190,7 @@ async function integration() {
   assert.deepEqual(only('Where the heck is he?', [
     ['Where', 'ADV', 0, 'root'], ['the', 'DET', 3, 'det'], ['heck', 'NOUN', 1, 'nsubj'],
     ['is', 'AUX', 1, 'cop'], ['he', 'PRON', 1, 'nsubj'],
-  ], 'role'), [['complement', [[0, 5]]], ['subject', [[18, 20]]]]);
+  ], 'role'), [['complement', [[0, 14]]], ['subject', [[18, 20]]]]);
   assert.deepEqual(only('There seems to be a leak.', [
     ['There', 'PRON', 2, 'expl'], ['seems', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'],
     ['be', 'VERB', 2, 'xcomp'], ['a', 'DET', 6, 'det'], ['leak', 'NOUN', 4, 'nsubj'],
@@ -296,7 +296,7 @@ async function integration() {
   agree('It rarely snows.', [['It', 'PRON', 3, 'nsubj'], ['rarely', 'ADV', 3, 'advmod'], ['snows', 'VERB', 0, 'root']],
     'It / rarely snows.', ['simple-present', 'rarely snows'], ['subject', 'It']);
   agree('How long is it?', [['How', 'ADV', 2, 'advmod'], ['long', 'ADV', 3, 'advmod'], ['is', 'VERB', 0, 'root'], ['it', 'PRON', 3, 'nsubj'], ['?', 'PUNCT', 3, 'punct']],
-    'How / long / is / it?', ['simple-present', 'is'], ['subject', 'it']);
+    'How long / is / it?', ['simple-present', 'is'], ['subject', 'it']);
   agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
     'Are / they / not staying?', ['present-progressive', 'Are'], ['present-progressive', 'not staying'], ['subject', 'they']);
   agree("I'm here asking you.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'cop'], ['here', 'ADV', 0, 'root'], ['asking', 'VERB', 3, 'advcl'], ['you', 'PRON', 4, 'obj']],
@@ -305,6 +305,49 @@ async function integration() {
     'It / has seeped in.', ['present-perfect', 'has seeped in'], ['subject', 'It']);
   agree('We sleep in tents.', [['We', 'PRON', 2, 'nsubj'], ['sleep', 'VERB', 0, 'root'], ['in', 'ADP', 4, 'case'], ['tents', 'NOUN', 2, 'obl']],
     'We / sleep / in tents.', ['simple-present', 'sleep'], ['subject', 'We']);
+  // No slash falls inside a phrase, and its name covers all of it. What stands before a word and measures or limits it is inside.
+  agree('We need far more bread.', [['We', 'PRON', 2, 'nsubj'], ['need', 'VERB', 0, 'root'], ['far', 'ADV', 4, 'advmod'], ['more', 'ADJ', 5, 'amod'], ['bread', 'NOUN', 2, 'obj']],
+    'We / need / far more bread.', ['simple-present', 'need'], ['subject', 'We'], ['object', 'far more bread']);
+  agree('It rained two weeks ago.', [['It', 'PRON', 2, 'nsubj'], ['rained', 'VERB', 0, 'root'], ['two', 'NUM', 4, 'nummod'], ['weeks', 'NOUN', 5, 'obl:unmarked'], ['ago', 'ADV', 2, 'advmod']],
+    'It / rained / two weeks ago.', ['simple-past', 'rained'], ['subject', 'It']);
+  agree('Captain Ortiz lives almost across the river.', [['Captain', 'PROPN', 2, 'nmod:desc'], ['Ortiz', 'PROPN', 3, 'nsubj'], ['lives', 'VERB', 0, 'root'], ['almost', 'ADV', 7, 'advmod'],
+    ['across', 'ADP', 7, 'case'], ['the', 'DET', 7, 'det'], ['river', 'NOUN', 3, 'obl']],
+    'Captain Ortiz / lives / almost across the river.', ['simple-present', 'lives'], ['subject', 'Captain Ortiz']);
+  agree('A dull, grey morning came.', [['A', 'DET', 5, 'det'], ['dull', 'ADJ', 5, 'amod'], [',', 'PUNCT', 4, 'punct'], ['grey', 'ADJ', 5, 'amod'], ['morning', 'NOUN', 6, 'nsubj'], ['came', 'VERB', 0, 'root']],
+    'A dull, grey morning / came.', ['simple-past', 'came'], ['subject', 'A dull, grey morning']);
+  // Behind its head an adverb is a phrase of its own.
+  agree('We are safe today.', [['We', 'PRON', 3, 'nsubj'], ['are', 'AUX', 3, 'cop'], ['safe', 'ADJ', 0, 'root'], ['today', 'ADV', 3, 'advmod']],
+    'We / are / safe / today.', ['simple-present', 'are'], ['subject', 'We'], ['complement', 'safe']);
+  agree('It is not a trap.', [['It', 'PRON', 5, 'nsubj'], ['is', 'AUX', 5, 'cop'], ['not', 'PART', 5, 'advmod'], ['a', 'DET', 5, 'det'], ['trap', 'NOUN', 0, 'root']],
+    'It / is not / a trap.', ['simple-present', 'is not'], ['subject', 'It'], ['complement', 'a trap']);
+  // An adverb that limits a noun is inside, one that speaks of the whole sentence is not, and neither is the all of we.
+  const trap = adverb => [['It', 'PRON', 5, 'nsubj'], ["'s", 'AUX', 5, 'cop'], [adverb, 'ADV', 5, 'advmod'], ['a', 'DET', 5, 'det'], ['trap', 'NOUN', 0, 'root']];
+  agree("It's just a trap.", trap('just'), "It's / just a trap.", ['simple-present', "'s"], ['subject', 'It'], ['complement', 'just a trap']);
+  agree("It's surely a trap.", trap('surely'), "It's / surely / a trap.", ['simple-present', "'s"], ['subject', 'It'], ['complement', 'a trap']);
+  const cold = subject => [[subject, 'PRON', 4, 'nsubj'], ['are', 'AUX', 4, 'cop'], ['all', 'ADV', 4, 'advmod'], ['cold', 'ADJ', 0, 'root']];
+  agree('We are all cold.', cold('We'), 'We / are / all / cold.', ['simple-present', 'are'], ['subject', 'We'], ['complement', 'cold']);
+  // One conjunction, one exclamation, one question word.
+  agree('Sing even if it hurts.', [['Sing', 'VERB', 0, 'root'], ['even', 'ADV', 5, 'advmod'], ['if', 'SCONJ', 5, 'mark'], ['it', 'PRON', 5, 'nsubj'], ['hurts', 'VERB', 1, 'advcl']],
+    'Sing / even if / it / hurts.', ['imperative', 'Sing'], ['simple-present', 'hurts'], ['subject', 'it']);
+  agree('Rest as long as you need.', [['Rest', 'VERB', 0, 'root'], ['as', 'ADV', 3, 'advmod'], ['long', 'ADV', 1, 'advmod'], ['as', 'SCONJ', 6, 'mark'], ['you', 'PRON', 6, 'nsubj'], ['need', 'VERB', 3, 'advcl']],
+    'Rest / as long as / you / need.', ['imperative', 'Rest'], ['simple-present', 'need'], ['subject', 'you']);
+  agree('Oh, my word, it works.', [['Oh', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 1, 'punct'], ['my', 'PRON', 4, 'nmod:poss'], ['word', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 4, 'punct'], ['it', 'PRON', 7, 'nsubj'], ['works', 'VERB', 0, 'root']],
+    'Oh, my word, / it / works.', ['simple-present', 'works'], ['subject', 'it']);
+  assert.deepEqual(only('Uh, no, Mira, stop.', [['Uh', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 1, 'punct'], ['no', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 3, 'punct'],
+    ['Mira', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 5, 'punct'], ['stop', 'VERB', 0, 'root']], 'boundary'), [['/', [[8, 8]]], ['/', [[14, 14]]]]);
+  agree('How the heck did she win?', [['How', 'ADV', 6, 'advmod'], ['the', 'DET', 3, 'det'], ['heck', 'NOUN', 6, 'obl:unmarked'], ['did', 'AUX', 6, 'aux'], ['she', 'PRON', 6, 'nsubj'], ['win', 'VERB', 0, 'root'], ['?', 'PUNCT', 6, 'punct']],
+    'How the heck / did / she / win?', ['simple-past', 'did'], ['simple-past', 'win'], ['subject', 'she']);
+  // Joined nouns share a place in the sentence. A comma or a second verb parts them.
+  agree('Boys and girls waited.', [['Boys', 'NOUN', 4, 'nsubj'], ['and', 'CCONJ', 3, 'cc'], ['girls', 'NOUN', 1, 'conj'], ['waited', 'VERB', 0, 'root']],
+    'Boys and girls / waited.', ['simple-past', 'waited'], ['subject', 'Boys and girls']);
+  agree('They sell tea and she drinks it.', [['They', 'PRON', 2, 'nsubj'], ['sell', 'VERB', 0, 'root'], ['tea', 'NOUN', 2, 'obj'], ['and', 'CCONJ', 6, 'cc'], ['she', 'PRON', 6, 'nsubj'], ['drinks', 'VERB', 2, 'conj'], ['it', 'PRON', 6, 'obj']],
+    'They / sell / tea / and / she / drinks / it.', ['simple-present', 'sell'], ['simple-present', 'drinks'], ['subject', 'They'], ['object', 'tea'], ['subject', 'she'], ['object', 'it']);
+  // A verb and its object stay apart, even in a set phrase, and a name behind a noun is no second subject.
+  const named = [['Does', 'AUX', 5, 'aux'], ['your', 'PRON', 3, 'nmod:poss'], ['cousin', 'NOUN', 5, 'nsubj'], ['Lena', 'PROPN', 5, 'nsubj'], ['mean', 'VERB', 0, 'root'], ['it', 'PRON', 5, 'obj'], ['?', 'PUNCT', 5, 'punct']];
+  agree('Does your cousin Lena mean it?', named,
+    'Does / your cousin Lena / mean / it?', ['simple-present', 'Does'], ['simple-present', 'mean'], ['subject', 'your cousin Lena'], ['object', 'it']);
+  assert.deepEqual(only('Does your cousin Lena mean it?', named, 'form'),
+    [['simple-present', [[0, 4], [22, 26]]]]);
   // Whatever the parser calls the word behind be, a verb takes its object and an adjective is what is said of the subject.
   const said = (word, upos, more = []) => [['She', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], [word, upos, 0, 'root'], ...more];
   agree('She is fibbing.', said('fibbing', 'ADJ'), 'She / is fibbing.', ['present-progressive', 'is fibbing'], ['subject', 'She']);
@@ -340,7 +383,7 @@ async function integration() {
   assert.deepEqual(only('Is that you, Dad?', [['Is', 'AUX', 3, 'cop'], ['that', 'PRON', 3, 'mark'], ['you', 'PRON', 0, 'root']], 'role'),
     [['subject', [[3, 7]]], ['complement', [[8, 11]]]]);
   assert.deepEqual(only('What the hell happened?', [['What', 'PRON', 4, 'obj'], ['the', 'DET', 3, 'det'], ['hell', 'NOUN', 4, 'nsubj'], ['happened', 'VERB', 0, 'root']], 'role'),
-    [['subject', [[0, 4]]]]);
+    [['subject', [[0, 13]]]]);
   for (const text of ['(Nurse) Breathe slowly.', '(NURSE KELLY) Breathe slowly.', '(in Spanish) Breathe slowly.', '(Dr. Lee) Breathe slowly.']) {
     assert.equal(prepareUtterances(text)[0].text.trimStart(), 'Breathe slowly.');
   }

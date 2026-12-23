@@ -4,6 +4,9 @@ const modifier = /^(det|amod|nummod|compound|flat|fixed|clf)$/;
 const be = /^(?:am|is|are|was|were|be|been|being|'m|'re|'s)$/i;
 const base = token => token.deprel?.split(':')[0];
 const surface = token => token.form.replaceAll('’', "'").toLowerCase();
+const owner = /^['’]s?$/i;
+const direction = /^(?:up|out|off|on|in|away|back|over|around|down|along|by|through|together|apart|aside|ahead|forward)$/;
+const limit = /^(?:just|only|even|not|almost|nearly|about|exactly|precisely|quite|merely|roughly|hardly|barely|right|straight|halfway|far|all|more)$/;
 const particle = token => token.deprel === 'compound:prt' || token.deprel === 'advmod' && surface(token) !== "n't";
 const labels = () => ({ role: [], boundary: [], chunk: [], form: [] });
 
@@ -54,7 +57,8 @@ function emit(out, chunks, text, allChunks = true, named = []) {
   for (let i = 1; i < starts.length; i++) {
     const [start] = starts[i];
     // Keep a suffix label, but never a slash inside the contraction or across sentence punctuation.
-    if (!/^[\s\p{P}]/u.test(text.slice(start - 1, start)) || /^[’']/.test(text.slice(start)) ||
+    // Well-plated is one word, whatever its halves are.
+    if (!/^[\s\p{P}]/u.test(text.slice(start - 1, start)) || /[\p{L}\d][-‐‑]$/u.test(text.slice(0, start)) || /^[’']/.test(text.slice(start)) ||
         /[.!?][\s\p{P}]*$/u.test(text.slice(starts[i - 1][1], start))) continue;
     out.boundary.push('/@' + start + ':' + start);
   }
@@ -66,14 +70,43 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
   for (const { tokens: parsed } of sentences) {
     const tokens = parsed.map(t => {
       // A pronoun or a name is no conjunction, and neither is the that of a question: Is that you?, Is Tom there?
-      if (t.deprel === 'mark' && /^(?:PRON|PROPN)$/.test(t.upos) ||
+      // You is no my either: Are you really his brother?
+      if (t.deprel === 'mark' && /^(?:PRON|PROPN)$/.test(t.upos) || t.deprel === 'nmod:poss' && t.head !== t.id + 1 && /^(?:i|you|he|she|it|we|they)$/.test(surface(t)) ||
           t.id === 2 && surface(t) === 'that' && be.test(surface(parsed[0])) && /^(?:mark|case)$/.test(t.deprel)) return { ...t, deprel: 'nsubj' };
+      if (t.deprel === 'case' && /^(?:my|your|his|her|our|their)$/.test(surface(t))) return { ...t, deprel: 'nmod:poss' };
+      // Who else knows: else is said of the word before it.
+      if (surface(t) === 'else' && /^(?:PRON|ADV)$/.test(parsed[t.id - 2]?.upos) && parsed[t.id - 2].head !== t.id) return { ...t, head: t.id - 1, deprel: 'advmod' };
+      // I'm not like you: after be, like is no verb.
+      if (surface(t) === 'like' && t.upos === 'VERB' && parsed.some(d => d.head === t.id && base(d) === 'aux' && be.test(surface(d)))) return { ...t, upos: 'ADP' };
       // Is that you, Dad?: the copula belongs to what stands before the comma, not to the address behind it.
       const noun = base(t) === 'cop' && parsed[t.head - 1];
       const said = noun && parsed.find(d => d.start > t.end && d.end < noun.start && text.slice(d.end, noun.start).trim() === ',' &&
         (noun.deprel === 'conj' && noun.head === d.id || d.deprel === 'parataxis' && d.head === noun.id));
-      return said ? { ...t, head: said.id } : t;
+      return { ...t, head: said ? said.id : t.head };
     });
+    // He's not like that, In case you wonder: a preposition is the case of the noun behind it.
+    for (const t of tokens) {
+      const behind = base(t) === 'mark' && tokens.find(d => d.id > t.id && d.head === t.head && /^(?:obl|nmod)$/.test(d.deprel));
+      if (behind && tokens.slice(t.id, behind.id - 1).every(d => d.head === behind.id && base(d) !== 'case')) Object.assign(t, { head: behind.id, deprel: 'case' });
+      const noun = t.upos === 'ADP' && tokens.find(d => d.head === t.id && base(d) === 'obj' && d.id > t.id);
+      const lead = tokens[t.id - (surface(tokens[t.id - 2] ?? t) === "n't" ? 3 : 2)];
+      if (!noun || lead?.upos === 'AUX' && !be.test(surface(lead))) continue;
+      for (const d of tokens) if (d.head === t.id && d !== noun) Object.assign(d, { head: noun.id }, base(d) === 'aux' && { deprel: 'cop' });
+      Object.assign(noun, { head: t.head, deprel: /^(?:root|conj|ccomp|advcl|parataxis)/.test(t.deprel) ? t.deprel : 'obl' });
+      Object.assign(t, { head: noun.id, deprel: 'case' });
+    }
+    // Where the hell is he, What the hell happened: the intensifier belongs to the question word, not to the verb.
+    for (const t of tokens) {
+      const [question, the, verb, subject] = [t.id - 3, t.id - 2, t.id, t.id + 1].map(i => tokens[i]);
+      if (!question || !/^(?:who|what|which|where|when|why|how)$/.test(surface(question)) || surface(the) !== 'the' || the.head !== t.id) continue;
+      if (t.deprel === 'nsubj' && /^(?:who|what|which)$/.test(surface(question)) && /^(?:hell|heck|fuck|devil|deuce|dickens)$/.test(surface(t)) &&
+          !tokens.some(d => d !== t && d.head === t.head && d.deprel === 'nsubj')) {
+        // With no other subject, the question word is the subject.
+        Object.assign(question, { head: t.head, deprel: 'nsubj' });
+      } else if (!(verb?.upos === 'AUX' && subject && (subject.deprel === 'nsubj' || tokens[subject.head - 1]?.deprel === 'nsubj'))) continue;
+      if (question.head === t.id) Object.assign(question, { head: t.head, deprel: t.deprel });
+      Object.assign(t, { head: question.id, deprel: 'flat' });
+    }
     const children = new Map();
     for (const token of tokens) {
       if (!children.has(token.head)) children.set(token.head, []);
@@ -81,17 +114,80 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     }
     const kids = token => children.get(token.id) ?? [];
     const subtree = (root, follow) => [root, ...kids(root).filter(follow).flatMap(t => subtree(t, follow))];
-    const phrase = root => subtree(root, t => modifier.test(base(t)) || t.deprel === 'nmod:poss' ||
-      (/^(?:case|punct)$/.test(base(t)) && /^['’]s$/i.test(t.form)) ||
-      (base(t) === 'case' && surface(t) === 'of' && t.start > root.end) ||
-      (t.deprel === 'nmod' && t.start > root.end && kids(t).some(c => base(c) === 'case' && surface(c) === 'of')) ||
-      // Very good, but Now I'm ready: an adverb across the subject or its be is a phrase of its own.
-      (base(t) === 'advmod' && t.head === root.id && root.upos === 'ADJ' && surface(t) !== 'not' &&
-        !tokens.slice(t.id, Math.max(t.id, root.id - 1)).some(d => d.upos === 'AUX' || roles[base(d)])));
+    // Is not says no as isn't does: this not belongs to the verb before it.
+    const negates = t => !!t && surface(t) === 'not' && (tokens[t.id - 2]?.upos === 'AUX' || be.test(surface(tokens[t.id - 2] ?? { form: '' })));
+    // What stands before a word and says how much, which or whose is a part of its phrase, in every phrase:
+    // so many questions, right now, just a friend, a while ago, Aunt Agnes. Behind it only enough and else are.
+    const modifies = t => {
+      const head = tokens[t.head - 1], before = t.id < t.head, word = surface(t);
+      if (/^(?:VERB|AUX)$/.test(head.upos)) return false;
+      if (base(t) === 'advmod') {
+        if (!before) return /^(?:enough|else)$/.test(word) || head.upos === 'ADJ' && direction.test(word);
+        // We're all afraid: this all is we. But They're all right.
+        if (negates(t) || /^(?:all|both|each)$/.test(word) && surface(head) !== 'right' && /^(?:are|were|'re)$/.test(surface(tokens[t.id - 2] ?? t)) && surface(tokens[t.id - 3] ?? t) !== 'you') return false;
+        // A noun, a question word and a place have no degrees. Only the few adverbs that limit or measure them are theirs:
+        // just a scratch, almost there, out here. The rest speaks of the sentence: It's probably him, Surely another came.
+        if (!nominal.test(head.upos) && !direction.test(surface(head)) && !/^(?:here|there|home|where|when|why|how|just)$/.test(surface(head))) return true;
+        return limit.test(word) || direction.test(word) || word === 'so' && nominal.test(head.upos) && !/^(?:PUNCT|CCONJ)$/.test(tokens[t.id - 2]?.upos ?? 'PUNCT') ||
+          !/^(?:here|there)$/.test(word) && kids(t).some(d => d.deprel === 'advmod');
+      }
+      // Either tea or milk, but both what they did and how.
+      if (t.deprel === 'cc:preconj') return before && kids(head).some(d => d.deprel === 'conj' && joins(head, d));
+      if (t.deprel === 'nmod:desc') return before;
+      if (t.deprel === 'compound:prt') return !before && /^(?:ADJ|ADV)$/.test(head.upos);
+      if (t.deprel === 'obl:unmarked') return before && /^(?:ADJ|ADV)$/.test(head.upos);
+      // You guys, July 25th, my friend Eric.
+      if (t.deprel === 'nmod:unmarked') return before || /^(?:PRON|PROPN|NUM)$/.test(head.upos);
+      // At least one of us: behind a noun, a preposition phrase is its own.
+      if (t.deprel === 'nmod') return before;
+      return t.deprel === 'appos' && !before && /^(?:PROPN|NUM)$/.test(t.upos);
+    };
+    const joins = (a, b) => nominal.test(a.upos) && nominal.test(b.upos) || a.upos === b.upos || b.upos === 'PRON' && /^(?:ADJ|ADV)$/.test(a.upos);
+    // One unbroken stretch of words around its root.
+    const phrase = (root, cases = false) => {
+      const parts = new Set(subtree(root, t => modifier.test(base(t)) || t.deprel === 'nmod:poss' ||
+        (base(t) === 'case' ? owner.test(t.form) : base(t) === 'punct' && /^['’]s$/i.test(t.form)) ||
+        (base(t) === 'case' && surface(t) === 'of' && t.start > root.end) ||
+        (t.deprel === 'nmod' && t.start > root.end && kids(t).some(c => base(c) === 'case' && surface(c) === 'of')) || modifies(t)));
+      for (const t of [...parts]) if (t === root ? cases : t.id < root.id) {
+        for (const d of kids(t)) if (base(d) === 'case') for (const c of subtree(d, c => /^(?:fixed|advmod)$/.test(base(c)))) parts.add(c);
+      }
+      const within = t => !/^(?:nsubj|expl|aux|cop|mark|obj|iobj|obl|advcl|ccomp|parataxis|discourse|vocative)(?!:unmarked)/.test(t.deprel) &&
+        (parts.has(tokens[t.head - 1]) || !!t.head && within(tokens[t.head - 1]));
+      let first = root.id, last = root.id;
+      // Two and a half hand jobs, a cold, wet day: whatever stands between a phrase and its own first word is inside it.
+      for (let id = root.id - 1; id; id--) {
+        const t = tokens[id - 1];
+        if (parts.has(t)) first = id;
+        else if (t.upos === 'PUNCT' ? !(/^["“”'‘’‐‑-]$/.test(t.form) || t.form === ',' && base(tokens[id - 2] ?? t) === 'amod')
+          : !within(t)) break;
+      }
+      while (parts.has(tokens[last]) || /^[-‐‑]$/.test(tokens[last]?.form) && parts.has(tokens[last + 1])) last++;
+      // You and your mum, soup or salad: what a conjunction joins without a comma has one place in the sentence.
+      for (let cc; (cc = tokens[last]) && base(cc) === 'cc';) {
+        const other = tokens[cc.head - 1], pair = tokens[other?.head - 1];
+        if (!other || base(other) !== 'conj' || pair !== root && !parts.has(pair) || !joins(pair, other) ||
+            kids(other).some(d => /^(?:case|cop|nsubj|mark|aux)$/.test(base(d)) && !owner.test(d.form))) break;
+        const joined = phrase(other);
+        if (joined[0].id !== cc.id + 1) break;
+        parts.add(other);
+        last = joined.at(-1).id;
+      }
+      return tokens.slice(first - 1, last);
+    };
+    // What are you talking about?: a preposition left behind is still the case of its word.
+    const withCases = t => {
+      const own = phrase(t, true);
+      return [...own, ...kids(t).filter(d => base(d) === 'case' && !own.includes(d))];
+    };
+    // The word that this one belongs to names them both.
+    const inside = t => tokens.some(d => d !== t && !used.has(d) && phrase(d).includes(t));
+    const cry = t => base(t) === 'discourse' || t.upos === 'INTJ' && base(t) !== 'vocative';
+    const exclaims = t => t.upos === 'INTJ' && !(tokens[t.id - 2]?.form === ',' && /^\p{Lu}/u.test(t.form) && !/^(?:god|jesus|christ|lord)$/.test(surface(t)));
     const chunks = [];
     const used = new Set();
     const add = (name, parts) => {
-      const available = parts.filter(t => !used.has(t));
+      const available = (name === 'verb' ? parts.flatMap(t => negates(tokens[t.id]) && !parts.includes(tokens[t.id]) ? [t, tokens[t.id]] : [t]) : parts).filter(t => !used.has(t));
       if (!available.length) return;
       chunks.push([name, available]);
       for (const t of available) used.add(t);
@@ -123,19 +219,18 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         add(null, phrase(t));
       }
     }
-    // Where the hell is he: the intensifier stands between the question word and its verb.
-    for (const t of tokens) {
-      const [question, the, verb, subject] = [t.id - 3, t.id - 2, t.id, t.id + 1].map(i => tokens[i]);
-      if (question && /^(?:who|what|which|where|when|why|how)$/.test(surface(question)) && surface(the) === 'the' && the.head === t.id &&
-          verb?.upos === 'AUX' && subject && (subject.deprel === 'nsubj' || tokens[subject.head - 1]?.deprel === 'nsubj')) add(null, [the, t]);
-      // What the hell happened?: with no other subject, the question word is the subject.
-      else if (question && /^(?:who|what|which)$/.test(surface(question)) && surface(the) === 'the' && the.head === t.id &&
-          /^(?:hell|heck|fuck|devil|deuce|dickens)$/.test(surface(t)) && t.deprel === 'nsubj' && !kids(tokens[t.head - 1]).some(d => d !== t && d.deprel === 'nsubj')) {
-        add(null, [the, t]);
-        add('subject', [question]);
-      }
-    }
     const addresses = new Set(chunks.flatMap(([name, parts]) => name === null ? parts : []));
+    // Even if, ever since, as long as, what if: an adverb or a bare question word right before a conjunction is part of it.
+    for (const t of tokens) {
+      const clause = tokens[t.head - 1], before = tokens[t.id - 2];
+      if (used.has(t) || !before || used.has(before) || !(base(t) === 'mark' && /^(?:SCONJ|ADP|ADV)$/.test(t.upos) || surface(t) === 'when' && clause?.deprel === 'advcl')) continue;
+      const lead = phrase(before), own = subtree(t, d => base(d) === 'fixed');
+      if (surface(t) === 'as' && before.upos === 'ADV' && clause.head === before.id && /^(?:as|so)$/.test(surface(lead[0])))
+        // As soon as possible has no clause behind it.
+        kids(clause).length === 1 ? add('adverbial', [...lead, ...own, clause]) : add('conjunction', [...lead, ...own]);
+      else if (before.deprel === 'advmod' && (before.head === t.head || before.head === t.id) && (surface(t) === 'that' || !/^(?:so|then|now)$/.test(surface(before))) ||
+          surface(t) === 'if' && /^(?:PRON|DET)$/.test(before.upos) && !roles[base(before)]) add('conjunction', [...lead, ...own]);
+    }
     // Keep the words of one verb together before a role claims any of them: I don't mind, wouldn't be happy.
     const named = verbs.map(({ name, ranges }) => ({ name, words: tokens.filter(t => ranges.some(([a, b]) => t.start >= a && t.end <= b)) }));
     for (const { words } of named) if (words.length > 1) add('verb', words);
@@ -197,7 +292,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         if (asked || predicative(t)) add('complement', phrase(t));
       }
       // Is that your car?: the parser hangs the subject on the noun, so that noun is what is said of it.
-      if (t.deprel === 'nsubj' && kids(t).some(d => d.deprel === 'nsubj' && d.upos === 'PRON')) {
+      if (roles[base(t)] && kids(t).some(d => d.deprel === 'nsubj' && d.upos === 'PRON')) {
         add('complement', phrase(t));
         continue;
       }
@@ -210,9 +305,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       if (surface(t) === "n't" || t.deprel === 'amod' && t.head > t.id) continue;
       const aux = dependents.filter(d => ['aux', 'cop'].includes(base(d)) ||
         d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to'));
-      if (t.upos !== 'VERB' && !be.test(surface(t)) && dependents.some(d => base(d) === 'cop')) {
-        const cases = dependents.filter(d => base(d) === 'case');
-        add('complement', [...cases.flatMap(d => subtree(d, c => base(c) === 'fixed')), ...phrase(t)]);
+      if (t.upos !== 'VERB' && !be.test(surface(t)) && !negates(t) && dependents.some(d => base(d) === 'cop')) {
+        add('complement', withCases(t));
       } else if (base(t) === 'xcomp' && /^(ADJ|NOUN|PROPN)$/.test(t.upos)) {
         add('complement', phrase(t));
       }
@@ -221,14 +315,22 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         // I'm here, you're there; Is that why you ran?: a be of its own is no auxiliary of another verb.
         const others = verbal ? aux.filter(d => base(d) === 'cop' || d.upos === 'VERB') : [];
         for (const d of others) add('verb', [d]);
-        const group = verbal ? [t, ...aux.filter(d => !others.includes(d))] : aux;
+        const group = verbal ? [t, ...aux.filter(d => !others.includes(d))] : aux.filter(d => d.deprel !== 'compound:prt');
+        // I don't much want to, who really knew: an adverb between two words of the verb, or between subject and verb.
+        let from = t.id - 1;
+        while (tokens[from - 1]?.deprel === 'advmod' && tokens[from - 1].head === t.id && !used.has(tokens[from - 1]) &&
+          !/^(?:so|then|neither|most|all|both|each|when|where|why|how)$/.test(surface(tokens[from - 1]))) from--;
+        const left = tokens[from - 1];
+        if (verbal && left && (group.includes(left) || surface(left) === "n't" || left.deprel === 'nsubj' && left.head === t.id)) group.push(...tokens.slice(from, t.id - 1));
         // The parser calls the same particle compound:prt in one sentence and advmod in the next: has sunk in, go back out.
         // The back of come back here is that of the place back here, by its tree.
         if (verbal && !be.test(surface(t))) {
           const particles = [];
           for (let d = tokens[t.id], end = t.end; d && /^(?:advmod|compound:prt)$/.test(d.deprel) && !text.slice(end, d.start).trim() &&
-              /^(?:up|out|off|on|in|away|back|over|around|down|along|by|through|together|apart|aside|ahead|forward)$/.test(surface(d)); end = d.end, d = tokens[d.id]) particles.push(d);
-          while (particles.length && particles.at(-1).head !== t.id) particles.pop();
+              direction.test(surface(d)); end = d.end, d = tokens[d.id]) particles.push(d);
+          while (particles.length && particles.at(-1).head !== t.id && !particles.slice(0, -1).some(d => d.id === particles.at(-1).head)) particles.pop();
+          // Texting back and forth.
+          if (particles.length && kids(particles.at(-1)).some(d => d.deprel === 'conj')) particles.pop();
           group.push(...particles);
         }
         const begun = chunks.find(([name, parts]) => name === 'verb' && group.some(d => parts.includes(d)));
@@ -240,26 +342,27 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     }
     for (const t of tokens) {
       if (used.has(t) || /^(?:PUNCT|SYM)$/.test(t.upos)) continue;
-      const cases = kids(t).filter(d => base(d) === 'case' && !/^['’]s$/i.test(d.form));
-      if (cases.length) {
-        const intensifiers = kids(t).filter(d => base(d) === 'advmod' && /^(?:right|straight|just)$/.test(surface(d)) && d.end < cases[0].start);
-        add('prepositional-phrase', [...intensifiers, ...cases.flatMap(d => subtree(d, c => base(c) === 'fixed')), ...phrase(t)]);
-      }
+      const own = withCases(t);
+      if (own.some(d => d !== t && base(d) === 'case' && !owner.test(d.form) && (d.head === t.id || d.id === own[0].id)) && !inside(t)) add('prepositional-phrase', own);
     }
     for (const t of tokens) {
       if (used.has(t) || /^(?:PUNCT|SYM)$/.test(t.upos)) continue;
+      if (inside(t)) continue;
       if (/^(?:sir|ma'am|madam)$/.test(surface(t)) || /^(?:miss|mom|dad|mum)$/.test(surface(t)) &&
           /^\s*[,!?\.]/.test(text.slice(t.end))) add(null, phrase(t));
       else if (surface(t) === 'so' && /^\s*,/.test(text.slice(t.end))) add(null, [t]);
       else if (surface(t) === 'when' && tokens[t.head - 1]?.deprel === 'advcl') add('conjunction', [t]);
       else if (t.deprel === 'obl:unmarked' || /^(?:today|yesterday|tomorrow|tonight)$/.test(surface(t))) add('adverbial', phrase(t));
-      else if (base(t) === 'discourse' || t.upos === 'INTJ') add(null, subtree(t, d => base(d) === 'fixed'));
-      else if (t.upos === 'CCONJ' || t.upos === 'SCONJ' || base(t) === 'mark') add('conjunction', subtree(t, d => base(d) === 'fixed'));
-      else if (t.upos === 'ADV' || base(t) === 'advmod' || t.deprel === 'obl:tmod') add('adverbial', subtree(t, d => /^(advmod|fixed)$/.test(base(d))));
-      else if (nominal.test(t.upos) || t.upos === 'ADJ') {
-        if (modifier.test(base(t)) && tokens.some(parent => parent.id === t.head && !used.has(parent))) continue;
-        add(t.upos === 'ADJ' ? 'complement' : 'noun-phrase', phrase(t));
+      else if (cry(t)) {
+        // Oh, my God is one exclamation, with or without its commas. Uh, Sita calls somebody.
+        const parts = phrase(t), end = parts[0].id - (tokens[parts[0].id - 2]?.form === ',' ? 2 : 1);
+        const begun = exclaims(t) && chunks.find(([name, before]) => name === null && before.at(-1).id === end && before.some(exclaims) && before.every(d => !cry(d) || exclaims(d)));
+        begun ? begun[1].push(...tokens.slice(end, parts[0].id - 1), ...parts) : add(null, parts);
+        for (const d of parts) used.add(d);
       }
+      else if (t.upos === 'CCONJ' || t.upos === 'SCONJ' || base(t) === 'mark') add('conjunction', subtree(t, d => base(d) === 'fixed'));
+      else if (t.upos === 'ADV' || /^(?:advmod|compound:prt|obl:tmod)$/.test(t.deprel)) add('adverbial', phrase(t));
+      else if (nominal.test(t.upos) || t.upos === 'ADJ' || t.upos === 'DET' && (base(t) !== 'det' || tokens[t.id]?.upos === 'PUNCT')) add(t.upos === 'ADJ' ? 'complement' : 'noun-phrase', phrase(t));
     }
     chunks.sort((a, b) => a[1][0].start - b[1][0].start);
     emit(out, chunks, text, allChunks, named);
