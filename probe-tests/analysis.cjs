@@ -410,6 +410,11 @@ async function integration() {
   agree('These are sleeping pills.', goods('These', 'pills', 'sleeping'), 'These / are / sleeping pills.', ['simple-present', 'are'], ['subject', 'These'], ['complement', 'sleeping pills']);
   // Nothing but its object tells what somebody does from what he is like.
   agree('She is exhausting.', said('exhausting', 'VERB'), 'She / is / exhausting.', ['simple-present', 'is'], ['subject', 'She'], ['complement', 'exhausting']);
+  // Nobody is told to do something to you.
+  const toYou = (verb, more = []) => [[verb, 'VERB', 0, 'root'], ['you', 'PRON', 1, 'obj'], ...more];
+  assert.deepEqual(only('Thank you.', toYou('Thank'), 'form'), [['simple-present', [[0, 5]]]]);
+  assert.deepEqual(only('See you tomorrow.', toYou('See', [['tomorrow', 'NOUN', 1, 'obl:tmod']]), 'form'), []);
+  assert.deepEqual(only('Thank him.', [['Thank', 'VERB', 0, 'root'], ['him', 'PRON', 1, 'obj']], 'form'), [['imperative', [[0, 5]]]]);
   // Somebody relaxes, and a thing is relaxing.
   agree('She is relaxing.', said('relaxing', 'VERB'), 'She / is relaxing.', ['present-progressive', 'is relaxing'], ['subject', 'She']);
   agree('It is relaxing.', [['It', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], ['relaxing', 'VERB', 0, 'root']], 'It / is / relaxing.', ['simple-present', 'is'], ['subject', 'It'], ['complement', 'relaxing']);

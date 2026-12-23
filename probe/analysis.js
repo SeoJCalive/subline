@@ -565,8 +565,13 @@
       return label;
     };
     const label = (name, ranges) => {
-      const [[start]] = ranges, form = settle(name, ranges);
-      settled.set(at.get(start)?.token, form);
+      const [[start]] = ranges, {token: t, tokens} = at.get(start) ?? {};
+      let form = settle(name, ranges);
+      // Nobody is told to do something to you: Thank you and Love you leave out I, See you tomorrow I'll and Bless you God.
+      // But Come here, you and Stay away, you fink call somebody.
+      if (form === 'imperative' && t && kids(tokens, t).some(v => /^i?obj$/.test(v.deprel) && v.id === t.id + 1 && word(v.form) === 'you'))
+        form = /^(?:believe|hate|know|like|love|miss|need|thank|trust|want)$/.test(word(t.form)) ? 'simple-present' : null;
+      settled.set(t, form);
       return form;
     };
     // When was the last time you heard from her?: was asks, and heard belongs to another clause.
