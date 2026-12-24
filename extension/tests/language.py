@@ -1197,6 +1197,28 @@ def check_save(ui,player,worker):
     expect(player.locator('.sl-backdrop')).to_have_count(0)
     save = ui.locator('#save')
     expect(save).to_be_disabled()
+    # What was closed without saving waits in the next view, until it is chosen back or another view saves that setting.
+    def reopen(background, size, waiting):
+        tab = ui.context.new_page()
+        tab.goto(ui.url)
+        tab.locator('nav button').nth(3).click()
+        expect(tab.locator('#background')).to_be_checked(checked=background)
+        expect(tab.locator('#mainSize')).to_have_value(size)
+        expect(tab.locator('#save')).to_be_enabled(enabled=waiting)
+        return tab
+    tab = reopen(True,'32',True)
+    tab.locator('#background').uncheck()
+    tab.close()
+    tab = reopen(False,'32',False)
+    tab.locator('#mainSize').select_option('40')
+    tab.close()
+    assert worker.evaluate('chrome.storage.local.get()') == before
+    ui.locator('nav button').nth(3).click()
+    ui.locator('#mainSize').select_option('44')
+    save.click()
+    expect(save).to_be_disabled()
+    reopen(False,'44',False).close()
+    worker.evaluate('chrome.storage.local.remove("option:mainSize")')
     ui.locator('nav button').first.click()
     ui.locator('#levels input[value="2"]').check()
     ui.locator('nav button').nth(1).click()
