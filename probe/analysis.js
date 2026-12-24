@@ -421,6 +421,10 @@
       // Are there seats left? asks with a main verb, which takes no participle.
       if (!auxiliary(t) && be.test(form)) return {...term, verbal: true, main: true};
       if (t.upos !== 'VERB') return {...term, verbal: true};
+      // Came in from Rockford to play, the right to mate: a plain verb that the tree marks with to is an infinitive, even
+      // where compromise knows a noun. No name is one.
+      if (tokens[t.id - 2]?.deprel === 'mark' && word(tokens[t.id - 2].form) === 'to' && !/^\p{Lu}/u.test(t.form) && headword(t.form, 'verb') === form)
+        return {...term, tags: ['Verb', 'Infinitive']};
       // The nearest auxiliary governs the form: must have come, has been waiting.
       const aux = kids(tokens, t).findLast(v => auxiliary(v) && v.end <= t.start), w = aux && word(aux.form);
       const copular = aux && (be.test(w) || /^'(?:s|m|re)$/.test(w));
@@ -1136,6 +1140,13 @@
           t.upos = 'ADJ';
           if (aux?.head === t.id) aux.deprel = 'cop';
         }
+      }
+      // Came in from town to dance: what opens a clause behind to is a verb. I'm off to work has none, and neither has what
+      // the dictionary lists as going to it (go to work).
+      if (before?.head === t.id && word(before.form) === 'to' && /^(?:NOUN|VERB)$/.test(t.upos) && !tokens.some(v => v.head === t.id && v !== before && v.id < t.id)) {
+        const goes = /^(?:go|goes|going|went|gone)$/.test(word(tokens[t.id - 3]?.form ?? '')) && index.entries['go to ' + form + '|verb'];
+        if (goes || t.upos === 'NOUN' && t.deprel === 'obl') Object.assign(t, {upos: 'NOUN', deprel: 'obl'}), Object.assign(before, {upos: 'ADP', deprel: 'case'});
+        else if (t.upos === 'NOUN' && /^(?:advcl|xcomp|acl)/.test(t.deprel) && index.entries[form + '|verb']) t.upos = 'VERB', Object.assign(before, {upos: 'PART', deprel: 'mark'});
       }
       // Come on! Shut up! What the dictionary lists as a cry is one, whatever is asked behind its comma.
       if (t.upos === 'VERB' && after && tokens[after.id]?.upos === 'PUNCT' && index.entries[form + ' ' + word(after.form) + '|intj']) t.cry = true;

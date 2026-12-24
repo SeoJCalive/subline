@@ -173,6 +173,9 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   assert.equal(settle(['Look','VERB','root',0],['for','SCONJ','mark',5],['someone','PRON','obl',1],['to','PART','mark',5],['help','VERB','acl',3])[1].head, 3);
   // Who's that? asks who that is, and It's him has no question to answer.
   assert.deepEqual(['Who','It'].map(first => settle([first,'PRON','nsubj',2],["'s",'VERB','root',0],['that','PRON','obj',2])[2].deprel), ['nsubj','obj']);
+  // What opens a clause behind to is a verb. Off to war opens none, and going to it is listed.
+  const bound = (verb, upos, deprel) => settle(['They','PRON','nsubj',2],[verb,'VERB','root',0],['to','PART','mark',4],['war',upos,deprel,2]).slice(2).map(t => t.upos);
+  assert.deepEqual([bound('came','NOUN','advcl'),bound('came','NOUN','obl'),bound('went','VERB','advcl')], [['PART','VERB'],['ADP','NOUN'],['ADP','NOUN']]);
   // He is used to noise, and a rope is used to open crates.
   const usedTo = (...rows) => settle(['It','PRON','nsubj',3],['is','AUX','aux',3],['used','VERB','root',0],['to','PART','mark',5],...rows)[2].upos;
   assert.deepEqual([usedTo(['noise','NOUN','obl',3]),usedTo(['waiting','VERB','xcomp',3]),usedTo(['open','VERB','xcomp',3])], ['ADJ','ADJ','VERB']);
@@ -446,6 +449,9 @@ async function integration() {
     ['simple-present', "'s"], ['simple-past', 'waited'], ['subject', 'Nora'], ['complement', 'gone'], ['subject', 'I']);
   agree("Nora's gone and quit.", gone(['and', 'CCONJ', 5, 'cc'], ['quit', 'VERB', 3, 'conj']), "Nora's gone / and / quit.", ['present-perfect', "'s gone"], ['subject', 'Nora']);
   agree('She is outnumbered.', said('outnumbered', 'VERB'), 'She / is outnumbered.', ['passive-present', 'is outnumbered'], ['subject', 'She']);
+  // To play is an infinitive wherever the tree marks it, even if compromise reads a noun between two places.
+  agree('They come in from Rockford to play.', [['They', 'PRON', 2, 'nsubj'], ['come', 'VERB', 0, 'root'], ['in', 'ADV', 2, 'advmod'], ['from', 'ADP', 5, 'case'], ['Rockford', 'PROPN', 2, 'obl'], ['to', 'PART', 7, 'mark'], ['play', 'VERB', 2, 'advcl']],
+    'They / come in / from Rockford / to play.', ['simple-present', 'come in'], ['to-infinitive', 'to play'], ['subject', 'They']);
   // What stands behind this is has no tense of its own.
   agree('Her job is guard them.', [['Her', 'PRON', 2, 'nmod:poss'], ['job', 'NOUN', 4, 'nsubj'], ['is', 'AUX', 4, 'aux'], ['guard', 'VERB', 0, 'root'], ['them', 'PRON', 4, 'obj']],
     'Her job / is / guard / them.', ['simple-present', 'is'], ['bare-infinitive', 'guard'], ['subject', 'Her job'], ['object', 'them']);
