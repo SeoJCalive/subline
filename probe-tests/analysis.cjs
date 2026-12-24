@@ -604,6 +604,12 @@ async function integration() {
     assert.equal(prepareUtterances(text)[0].text.trimStart(), 'Breathe slowly.');
   }
   assert.equal(prepareUtterances('(I disagree.)')[0].text, '(I disagree.)');
+  // The dot of a shortened word is a mark on it, unless the next word begins a sentence.
+  assert.equal(prepareUtterances('Is Dr. Osei in? We open at 9 a.m. on Sundays.')[0].text, 'Is Dr\u0307 Osei in? We open at 9 a\u0307m\u0307 on Sundays.');
+  assert.equal(prepareUtterances('Call Al. He left at 7 p.m. Nobody saw him.')[0].text, 'Call Al. He left at 7 p\u0307m. Nobody saw him.');
+  assert.equal(prepareUtterances('The U.S. Army left the U.S. My plan B. Trust me.')[0].text, 'The U\u0307S\u0307 Army left the U\u0307S. My plan B. Trust me.');
+  const marked = parse('We asked Mrs\u0307 Osei.', [['We', 'PRON', 2, 'nsubj'], ['asked', 'VERB', 0, 'root'], ['Mrs\u0307', 'PROPN', 4, 'nmod:desc'], ['Osei', 'PROPN', 2, 'obj']]);
+  assert.deepEqual(labels(analyze('We asked Mrs. Osei.', dictionary, {parse: [marked], mapDependencies}), 'role'), [['subject', [[0, 2]]], ['object', [[9, 18]]]]);
   const drop = [['Drop', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['kids', 'NOUN', 1, 'obj'], ['off', 'ADP', 1, 'compound:prt']];
   assert.deepEqual(only('Drop the kids off.', drop, 'form'), [['imperative', [[0, 4]]]]);
   assert.deepEqual(only('Drop the kids off.', drop, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[0, 4]]]]);

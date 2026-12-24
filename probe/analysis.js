@@ -793,10 +793,44 @@
       [particle, person].some(kind => kind.test(left) !== kind.test(right));
   };
   const joining = /(?<=[\p{L}\d]\s+)(?:['’‘][nN]['’‘]?|[nN]['’‘]|n)(?=\s+[\p{L}\d])|(?<=\p{Lu}\p{L}+\s+)N(?=\s+\p{Lu})/gu;
-  const mask = text => text.replace(speaker, match => ' '.repeat(match.length))
+  // Mr. Lee, John F. Kennedy, 3 a.m. when, the U.S. Army: the dots of a shortened word end no sentence unless what follows
+  // begins one, as He, My and Did do. A name does so only behind 3 a.m., once the sentence has its verb. Such a dot becomes
+  // a mark on its letter, which keeps the word whole, its length, and what the parser reads.
+  const dot = '\u0307';
+  const shortened = /(?<![\p{L}\p{M}\d.'’])(?:((?:Ph|\p{L})(?:\.\p{L})+)|\p{L}+)\.(?=(\s*["“‘'(]*)([\p{L}\d]+(?:['’]\p{L}+)*|[,;:]|$)?)/gu;
+  const tagged = (text, kind) => nlp(text).has(kind);
+  const opener = /^(?:no|yes|now|then|please|here|there|ca|wo)$/;
+  const begins = next => [opener, grammatical, be, have, support, modal, determiner, personal].some(kind => kind.test(next.replace(/n?'.*/, '')));
+  const markDots = text => text.replace(shortened, (match, dotted, gap, next, at) => {
+    const letters = match.slice(0, -1), small = word(letters), before = text.slice(0, at);
+    const listed = !!nlp.model().one.abbreviations[small], title = capital.test(letters) && listed && tagged(letters, '#Honorific') && !/^(?:jr|sr|esq|md|phd)$/.test(small);
+    const initial = /^\p{Lu}$/u.test(letters) && /(?:^|\p{Lu}[\p{L}\p{M}.'’]*\s+)$/u.test(before);
+    const goes = () => {
+      if (!dotted && !listed && !/^\p{L}$/u.test(letters)) return small === 'no' && /^\d/.test(next ?? '') && !!gap;
+      if (next === undefined) return false;
+      if (!next) return title && !gap.trim();
+      if (/^[,;:]/.test(next)) return !gap;
+      if (/^[\p{Ll}\d]/u.test(next)) return !!gap;
+      if (title && names.test(word(next))) return true;
+      if (begins(word(next))) return false;
+      if (/^[ap]\.m$/.test(small)) return !tagged(before.split(/[.!?…]["”’')\]]*\s/).at(-1), '#Verb');
+      if (dotted || initial) return !tagged(next, '#Verb') || tagged(next, '#Person');
+      return title || /^(?:St|Mt|Ft)$/.test(letters);
+    };
+    return goes() ? match.replaceAll('.', dot) : dotted ? letters.replaceAll('.', dot) + '.' : match;
+  });
+  // The parser keeps the marks in the words. Their last one is no part of the word, as the dot was not.
+  function settleDots(tokens) {
+    for (const t of tokens) if (t.form.includes(dot)) {
+      if (t.form.endsWith(dot)) Object.assign(t, {form: t.form.slice(0, -1), end: t.end - 1});
+      t.form = t.form.replaceAll(dot, '.');
+    }
+  }
+
+  const mask = text => markDots(text.replace(speaker, match => ' '.repeat(match.length))
     .replace(captions, match => ' '.repeat(match.length)).replace(/[♩♪♫♬]/g, ' ').replace(joining, (match, at, line) => match === 'n' && letter(at, line) ? match : match.replace(/n/i, '&').replace(/[^&]/g, ' '))
     .replace(stammer, (match, repeated, onset, at) => !repeated && /\p{Lu}/u.test(text[at]) && /\p{Lu}/u.test(text[at + match.length])
-      && /[\p{L}\d,][ \t]+$/u.test(text.slice(0, at)) ? match : ' '.repeat(match.length));
+      && /[\p{L}\d,][ \t]+$/u.test(text.slice(0, at)) ? match : ' '.repeat(match.length)));
 
   function* speakerTurns(text) {
     let start = 0;
@@ -850,6 +884,8 @@
   }
 
   const structureKinds = new Set(['role', 'chunk', 'boundary']);
+  // The dot of Mr. parts nothing, so that Mr. Lee stays one piece.
+  const unmark = text => text.replace(/\u0307(?=\p{L})/gu, '.').replaceAll(dot, ' ');
   const completeEnding = punctuation => /^\.(?![.…])|[!?]/.test(punctuation);
   const nonfiniteForm = /^(?:to-infinitive|bare-infinitive|participle|gerund-phrase)$/;
   // A complementizer before an already determined NP is not its determiner.
@@ -1156,6 +1192,7 @@
   // turned / down a road and turned down / a road. The dictionary says which particles a verb takes, and the verb and
   // the kind of the noun whether this is one.
   function settleParticles(tokens, dictionary, index) {
+    settleDots(tokens);
     const ofKind = (noun, ...names) => names.some(name => isKind(noun.form, index, ...index.kinds[name]));
     for (const t of tokens) {
       const next = tokens[t.id], after = next && tokens[next.id], noun = next && tokens[next.head - 1];
@@ -1356,6 +1393,7 @@
       // The parser names a relation even for the one word that has no head. Only an 's still has its own to tell below.
       const rooted = t => t.head ? t : {...t, deprel: 'root'};
       let tokens = sentence.tokens.map(t => ({.../^['’]s$/i.test(t.form) ? t : rooted(t)}));
+      settleDots(tokens);
       const kids = t => tokens.filter(v => v.head === t.id);
       const auxiliary = v => /^(?:aux|cop)/.test(v.deprel);
       const subject = t => kids(t).some(v => /^nsubj/.test(v.deprel));
@@ -1496,7 +1534,9 @@
         const visible = project(ranges);
         if (visible.length) targets.push({...entry, ranges: visible, surface: visible.map(([a, b]) => text.slice(a, b)).join(' ')});
       };
-      const original = raw.slice(0, prefix) + text.slice(start, start + raw.length - prefix);
+      const spaced = unmark(raw);
+      const original = (raw.slice(0, prefix) + text.slice(start, start + raw.length - prefix)).split('')
+        .map((c, i) => raw[i] === dot ? spaced[i] : c).join('');
       const source = parsed || dictionary ? original : raw;
       const sentences = structureSentences(raw, original, prefix);
       const sentenceAt = a => sentences.find(sentence => a >= sentence.start && a < sentence.end);
@@ -1557,8 +1597,11 @@
   }
 
   function analyzeUtterance(text, dictionary, add, target, parsed, source, prefix, finite, roots) {
-      // Compromise treats newlines as sentence breaks; preserve offsets across visual wrapping.
-      const doc = nlp(text.replace(/[\r\n]/g, ' '));
+      // Compromise treats newlines as sentence breaks; preserve offsets across visual wrapping. It has its own mind about
+      // Call Al. Tell him., so every sentence that ends here gets one.
+      const whole = text.replace(/[\r\n]/g, ' ').replace(/(?<=(?<![.…])[.!?]["”’')\]]*) /g, '\n').replaceAll(dot, '.');
+      text = unmark(text);
+      const doc = nlp(whole);
       const bounds = term => {
         const start = term.offset.start;
         const elision = !term.text && term.tags.includes('Auxiliary') && text.slice(Math.max(0, start - 3), start).match(/['’](?:ve|d|ll|re|m|s)$/i);

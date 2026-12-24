@@ -11,7 +11,7 @@ const limit = /^(?:just|only|even|not|almost|nearly|about|exactly|precisely|quit
 const localDirection = /^(?:up|down|in|out|over|back|around)$/;
 // What one tells or asks can follow as a sentence in place of a second object. Him in tell him to go is an object, as in want him to go.
 const tells = /^(?:tell|told|ask|promis|show|teach|taught)/;
-const title = /^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Sir|Dame|Lord|Lady|Captain|Colonel|General|President|King|Queen)$/;
+const title = /^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Rev|St|Sgt|Cpl|Pvt|Lt|Capt|Cmdr|Maj|Col|Gen|Adm|Gov|Sen|Rep|Det|Sir|Dame|Lord|Lady|Captain|Colonel|General|President|King|Queen)$/;
 const capital = /^\p{Lu}/u;
 const spaced = (text, a, b) => /^\s+$/.test(text.slice(a.end, b.start));
 const particle = token => token.deprel === 'compound:prt' || token.deprel === 'advmod' && surface(token) !== "n't";
@@ -73,6 +73,10 @@ function settleAdjacent(tokens, text) {
         else if (t.head === next.id && (next.upos === 'PROPN' || t.deprel === 'nmod:desc')) {
           next.upos = 'PROPN';
           t.deprel = 'flat';
+        } else if (t.head === next.head && t.deprel === next.deprel && next.upos === 'PROPN') {
+          // Neither has Mrs. Lampert, Captain Miller and Colonel Dunn.
+          for (const d of tokens) if (d.head === t.id) d.head = next.id;
+          Object.assign(t, {head: next.id, deprel: 'flat'});
         }
       } else if (t.upos === 'PROPN' && next.upos === 'PROPN' && t.head === next.head && t.deprel === next.deprel &&
           /^(?:La|Le|De|Del|Da|Di|Van|Von)$/.test(t.form)) {

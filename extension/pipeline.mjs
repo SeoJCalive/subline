@@ -207,6 +207,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   }
   const surfaceKey = t => t.surface.toLowerCase().replaceAll('’',"'");
   function shortened(text, a, b, upos) {
+    // At 6 p.m. sharp: the last dot is no part of the token, but it is part of the entry.
+    const [dotted] = usable && text[b] === '.' && text.slice(a,b).includes('.') ? readings(index,text.slice(a,b+1).toLowerCase()) : [];
+    if (dotted) return dotted;
     const cut = usable && cutWord(index,text,a,b);
     return cut && cut.length > b-a ? fullWord(index,cut,partOf(upos)) : undefined;
   }
