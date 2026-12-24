@@ -1086,6 +1086,10 @@
   function parsedPredicate(token, tokens) {
     if (!/^(?:VERB|AUX)$/.test(token.upos)) return false;
     const form = typeof token.feats === 'string' ? token.feats : token.feats?.VerbForm;
+    // You going home?, The doctor been here yet?: whoever does it stands there, and only be or have is left out.
+    const main = token.deprel === 'cop' ? tokens[token.head - 1] : token;
+    if (main.deprel === 'root' && (/^been$/i.test(token.form) || main === token && /ing$/i.test(token.form)) && tokens.some(t => t.head === main.id && t.deprel === 'nsubj' && t.id < token.id) &&
+        (tokens.at(-1).form === '?' || /^\p{Lu}/u.test(tokens.find(t => /^\p{L}/u.test(t.form)).form))) return true;
     if (form && /(?:^|[|])(?:VerbForm=)?(?:Inf|Ger|Part|Conv)(?:[|]|$)/.test(form)) return false;
     if (form && /(?:^|[|])(?:VerbForm=)?Fin(?:[|]|$)/.test(form)) return true;
     // SlopSift's token output omits VerbForm. Exclude explicit non-finite constructions.

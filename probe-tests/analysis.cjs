@@ -490,6 +490,10 @@ async function integration() {
     'Just wanna / sleep.', ['simple-present', 'Just wanna'], ['bare-infinitive', 'sleep']);
   agree('It makes me wanna sing.', [['It', 'PRON', 2, 'expl'], ['makes', 'VERB', 0, 'root'], ['me', 'PRON', 2, 'obj'], ['wanna', 'AUX', 5, 'aux'], ['sing', 'VERB', 2, 'xcomp'], ['.', 'PUNCT', 2, 'punct']],
     'It / makes / me / wanna / sing.', ['simple-present', 'makes'], ['bare-infinitive', 'wanna'], ['bare-infinitive', 'sing'], ['subject', 'It'], ['object', 'me']);
+  // With be left out, whoever does it and the -ing make a sentence. What goes on from the last line may be anything.
+  agree('You baking again?', [['You', 'PRON', 2, 'nsubj'], ['baking', 'VERB', 0, 'root'], ['again', 'ADV', 2, 'advmod'], ['?', 'PUNCT', 2, 'punct']],
+    'You / baking / again?', ['participle', 'baking'], ['subject', 'You']);
+  agree('no trouble sleeping.', [['no', 'DET', 2, 'det'], ['trouble', 'NOUN', 3, 'nsubj'], ['sleeping', 'VERB', 0, 'root'], ['.', 'PUNCT', 3, 'punct']], 'no trouble sleeping.', ['participle', 'sleeping']);
   // Nothing is told behind a comma that only asks for consent, and who she is stands in whoever.
   agree('Tell them to wait, all right?', [['Tell', 'VERB', 0, 'root'], ['them', 'PRON', 1, 'iobj'], ['to', 'PART', 4, 'mark'], ['wait', 'VERB', 1, 'xcomp'], [',', 'PUNCT', 7, 'punct'], ['all', 'ADV', 7, 'advmod'], ['right', 'ADV', 1, 'parataxis'], ['?', 'PUNCT', 1, 'punct']],
     'Tell / them / to wait, / all right?', ['imperative', 'Tell'], ['to-infinitive', 'to wait'], ['object', 'them']);
