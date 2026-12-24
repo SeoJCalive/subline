@@ -1004,6 +1004,10 @@
 
   // Gonna, gotta, lemme: a word that helps the verb behind it, written as one with what stood between them.
   const helping = /^(?:gonna|wanna|gotta|hafta|oughta|tryna|imma|lemme)$/;
+  // So far, so long, so much are measures. So now and so then are not.
+  const degreeOf = /^(?:far|long|much|little|few|often|soon|well|hard|fast|early|late|badly|very)$/;
+  // So I see, so they say: what is seen or said stands in so, unless more follows.
+  const reports = /^(?:see|hear|gather|notice|say|tell|understand|seem|appear|think|believe|guess|assume|suppose)$/;
   // Thank you, Excuse me, See you, Nice to meet you: said whole, as hello is.
   const greeting = /^(?:(?:god )?bless you|(?:thank|see|catch|talk to|speak to) you|(?:'?scuse|excuse|pardon) (?:me|us)|(?:nice|good|great|lovely|wonderful|glad|pleased|happy|delighted|honou?red|(?:a )?pleasure) (?:to (?:finally )?(?:meet|see|talk to)|meeting|seeing|talking to) you)(?= |$)/;
   // I want to thank you, Did he excuse me? and Come and see you say who does it or what is done, word by word.
@@ -1434,6 +1438,43 @@
     }
   }
 
+  // It rained, so we left. So who won?: in front of a clause so joins it to what was said before. So tired and so many
+  // measure, So did I and So I see stand for something said, and so does what ends a sentence: I think so.
+  function settleSo(tokens) {
+    const kids = v => tokens.filter(d => d.head === v.id), asks = tokens.at(-1)?.form === '?';
+    const finite = v => /^(?:VERB|AUX)$/.test(v.upos) || kids(v).some(d => d.deprel === 'cop');
+    const lead = /^(?:what|who|which|where|when|why|how|here|there)$/;
+    for (const t of tokens) {
+      const before = tokens[t.id - 2], next = tokens[t.id], after = tokens.slice(t.id).filter(v => v.upos !== 'PUNCT');
+      if (word(t.form) !== 'so' || !/^(?:advmod|discourse|root|obj|parataxis|xcomp)$/.test(t.deprel) || !next || next.upos === 'PUNCT' || word(next.form) === 'to') continue;
+      let clause = tokens[t.head - 1];
+      const own = clause?.id > t.id && kids(clause).some(v => /^(?:nsubj|expl)/.test(v.deprel) && v.id > t.id);
+      if (before && !/^(?:PUNCT|CCONJ|INTJ)$/.test(before.upos) && !own) continue;
+      const behind = kids(t).filter(v => v !== next && v.upos !== 'PUNCT'), said = next.upos === 'AUX' && t.deprel === 'root' && next.head === t.id;
+      if (next.upos === 'AUX' && !asks && /^(?:PRON|PROPN|NOUN|DET|NUM)$/.test(after[1]?.upos)) {
+        // So am I. So did the others.
+        if (said) {
+          for (const v of behind) v.head = next.id;
+          Object.assign(next, {head: 0, deprel: 'root'});
+          Object.assign(t, {upos: 'ADV', head: next.id, deprel: 'advmod'});
+        }
+        continue;
+      }
+      if (said && asks && behind.length) {
+        // So is this your horse? asks what this is.
+        clause = behind.findLast(v => /^nsubj/.test(v.deprel)) ?? behind.at(-1);
+        for (const v of [next, ...behind]) if (v !== clause) v.head = clause.id;
+        Object.assign(clause, {head: 0, deprel: 'root'});
+      }
+      // So naturally he left, so now you know, So what if he knows?
+      if (clause === next && next.upos === 'ADV' && !degreeOf.test(word(next.form)) && !finite(next)) clause = tokens[next.head - 1];
+      if (!clause || clause.id < t.id || clause === next && lead.test(word(next.form)) && !finite(next)) clause = after.find(v => finite(v) && !/^(?:aux|cop|acl)/.test(v.deprel));
+      if (!clause || clause.id < t.id || !finite(clause) || clause === next && clause.upos !== 'VERB' && !lead.test(word(next.form)) || word(next.form) === 'be' && word(after[1]?.form ?? '') === 'it') continue;
+      if ((reports.test(headword(clause.form, 'verb')) || word(clause.form) === 'goes') && !asks && !after.some(v => v.id > clause.id || /^(?:n't|not)$/.test(word(v.form)))) continue;
+      Object.assign(t, {upos: 'CCONJ', head: clause.id, deprel: 'cc'});
+    }
+  }
+
   // The parser reads the names Will and May as auxiliaries, and an 's behind a noun as a possessive or a
   // punctuation mark, even where the rest of its own tree leaves no room for that. Read both off the tree
   // once, before anything is named.
@@ -1536,6 +1577,7 @@
         if (what || t.upos === 'VERB' && word(t.form) === 'look' && next?.form === ',' && (!before || before.upos === 'PUNCT')) Object.assign(t, {upos: 'INTJ', deprel: 'discourse'});
       }
       settleGreetings(tokens);
+      settleSo(tokens);
       // Look, boy his age, he's fine: nothing is done to anybody by a cry.
       for (const t of tokens) if (t.deprel === 'obj' && tokens[t.head - 1]?.upos === 'INTJ') t.deprel = 'dep';
       for (const t of tokens) {

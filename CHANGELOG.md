@@ -118,6 +118,7 @@
 - 말줄임표나 줄표로 끊긴 문장에는 같은 자막에 다른 문장이 있거나 물음표가 붙었어도 이름과 `/`를 붙이지 않습니다: `He can't just... Where's my sword?`, `Did they find the...?`. `The whales are... singing.`처럼 뒤에서 이어지는 문장은 한 문장으로 읽습니다.
 - 더듬거나 고쳐 말한 문장은 마지막에 한 말로 읽습니다. `The king has... The king has fled.`, `Who, who did this?`, `Ten-- I mean, twenty.`에서 앞의 말에는 이름과 `/`를 붙이지 않고, 그 단어의 뜻은 눌러서 볼 수 있습니다.
 - 말하는 사람의 이름은 문장과 따로 읽습니다. `MAN 1: Get down!`, `Clara: Is it over?`, `[Maeve] bought a red hat.`에서 이름 뒤에 `/`가 붙거나 이름이 주어가 되지 않습니다.
+- 절을 잇는 `so`를 `접속사`로 부릅니다: `The tide turned, so we rowed home.`, `So who won?` `So am I.`와 `I think so.`의 `so`는 `부사어`이고, `so tired`와 `so many`의 `so`는 뒤의 말과 한 덩어리입니다.
 
 ## 0.1.0
 

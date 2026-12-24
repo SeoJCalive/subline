@@ -626,6 +626,13 @@ async function integration() {
   assert.deepEqual(['MAN 1: Get down!', 'Clara: Is it over?', 'Remember: it is locked.', "I'll never--\nNURSE KELLY: Sir!"].map(text => prepareUtterances(text)[0].text.replace(/\u2028+/g, '_')),
     ['_ Get down!', '_ Is it over?', 'Remember: it is locked.', "I'll never--\u2029_ Sir!"]);
   assert.equal(prepareUtterances('Clara: the boat sank.', 'She left because')[0].prefix, 0);
+  // So joins the clause behind it to what was said before, but So am I stands for something said and so many measures.
+  const soIs = (text, tree) => only(text, tree, 'chunk').filter(([, [[a, b]]]) => /^so\b/i.test(text.slice(a, b))).map(([label]) => label);
+  assert.deepEqual(soIs('So the crew rowed.', [['So', 'ADV', 4, 'advmod'], ['the', 'DET', 3, 'det'], ['crew', 'NOUN', 4, 'nsubj'], ['rowed', 'VERB', 0, 'root']]), ['conjunction']);
+  assert.deepEqual(soIs('So who are you?', [['So', 'ADV', 2, 'advmod'], ['who', 'PRON', 0, 'root'], ['are', 'AUX', 2, 'cop'], ['you', 'PRON', 2, 'nsubj'], ['?', 'PUNCT', 2, 'punct']]), ['conjunction']);
+  assert.deepEqual(soIs('So am I.', [['So', 'ADV', 0, 'root'], ['am', 'AUX', 1, 'cop'], ['I', 'PRON', 1, 'nsubj']]), ['adverbial']);
+  assert.deepEqual(soIs('So they say.', [['So', 'ADV', 3, 'advmod'], ['they', 'PRON', 3, 'nsubj'], ['say', 'VERB', 0, 'root']]), ['adverbial']);
+  assert.deepEqual(soIs('So many rowed.', [['So', 'ADV', 2, 'advmod'], ['many', 'ADJ', 3, 'nsubj'], ['rowed', 'VERB', 0, 'root']]), ['subject']);
   const drop = [['Drop', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['kids', 'NOUN', 1, 'obj'], ['off', 'ADP', 1, 'compound:prt']];
   assert.deepEqual(only('Drop the kids off.', drop, 'form'), [['imperative', [[0, 4]]]]);
   assert.deepEqual(only('Drop the kids off.', drop, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[0, 4]]]]);
