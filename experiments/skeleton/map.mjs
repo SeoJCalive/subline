@@ -312,7 +312,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         const head = outer < aux.id ? outer : 0;
         Object.assign(aux, {head, deprel: head ? 'parataxis' : 'root'});
         Object.assign(neg, {head: aux.id, deprel: 'advmod'});
-        Object.assign(who, {upos: 'PRON', head: aux.id, deprel: 'nsubj'});
+        Object.assign(who, {upos: 'PRON', head: aux.id, deprel: surface(who) === 'there' ? 'expl' : 'nsubj'});
       } else if ((!before || before.end <= prefix || /^[.!?]$/.test(before.form)) && be.test(surface(aux)) && after &&
           !/^(?:PUNCT|ADP)$/.test(after.upos) && !/^(?:nsubj|expl)/.test(who.deprel) && surface(who) !== 'there') {
         const predicate = tokens[aux.head - 1] ?? tokens.find(d => d.id > who.id && /^(?:nsubj|obj)$/.test(d.deprel) && (d.head === aux.id || d.head === neg.id));

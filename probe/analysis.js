@@ -1455,6 +1455,28 @@
     return form !== 'why' || !asks || first === rest[0] || first?.upos !== 'AUX';
   }
 
+  // There, there, don't cry. comforts and is said whole. There was a witness, wasn't there? asks again whether there was one.
+  function settleThereSaid(tokens) {
+    for (const t of tokens) {
+      if (word(t.form) !== 'there') continue;
+      const [comma, again, stop] = tokens.slice(t.id, t.id + 3), before = tokens[t.id - 2];
+      if (comma?.form === ',' && word(again?.form ?? '') === 'there' && (!stop || stop.upos === 'PUNCT') &&
+          tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT)$/.test(v.upos) || /^(?:discourse|vocative)$/.test(v.deprel))) {
+        if (t.head === again.id) Object.assign(t, {head: again.head, deprel: again.deprel});
+        for (const v of tokens) if (v.head === again.id) v.head = t.id;
+        for (const v of [comma, again]) Object.assign(v, {head: t.id, deprel: 'flat'});
+        Object.assign(t, {upos: 'INTJ', deprel: 'discourse', greeting: true});
+      }
+      const aux = /^n['’]t$/i.test(before?.form) ? tokens[before.id - 2] : before, lead = tokens[aux?.id - 2];
+      if (aux?.upos !== 'AUX' && !be.test(word(aux?.form ?? '')) || lead?.form !== ',' || comma && comma.upos !== 'PUNCT') continue;
+      if (aux.head === t.id) aux.head = t.head;
+      if (aux.head > aux.id || aux.head === t.id) aux.head = 1;
+      Object.assign(aux, {upos: 'AUX', deprel: 'parataxis'});
+      if (before !== aux) Object.assign(before, {head: aux.id, deprel: 'advmod'});
+      Object.assign(t, {upos: 'PRON', head: aux.id, deprel: 'expl'});
+    }
+  }
+
   // It rained, so we left. So who won?: in front of a clause so joins it to what was said before. So tired and so many
   // measure, So did I and So I see stand for something said, and so does what ends a sentence: I think so.
   function settleSo(tokens) {
@@ -1604,6 +1626,7 @@
         }
       }
       settleGreetings(tokens);
+      settleThereSaid(tokens);
       settleSo(tokens);
       // Look, boy his age, he's fine: nothing is done to anybody by a cry.
       for (const t of tokens) if (t.deprel === 'obj' && tokens[t.head - 1]?.upos === 'INTJ') t.deprel = 'dep';

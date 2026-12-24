@@ -641,6 +641,11 @@ async function integration() {
   assert.deepEqual(chunks('Now we row.', crew('Now', 'ADV', false)), ['adverbial', 'subject', 'verb']);
   assert.equal(chunks('Why, sir, did you row?', [['Why', 'ADV', 7, 'advmod'], [',', 'PUNCT', 1, 'punct'], ['sir', 'NOUN', 7, 'vocative'], [',', 'PUNCT', 3, 'punct'], ['did', 'AUX', 7, 'aux'], ['you', 'PRON', 7, 'nsubj'], ['row', 'VERB', 0, 'root'], ['?', 'PUNCT', 7, 'punct']])[0], 'adverbial');
   assert.deepEqual(only('Wait, Tom.', [['Wait', 'VERB', 0, 'root'], [',', 'PUNCT', 1, 'punct'], ['Tom', 'PROPN', 1, 'vocative']], 'form'), [['imperative', [[0, 4]]]]);
+  // There, there comforts and is one piece. Asked again, there still only holds the place of what there is.
+  assert.deepEqual(only('There, there, we won.', [['There', 'ADV', 6, 'advmod'], [',', 'PUNCT', 1, 'punct'], ['there', 'ADV', 6, 'advmod'], [',', 'PUNCT', 6, 'punct'], ['we', 'PRON', 6, 'nsubj'], ['won', 'VERB', 0, 'root']], 'boundary'),
+    [['/', [[14, 14]]], ['/', [[17, 17]]]]);
+  assert.deepEqual(only("There was a leak, wasn't there?", [['There', 'PRON', 2, 'expl'], ['was', 'VERB', 0, 'root'], ['a', 'DET', 4, 'det'], ['leak', 'NOUN', 2, 'nsubj'], [',', 'PUNCT', 6, 'punct'],
+    ['was', 'AUX', 8, 'cop'], ["n't", 'PART', 8, 'advmod'], ['there', 'ADV', 2, 'advmod'], ['?', 'PUNCT', 2, 'punct']], 'chunk').map(([label]) => label), ['verb', 'subject', 'verb']);
   const drop = [['Drop', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['kids', 'NOUN', 1, 'obj'], ['off', 'ADP', 1, 'compound:prt']];
   assert.deepEqual(only('Drop the kids off.', drop, 'form'), [['imperative', [[0, 4]]]]);
   assert.deepEqual(only('Drop the kids off.', drop, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[0, 4]]]]);
