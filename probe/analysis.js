@@ -5,7 +5,7 @@
   const be = /^(?:am|is|are|was|were|be|been|being)$/;
   const have = /^(?:have|has|had)$/;
   const support = /^(?:do|does|did)$/;
-  const modal = /^(?:will|shall|would|can|could|should|may|might|must|ought)$/;
+  const modal = /^(?:will|shall|would|can|could|should|may|might|must|ought|oughta|gotta|hafta)$/;
   const past = /^(?:was|were|had|did|got)$/;
   // English verbs whose past is spelled like the base, and those whose participle is.
   const samePast = /^(?:(?:re|mis|over|under|out|off|up|in|be|sub|proof|broad|fore)?(?:beat|bet|bid|burst|cast|cost|cut|fit|hit|hurt|knit|lay|let|put|quit|read|rid|set|shed|shut|slit|spit|split|spread|thrust|wed|wet)|bust|sweat)$/;
@@ -352,7 +352,8 @@
     const words = chain.map(term => term.word);
     // Is going to be seen, has to be done: what stands behind to tells the rest, as behind will and must.
     const going = words.some((word, i) => be.test(words[i - 1]) && (word === 'gonna' || word === 'going' && words[i + 1] === 'to'));
-    const lead = words.findLastIndex((word, i) => word === 'gonna' && going || word === 'to' && (words[i - 1] === 'going' && going || have.test(words[i - 1])));
+    const lead = words.findLastIndex((word, i) => word === 'gonna' && going || word === 'gotta' && i > 0 ||
+      word === 'to' && (words[i - 1] === 'going' && going || have.test(words[i - 1]) || words[i - 1] === 'got' && have.test(words[i - 2])));
     const last = chain.at(-1);
     const future = going || lead < 0 && /^(?:will|shall)$/.test(first);
     const modalForm = !future && (lead >= 0 || modal.test(first));
@@ -726,7 +727,7 @@
   function verbChunks(terms, text, question, add, finite, evidence, prefix) {
     const gap = (left, right) => !text.slice(left.end, right.start).trim();
     const before = (i, pattern) => pattern.test(terms[i - 1]?.word || '') && gap(terms[i - 1], terms[i]);
-    const base = term => term && (/^(?:be|have|do)$/.test(term.word)
+    const base = term => term && (/^(?:be|have|do|gotta|hafta)$/.test(term.word)
       || verbTagged(term) && ((tag(term, 'Infinitive') || tag(term, 'Imperative') && headword(term.word, 'verb') === term.word) && !tag(term, 'PastTense') || samePast.test(term.word)) && !gerund(term));
     const follows = (aux, next) => modal.test(aux) || support.test(aux) ? base(next)
       : have.test(aux) ? participle(next) : be.test(aux) && (next.verbal !== false && gerund(next) || participle(next));
@@ -824,8 +825,13 @@
         }
         // He used to smoke, but It is used to cut paper.
         if ((have.test(current) || current === 'used' && chain.length === 1 || current === 'ought'
-          || current === 'going' && be.test(chain.at(-2)?.word)) && next.word === 'to' && base(to) && gap(terms[t - 1], to)) {
+          || current === 'going' && be.test(chain.at(-2)?.word) || current === 'got' && have.test(chain.at(-2)?.word)) && next.word === 'to' && base(to) && gap(terms[t - 1], to)) {
           take(k, t);
+          continue;
+        }
+        // She's gotta go, They've gotta leave.
+        if ((have.test(current) || be.test(current)) && next.word === 'gotta') {
+          take(k);
           continue;
         }
         // To do all that time: only a do that opens its clause can be an auxiliary.
@@ -1862,7 +1868,7 @@
           if (term.text) {
             const token = {word: word(term.text), tags: term.tags, start, end};
             if (dictionary) visible.push({...token, id: term.id, ...token.word === '&' && {word: 'and', joint: true}});
-            grammar.push({...token, word: term.implicit && tag(term, 'Verb') && token.word !== "let's" && token.word !== 'gonna' ? term.implicit : token.word,
+            grammar.push({...token, word: term.implicit && tag(term, 'Verb') && token.word !== "let's" && !/^(?:gonna|gotta|hafta)$/.test(token.word) ? term.implicit : token.word,
               index: grammar.length});
           } else if (tag(term, 'Verb')) {
             const suffix = text.slice(Math.max(0, start - 3), start).match(/['’](?:ve|d|ll|re|m|s)$/i)?.[0];

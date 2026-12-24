@@ -473,6 +473,13 @@ async function integration() {
     'What / I / want / is / peace.', ['simple-present', 'want'], ['simple-present', 'is'], ['object', 'What'], ['subject', 'I'], ['complement', 'peace']);
   agree('What happened was awful.', [['What', 'PRON', 4, 'nsubj'], ['happened', 'VERB', 1, 'acl:relcl'], ['was', 'AUX', 4, 'cop'], ['awful', 'ADJ', 0, 'root'], ['.', 'PUNCT', 4, 'punct']],
     'What / happened / was / awful.', ['simple-past', 'happened'], ['simple-past', 'was'], ['subject', 'What'], ['complement', 'awful']);
+  // Gotta and have got to are have to. Got to see is not.
+  agree('You gotta be kidding me.', [['You', 'PRON', 4, 'nsubj'], ['gotta', 'AUX', 4, 'aux'], ['be', 'AUX', 4, 'aux'], ['kidding', 'VERB', 0, 'root'], ['me', 'PRON', 4, 'obj'], ['.', 'PUNCT', 4, 'punct']],
+    'You / gotta be kidding / me.', ['modal-progressive', 'gotta be kidding'], ['subject', 'You'], ['object', 'me']);
+  agree("He's got to tell her the truth.", [['He', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 3, 'aux'], ['got', 'VERB', 0, 'root'], ['to', 'PART', 5, 'mark'], ['tell', 'VERB', 3, 'xcomp'], ['her', 'PRON', 5, 'iobj'], ['the', 'DET', 8, 'det'], ['truth', 'NOUN', 5, 'obj'], ['.', 'PUNCT', 3, 'punct']],
+    "He's got to tell / her / the truth.", ['modal-infinitive', "'s got to tell"], ['subject', 'He'], ['indirect-object', 'her'], ['object', 'the truth']);
+  agree('She got to see the king.', [['She', 'PRON', 2, 'nsubj'], ['got', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'], ['see', 'VERB', 2, 'xcomp'], ['the', 'DET', 6, 'det'], ['king', 'NOUN', 4, 'obj'], ['.', 'PUNCT', 2, 'punct']],
+    'She / got / to see / the king.', ['simple-past', 'got'], ['to-infinitive', 'to see'], ['subject', 'She'], ['object', 'the king']);
   agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
     'Are / they / not staying?', ['present-progressive', 'Are'], ['present-progressive', 'not staying'], ['subject', 'they']);
   agree("I'm here asking you.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'cop'], ['here', 'ADV', 0, 'root'], ['asking', 'VERB', 3, 'advcl'], ['you', 'PRON', 4, 'obj']],
