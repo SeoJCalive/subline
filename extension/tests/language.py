@@ -246,6 +246,8 @@ def check(context, url):
     ui.keyboard.press('Escape')
     check_preview(ui,worker)
     check_keyboard(ui,player,worker)
+    check_player(context,url,worker)
+    ui.bring_to_front()
     check_lists(ui,worker,saved)
     check_list_meanings(ui,worker)
     check_bulk(ui,worker)
@@ -608,6 +610,114 @@ def check_reset(ui,player,worker):
     word.click()
     expect(word).to_have_attribute('aria-pressed','true')
     assert worker.evaluate("chrome.storage.local.get('saved:coffee')")['saved:coffee']['addedAt'] > first['addedAt']
+
+
+def check_player(context,url,worker):
+    # Netflix keeps the controls, menus and ads in clear boxes after the subtitle, takes focus back by itself and hears
+    # only the keys inside its player.
+    before = worker.evaluate('chrome.storage.local.get()')
+    page = context.new_page()
+    page.goto(url)
+    page.evaluate('''() => {
+      document.querySelector('[data-uia=subtitle-menu]').remove();
+      document.body.insertAdjacentHTML('beforeend',`<div id="player" tabindex="0" style="position:fixed;inset:0">
+        <div style="position:absolute;inset:0;will-change:opacity"></div><div id="over"></div></div>`);
+      video.controls = false;
+      window.player = document.querySelector('#player');
+      player.firstElementChild.append(video,document.querySelector('.player-timedtext'));
+      visible.style.cssText = 'position:absolute;left:0;right:0;bottom:16%;text-align:center;font:32px Arial';
+      window.heard = [];
+      player.onclick = () => heard.push('click');
+      player.onkeydown = e => heard.push(e.key);
+      const all = 'position:absolute;inset:0';
+      window.over = (controls,menu='') => {
+        document.querySelector('#over').innerHTML = !controls ? '' : `<div style="${all}"><div style="${all}"></div>
+          <div data-uia="controls-standard" tabindex="0" style="${all};top:75%"></div>${menu}</div>`;
+        return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+      };
+      show('He carried a lantern.');
+    }''')
+    layer, box = page.locator('.sl-layer'), page.locator('.sl-lookup')
+    word = layer.get_by_role('button',name='lantern',exact=True)
+    expect(word).to_be_visible()
+    # One place, above the controls, whether they show or not. A word must not leave the pointer that comes for it.
+    page.evaluate('over(true)')
+    place = layer.bounding_box()
+    assert place['y']+place['height'] <= .75*page.viewport_size['height'], place
+    page.evaluate('over(false)')
+    assert layer.bounding_box() == place
+    page.evaluate('over(true)')
+    at = word.bounding_box()
+    x, y = at['x']+at['width']/2, at['y']+at['height']/2
+    page.mouse.move(5,5)
+    page.mouse.move(x,y,steps=3)
+    page.mouse.click(x,y)
+    expect(word).to_have_attribute('aria-pressed','true')
+    page.keyboard.press('Space')
+    assert page.evaluate('heard') == [' ']
+    # What opens over the subtitle takes the press, even where the pointer already rests on a word.
+    page.evaluate('over(true,`<div id="menu" style="position:absolute;inset:0;background:#262626"></div>`)')
+    page.mouse.click(x,y)
+    assert page.evaluate('heard') == [' ','click']
+    expect(word).to_have_attribute('aria-pressed','true')
+    page.evaluate('over(true)')
+    # A reader on the keyboard stays on the word when the player takes focus, and the video keeps its keys.
+    page.evaluate('player.focus()')
+    page.keyboard.press('Tab')
+    first = layer.get_by_role('button',name='He',exact=True)
+    expect(first).to_be_focused()
+    page.evaluate('''async () => {
+      player.focus();
+      await over(false);
+      const again = visible.cloneNode(true);
+      again.removeAttribute('data-subline-covered');
+      visible.replaceWith(again);
+      await over(true);
+      again.replaceWith(visible);
+    }''')
+    expect(first).to_be_focused()
+    assert first.evaluate('e => e.matches(":focus-visible")')
+    page.keyboard.press('Shift+Enter')
+    expect(box.locator('.close')).to_be_focused()
+    page.evaluate('player.focus()')
+    expect(box.locator('.close')).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(first).to_be_focused()
+    page.keyboard.press('Enter')
+    expect(first).to_have_attribute('aria-pressed','true')
+    page.keyboard.press('Space')
+    assert page.evaluate('heard') == [' ','click','Tab','Shift',' ']
+    page.evaluate("show('We saw a ferry.')")
+    expect(page.locator('#player')).to_be_focused()
+    # The lookup stands above all of it and gives the keys back.
+    ferry = layer.get_by_role('button',name='ferry',exact=True)
+    at = ferry.bounding_box()
+    page.keyboard.down('Shift')
+    page.mouse.move(at['x']+at['width']/2,at['y']+at['height']/2)
+    page.mouse.click(at['x']+at['width']/2,at['y']+at['height']/2)
+    page.keyboard.up('Shift')
+    expect(box).to_be_visible()
+    front = '''e => {
+      const {left,top,height} = e.getBoundingClientRect();
+      return document.elementFromPoint(left+5,top+height/2).localName;
+    }'''
+    assert box.evaluate(front) == 'subline-view'
+    page.evaluate('''document.body.insertAdjacentHTML('beforeend','<div id="pane" style="position:fixed;inset:0;z-index:9"></div>')''')
+    assert box.evaluate(front) == 'subline-view'
+    page.evaluate('() => document.querySelector("#pane").remove()')
+    page.evaluate('''async () => {
+      const changed = new Promise(done => document.addEventListener('fullscreenchange',() => done(),{once:true}));
+      await document.documentElement.requestFullscreen();
+      await changed;
+    }''')
+    assert box.evaluate(front) == 'subline-view'
+    page.evaluate('() => document.exitFullscreen()')
+    page.wait_for_function('!document.fullscreenElement')
+    page.keyboard.press('Escape')
+    expect(page.locator('#player')).to_be_focused()
+    page.close()
+    added = [key for key in worker.evaluate('chrome.storage.local.get()') if key not in before]
+    worker.evaluate('keys => chrome.storage.local.remove(keys)',added)
 
 
 def check_theme(ui,player,worker):

@@ -16,8 +16,11 @@
 .sl-note { position:absolute; transform:translateX(-50%); white-space:pre; }
 .sl-row .above { top:1px; pointer-events:none; }
 .sl-row .below { bottom:1px; }
-.sl-lookup { position:fixed; z-index:2147483647; box-sizing:border-box; width:320px; max-width:96vw; max-height:42vh; padding:16px 18px; border:1px solid var(--edge); border-radius:var(--r-xl); background:var(--dialog); color:var(--text); box-shadow:var(--float); color-scheme:var(--scheme); font:var(--t-m)/1.5 sans-serif; pointer-events:auto; text-align:left; overflow:auto; overflow-wrap:anywhere; }
-.sl-result { position:fixed; left:50%; transform:translateX(-50%); padding:6px 12px; background:var(--dialog); border-radius:var(--r-m); box-shadow:var(--float); }
+/* Above the clear boxes of the player's controls. The background keeps its row together, so there the row rises. */
+.sl-row [aria-pressed].sl-over { position:relative; }
+.sl-row .sl-over, .sl-backdrop .sl-row:has(.sl-over) { z-index:2147483645; }
+.sl-lookup { position:fixed; z-index:2147483647; margin:0; box-sizing:border-box; width:320px; max-width:96vw; max-height:42vh; padding:16px 18px; border:1px solid var(--edge); border-radius:var(--r-xl); background:var(--dialog); color:var(--text); box-shadow:var(--float); color-scheme:var(--scheme); font:var(--t-m)/1.5 sans-serif; pointer-events:auto; text-align:left; overflow:auto; overflow-wrap:anywhere; }
+.sl-result { position:fixed; z-index:2147483647; left:50%; transform:translateX(-50%); padding:6px 12px; background:var(--dialog); border-radius:var(--r-m); box-shadow:var(--float); }
 .sl-lookup .sl-result { position:static; transform:none; flex-basis:100%; padding:0; box-shadow:none; }
 .sl-lookup strong { font-size:var(--t-xl); line-height:1.3; }
 .sl-lookup .pos { color:var(--muted); margin-right:2px; }
