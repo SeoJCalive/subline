@@ -73,9 +73,10 @@ function settleAdjacent(tokens, text) {
         else if (t.head === next.id && (next.upos === 'PROPN' || t.deprel === 'nmod:desc')) {
           next.upos = 'PROPN';
           t.deprel = 'flat';
-        } else if (t.head === next.head && t.deprel === next.deprel && next.upos === 'PROPN') {
-          // Neither has Mrs. Lampert, Captain Miller and Colonel Dunn.
+        } else if (t.head !== next.id && t.deprel !== 'flat' && next.upos === 'PROPN' && [t.head, tokens[t.head - 1]?.head].includes(next.head)) {
+          // Neither has Mrs. Lampert, They took Dr. and Mrs. Lang: the name stands where the title does.
           for (const d of tokens) if (d.head === t.id) d.head = next.id;
+          Object.assign(next, {head: t.head, deprel: t.deprel});
           Object.assign(t, {head: next.id, deprel: 'flat'});
         }
       } else if (t.upos === 'PROPN' && next.upos === 'PROPN' && t.head === next.head && t.deprel === next.deprel &&

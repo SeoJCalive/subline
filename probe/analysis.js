@@ -814,18 +814,17 @@
   // begins one, as He, My and Did do. A name does so only behind 3 a.m., once the sentence has its verb. Such a dot becomes
   // a mark on its letter, which keeps the word whole, its length, and what the parser reads.
   const dot = '\u0307';
-  const shortened = /(?<![\p{L}\p{M}\d.'’])(?:((?:Ph|\p{L})(?:\.\p{L})+)|\p{L}+)\.(?=(\s*["“‘'(]*)([\p{L}\d]+(?:['’]\p{L}+)*|[,;:]|$)?)/gu;
+  const shortened = /(?<![\p{L}\p{M}\d.'’])(?:((?:Ph|\p{L})(?:\.\p{L})+)|\p{L}+)\.(?=(\s*["“‘'(]*)([\p{L}\d]+(?:['’]\p{L}+)*|[,;:])?)/gu;
   const tagged = (text, kind) => nlp(text).has(kind);
   const opener = /^(?:no|yes|now|then|please|here|there|ca|wo)$/;
   const begins = next => [opener, grammatical, be, have, support, modal, determiner, personal].some(kind => kind.test(next.replace(/n?'.*/, '')));
   const markDots = text => text.replace(shortened, (match, dotted, gap, next, at) => {
     const letters = match.slice(0, -1), small = word(letters), before = text.slice(0, at);
-    const listed = !!nlp.model().one.abbreviations[small], title = capital.test(letters) && listed && tagged(letters, '#Honorific') && !/^(?:jr|sr|esq|md|phd)$/.test(small);
+    const listed = !!nlp.model().one.abbreviations[small], title = capital.test(letters) && listed && tagged(letters, '#Honorific') && !/^(?:jr|sr|esq|md|phd|sir|hon)$/.test(small);
     const initial = /^\p{Lu}$/u.test(letters) && /(?:^|\p{Lu}[\p{L}\p{M}.'’]*\s+)$/u.test(before);
     const goes = () => {
       if (!dotted && !listed && !/^\p{L}$/u.test(letters)) return small === 'no' && /^\d/.test(next ?? '') && !!gap;
-      if (next === undefined) return false;
-      if (!next) return title && !gap.trim();
+      if (!next) return /^(?:Mr|Mrs|Ms)$/.test(letters) && !text.slice(at + match.length).trim();
       if (/^[,;:]/.test(next)) return !gap;
       if (/^[\p{Ll}\d]/u.test(next)) return !!gap;
       if (title && names.test(word(next))) return true;
@@ -1590,6 +1589,12 @@
         let noun = tokens[host.deprel === 'flat' ? host.head - 1 : t.id - 2];
         while (/^nmod$/.test(noun.deprel) && noun.head < noun.id) noun = tokens[noun.head - 1];
         const next = tokens[t.id], said = tokens[noun.head - 1];
+        // Ms. Lee's dog bit me: of two subjects side by side the first owns the second.
+        const owned = /^nsubj/.test(noun.deprel) && tokens.find(v => v.id > t.id && v.head === noun.head && /^nsubj/.test(v.deprel) && /^(?:NOUN|PROPN)$/.test(v.upos));
+        if (t.deprel === 'case' && owned && tokens.slice(t.id, owned.id - 1).every(v => v.head === owned.id)) {
+          Object.assign(noun, {head: owned.id, deprel: 'nmod:poss'});
+          continue;
+        }
         if (/^(?:case|punct|flat)$/.test(t.deprel)) {
           // Sita's there: nobody owns an adverb.
           if (noun.deprel === 'root' && next?.upos === 'ADV' && next.deprel === 'advmod' && next.head === noun.id && !kids(noun).some(v => v.id < t.id && auxiliary(v))) {
@@ -1617,6 +1622,9 @@
         const next = tokens[t.id], head = tokens[t.head - 1];
         // Step 3, you push: what a number names is no verb.
         if (t.upos === 'VERB' && next?.upos === 'NUM' && next.head === t.id && next.deprel === 'flat') t.upos = 'NOUN';
+        // Who's Captain Finch? The parser hangs him from who, but be has both.
+        const asked = head?.deprel === 'nsubj' && /^(?:who|what)$/i.test(head.form) && tokens[head.head - 1];
+        if (t.deprel === 'nsubj' && asked && t.id > asked.id && (be.test(word(asked.form)) || clitic.test(word(asked.form)))) t.head = asked.id;
         // What's up? be tells what up says of what.
         if (t.deprel === 'compound:prt' && /^what$/i.test(head.form) && kids(t).some(v => v.deprel === 'cop')) {
           Object.assign(t, {upos: 'ADV', head: head.head, deprel: head.deprel});
