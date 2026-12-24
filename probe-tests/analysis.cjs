@@ -180,6 +180,9 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   const usedTo = (...rows) => settle(['It','PRON','nsubj',3],['is','AUX','aux',3],['used','VERB','root',0],['to','PART','mark',5],...rows)[2].upos;
   assert.deepEqual([usedTo(['noise','NOUN','obl',3]),usedTo(['waiting','VERB','xcomp',3]),usedTo(['open','VERB','xcomp',3])], ['ADJ','ADJ','VERB']);
   assert.equal(settle(['I','PRON','nsubj',2],['used','VERB','root',0],['to','PART','xcomp',2],['.','PUNCT','punct',2])[1].upos, 'VERB');
+  // A key sewn up: what the dictionary has only as the past of a verb is no noun.
+  Object.assign(index.forms, {'sewn|verb':'sew'});
+  assert.deepEqual(settle(['a','DET','det',3],['blade','NOUN','compound',3],['sewn','NOUN','root',0]).map(t => t.upos + t.head), ['DET2','NOUN0','VERB2']);
   // The rope he used to open crates may be a tool. The rope he used to hold, the man he used to help and the bar where he sold drinks are none.
   const employed = (front, more, object) => !!settle([front,'NOUN','root',0],...more ? [[more,'ADV','advmod',4]] : [],['he','PRON','nsubj',more ? 4 : 3],['used','VERB','acl:relcl',1],
     ['to','PART','mark',more ? 6 : 5],['open','VERB','xcomp',more ? 4 : 3],...object ? [['crates','NOUN','obj',more ? 6 : 5]] : []).find(t => t.form === 'used').employed;
@@ -439,6 +442,15 @@ async function integration() {
     'Are / the guests / going to be fed?', ['passive-future', 'Are'], ['passive-future', 'going to be fed'], ['subject', 'the guests']);
   agree("She's going to be tired tomorrow.", [['She', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 3, 'aux'], ['going', 'VERB', 0, 'root'], ['to', 'PART', 6, 'mark'], ['be', 'AUX', 6, 'cop'], ['tired', 'ADJ', 3, 'xcomp'], ['tomorrow', 'NOUN', 6, 'obl:unmarked'], ['.', 'PUNCT', 3, 'punct']],
     "She's going to be / tired / tomorrow.", ['simple-future', "'s going to be"], ['subject', 'She'], ['complement', 'tired']);
+  // A participle behind an object or a noun says what is done to it, wherever its own clause ends.
+  agree('Get this man arrested.', [['Get', 'VERB', 0, 'root'], ['this', 'DET', 3, 'det'], ['man', 'NOUN', 1, 'obj'], ['arrested', 'VERB', 1, 'xcomp'], ['.', 'PUNCT', 1, 'punct']],
+    'Get / this man / arrested.', ['imperative', 'Get'], ['participle', 'arrested'], ['object', 'this man']);
+  agree('There was a ring locked away in the safe.', [['There', 'PRON', 2, 'expl'], ['was', 'VERB', 0, 'root'], ['a', 'DET', 4, 'det'], ['ring', 'NOUN', 2, 'nsubj'], ['locked', 'VERB', 4, 'acl'], ['away', 'ADV', 5, 'advmod'], ['in', 'ADP', 9, 'case'], ['the', 'DET', 9, 'det'], ['safe', 'ADJ', 5, 'obl'], ['.', 'PUNCT', 2, 'punct']],
+    'There / was / a ring / locked away / in the safe.', ['simple-past', 'was'], ['participle', 'locked away'], ['subject', 'a ring']);
+  agree('I had the letter you wrote translated.', [['I', 'PRON', 2, 'nsubj'], ['had', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['letter', 'NOUN', 2, 'obj'], ['you', 'PRON', 6, 'nsubj'], ['wrote', 'VERB', 4, 'acl:relcl'], ['translated', 'VERB', 6, 'advcl'], ['.', 'PUNCT', 2, 'punct']],
+    'I / had / the letter / you / wrote / translated.', ['simple-past', 'had'], ['simple-past', 'wrote'], ['participle', 'translated'], ['subject', 'I'], ['object', 'the letter'], ['subject', 'you']);
+  agree('He made me cut the grass.', [['He', 'PRON', 2, 'nsubj'], ['made', 'VERB', 0, 'root'], ['me', 'PRON', 2, 'obj'], ['cut', 'VERB', 2, 'xcomp'], ['the', 'DET', 6, 'det'], ['grass', 'NOUN', 4, 'obj'], ['.', 'PUNCT', 2, 'punct']],
+    'He / made / me / cut / the grass.', ['simple-past', 'made'], ['bare-infinitive', 'cut'], ['subject', 'He'], ['object', 'me'], ['object', 'the grass']);
   agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
     'Are / they / not staying?', ['present-progressive', 'Are'], ['present-progressive', 'not staying'], ['subject', 'they']);
   agree("I'm here asking you.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'cop'], ['here', 'ADV', 0, 'root'], ['asking', 'VERB', 3, 'advcl'], ['you', 'PRON', 4, 'obj']],
