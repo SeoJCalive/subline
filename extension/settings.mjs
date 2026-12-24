@@ -262,7 +262,8 @@ for (const [group,fields] of Object.entries(groups)) {
 }
 for (const [key,name] of Object.entries(copy.rowNames)) {
   const line = el('div',name,'line');
-  const font = options(el('select'),Object.entries(copy.fonts));
+  // Arial has no Korean letters, so on the Korean lines it would look like the first choice.
+  const font = options(el('select'),Object.entries(copy.fonts).filter(([font]) => key === 'main' || font !== 'Arial'));
   const sizes = key === 'main' ? [20,24,28,32,36,40,44,48] : [11,12,13,14,15,16,18,20,22,24];
   const size = options(el('select'),sizes.map(n => [n,n+'px']));
   for (const [element,id] of [[font,'Font'],[size,'Size']]) {

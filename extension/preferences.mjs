@@ -27,6 +27,7 @@ export function settings(store) {
   for (const key in defaults) options[key] = store['option:'+key] ?? defaults[key];
   // Legacy profiles saved a single colour for both marks. New edits store the pair.
   if (store['option:verbColor'] == null) options.verbColor = store['option:topColor'] ?? defaults.verbColor;
+  for (const key of ['topFont','belowFont']) if (options[key] === 'Arial') options[key] = defaults[key];
   // The meaning of a tense stands beside its name. The stored choice waits until the name is back.
   options.feeling &&= options.tense;
   return options;

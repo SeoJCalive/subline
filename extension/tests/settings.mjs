@@ -12,6 +12,8 @@ assert.deepEqual([opts.position,opts.background,opts.pauseOnLookup],['up',true,t
 assert.deepEqual([preset.topColor,preset.verbColor],['#8ed6ff','#ffaac1']);
 assert.equal(settings({'option:topColor':'#135790'}).verbColor,'#135790');
 assert.deepEqual([opts.topColor,opts.verbColor,opts.mainSize,opts.belowFont],['#123456','#123456',48,'serif']);
+// Arial was once offered for the Korean lines, where it draws nothing of its own.
+assert.deepEqual((o => [o.topFont,o.belowFont,o.mainFont])(settings({'option:topFont':'Arial','option:belowFont':'Arial','option:mainFont':'Arial'})),['sans-serif','sans-serif','Arial']);
 custom['option:verbColor'] = '#abcdef';
 assert.equal(settings(custom).verbColor,'#abcdef');
 assert.equal(settings(custom).topColor,'#123456');
