@@ -577,6 +577,8 @@
             /^\p{Lu}/u.test(leading.find(v => /^\p{L}/u.test(v.form))?.form ?? '') &&
             leading.every(v => /^(?:ADV|PUNCT|INTJ|CCONJ)$/.test(v.upos) || v.deprel === 'vocative')) return 'imperative';
       }
+      // Have you eaten? I have. The question names the verb that the answer leaves out.
+      if (t.echo && /^simple-(?:present|past)$/.test(label)) return label.replace('simple-', '') + '-perfect';
       // Take it or leave it: a command goes on until somebody else does something.
       if (/^simple-(?:present|past)$/.test(label) && t.upos === 'VERB' && t.deprel === 'conj' && headword(t.form, 'verb') === word(t.form)
           && kids(tokens, t).some(v => /^(?:cc|punct)$/.test(v.deprel) && v.end <= start) && !kids(tokens, t).some(v => /^nsubj/.test(v.deprel) || auxiliary(v)) && !states(t, tokens)) {
@@ -816,6 +818,19 @@
       if (!endsSentence || endsSentence(match[0])) end = match.index + match[0].length;
     }
     return context.slice(end).trim();
+  }
+
+  // Have you seen him? I have not. You've changed. I have? Whoever answers leaves out the verb, and only what was said
+  // right before tells it from the have of Do you have a car? What somebody has got is no such verb.
+  function settleEcho(sentences, earlier) {
+    const before = [...speakerTurns(earlier)].map(turn => mask(turn.text).trim()).findLast(Boolean) ?? '';
+    const tokens = sentences[0]?.tokens ?? [], t = tokens.find(v => have.test(word(v.form)));
+    if (!t || !/[.!?]["”’']?$/.test(before) || !tokens.some(v => /^nsubj/.test(v.deprel) || v.upos === 'PRON') || tokens.some(v => v !== t && !/^(?:PUNCT|INTJ|PRON|ADV|PART)$/.test(v.upos)) ||
+        tokens.filter(v => v.upos === 'PRON').length > 1) return;
+    const said = before.split(/[.!?…]+["”’')\]]*(?=\s)/).at(-1).trim(), forms = [], ignore = () => {};
+    if (/\bgot\b/i.test(said)) return;
+    analyzeUtterance(said, undefined, (kind, label) => kind === 'form' && forms.push(label), ignore, undefined, said, 0, ignore);
+    if (new RegExp('^(?:passive-)?' + (word(t.form) === 'had' ? 'past' : 'present') + '-perfect').test(forms[0])) Object.assign(t, {upos: 'AUX', echo: true});
   }
 
   // UTF-16 offsets in parser results are relative to each returned text, including its masked spaces.
@@ -1979,7 +1994,7 @@
     return form;
   }
 
-  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, beside, settleParticles, settleParse, tagWords, categories, captions};
+  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, beside, settleParticles, settleEcho, settleParse, tagWords, categories, captions};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();
