@@ -253,10 +253,13 @@ for (const [group,fields] of Object.entries(groups)) {
   }
   if (grid.querySelector('[data-hint]')) {
     // Every hint of a group stands in one place, beside its heading, where it covers no switch. The pointer comes first.
+    // Each name that a hint explains keeps to a line of its own, or side by side where the group has the width but not the height.
     const hint = el('small','','hint');
     const point = () => {
       const text = (grid.querySelector('label:hover') || grid.querySelector('label:has(:focus-visible)'))?.dataset.hint;
-      hint.replaceChildren(...text ? [el('span',text)] : []);
+      const box = el('span');
+      if (text) box.append(...text.split('\n').map(part => el('p',part)));
+      hint.replaceChildren(...text ? [box] : []);
     };
     for (const type of ['mouseover','mouseleave','focusin','focusout']) grid.addEventListener(type,point);
     heading.append(hint);

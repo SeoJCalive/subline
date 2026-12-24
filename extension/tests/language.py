@@ -1463,6 +1463,10 @@ def check_toggles(ui,worker):
                     if not hover: ui.locator('#'+key).focus()
                     expect(ui.locator('#grammar .hint span')).to_have_count(1)
                     [(x,y,right,bottom)] = ui.evaluate(boxes,['#grammar .hint span'])
+                    # A name that the hint explains is not broken off from what it says about it.
+                    if key in ('tense','roles','chunks'):
+                        pieces = ui.locator('#grammar .hint p').evaluate_all('list => list.map(e => e.getClientRects().length && e.offsetHeight < 1.9*parseFloat(getComputedStyle(e).fontSize))')
+                        assert len(pieces) > 1 and all(pieces), (width,key)
                     places.add((x,(y+bottom)/2))
                     assert ui.evaluate(boxes,labels) == still and right <= width, (width,key)
                     assert all(bottom <= label[1]+8 or label[3] <= y+8 for label in still), (width,key)

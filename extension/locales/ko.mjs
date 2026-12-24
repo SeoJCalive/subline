@@ -89,11 +89,11 @@ export const preferencesText = {
 export const settingsText = {
   "examples": {
     "verbs": "has given up 위의 ‘동사’",
-    "tense": "현재완료 · 수동 등",
+    "tense": "원형부정사: to 없는 동사 · Let me ‘go’\n분사: 꾸미는 -ing, -ed · a man ‘singing’",
     "feeling": "현재완료 → 지금과 이어진 일",
-    "roles": "She → 주어, coffee → 목적어",
+    "roles": "보어: 주어가 무엇인지, 어떤지 · I’m ‘tired’\n간접목적어: 받는 사람 · Give ‘me’ a pen",
     "slash": "She / has given up / coffee.",
-    "chunks": "on a shore → 전치사구",
+    "chunks": "전치사구: 전치사 + 명사 · on a shore\n부사어: 언제, 어디서, 어떻게 · Come ‘now’",
     "phrasal": "동사 + 부사 등 · give up",
     "pair": "자주 같이 쓰는 말 · take a break",
     "idiom": "통째로 뜻이 달라지는 말 · spill the beans"
