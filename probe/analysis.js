@@ -1303,6 +1303,18 @@
           if (part?.head === before.head && particle.test(word(part.form)) && /^(?:advmod|compound:prt)$/.test(part.deprel)) part.head = t.id;
         }
       }
+      // Go around telling people: around belongs to the verb before it, also where the parser takes the -ing for what the people
+      // are. But He went around missing children and around a burning tree name what he passes.
+      if (form === 'around' && before?.upos === 'VERB' && /ing$/i.test(after?.form)) {
+        const noun = tokens[after.id], shown = after.head === noun?.id && noun.head === before.id && [noun.id, before.id].includes(t.head);
+        if (after.head === before.id && after.deprel === 'advcl' && t.head === after.id) Object.assign(t, {upos: 'ADV', head: before.id, deprel: 'advmod'});
+        else if (/^(?:go|goes|going|went|gone)$/.test(word(before.form)) && shown && /^(?:amod|det|compound)$/.test(after.deprel) && !describing.test(word(after.form)) &&
+            (!index.entries[word(after.form) + '|adj'] || isPerson(noun) || ofKind(noun, 'human'))) {
+          Object.assign(t, {upos: 'ADV', head: before.id, deprel: 'advmod'});
+          Object.assign(after, {upos: 'VERB', head: before.id, deprel: 'advcl'});
+          Object.assign(noun, {head: after.id, deprel: 'obj'});
+        }
+      }
       if (after && word(after.form) === 'to') {
         const behind = tokens.slice(after.id).find(v => v.upos !== 'ADV'), what = behind && word(behind.form);
         const plain = /^(?:VERB|AUX)$/.test(behind?.upos) && headword(what, 'verb') === what;

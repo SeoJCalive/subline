@@ -186,6 +186,9 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   // Came to incubate has a verb behind to: the dictionary knows no such noun.
   index.entries['incubate|verb'] = ['품다'];
   assert.deepEqual(settle(['She','PRON','nsubj',2],['came','VERB','root',0],['to','ADP','case',4],['incubate','NOUN','obl',2]).slice(2).map(t => t.upos), ['PART','VERB']);
+  // Go around annoying people, but He danced around burning trees.
+  const around = (verb, doing, noun) => settle([verb,'VERB','root',0],['around','ADP','case',4],[doing,'ADJ','amod',4],[noun,'NOUN','obl',1]).slice(1).map(t => t.upos + t.head);
+  assert.deepEqual([around('go','diagnosing','strangers'),around('danced','burning','trees')], [['ADV1','VERB1','NOUN3'],['ADP4','ADJ4','NOUN1']]);
   // The rope he used to open crates may be a tool. The rope he used to hold, the man he used to help and the bar where he sold drinks are none.
   const employed = (front, more, object) => !!settle([front,'NOUN','root',0],...more ? [[more,'ADV','advmod',4]] : [],['he','PRON','nsubj',more ? 4 : 3],['used','VERB','acl:relcl',1],
     ['to','PART','mark',more ? 6 : 5],['open','VERB','xcomp',more ? 4 : 3],...object ? [['crates','NOUN','obj',more ? 6 : 5]] : []).find(t => t.form === 'used').employed;
