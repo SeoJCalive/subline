@@ -117,6 +117,8 @@ export function findPhrasals(tokens, {heads, roots}, turn, text, entries = {}) {
           // She looked up at the sky looks nothing up.
           registeredOnly = !particles.has(pair) && ambiguous.has(lemma) && !sole || lemma === 'look' && !tokens.some(c => c.head === verb.id && /^(?:obj|obl)$/.test(c.deprel) && !tokens.some(p => p.head === c.id && p.deprel === 'case'));
         }
+        // Get over here! and Come up there only move, and the particle belongs to the place.
+        if (/^(?:get|come|go)$/.test(lemma) && /^(?:up|down|in|out|over)$/.test(part) && /^(?:here|there)$/i.test(next?.form) && clean(t,next)) break search;
         const end = offset + (full ? next : t).end;
         const ranges = gap ? [[offset + verb.start, offset + verb.end], [offset + t.start, end]]
           : [[offset + verb.start, end]];

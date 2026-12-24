@@ -1671,7 +1671,7 @@ def check_readings(ui):
          'Give me that back.','She gave the coat back.','Give me back my hat.','They sent him back.','He hurt his back.','Sit down.','Keep the dog away.',
          'He lied, which hurt.','The boat which he built sank.','Which is yours?','Ask her which is hers.',
          'The twins were born in May.',"She's used to the noise.",'The rope was used to tie him.','The rope he used to climb the wall broke.','He used to climb.','Did you get my e-mail?',
-         'He left without paying the bill.','She cried instead of calling him.','He was hit with his eyes shining.','Get back here!','Did you get your bag back?','Get him back on his feet.','I have a way in.',
+         'He left without paying the bill.','She cried instead of calling him.','He was hit with his eyes shining.','Get back here!','Get over here!','Did you get your bag back?','Get him back on his feet.','I have a way in.',
          '- Have you met him?\n- I have not.','- Do you have a pen?\n- I have not.'])
     # What the words of an expression say decides its setting, not its grammar or the preposition after it.
     for kind, lines in {'pair':['Pay attention.','Pay attention to the road.','He took a shower.','The police officer left.'],
@@ -1746,6 +1746,7 @@ def check_readings(ui):
                        '- Have you met him?\n- I have not.':'present-perfect have not','- Do you have a pen?\n- I have not.':'simple-present have not'}.items():
         assert words[line]['forms'][-1] == form, (line,words[line]['forms'])
     # Without a literal use the object tells what get back means. Whoever gets somebody back on his feet gets nobody back.
+    assert words['Get over here!']['groups'] == []
     assert words['Get back here!']['groups'] == ['get back'] and words['Get back here!']['phrases']['get back'] == '돌아오다'
     assert words['Did you get your bag back?']['groups'] == ['get back'] and words['Did you get your bag back?']['phrases']['get back'] == '되찾다'
     assert words['Get him back on his feet.']['groups'] == words['I have a way in.']['groups'] == []
