@@ -153,6 +153,7 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   // Back off! is what the dictionary lists, and the dictionary tells what be makes a state of.
   assert.deepEqual([['off','compound:prt'],['home','advmod']].map(([form,deprel]) => settle(['Back','ADV','root',0],[form,'ADV',deprel,1])[0].upos), ['VERB','ADV']);
   assert.deepEqual(settle(['lost','VERB','root',0],['paid','VERB','conj',1]).map(t => !!t.state), [true,false]);
+  assert.deepEqual(['minute','morning','rope'].map(noun => !!settle(['Back','ADV','root',0],['in','ADP','case',4],['the','DET','det',4],[noun,'NOUN','obl',1])[3].time), [true,true,false]);
   // Back the car up. Line up! Dance with me. begin with a verb, whatever the parser calls it. War with them. does not.
   assert.equal(settle(['Back','ADV','root',0],['the','DET','det',3],['car','NOUN','obj',1],['up','ADV','compound:prt',1])[0].upos, 'VERB');
   assert.deepEqual(settle(['Line','NOUN','compound',2],['up','NOUN','root',0]).map(t => t.upos + t.deprel), ['VERBroot','ADPcompound:prt']);
@@ -554,6 +555,8 @@ async function integration() {
   assert.deepEqual(only('Will Byers is here.', [['Will', 'AUX', 4, 'aux'], ['Byers', 'PROPN', 1, 'flat'], ['is', 'AUX', 4, 'cop'], ['here', 'ADV', 0, 'root']], 'role'), [['subject', [[0, 10]]], ['complement', [[14, 18]]]]);
   // Nobody is a bare verb.
   assert.deepEqual(only("I'm Bear.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'aux'], ['Bear', 'VERB', 0, 'root']], 'role'), [['subject', [[0, 1]]], ['complement', [[4, 8]]]]);
+  assert.deepEqual(only('He seems to be afloat.', [['He', 'PRON', 2, 'nsubj'], ['seems', 'VERB', 0, 'root'], ['to', 'PART', 5, 'mark'], ['be', 'AUX', 5, 'cop'], ['afloat', 'VERB', 2, 'xcomp']], 'role'),
+    [['subject', [[0, 2]]], ['complement', [[15, 21]]]]);
   // A question has one subject; the rest is what is said of it.
   assert.deepEqual(only("No, it's no problem.", [['No', 'INTJ', 4, 'discourse'], [',', 'PUNCT', 1, 'punct'], ['it', 'PRON', 4, 'nsubj'], ["'s", 'VERB', 0, 'root'], ['no', 'DET', 6, 'det'], ['problem', 'NOUN', 4, 'nsubj']], 'role'),
     [['subject', [[4, 6]]], ['complement', [[9, 19]]]]);
@@ -593,7 +596,7 @@ async function integration() {
   assert.deepEqual(only('All right, close it.', right, 'chunk').map(([name]) => name), ['verb', 'object']);
   assert.deepEqual(only('We did all right, Tom.', [['We', 'PRON', 2, 'nsubj'], ['did', 'VERB', 0, 'root'], ['all', 'ADV', 4, 'advmod'], ['right', 'ADV', 2, 'advmod'], [',', 'PUNCT', 2, 'punct'], ['Tom', 'PROPN', 2, 'vocative']], 'chunk').at(-1),
     ['adverbial', [[7, 16]]]);
-  assert.deepEqual(only('Are you there?', [['Are', 'AUX', 0, 'root'], ['you', 'PRON', 1, 'nsubj'], ['there', 'ADV', 1, 'expl']], 'role'), [['subject', [[4, 7]]]]);
+  assert.deepEqual(only('Are you there?', [['Are', 'AUX', 0, 'root'], ['you', 'PRON', 1, 'nsubj'], ['there', 'ADV', 1, 'expl']], 'role'), [['subject', [[4, 7]]], ['complement', [[8, 13]]]]);
   assert.deepEqual(only('Is that your car?', [['Is', 'AUX', 0, 'root'], ['that', 'PRON', 4, 'nsubj'], ['your', 'PRON', 4, 'nmod:poss'], ['car', 'NOUN', 1, 'nsubj']], 'role'),
     [['subject', [[3, 7]]], ['complement', [[8, 16]]]]);
   assert.deepEqual(only('Is that you, Dad?', [['Is', 'AUX', 3, 'cop'], ['that', 'PRON', 3, 'mark'], ['you', 'PRON', 0, 'root']], 'role'),

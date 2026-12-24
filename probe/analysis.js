@@ -1103,9 +1103,11 @@
       } else if (t.upos === 'VERB' && !samePast.test(form) && !irregular.test(form) && headword(form, 'verb') === form) {
         // You're obstinate and I'm Bear, but All we can do is wait: nobody is a bare verb.
         const name = /^[A-Z][a-z]/.test(t.form);
+        // Nor does anybody have to be one: You're supposed to be asleep.
+        const wished = !subject && aux.deprel === 'cop' && !sameParticiple.test(form) && !dictionary?.roots.get(form)?.some(root => root !== form) && own.some(v => v.deprel === 'mark' && word(v.form) === 'to');
         // All he does is watch TV: is stands by itself. What's he do? has a does in it, He's come home a has.
         if (between.every(v => v.upos === 'ADV') && !(sameParticiple.test(form) && (word(aux.form) === "'s" || aux.deprel === 'aux:pass'))) aux.deprel = 'cop';
-        if ((aux.deprel === 'cop' || name) && subject && isPerson(subject) && !own.some(v => v.deprel === 'obj')) Object.assign(t, {upos: name ? 'PROPN' : 'ADJ'}), aux.deprel = 'cop';
+        if ((aux.deprel === 'cop' || name) && (wished || subject && isPerson(subject)) && !own.some(v => v.deprel === 'obj')) Object.assign(t, {upos: name ? 'PROPN' : 'ADJ'}), aux.deprel = 'cop';
       } else if (t.upos === 'VERB') {
         // Nobody goes a person, and the dictionary marks what else be turns into a state: They were gone, I'm done and
         // Are you lost? say how someone is, and so does The job is finished. with nothing behind it.
@@ -1145,6 +1147,8 @@
     Object.assign(head, {head: t.id, deprel: 'obj'});
     hang(tokens, whole && ![t, verb, head].includes(whole) ? whole : subject, t).deprel = 'nsubj';
   }
+
+  const clock = /^(?:dawn|sunrise|morning|noon|midday|afternoon|sunset|dusk|evening|midnight|spring|summer|autumn|fall|winter|march|may|moment|past|end)$/;
 
   // Verbs that go somewhere by themselves, those that nothing goes with unless it is their object, and those that work a machine.
   const travels = /^(?:climb|come|crawl|drive|fall|fly|get|go|head|jump|look|move|point|ride|run|slide|step|swim|travel|turn|walk)$/;
@@ -1302,6 +1306,8 @@
       // Be broke and be lost have a sense of their own in the dictionary, and are what somebody or something is.
       if (index.choices?.[form + '|adj']?.some(([beside]) => /(?:^| )be ~$/.test(beside))) t.state = true;
       if (t.upos === 'NOUN' && ofKind(t, 'family')) t.kin = true;
+      // Back in a minute tells when, and back in the bath where.
+      if (/^(?:NOUN|PROPN|NUM)$/.test(t.upos) && (t.upos === 'NUM' || clock.test(word(t.form)) || ofKind(t, 'time') || t.upos === 'PROPN' && nlp(t.form).has('#Date'))) t.time = true;
       if (form === 'used' && t.upos === 'VERB') t.employed = employed(tokens, t, noun => ofKind(noun, 'time'));
       settleFelt(tokens, t);
       settleAsked(tokens, t);
