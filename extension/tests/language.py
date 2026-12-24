@@ -1364,6 +1364,10 @@ def check_toggles(ui,worker):
         for shown in (False, True):
             ui.locator('#slash').set_checked(shown)
             expect(ui.locator('#preview .sl-slash').first).to_be_visible(visible=shown)
+    # Both colours of the names above a line stand beside what they paint.
+    ui.locator('nav button').nth(3).click()
+    painted = ui.locator('#topColor,#verbColor').evaluate_all('list => list.map(e => e.labels[0]?.innerText.trim())')
+    assert all(painted) and len(set(painted)) == 2, painted
     # Even at the level that hides the most words, each kind has a meaning to turn off.
     ui.locator('nav button').first.click()
     ui.locator('#levels input[value="3"]').check()

@@ -255,20 +255,21 @@ for (const [key,name] of Object.entries(copy.rowNames)) {
   const font = options(el('select'),Object.entries(copy.fonts));
   const sizes = key === 'main' ? [20,24,28,32,36,40,44,48] : [11,12,13,14,15,16,18,20,22,24];
   const size = options(el('select'),sizes.map(n => [n,n+'px']));
-  const color = el('input'); color.type = 'color';
-  for (const [element,id] of [[font,'Font'],[size,'Size'],[color,'Color']]) {
+  for (const [element,id] of [[font,'Font'],[size,'Size']]) {
     element.id = key+id;
     element.setAttribute('aria-label',format(copy.rowControls[id],{row:name}));
     line.append(element);
   }
-  if (key === 'top') {
-    const label = el('label',preferencesText.fields.verb);
-    const verb = el('input');
-    verb.type = 'color'; verb.id = 'verbColor';
-    verb.setAttribute('aria-label',format(copy.rowControls.Color,{row:preferencesText.fields.verb}));
-    label.append(verb);
-    line.append(label);
+  // The names above a line have two colours, each beside what it paints.
+  const cell = el('div');
+  for (const [id,mark] of key === 'top' ? Object.entries(copy.markNames) : [[key]]) {
+    const color = el('input'), label = el('label');
+    color.type = 'color'; color.id = id+'Color';
+    color.setAttribute('aria-label',format(copy.rowControls.Color,{row:mark || name}));
+    label.append(color,mark || '');
+    cell.append(label);
   }
+  line.append(cell);
   $('#rows').append(line);
 }
 $('#reset').onclick = () => {
