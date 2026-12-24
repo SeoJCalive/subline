@@ -1550,6 +1550,8 @@
       const rooted = t => t.head ? t : {...t, deprel: 'root'};
       let tokens = sentence.tokens.map(t => ({.../^['’]s$/i.test(t.form) ? t : rooted(t)}));
       settleDots(tokens);
+      // Who, uh... slapped him? A filled pause is no part of the verb behind it.
+      for (const t of tokens) if (t.deprel === 'advmod' && /^(?:uh|um|er|erm)$/.test(word(t.form))) Object.assign(t, {upos: 'INTJ', deprel: 'discourse'});
       const kids = t => tokens.filter(v => v.head === t.id);
       const auxiliary = v => /^(?:aux|cop)/.test(v.deprel);
       const subject = t => kids(t).some(v => /^nsubj/.test(v.deprel));
