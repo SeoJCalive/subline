@@ -827,10 +827,31 @@
     }
   }
 
-  const mask = text => markDots(text.replace(speaker, match => ' '.repeat(match.length))
+  // It's... complicated. goes on behind its dots. What has a capital behind them begins anew and leaves the words before unsaid, but for I and names: But... I can't, The winner is... Ann.
+  const pause = /(\.{2,}|…|-{2,}|—)([ \t]*\r?\n?[ \t]*)(?=[\s"“‘']*([\p{L}\d]))/gu;
+  const goesOn = /^(?:and|but|or|so|because|'cause|if|when|while|although|though|that|think|thought|know|knew|mean|say|said|guess|hope|swear|feel|believe|suppose|wish|bet)$/;
+  const spokenWords = text => [...text.matchAll(/[\p{L}\p{M}\d]+(?:['’]\p{L}+)*/gu)];
+  function settlePauses(text) {
+    for (const {index, 0: whole, 1: dots, 2: gap, 3: first} of text.matchAll(pause)) {
+      if (!gap) continue;
+      const end = index + dots.length, start = [...text.slice(0, index).matchAll(/(?<!\.)[.!?]["”’')\]]*\s|\u2029/g)].at(-1), from = start ? start.index + start[0].length : 0;
+      const left = spokenWords(text.slice(from, index)), right = spokenWords(text.slice(index + whole.length).split(/[.!?…]/)[0]);
+      const said = left.map(m => word(m[0])), next = right.map(m => word(m[0]));
+      if (!said.length || !next.length) continue;
+      // Okay, yeah-- wait: a cry needs nothing behind it.
+      if (/^[-—]/.test(dots) && left.every(m => tagged(m[0], '#Expression'))) continue;
+      const lead = left.map(m => m[0]).join(' '), rest = right.map(m => m[0]).join(' '), noun = !begins(next[0]) && tagged(right[0][0], '#Noun');
+      const on = !/\p{Lu}/u.test(first) || (/^i(?:'|$)/.test(next[0]) || noun) && (goesOn.test(said.at(-1)) ||
+        !tagged(lead, '#Verb') && tagged(left[0][0], '(#Conjunction|#Preposition|#Adverb)') || noun && !tagged(rest, '#Verb'));
+      if (!on) text = text.slice(0, end) + '\u2029' + text.slice(end + 1);
+      else if (/^[.…]/.test(dots)) text = text.slice(0, index) + dots.replace(/./g, ' ') + text.slice(end);
+    }
+    return text;
+  }
+  const mask = text => settlePauses(markDots(text.replace(speaker, match => ' '.repeat(match.length))
     .replace(captions, match => ' '.repeat(match.length)).replace(/[♩♪♫♬]/g, ' ').replace(joining, (match, at, line) => match === 'n' && letter(at, line) ? match : match.replace(/n/i, '&').replace(/[^&]/g, ' '))
     .replace(stammer, (match, repeated, onset, at) => !repeated && /\p{Lu}/u.test(text[at]) && /\p{Lu}/u.test(text[at + match.length])
-      && /[\p{L}\d,][ \t]+$/u.test(text.slice(0, at)) ? match : ' '.repeat(match.length)));
+      && /[\p{L}\d,][ \t]+$/u.test(text.slice(0, at)) ? match : ' '.repeat(match.length))));
 
   function* speakerTurns(text) {
     let start = 0;
@@ -851,7 +872,7 @@
     for (const match of context.matchAll(terminal)) {
       if (!endsSentence || endsSentence(match[0])) end = match.index + match[0].length;
     }
-    return context.slice(end).trim();
+    return context.slice(Math.max(end, context.lastIndexOf('\u2029') + 1)).trim();
   }
 
   // Have you seen him? I have not. You've changed. I have? Whoever answers leaves out the verb, and only what was said
@@ -886,7 +907,8 @@
   const structureKinds = new Set(['role', 'chunk', 'boundary']);
   // The dot of Mr. parts nothing, so that Mr. Lee stays one piece.
   const unmark = text => text.replace(/\u0307(?=\p{L})/gu, '.').replaceAll(dot, ' ');
-  const completeEnding = punctuation => /^\.(?![.…])|[!?]/.test(punctuation);
+  // Did you find the...? breaks off as Did you find the... does.
+  const completeEnding = punctuation => /^(?:\.(?![.…])|[!?])/.test(punctuation);
   const nonfiniteForm = /^(?:to-infinitive|bare-infinitive|participle|gerund-phrase)$/;
   // A complementizer before an already determined NP is not its determiner.
   const clauseMarker = /^that\s+(?=(?:the|a|an|my|your|his|her|its|our|their|this|that|these|those)\b)/i;
@@ -898,11 +920,12 @@
     const speech = (start, end) => {
       const part = raw.slice(start, end);
       let from = 0;
-      for (const match of part.matchAll(terminal)) {
-        if (!completeEnding(match[0])) continue;
+      for (const match of part.matchAll(/[.!?…]+["”’')\]]*(?=\s|$)|\u2029/g)) {
+        const cut = match[0] === '\u2029' || /(?:--|[—–])$/.test(part.slice(from, match.index));
+        if (!cut && !completeEnding(match[0])) continue;
         const to = match.index + match[0].length;
         if (start + to > prefix && part.slice(from, match.index).trim()) {
-          sentences.push({start: start + from, end: start + to, reason: 'no-predicate'});
+          sentences.push({start: start + from, end: start + to, reason: cut ? 'unfinished' : 'no-predicate'});
         }
         from = to;
       }
@@ -1599,7 +1622,7 @@
   function analyzeUtterance(text, dictionary, add, target, parsed, source, prefix, finite, roots) {
       // Compromise treats newlines as sentence breaks; preserve offsets across visual wrapping. It has its own mind about
       // Call Al. Tell him., so every sentence that ends here gets one.
-      const whole = text.replace(/[\r\n]/g, ' ').replace(/(?<=(?<![.…])[.!?]["”’')\]]*) /g, '\n').replaceAll(dot, '.');
+      const whole = text.replace(/[\r\n]/g, ' ').replace(/\u2029|(?<=(?<![.…])[.!?]["”’')\]]*) /g, '\n').replaceAll(dot, '.');
       text = unmark(text);
       const doc = nlp(whole);
       const bounds = term => {

@@ -610,6 +610,12 @@ async function integration() {
   assert.equal(prepareUtterances('The U.S. Army left the U.S. My plan B. Trust me.')[0].text, 'The U\u0307S\u0307 Army left the U\u0307S. My plan B. Trust me.');
   const marked = parse('We asked Mrs\u0307 Osei.', [['We', 'PRON', 2, 'nsubj'], ['asked', 'VERB', 0, 'root'], ['Mrs\u0307', 'PROPN', 4, 'nmod:desc'], ['Osei', 'PROPN', 2, 'obj']]);
   assert.deepEqual(labels(analyze('We asked Mrs. Osei.', dictionary, {parse: [marked], mapDependencies}), 'role'), [['subject', [[0, 2]]], ['object', [[9, 18]]]]);
+  // A sentence goes on behind its dots in small letters. A capital leaves the words before unsaid.
+  assert.equal(prepareUtterances("The whales are... singing. She can't just... Where is it?")[0].text, "The whales are    singing. She can't just...\u2029Where is it?");
+  assert.equal(prepareUtterances("But... I can't. The winner is... Sofia. If the rope-- What now?")[0].text, "But    I can't. The winner is    Sofia. If the rope--\u2029What now?");
+  const broken = [['She', 'PRON', 2, 'nsubj'], ['is', 'VERB', 0, 'root'], ['not', 'PART', 2, 'advmod'], ['Is', 'AUX', 6, 'cop'], ['it', 'PRON', 6, 'nsubj'], ['over', 'ADJ', 0, 'root'], ['?', 'PUNCT', 6, 'punct']];
+  assert.deepEqual(only('She is not... Is it over?', broken, 'role'), [['subject', [[17, 19]]], ['complement', [[20, 24]]]]);
+  assert.deepEqual(only('Is it over...?', [['Is', 'AUX', 3, 'cop'], ['it', 'PRON', 3, 'nsubj'], ['over', 'ADJ', 0, 'root']], 'chunk'), []);
   const drop = [['Drop', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['kids', 'NOUN', 1, 'obj'], ['off', 'ADP', 1, 'compound:prt']];
   assert.deepEqual(only('Drop the kids off.', drop, 'form'), [['imperative', [[0, 4]]]]);
   assert.deepEqual(only('Drop the kids off.', drop, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[0, 4]]]]);
