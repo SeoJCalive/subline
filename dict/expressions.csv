@@ -76,6 +76,7 @@ idiom,as well as
 idiom,at a loss
 idiom,at all
 idiom,at any rate
+idiom,at arm's length
 idiom,at ease
 idiom,at once
 idiom,at stake
@@ -121,8 +122,10 @@ idiom,beat the shit out of
 idiom,beauty spot
 idiom,bec de corbin
 idiom,bedroom community
+idiom,behind bars
 idiom,behind one's back
 idiom,behind the scenes
+idiom,behind the wheel
 idiom,bel canto
 idiom,bel paese
 idiom,bell the cat
@@ -194,6 +197,8 @@ idiom,brass knuckles
 idiom,break a leg
 idiom,break a sweat
 idiom,break even
+idiom,break one's heart
+idiom,break someone's heart
 idiom,break the bank
 idiom,break the ice
 idiom,break the news
@@ -203,6 +208,7 @@ idiom,breath of fresh air
 idiom,breathing room
 idiom,bring home the bacon
 idiom,bring someone up to speed
+idiom,broken heart
 idiom,budae jjigae
 idiom,buddha's hand
 idiom,bug the hell out of
@@ -246,6 +252,7 @@ idiom,carry a torch
 idiom,casus belli
 idiom,cat's claw
 idiom,cat's cradle
+idiom,catch one's eye
 idiom,cell phone number
 idiom,cellphone
 idiom,century egg
@@ -371,6 +378,7 @@ idiom,dine and dash
 idiom,ding-dong ditch
 idiom,dirty bomb
 idiom,dirty laundry
+idiom,do someone justice
 idiom,do the math
 idiom,do the trick
 idiom,do unto others
@@ -502,6 +510,7 @@ idiom,free radical
 idiom,french horn
 idiom,friend with benefits
 idiom,friend zone
+idiom,friendly fire
 idiom,from scratch
 idiom,from the get-go
 idiom,fuck it
@@ -529,12 +538,14 @@ idiom,get a move on
 idiom,get a second wind
 idiom,get blood out of a stone
 idiom,get cold feet
+idiom,get down to business
 idiom,get even
 idiom,get hold of
 idiom,get in touch
 idiom,get it over with
 idiom,get off my back
 idiom,get on someone's nerves
+idiom,get one's way
 idiom,get out of hand
 idiom,get over it
 idiom,get real
@@ -571,6 +582,7 @@ idiom,give someone a hand
 idiom,give someone a heads up
 idiom,give someone a lift
 idiom,give someone a piece of one's mind
+idiom,give someone a ring
 idiom,give someone a shot
 idiom,give someone a shout
 idiom,give someone an earful
@@ -797,6 +809,9 @@ idiom,just as well
 idiom,just the same
 idiom,kangaroo court
 idiom,keep a low profile
+idiom,keep an ear out
+idiom,keep an eye on
+idiom,keep an eye out
 idiom,keep company
 idiom,keep in line
 idiom,keep in the loop
@@ -810,11 +825,13 @@ idiom,keep one's nose clean
 idiom,keep someone company
 idiom,keep someone in the dark
 idiom,keep someone in the loop
+idiom,keep track of
 idiom,keyboard
 idiom,kick ass
 idiom,kick one's ass
 idiom,kick someone's ass
 idiom,kick the bucket
+idiom,kill time
 idiom,kill two birds with one stone
 idiom,kind of
 idiom,king of herrings
@@ -834,6 +851,7 @@ idiom,land a job
 idiom,lapis lazuli
 idiom,lapsang souchong
 idiom,laptop
+idiom,last resort
 idiom,last straw
 idiom,laugh one's ass off
 idiom,laughing stock
@@ -878,8 +896,12 @@ idiom,lose face
 idiom,lose it
 idiom,lose one's cool
 idiom,lose one's head
+idiom,lose one's mind
 idiom,lose one's shit
+idiom,lose one's temper
 idiom,lose touch
+idiom,lose track of
+idiom,lose track of time
 idiom,loss leader
 idiom,lost cause
 idiom,louis d'or
@@ -974,6 +996,7 @@ idiom,nothing but
 idiom,nouveau riche
 idiom,now and then
 idiom,now that
+idiom,now you're talking
 idiom,nu metal
 idiom,nulla pœna sine lege
 idiom,of all people
@@ -1002,6 +1025,7 @@ idiom,on earth
 idiom,on edge
 idiom,on end
 idiom,on good terms
+idiom,on hold
 idiom,on one's toes
 idiom,on pins and needles
 idiom,on the house
@@ -1031,6 +1055,7 @@ idiom,osso buco
 idiom,osteogenesis imperfecta
 idiom,out of date
 idiom,out of line
+idiom,out of one's mind
 idiom,out of order
 idiom,out of pocket
 idiom,out of the blue
@@ -1096,6 +1121,7 @@ idiom,power strip
 idiom,practical joke
 idiom,prairie dog
 idiom,present arms
+idiom,press charges
 idiom,pretty much
 idiom,pretty penny
 idiom,prickly pear
@@ -1117,6 +1143,7 @@ idiom,put one's foot in it
 idiom,put oneself in someone's shoes
 idiom,put someone on the spot
 idiom,pyrrhic victory
+idiom,rack one's brains
 idiom,railroad tie
 idiom,rain cats and dogs
 idiom,raise eyebrows
@@ -1225,6 +1252,7 @@ idiom,simon says
 idiom,sine qua non
 idiom,sit on the fence
 idiom,sit tight
+idiom,"six of one, half a dozen of the other"
 idiom,sixth form
 idiom,sleep like a log
 idiom,slip one's mind
@@ -1806,7 +1834,6 @@ pair,astronomical unit
 pair,asylum seeker
 pair,asynchronous transfer mode
 pair,at a snail's pace
-pair,at arm's length
 pair,at best
 pair,at dark
 pair,at first
@@ -2005,8 +2032,6 @@ pair,beer glass
 pair,beer parlour
 pair,before dark
 pair,before long
-pair,behind bars
-pair,behind the wheel
 pair,behçet's disease
 pair,believe it or not
 pair,believe me
@@ -2206,9 +2231,7 @@ pair,brazilian jiu-jitsu
 pair,breach of contract
 pair,bread knife
 pair,bread roll
-pair,break one's heart
 pair,break room
-pair,break someone's heart
 pair,break the rules
 pair,breakfast cereal
 pair,breast cancer
@@ -2230,7 +2253,6 @@ pair,brittle star
 pair,broad bean
 pair,broad gauge
 pair,broad-billed sandpiper
-pair,broken heart
 pair,bronze medal
 pair,bronze medalist
 pair,brown bear
@@ -2398,7 +2420,6 @@ pair,catch a cold
 pair,catch a glimpse
 pair,catch fire
 pair,catch one's breath
-pair,catch one's eye
 idiom,catch someone off guard
 pair,category theory
 pair,caterpillar fungus
@@ -3065,7 +3086,6 @@ pair,do one's part
 pair,do someone a favor
 pair,do someone a favour
 pair,do someone good
-pair,do someone justice
 pair,do the dishes
 pair,do the laundry
 pair,do you accept credit cards
@@ -3657,7 +3677,6 @@ pair,friday the thirteenth
 pair,fried chicken
 pair,fried egg
 pair,fried rice
-pair,friendly fire
 pair,frog legs
 pair,from a to z
 pair,from cover to cover
@@ -3748,8 +3767,6 @@ pair,genitive case
 pair,gentleman's agreement
 pair,geometric mean
 pair,german shepherd
-pair,get back up
-pair,get down to business
 pair,get dressed
 pair,get in someone's way
 pair,get in trouble
@@ -3757,7 +3774,6 @@ pair,get into trouble
 pair,get it right
 pair,get lost
 pair,get married
-pair,get one's way
 pair,get out of here
 pair,get some rest
 pair,get someone started
@@ -3791,7 +3807,6 @@ pair,give one's word
 pair,give someone a call
 pair,give someone a hard time
 pair,give someone a ride
-pair,give someone a ring
 pair,give someone credit
 pair,give someone grief
 pair,give someone the wrong idea
@@ -4586,8 +4601,6 @@ pair,kappa variant
 pair,karaoke box
 pair,karaoke machine
 pair,keep a secret
-pair,keep an ear out
-pair,keep an eye on
 pair,keep going
 pair,keep in mind
 pair,keep one's eyes open
@@ -4598,7 +4611,6 @@ pair,keep someone busy
 pair,keep something from
 pair,keep something from someone
 pair,keep the change
-pair,keep track of
 pair,keep vigil
 pair,kernel panic
 pair,key lime pie
@@ -4606,7 +4618,6 @@ pair,keyboard instrument
 pair,keyboard shortcut
 pair,keycard
 pair,kidney stone
-pair,kill time
 pair,kill zone
 pair,killer whale
 pair,kinetic energy
@@ -4664,7 +4675,6 @@ pair,last but not least
 pair,last name
 pair,last night
 pair,last quarter
-pair,last resort
 pair,last year
 pair,latent heat
 pair,latin alphabet
@@ -4824,10 +4834,6 @@ pair,lookup table
 pair,loot box
 pair,lord's day
 pair,lose control
-pair,lose one's mind
-pair,lose one's temper
-pair,lose track of
-pair,lose track of time
 pair,lose weight
 pair,lots of
 pair,lottery ticket
@@ -5337,7 +5343,6 @@ pair,not to worry
 pair,not yet
 pair,nothing to do with
 pair,noun phrase
-pair,now you're talking
 pair,nuclear bomb
 pair,nuclear energy
 pair,nuclear family
@@ -5419,7 +5424,6 @@ pair,on duty
 pair,on fire
 pair,on foot
 pair,on hand
-pair,on hold
 pair,on my way
 pair,on one's own
 pair,on parole
@@ -5509,7 +5513,6 @@ pair,out of control
 pair,out of luck
 pair,out of mind
 pair,out of nowhere
-pair,out of one's mind
 pair,out of place
 pair,out of reach
 pair,out of sight
@@ -5866,7 +5869,6 @@ pair,prescription drug
 pair,present participle
 pair,present perfect
 pair,present tense
-pair,press charges
 pair,press conference
 pair,press release
 pair,press secretary
@@ -6005,7 +6007,6 @@ pair,quiz show
 pair,r & b
 pair,raccoon dog
 pair,race car
-pair,rack one's brains
 pair,rack railway
 pair,radar gun
 pair,radical feminism
@@ -6533,7 +6534,6 @@ pair,site map
 pair,situation comedy
 pair,six hundred
 pair,six o'clock
-pair,"six of one, half a dozen of the other"
 pair,six thousand
 pair,skeletal formula
 pair,skeletal muscle
@@ -7886,6 +7886,7 @@ phrasal,get away with
 phrasal,get back
 phrasal,get back at
 phrasal,get back to
+phrasal,get back up
 phrasal,get by
 phrasal,get down
 phrasal,get down to
@@ -7968,7 +7969,6 @@ phrasal,hurry up
 phrasal,insist on
 phrasal,jerk off
 phrasal,join in
-pair,keep an eye out
 phrasal,keep away
 phrasal,keep in
 phrasal,keep it up
