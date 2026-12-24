@@ -103,6 +103,10 @@ export const settingsText = {
     "main": "영어 원문",
     "below": "한국어 뜻"
   },
+  "markNames": {
+    "top": "주어 등",
+    "verb": "동사·시제"
+  },
   "fonts": {
     "sans-serif": "고딕",
     "serif": "명조",

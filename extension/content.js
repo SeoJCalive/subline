@@ -3,7 +3,8 @@
   const url = chrome.runtime.getURL.bind(chrome.runtime);
   let status = 'preparing', store, draw, analyze, current, result, running, last = '', episodeId, paused = false;
   let selectLanguage, activeTag, languageChange, initializationFailed = false;
-  let track, recent, foreign, doubt = false, choice = null;
+  // Whether the last subtitles with words were in another language. Before the first ones nobody knows.
+  let track, recent, foreign, doubt, choice = null;
   const host = document.createElement('subline-view');
   host.style.cssText = 'all:initial;inset:0;pointer-events:none;user-select:text;display:block';
   const root = host.attachShadow({mode:'closed'});
@@ -71,9 +72,15 @@
     releasing = false;
   }
   root.addEventListener('mousedown',e => {
-    if (!player() || !e.target.closest('.sl-layer')) return;
+    if (!player() || !e.target.closest('.sl-layer,.sl-lookup :is(button,summary)')) return;
     e.preventDefault();
     release();
+  });
+  // The list of exceptions hears the keys while it is open, and then gives the focus to its select.
+  let pressed = false;
+  for (const type of ['pointerdown','keydown']) addEventListener(type,() => { pressed = type === 'pointerdown'; },true);
+  root.addEventListener('focusin',({target}) => {
+    if (pressed && player() && target.localName === 'select') release();
   });
   // The player also takes focus by itself whenever its controls hide. Only a key or a press may move a reader off a word,
   // out of an open list or out of a lookup opened from the keyboard.
@@ -237,7 +244,7 @@
       if (!/[a-z]/i.test(text) || !language && !english(text)) {
         if (current) { current = result = null; restore(); }
         status = !language && (/\p{L}/u.test(text) || elsewhere()) ? 'nonEnglish'
-          : choice?.off ? 'subtitlesOff' : analyze ? 'waitingEnglish' : 'preparing';
+          : choice?.off ? 'subtitlesOff' : analyze && (language || doubt !== undefined) ? 'waitingEnglish' : 'preparing';
         if (status === 'nonEnglish') doubt = true;
         return;
       }

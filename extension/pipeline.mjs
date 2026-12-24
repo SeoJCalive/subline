@@ -22,6 +22,15 @@ export function wordSenses(index) {
   return word => index ? headwordSenses(index,word,corrected,reviewed) : [];
 }
 
+// What the subtitles call the words of a search: gave it up, made fun of him and coffee. are looked up as they are there.
+// First what covers the most of it. Two words that only stand side by side are neither of them.
+export function namesIn({text, words}) {
+  const found = [...text.matchAll(lexemes)], from = found[0]?.index, to = found.at(-1)?.index+found.at(-1)?.[0].length;
+  const length = ({ranges}) => ranges.at(-1)[1]-ranges[0][0];
+  return [...new Set(words.filter(w => w.family || w.ranges[0][0] <= from && to <= w.ranges.at(-1)[1])
+    .sort((a,b) => length(b)-length(a) || b.word.length-a.word.length).map(w => w.word))];
+}
+
 // Tiers: 0 the word itself, 1 a word it inflects (bee / be), 2 begins with the query,
 // 3 has a word that begins with it (give up / up), 4 contains it.
 export function wordSearch(index) {
@@ -30,9 +39,10 @@ export function wordSearch(index) {
   // Laptop is also found as lap top.
   const spaced = Object.entries(index.forms).map(([form,word]) => [form.split('|')[0],word])
     .filter(([form,word]) => form !== word && form.includes(' ') && form.replaceAll(' ','') === word);
+  const plain = text => text.replaceAll('-',' ');
   const sensesOf = wordSenses(index);
   const titled = name => index.variants?.titles?.[name] || name;
-  return (query, limit = 0) => {
+  return (query, limit = 0, seen = []) => {
     const matches = new Map();
     function add(name, tier) {
       const word = titled(name);
@@ -43,9 +53,11 @@ export function wordSearch(index) {
     const prefix = root && rest.length ? [root,...rest].join(' ') : query;
     // A literal headword can also be another word's inflection (bore / bear).
     for (const key of new Set([query,prefix,query.includes("'") && fullWord(index,query)?.word || query])) {
-      if (sensesOf(key).length) add(key,0);
+      // She's is a word of its own to the subtitles, and mom's is mom.
+      if (!hosted.test(key) && sensesOf(key).length) add(key,0);
       for (const {word} of readings(index,key)) add(word,word === key ? 0 : 1);
     }
+    for (const [i,name] of seen.entries()) if (sensesOf(name).length) add(name,i ? 1 : 0);
     const slots = limit - matches.size;
     let beyond = [];
     if (slots > 0) {
@@ -57,13 +69,19 @@ export function wordSearch(index) {
         listed.add(word);
       };
       for (const [form,word] of spaced) if (query.includes(' ') && form.startsWith(query)) put(word,0);
-      const bounded = [' '+query,' '+prefix];
-      for (const word of words) {
-        const tier = word.startsWith(query) || word.startsWith(prefix) ? 0
-          : bounded.some(part => word.includes(part)) ? 1
-          : query.length > 1 && (word.includes(query) || word.includes(prefix)) ? 2 : -1;
-        if (tier >= 0) put(word,tier);
-      }
+      const scan = (query, prefix, written) => {
+        const bounded = [' '+query,' '+prefix];
+        for (const name of words) {
+          const word = written(name);
+          const tier = word.startsWith(query) || word.startsWith(prefix) ? 0
+            : bounded.some(part => word.includes(part)) ? 1
+            : query.length > 1 && (word.includes(query) || word.includes(prefix)) ? 2 : -1;
+          if (tier >= 0) put(name,tier);
+        }
+      };
+      scan(query,prefix,word => word);
+      // Mother in law is found as mother-in-law, and ice-cr as ice cream.
+      if (/[ -]/.test(query) && !listed.size) scan(plain(query),plain(prefix),plain);
       // Each kind of match keeps a share of the slots, so a short word cannot crowd out the expressions that contain it.
       let room = slots;
       const taken = tiers.map((list,i) => {
@@ -83,6 +101,73 @@ export function wordSearch(index) {
   };
 }
 
+const title = word => word[0].toUpperCase()+word.slice(1);
+// Christmas and God are the same word with their capital, while Chase is no chase and Mark no mark.
+const impersonal = (index, form) => !!index?.proper.includes(form.toLowerCase()) && !globalThis.nlp('I told '+form+' about it').has('#Person');
+
+// Words are looked up and saved in small letters. To be shown, they get back the capital that they always have: I, the
+// days, peoples and places that compromise knows, and what the expressions never write small (French horn, TV). The sentence
+// a word came from tells the rest (in May, on Earth), and there a word without an entry is a name as it stands. Any
+// other word stays small, also in a name or an address: the Royal Navy, Yes, Captain.
+function speller(index, {heads}) {
+  const nlp = globalThis.nlp, place = '(#Country|#City|#Region)', whole = new Map(), uses = new Map(), known = new Map();
+  for (const lemma of new Set([...heads.values()].flatMap(tails => [...tails.values()].flat().map(e => e.lemma)))) {
+    const key = lemma.toLowerCase();
+    whole.set(key,whole.has(key) ? key : lemma);
+    for (const word of new Set(lemma.match(lexemes))) {
+      const small = word.toLowerCase(), use = uses.get(small) || {small:0,large:0};
+      if (word === small) use.small++;
+      else Object.assign(use,{large:use.large+1,word});
+      uses.set(small,use);
+    }
+  }
+  const listed = word => !index || readings(index,word).length > 0;
+  // What the word is whatever the sentence says, what it is in case the sentence says nothing, and how the expressions write it.
+  function about(word) {
+    if (known.has(word)) return known.get(word);
+    const doc = nlp(word), use = uses.get(word), actor = doc.has('#Actor');
+    const always = word === 'i' || !word.includes('-') && doc.has('(#Demonym|#WeekDay)') ? title(word)
+      : use?.large > (doc.has('#Person') ? 2 : 1) && use.large >= 10*use.small && !actor ? use.word : undefined;
+    const usual = listed(word) ? word : doc.has('#Acronym') ? word.toUpperCase() : doc.has('(#ProperNoun|#Month)') ? title(word) : word;
+    const found = {word,always,usual,place:doc.has(place),written:use?.large > 0 && !use.small && !actor};
+    known.set(word,found);
+    return found;
+  }
+  function said(word, sentence) {
+    const forms = [...sentence.matchAll(word.includes('-') ? hyphenated : lexemes)];
+    const places = forms.filter(([form]) => form.toLowerCase().startsWith(word) && /^(?:e?s)?(?:'|$)/i.test(form.slice(word.length))).map(m => m.index);
+    const written = sentence.slice(places[0],places[0]+word.length), short = /^[A-Z\d]{2,}$/.test(written);
+    if (!places.length) return;
+    if (places.some(at => sentence.slice(at,at+word.length) === word)) return word;
+    // EBay and O'Connor have their own capitals wherever they stand.
+    if (/[a-z'][A-Z][a-z]/.test(written)) return written;
+    if (!places.some(at => short ? /[a-z]\S*\s+$/.test(sentence.slice(0,at)) : nameCue({surface:written,ranges:[[at]]},sentence))) return;
+    if (!listed(word)) return written;
+    const term = nlp(sentence.replaceAll('\n',' ')).match(word);
+    if (short) return term.has('#Acronym') && (index?.names.includes(word) || !/[aeiou]/.test(word)) ? written : undefined;
+    if (impersonal(index,written) && !globalThis.SubLineAnalysis.isKind(word,index,...index.kinds.family) || about(word).written) return written;
+    // On its own, not beside another name: moved to Turkey, speaks Polish, but not the New York office.
+    const joined = places.some(at => /[a-z,;]\s+[A-Z]\S*\s+$/.test(sentence.slice(0,at)) || /^\S*\s+[A-Z][a-z]/.test(sentence.slice(at)));
+    const people = /(?:ish|ic|an)$/.test(word) && !!index?.entries[word+'|adj'];
+    if (!joined && (people || term.has('#Month') || term.has(place))) return written;
+  }
+  return (key, sentence = '') => {
+    const own = whole.get(key), alone = !key.includes(' '), text = sentence.replaceAll('’',"'");
+    if (!alone && own && own !== key) return own;
+    const words = key.split(' ').map(word => {
+      const base = word.replace(/[,.!?]+$/,'').replace(hosted,''), {always,usual,place} = about(base);
+      return (always || said(base,text) || (alone || place ? usual : base))+word.slice(base.length);
+    });
+    // Good Friday, North Korean, Great Britain
+    const last = words.length === 2 && about(key.split(' ')[1]);
+    if (last && words[1] !== last.word && (last.always || !listed(last.word))) words[0] = title(words[0]);
+    let shown = words.join(' ');
+    if (!alone) for (const name of nlp(key).match(place+'+').out('array')) if (name.includes(' '))
+      shown = shown.replace(new RegExp(name,'i'),name.replace(/\S+/g,word => word === 'of' ? word : title(word)));
+    return shown;
+  };
+}
+
 export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   const [parser, dictionary, ranks, index, lexical] = await Promise.all([
     loadParser(), loadExpressions(packURL(tag,'expressions.json')),
@@ -90,9 +175,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     meanings, json(packURL(tag,'lexical.json')),
   ]);
   const api = globalThis.SubLineAnalysis;
-  const usable = !!index, sensesOf = wordSenses(index);
+  const usable = !!index, sensesOf = wordSenses(index), spell = speller(index,dictionary);
   const names = new Set(index?.names);
-  const proper = new Set(index?.proper), reviewed = new Set(index?.reviewed), interjections = new Set(index?.interjections);
+  const reviewed = new Set(index?.reviewed), interjections = new Set(index?.interjections);
   // The dictionary owns the order. Retain all supplied senses for manual lookup.
   function expression(word, part, ranges) {
     const reviewed = index?.fixed?.[word];
@@ -226,7 +311,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         const token = {surface,cut:!!full,pos:pos[upos] || 'other',ranges:[[a,b]],upos,deprel:t.deprel,parent:head,literal:t.literal,employed:t.employed,
           namePart:(head?.upos === 'PROPN' && t.deprel === 'compound') ||
             (next?.upos === 'PROPN' && next.head === t.id && next.deprel === 'flat'),
-          proper:capital.test(t.form) && (globalThis.nlp(t.form).has('(#Demonym|#Date)') || proper.has(t.form.toLowerCase()) && !globalThis.nlp('I told '+t.form+' about it').has('#Person') ||
+          proper:capital.test(t.form) && (globalThis.nlp(t.form).has('(#Demonym|#Date)') || impersonal(index,t.form) ||
             usable && api.isKind(t.form,index,...index.kinds.family)),
           actor:capital.test(t.form) && globalThis.nlp('the '+t.form.toLowerCase()).has('#Actor'),
           modifiesNext:/^(?:NOUN|PROPN)$/.test(next?.upos) && head === next && /^(?:compound|amod)$/.test(t.deprel),
@@ -453,8 +538,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         }
       }
     }
-    return {text, items, words, ranks, language:tag, sensesOf, unavailable: !usable};
+    return {text, items, words, ranks, language:tag, sensesOf, spell:word => spell(word,text), unavailable: !usable};
   };
   await (warmup ??= analyze('She has given up coffee.'));
-  return analyze;
+  // The lists show the same spelling without a subtitle of their own.
+  return Object.assign(analyze,{spell});
 }

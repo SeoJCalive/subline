@@ -282,12 +282,12 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   meaning.classList.add('meaning');
   const controls = node('div','','actions');
   controls.append(select,save,reason);
-  box.append(close,node('strong',item.word));
+  box.append(close,node('strong',cue.spell(item.word)));
   if (actions.note) box.append(node('span',actions.note,'practice'));
   box.append(meaning);
   if (item.also) {
     const phrase = node('p',' '+item.also.senses.join(separator),'also');
-    phrase.prepend(node('b',item.also.word));
+    phrase.prepend(node('b',cue.spell(item.also.word)));
     box.append(phrase);
   }
   box.append(controls);
@@ -326,7 +326,8 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   };
   box.onscroll = () => controls.classList.toggle('more',box.scrollHeight-box.scrollTop-box.clientHeight > 1);
   box.place();
-  close.focus({preventScroll:true});
+  // Over a video, whoever opened it with the mouse keeps the keys on the player.
+  if (keyboard || !root.host) close.focus({preventScroll:true});
 }
 
 // Pack in reading order. Average the two sweeps so a collision moves both
@@ -566,7 +567,7 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
       } else row.append(gap);
       const el = node('button',match[0],marked(item,store) && o[item.family] ? 'sl-group' : '');
       const saved = !!store['saved:'+item.word];
-      el.title = format(copy.wordHint,{word:item.word, action:saved ? copy.unsave : copy.save, panel:copy.panel});
+      el.title = format(copy.wordHint,{word:cue.spell(item.word), action:saved ? copy.unsave : copy.save, panel:copy.panel});
       el.setAttribute('aria-pressed',saved);
       el.dataset.at = a;
       el.item = item;

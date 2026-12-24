@@ -171,16 +171,11 @@ input[type=text]:focus-visible { outline:none; border-color:var(--accent); box-s
 #grammar label { position:relative; }
 /* The meaning of a tense belongs to its name, the switch on its left. */
 #grammar label:has(#feeling)::before { content:''; flex:none; width:9px; height:9px; margin-top:-9px; border:solid var(--check-edge); border-width:0 0 1px 1px; }
-#grammar .hint {
-  display:none; position:absolute; left:0; bottom:100%; width:max-content; max-width:100%; color:var(--text); background:var(--card);
-  border-radius:var(--r-s); padding:3px 8px; box-shadow:var(--lift); pointer-events:none; z-index:1;
-}
-#grammar label:hover .hint,#grammar .checks:not(:hover) label:has(:focus-visible) .hint { display:block; }
-/* Above the first one stands the heading, so its hint goes beside that, in place of why a group shows no meaning. */
+/* The hint of a switch, in place of why the group shows no meaning. It has no height, so that even two lines move nothing. */
 #grammar h2 { display:flex; align-items:center; }
-#grammar h2 .hint { position:static; margin:-8px 0 -8px 8px; font-weight:400; line-height:1.6; }
-#grammar h2:has(+ .checks > :first-child:hover) .hint,#grammar h2:has(+ .checks:not(:hover) > :first-child :focus-visible) .hint { display:block; }
-#grammar h2:has(+ .checks > :first-child:hover) .hint + small,#grammar h2:has(+ .checks:not(:hover) > :first-child :focus-visible) .hint + small { display:none; }
+#grammar .hint { flex:1; min-width:0; height:0; display:flex; align-items:center; }
+#grammar .hint span { color:var(--text); background:var(--card); border-radius:var(--r-s); padding:3px 8px; box-shadow:var(--lift); line-height:1.4; }
+#grammar .hint:empty,#grammar .hint:not(:empty) + small { display:none; }
 section > h2:not(:first-child) { margin:28px 0 16px; border-top:1px solid var(--line); padding-top:26px; }
 section > h2 small { font-weight:400; line-height:1; margin-left:5px; }
 /* Beside the other headings stands why a group changes nothing now. Here the list button leaves no room for it on a
@@ -189,12 +184,12 @@ section > h2 small { font-weight:400; line-height:1; margin-left:5px; }
 #words .checks { grid-template-columns:repeat(3,1fr); }
 #style .line select:first-of-type { margin-left:auto; }
 /* A name keeps to one line. Where a wide font leaves no room, the pickers give way. */
-#rows { display:grid; grid-template-columns:1fr repeat(2,minmax(0,max-content)) repeat(2,max-content); align-items:center; gap:16px 12px; padding-block:8px; white-space:nowrap; }
+#rows { display:grid; grid-template-columns:1fr repeat(2,minmax(0,max-content)) max-content; align-items:center; gap:16px 12px; padding-block:8px; white-space:nowrap; }
 #rows select { min-width:0; width:100%; }
 #rows .line { display:contents; }
-#rows .line > input { grid-column:4; }
-#rows .line > input:last-child { grid-column:4 / span 2; justify-self:start; }
-#rows label { min-height:0; gap:12px; }
+#rows .line > div { display:flex; gap:12px; }
+#rows label { min-height:0; gap:6px; font-size:var(--t-m); }
+#rows input { flex:none; }
 #pause { margin-top:20px; border-top:1px solid var(--line); padding-top:14px; }
 input[type=color] { width:46px; height:45px; padding:4px; }
 input::-webkit-color-swatch { border:none; border-radius:var(--r-s); box-shadow:inset 0 0 0 1px #00000029; }
@@ -284,8 +279,10 @@ aside[inert] { opacity:.45; }
 }
 [hidden] { display:none !important; }
 @media (min-width:981px) and (max-width:1199px) {
-  #rows { column-gap:8px; }
+  #rows,#rows .line > div { column-gap:8px; }
   #rows select { padding-inline:6px; }
+  #rows input[type=color] { width:36px; }
+  #rows label { gap:4px; font-size:var(--t-s); }
 }
 @media (max-width:980px) {
   body { width:650px; max-width:100%; padding:0 24px 16px; font-size:var(--t-m); }
@@ -388,7 +385,8 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
   #style .line { gap:5px; }
   #style select { padding-inline:4px; }
   #rows input[type=color] { width:34px; }
-  #rows,#rows label { column-gap:5px; }
+  #rows,#rows .line > div { column-gap:5px; }
+  #rows label { gap:3px; font-size:var(--t-s); letter-spacing:-.5px; }
 }
 @media (max-width:374px) {
   #listTitle,#systemTitle { font-size:var(--t-m); }
@@ -398,8 +396,11 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
   .bar:has(.view) { gap:6px; }
   .view { gap:6px; padding-inline:6px; font-size:var(--t-s); }
   .bar:has(.view) h2 { font-size:var(--t-m); }
-  #rows,#rows label { column-gap:4px; }
+  #rows,#rows .line > div { column-gap:4px; }
   #rows select { font-size:var(--t-s); }
   #rows input[type=color] { width:28px; }
   #system span { display:none; }
+}
+@media (max-width:340px) {
+  #rows .line:first-child label { width:64px; white-space:normal; line-height:1.1; }
 }

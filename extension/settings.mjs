@@ -1,7 +1,7 @@
 import {appearance, complete, forget, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
 import {draw, glossed, legible, narrowVideo, readings, listPicker} from './overlay.mjs';
 import {resolve} from './meanings.mjs';
-import {prepare, wordSearch, wordSenses} from './pipeline.mjs';
+import {namesIn, prepare, wordSearch, wordSenses} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, loadMeanings, packURL, readAsset, readLanguages} from './locale.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -31,6 +31,7 @@ const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shad
   'She stood underneath it.', 'She knows everyone.'];
 const samples = [5,0,6,0,0];
 const fieldSamples = {tense:0,feeling:0,verbs:0,roles:0,slash:0,phrasal:0,pair:3,idiom:4,chunks:6,count:6,posName:6,noun:6,adj:7,adv:7,verb:8,prep:9,other:10};
+// While the parser loads, analyze is undefined. When it fails, null.
 let cue, analyze, selection = 0, activeTab;
 function el(tag, text = '', cls = '') {
   const element = document.createElement(tag);
@@ -66,6 +67,8 @@ const demoActions = {
   },
 };
 const usualVideo = {width:1366,height:768};
+// Only a window as narrow as a narrow video previews one. The small box of the popup takes no mark away.
+const narrow = () => !popup && innerWidth < narrowVideo;
 function preview() {
   if (!cue) return;
   // Every tab previews the same draft. Only the last one marks saved words.
@@ -80,8 +83,7 @@ function preview() {
   // In the popup, leave space for both positions even when two rows fill the preview.
   const width = area.clientWidth-2, height = popup ? parseFloat(getComputedStyle(area).minHeight)-22 : innerHeight;
   Object.assign(data,practice);
-  // The small box takes no mark away. Only a window as narrow as a narrow video previews one.
-  const video = popup || innerWidth >= narrowVideo ? usualVideo : {width:innerWidth,height:innerHeight};
+  const video = narrow() ? {width:innerWidth,height:innerHeight} : usualVideo;
   const show = (data, scale) => draw(area,cue,data,video.width-24,locale,demoActions,video.height,{width,height,scale});
   let scale = 1;
   // Where the sizes are chosen, one scale with room for the largest English shows every step up to it, unless the
@@ -97,7 +99,7 @@ function preview() {
   // Kinds of words that are off can leave every level looking the same.
   const {partsOfSpeech} = groups, every = Object.fromEntries(partsOfSpeech.map(key => [key,true]));
   const off = gloss ? [] : glossed(cue,{...opts,...every},data).map(w => w.pos);
-  levelOff.textContent = off.length ? format(copy.fieldOff,{field:partsOfSpeech.some(key => opts[key])
+  levelOff.textContent = cue.unavailable ? locale.lookupText.unavailable : off.length ? format(copy.fieldOff,{field:partsOfSpeech.some(key => opts[key])
     ? [...new Set(off)].map(key => preferencesText.fields[key]).join(separator) : copy.everyPart}) : '';
   $('#demoSave').disabled = $('#demoShift').disabled = !layer.querySelector('[aria-pressed]');
   const remove = demoWord()?.getAttribute('aria-pressed') === 'true';
@@ -228,12 +230,22 @@ for (const [group,fields] of Object.entries(groups)) {
     const input = el('input'), label = el('label');
     input.type = 'checkbox'; input.id = key;
     label.append(input,preferencesText.fields[key]);
-    const hint = copy.examples[key];
-    if (hint) {
-      input.setAttribute('aria-description',hint);
-      (grid.firstChild ? label : heading).append(el('small',hint,'hint'));
+    const example = copy.examples[key];
+    if (example) {
+      input.setAttribute('aria-description',example);
+      label.dataset.hint = example;
     }
     grid.append(label);
+  }
+  if (grid.querySelector('[data-hint]')) {
+    // Every hint of a group stands in one place, beside its heading, where it covers no switch. The pointer comes first.
+    const hint = el('small','','hint');
+    const point = () => {
+      const text = (grid.querySelector('label:hover') || grid.querySelector('label:has(:focus-visible)'))?.dataset.hint;
+      hint.replaceChildren(...text ? [el('span',text)] : []);
+    };
+    for (const type of ['mouseover','mouseleave','focusin','focusout']) grid.addEventListener(type,point);
+    heading.append(hint);
   }
   if (group !== 'grammar') {
     const note = el('small');
@@ -253,20 +265,21 @@ for (const [key,name] of Object.entries(copy.rowNames)) {
   const font = options(el('select'),Object.entries(copy.fonts));
   const sizes = key === 'main' ? [20,24,28,32,36,40,44,48] : [11,12,13,14,15,16,18,20,22,24];
   const size = options(el('select'),sizes.map(n => [n,n+'px']));
-  const color = el('input'); color.type = 'color';
-  for (const [element,id] of [[font,'Font'],[size,'Size'],[color,'Color']]) {
+  for (const [element,id] of [[font,'Font'],[size,'Size']]) {
     element.id = key+id;
     element.setAttribute('aria-label',format(copy.rowControls[id],{row:name}));
     line.append(element);
   }
-  if (key === 'top') {
-    const label = el('label',preferencesText.fields.verb);
-    const verb = el('input');
-    verb.type = 'color'; verb.id = 'verbColor';
-    verb.setAttribute('aria-label',format(copy.rowControls.Color,{row:preferencesText.fields.verb}));
-    label.append(verb);
-    line.append(label);
+  // The names above a line have two colours, each beside what it paints.
+  const cell = el('div');
+  for (const [id,mark] of key === 'top' ? Object.entries(copy.markNames) : [[key]]) {
+    const color = el('input'), label = el('label');
+    color.type = 'color'; color.id = id+'Color';
+    color.setAttribute('aria-label',format(copy.rowControls.Color,{row:mark || name}));
+    label.append(color,mark || '');
+    cell.append(label);
   }
+  line.append(cell);
   $('#rows').append(line);
 }
 $('#reset').onclick = () => {
@@ -283,7 +296,8 @@ for (const input of fields) {
     updateControls();
     // The look of a mark stays in the example at hand while that has one.
     const mark = key.match(/^(?:top|verb|below)(?=[A-Z])/)?.[0];
-    const sample = !mark ? fieldSamples[key] : area.querySelector(mark === 'below' ? '.below' : '.above') ? null : 0;
+    // A narrow video drops the slashes of a line that does not fit, so there the shortest one shows them.
+    const sample = key === 'slash' && narrow() ? 2 : !mark ? fieldSamples[key] : area.querySelector(mark === 'below' ? '.below' : '.above') ? null : 0;
     if (sample != null && $('#sample').selectedIndex !== sample) example(sample);
   };
 }
@@ -291,6 +305,9 @@ const ruleOptions = Object.entries(rules).filter(([key]) => key);
 const dialog = $('#listWindow'), system = $('#systemWindow'), list = $('#list'), search = $('#search'), sort = $('#sort');
 const results = $('#results');
 let dictionary, lookup;
+// The spelling to show for a word, as in the subtitle it was saved from. The word itself stays the key.
+let spell = word => word;
+const nameOf = (word,row) => spell(word,row?.sentence ?? store['saved:'+word]?.sentence);
 const recentRows = 5;
 let exceptions, saved, editingRules;
 function lists() {
@@ -329,7 +346,7 @@ function clearRemoved() {
 function wordAction(row,remove,run) {
   const {word} = row;
   const button = el('button',remove ? '−' : '+',remove ? 'remove' : 'add');
-  button.title = format(copy.actionAria,{word,action:remove ? copy.remove : copy.save});
+  button.title = format(copy.actionAria,{word:nameOf(word,row),action:remove ? copy.remove : copy.save});
   button.setAttribute('aria-label',button.title);
   button.onclick = e => {
     // The second half of a double click would undo the first.
@@ -369,9 +386,9 @@ function renderRecent() {
   const active = document.activeElement, focused = [...recent.children].indexOf(active.closest('#recent > *'));
   const open = opened(recent);
   recent.replaceChildren(...rows.map(item => {
-    const {word} = item, mine = !!store['saved:'+word];
+    const {word} = item, name = nameOf(word,item), mine = !!store['saved:'+word];
     const row = el('div','',mine ? 'row' : 'row new');
-    row.append(meaningLine(word,sensesOf(item),open.has(word)),wordAction(item,mine,() => setSaved(store,item,listed,!mine)));
+    row.append(meaningLine(name,sensesOf(item),open.has(name)),wordAction(item,mine,() => setSaved(store,item,listed,!mine)));
     return row;
   }));
   foldLines(recent);
@@ -404,7 +421,7 @@ function selectionState() {
   const show = changeRule.querySelector('[value=show]'), [word,...more] = [...selected].filter(meaningless);
   show.disabled = more.length+!!word === selected.size;
   show.textContent = dictionary && word ? format(copy.showExcept,{rule:rules.show,
-    word:more.length ? format(copy.wordAndMore,{word,count:more.length}) : word}) : rules.show;
+    word:more.length ? format(copy.wordAndMore,{word:nameOf(word),count:more.length}) : nameOf(word)}) : rules.show;
 }
 function choose(active) {
   clearRemoved();
@@ -414,7 +431,9 @@ function choose(active) {
   changeRule.hidden = !editingRules;
   renderList();
   results.scrollTop = 0;
-  (active ? $('#stopChoosing') : $('#choose')).focus();
+  const next = active ? $('#stopChoosing') : $('#choose');
+  // With nothing left to choose from, the next thing to do is to search.
+  (next.disabled ? search : next).focus();
 }
 $('#choose').onclick = () => choose(true);
 $('#stopChoosing').onclick = () => choose(false);
@@ -432,18 +451,33 @@ changeRule.onchange = async () => {
   changeRule.value = '';
   await apply(() => local.set(changes));
 };
+const typed = () => search.value.trim().toLowerCase().replace(/\s+/g,' ').replaceAll('’',"'");
+// What the subtitles call the words of the search. The answer comes a moment later and draws the list again.
+let heard = {};
+async function hear(query) {
+  if (!analyze || heard.query === query) return;
+  heard = {query};
+  const names = await analyze(query).then(namesIn,() => []);
+  if (heard.query !== query) return;
+  heard.names = names;
+  if (dialog.open && typed() === query) renderList();
+}
 // One row shape for the whole dictionary: words already in the list and new ones differ only in their state.
 function renderList() {
   const current = editingRules ? exceptions : saved;
   const rows = withRemoved(current);
-  const query = search.value.trim().toLowerCase().replace(/\s+/g,' ').replaceAll('’',"'");
+  const query = typed(), focused = document.activeElement;
   sort.disabled = !rows.length || !!query;
   $('#listStatus').className = '';
   $('#listStatus').textContent = '';
-  let shown = [], more = false;
+  let shown = [], more = false, waiting = false;
   if (query) {
     if (dictionary) lookup ??= wordSearch(dictionary);
-    const found = dictionary ? lookup(query,resultLimit) : {matches:[],beyond:[]};
+    const answer = heard.query === query && heard.names, names = answer || [];
+    const found = dictionary ? lookup(query,resultLimit,names) : {matches:[],beyond:[]};
+    // What stands in the dictionary as it was typed needs no second look.
+    waiting = !answer && analyze !== null && !found.matches.some(item => item.tier < 2);
+    if (waiting) hear(query);
     const mine = new Map(rows.map(row => [row.word,row])), beyond = new Set(found.beyond);
     more = found.beyond.some(word => !mine.has(word));
     shown = found.matches.map(item => ({word:item.word,tier:item.tier,item,row:mine.get(item.word)}));
@@ -451,8 +485,8 @@ function renderList() {
     // Never hide a word that is already in the list, even when the dictionary has no entry for it.
     for (const row of rows) {
       const word = row.word, lower = word.toLowerCase();
-      if (known.has(word) || !lower.includes(query) && !beyond.has(word)) continue;
-      shown.push({word,row,tier:lower.startsWith(query) ? 2 : (' '+lower).includes(' '+query) ? 3 : 4});
+      if (known.has(word) || !lower.includes(query) && !beyond.has(word) && !names.includes(word)) continue;
+      shown.push({word,row,tier:names.includes(word) ? 1 : lower.startsWith(query) ? 2 : (' '+lower).includes(' '+query) ? 3 : 4});
     }
     shown.sort((a,b) => a.tier-b.tier || a.word.length-b.word.length || a.word.localeCompare(b.word,'en'));
   } else shown = sortRows(rows,sort.value).map(row => ({word:row.word,row}));
@@ -470,17 +504,16 @@ function renderList() {
     // Enter on a word that is already in the list must not land on its remove button.
     if (first && !first.classList.contains('remove')) first.focus();
   };
-  const focused = document.activeElement;
   const focusedWord = focused.closest('#list .line')?.querySelector('b').textContent;
   const open = opened(list);
   list.replaceChildren();
   if (query && shown.length) list.append(el('small',format(more ? copy.filteredMore : copy.filtered,{count:shown.length})));
   for (const {word,item,row} of shown) {
-    const mine = !!store[(editingRules ? 'rule:' : 'saved:')+word];
+    const mine = !!store[(editingRules ? 'rule:' : 'saved:')+word], name = nameOf(word,row);
     const line = el('div','',mine ? 'line' : 'line new'), details = el('div');
     // A saved gloss belongs to the language and context it was captured in.
     const senses = !editingRules && row ? sensesOf(row) : item?.senses || dictionarySenses(word);
-    details.append(meaningLine(word,senses,open.has(word)));
+    details.append(meaningLine(name,senses,open.has(name)));
     if (!editingRules && row?.sentence) details.append(el('p',row.sentence),el('small',row.title || copy.untitled));
     line.append(details);
     if (!bulk.hidden) {
@@ -488,7 +521,7 @@ function renderList() {
       box.type = 'checkbox';
       box.value = word;
       box.checked = selected.has(word);
-      box.setAttribute('aria-label',format(copy.chooseWord,{word}));
+      box.setAttribute('aria-label',format(copy.chooseWord,{word:name}));
       box.onchange = () => {
         if (box.checked) selected.add(word);
         else selected.delete(word);
@@ -509,7 +542,7 @@ function renderList() {
       const select = listPicker(options(el('select'),mine ? ruleOptions : Object.entries(rules)));
       select.value = store['rule:'+word] || '';
       select.querySelector('[value=show]').disabled = meaningless(word);
-      select.setAttribute('aria-label',format(copy.ruleAria,{word}));
+      select.setAttribute('aria-label',format(copy.ruleAria,{word:name}));
       select.onchange = () => apply(() => setRule(store,word,select.value));
       line.append(select);
       if (mine) line.append(wordAction(row,true,() => setRule(store,word,'')));
@@ -523,16 +556,17 @@ function renderList() {
     const next = focused.matches('summary') ? row?.querySelector('summary') : control(row);
     // Enter pressed again right after adding must not take the word out.
     (next && (!next.matches('.remove') || focused.matches('.remove')) ? next : search).focus({preventScroll:true});
-  }
+  } else if (focused.matches('dialog :disabled')) search.focus();
   // Without the dictionary, my own words are not all there is to find. An exception says so on its line already.
   const partial = !!query && bulk.hidden && !dictionary && !editingRules;
   $('#empty').hidden = !!shown.length && !partial;
   $('#empty').classList.toggle('plain',!!query);
   $('#empty').classList.toggle('partial',!!shown.length);
-  const missing = dictionary === undefined ? copy.loading : dictionary ? copy.noResults : locale.lookupText.unavailable;
+  const missing = dictionary === undefined || !analyze && waiting ? copy.loading : dictionary ? copy.noResults : locale.lookupText.unavailable;
   if (!query) $('#empty').textContent = editingRules ? copy.emptyRules : copy.empty;
   else if (/\p{Script=Hangul}/u.test(query)) $('#empty').textContent = copy.searchEnglish;
-  else $('#empty').textContent = bulk.hidden ? missing : copy.noMatches;
+  // Until the subtitles have answered, nothing is said to be missing.
+  else $('#empty').textContent = analyze && waiting ? '' : bulk.hidden || waiting ? missing : copy.noMatches;
 }
 function openList(isRule) {
   editingRules = isRule;
@@ -587,7 +621,7 @@ const resetLabel = $('#confirm').textContent;
 function ask(label,scope) {
   $('#confirmTitle').textContent = $('#confirm').textContent = label;
   $('#scope').textContent = scope;
-  $('#removals').replaceChildren(...(dialog.open ? Array.from(selected,word => el('li',word)) : []));
+  $('#removals').replaceChildren(...(dialog.open ? Array.from(selected,word => el('li',nameOf(word))) : []));
   confirmation.showModal();
 };
 $('#resetAll').onclick = () => ask(resetLabel,format(copy.scope,{saved:saved.length,rules:exceptions.length}));
@@ -647,7 +681,8 @@ for (const id of ['csv','anki']) {
   button.setAttribute('aria-label',button.title);
   $('#'+id).onclick = () => {
     const link = el('a');
-    link.href = URL.createObjectURL(new Blob([serialize(sortRows(saved,sort.value),id === 'anki',preferencesText)],{type:'text/plain;charset=utf-8'}));
+    const rows = sortRows(saved,sort.value).map(row => ({...row,word:nameOf(row.word,row)}));
+    link.href = URL.createObjectURL(new Blob([serialize(rows,id === 'anki',preferencesText)],{type:'text/plain;charset=utf-8'}));
     link.download = id === 'anki' ? copy.ankiFilename : copy.csvFilename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href),1000);
@@ -695,7 +730,7 @@ function updateControls() {
   // Turning SubLine off greys out everything that only shapes the subtitles. Showing no meanings greys out
   // which of them to show. How a meaning looks still matters to the words that have a rule.
   const on = store.enabled !== false, none = opts.level === 'none';
-  for (const note of meaningsOff) note.textContent = none ? copy.allOff : '';
+  for (const note of meaningsOff) note.textContent = dictionary === null ? locale.lookupText.unavailable : none ? copy.allOff : '';
   for (const field of fields) {
     if (field.type === 'checkbox') field.checked = opts[field.id];
     else field.value = opts[field.id];
@@ -756,10 +791,15 @@ if (!reloadLanguage()) {
       dictionary = index;
       dictionarySenses = wordSenses(index);
       lists();
+      updateControls();
     });
     analyze = await prepare(tag,locale,meanings);
+    spell = analyze.spell;
+    lists();
     await example($('#sample').selectedIndex);
   } catch (error) {
+    analyze = null;
+    lists();
     $('#preview').textContent = copy.exampleError;
     console.error(error);
   }

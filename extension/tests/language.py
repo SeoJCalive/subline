@@ -248,6 +248,7 @@ def check(context, url):
     check_keyboard(ui,player,worker)
     check_player(context,url,worker)
     ui.bring_to_front()
+    check_capitals(ui,player,worker)
     check_lists(ui,worker,saved)
     check_list_meanings(ui,worker)
     check_bulk(ui,worker)
@@ -771,6 +772,27 @@ def check_player(context,url,worker):
     assert page.evaluate('heard') == ['click']
     page.keyboard.press('Escape')
     expect(page.locator('#player')).to_be_focused()
+    # What the mouse presses in the lookup leaves the keys to the player. Whoever comes by Tab presses with a key.
+    page.evaluate("show('He opened the safe.')")
+    safe = layer.get_by_role('button',name='safe',exact=True)
+    safe.click(modifiers=['Shift'])
+    presses = [lambda: None, box.locator('.save').click, box.locator('summary').click,
+               lambda: (select.click(),choices.last.click()), lambda: (select.click(),select.click()), box.locator('.close').click]
+    for press in presses:
+        press()
+        page.evaluate('heard.length = 0')
+        page.keyboard.press('Space')
+        assert page.evaluate('heard') == [' ']
+        expect(choices).to_have_count(0)
+        expect(safe).to_have_attribute('aria-pressed',str(press != presses[0]).lower())
+    expect(box).to_have_count(0)
+    safe.focus()
+    page.keyboard.press('Shift+Enter')
+    box.locator('.save').focus()
+    page.keyboard.press('Space')
+    expect(safe).to_have_attribute('aria-pressed','false')
+    page.keyboard.press('Escape')
+    worker.evaluate('chrome.storage.local.remove(["rule:safe","ruleAdded:safe"])')
     # The menu tells the language at once, after any number of captions in another.
     choose = '''([label,...lines]) => {
       document.documentElement.lang = 'ko';
@@ -807,8 +829,75 @@ def check_player(context,url,worker):
         page.evaluate(follow,[episode,*lines])
         assert worker.evaluate(status) == expected, (episode,lines)
     page.close()
+    # A tab that has just opened knows no language before its first words. The second one is ready no sooner than the first.
+    fresh = [context.new_page() for _ in range(2)]
+    for tab in fresh:
+        tab.route(url,lambda route: route.fulfill(content_type='text/html; charset=utf-8',
+            body=re.sub('<div data-uia="subtitle-menu".*?</div>','',(ROOT / 'probe-tests/player.html').read_text(),flags=re.S)))
+        tab.goto(url)
+    fresh[1].evaluate("show('We are waiting.')")
+    expect(fresh[1].locator('.sl-layer')).to_be_visible()
+    said = status.replace('at(-1)','at(-2)')
+    assert worker.evaluate(said) == 'preparing'
+    for line, expected in [('그 사람은 등불을 들었다.','nonEnglish'),('','nonEnglish'),('We are waiting for him.','showing'),('','waitingEnglish')]:
+        fresh[0].evaluate('line => show(line)',line)
+        if expected == 'showing': expect(fresh[0].locator('.sl-layer')).to_be_visible()
+        assert worker.evaluate(said) == expected, line
+    for tab in fresh:
+        tab.close()
     added = [key for key in worker.evaluate('chrome.storage.local.get()') if key not in before]
     worker.evaluate('keys => chrome.storage.local.remove(keys)',added)
+
+
+def check_capitals(ui,player,worker):
+    # Every place shows a name with its capital, while the word stays the same one to look up and to save.
+    before = worker.evaluate('chrome.storage.local.get()')
+    player.bring_to_front()
+    layer, box = player.locator('.sl-layer'), player.locator('.sl-lookup')
+    for line, word, shown in [('Coffee is on Tuesday.','coffee','coffee'),('Coffee is on Tuesday.','tuesday','Tuesday'),('I moved to Lisbon.','i','I'),
+                              ('I moved to Lisbon.','lisbon','Lisbon'),('We married in May.','may','May'),('It may rain.','may','may'),
+                              ('Yes, Captain, she is Turkish.','captain','captain'),('Yes, Captain, she is Turkish.','turkish','Turkish'),
+                              ('THE CAPTAIN IS LATE.','captain','captain')]:
+        player.evaluate('line => show(line)',line)
+        button = layer.locator('[aria-pressed]').filter(has_text=re.compile(f'^{word}$',re.I))
+        expect(button).to_have_attribute('title',re.compile('^'+shown+' '))
+        button.click(modifiers=['Shift'])
+        expect(box.locator('strong')).to_have_text(shown)
+        if f'saved:{word}' not in worker.evaluate('chrome.storage.local.get()'):
+            box.locator('.save').click()
+            expect(box.locator('.save')).to_have_text('−')
+            assert worker.evaluate('word => chrome.storage.local.get("saved:"+word)',word)[f'saved:{word}']['word'] == word
+        box.locator('.close').click()
+    # One was saved by an earlier version, whose rows are the same. An exception has no sentence of its own.
+    worker.evaluate('() => chrome.storage.local.set({"rule:tuesday":"hide","rule:lisbon":"hide"})')
+    names = ['captain','coffee','I','Lisbon','May','Tuesday','Turkish']
+    ui.bring_to_front()
+    ui.locator('nav button').last.click()
+    expect(ui.locator('#recent b')).to_have_text(['Turkish','captain','May','Lisbon','I'])
+    ui.locator('#saved').click()
+    expect(ui.locator('#list b')).to_have_text(names)
+    with ui.expect_download() as download:
+        ui.locator('#csv').click()
+    with download.value.path().open(encoding='utf-8-sig',newline='') as stream:
+        assert [row[0] for row in csv.reader(stream)][1:] == names
+    ui.locator('#search').fill('tuesday')
+    expect(ui.locator('#list b').first).to_have_text('Tuesday')
+    expect(ui.locator('#list .line:not(.new)')).to_have_count(1)
+    ui.locator('#search').fill('')
+    ui.locator('#choose').click()
+    ui.locator('#chooseAll').check()
+    ui.locator('#removeSelected').click()
+    expect(ui.locator('#removals li')).to_have_text(names)
+    ui.locator('#cancel').click()
+    ui.locator('#closeList').click()
+    ui.locator('nav button').first.click()
+    ui.locator('#rules').click()
+    expect(ui.locator('#list b')).to_have_text(['Lisbon','Tuesday'])
+    ui.locator('#closeList').click()
+    added = [key for key in worker.evaluate('chrome.storage.local.get()') if key not in before]
+    worker.evaluate('keys => chrome.storage.local.remove(keys)',added)
+    player.evaluate("show('She has given up coffee.')")
+    ui.locator('nav button').last.click()
 
 
 def check_theme(ui,player,worker):
@@ -1029,6 +1118,19 @@ def check_bulk(ui,worker):
         prefixes = ['rule:', 'ruleAdded:'] if rules else ['saved:']
         removed = {p+w for p in prefixes for w in words}
         assert worker.evaluate('chrome.storage.local.get()') == {k:v for k,v in before.items() if k not in removed}
+        ui.locator('#closeList').click()
+        worker.evaluate('data => chrome.storage.local.set(data)',before)
+    # With nothing left to choose from, the keys go on to the search.
+    for rules in (True, False):
+        ui.locator('nav button').nth(0 if rules else 4).click()
+        ui.locator('#rules' if rules else '#saved').click()
+        ui.locator('#choose').click()
+        ui.locator('#chooseAll').check()
+        ui.locator('#removeSelected').click()
+        ui.locator('#confirm').click()
+        expect(ui.locator('#choose')).to_be_disabled()
+        ui.keyboard.type('tea')
+        expect(ui.locator('#search')).to_have_value('tea')
         ui.locator('#closeList').click()
         worker.evaluate('data => chrome.storage.local.set(data)',before)
     # A word without a meaning does not hold the others back from showing theirs, and the choice names it.
@@ -1291,6 +1393,40 @@ def check_toggles(ui,worker):
         if width in (1000,700):
             ui.evaluate(f'() => ({CHECK_SIZES})(document)')
     ui.locator('#revert').click()
+    # The slash has an example to change at every width.
+    ui.locator('nav button').nth(1).click()
+    for width in (360,400,459,460,900):
+        ui.set_viewport_size({'width':width,'height':viewport['height']})
+        ui.locator('#sample').select_option(label='커피 끊기')
+        for shown in (False, True):
+            ui.locator('#slash').set_checked(shown)
+            expect(ui.locator('#preview .sl-slash').first).to_be_visible(visible=shown)
+    # Every hint of a group stands in one place, moves nothing and covers no other switch, for the pointer and for Tab.
+    boxes = 'names => names.map(name => { const {x,y,right,bottom} = document.querySelector(name).getBoundingClientRect(); return [x,y,right,bottom]; })'
+    for width in (viewport['width'],360):
+        ui.set_viewport_size({'width':width,'height':900})
+        for keys in (['tense','feeling','verbs','roles','slash','chunks'],['phrasal','pair','idiom']):
+            labels, places = [f'label:has(#{key})' for key in keys], set()
+            ui.mouse.move(0,0)
+            still = ui.evaluate(boxes,labels)
+            for key in keys:
+                for hover in (True, False):
+                    ui.evaluate('document.activeElement.blur()')
+                    ui.locator(f'label:has(#{key})').hover() if hover else ui.mouse.move(0,0)
+                    if not hover: ui.locator('#'+key).focus()
+                    expect(ui.locator('#grammar .hint span')).to_have_count(1)
+                    [(x,y,right,bottom)] = ui.evaluate(boxes,['#grammar .hint span'])
+                    places.add((x,(y+bottom)/2))
+                    assert ui.evaluate(boxes,labels) == still and right <= width, (width,key)
+                    assert all(bottom <= label[1]+8 or label[3] <= y+8 for label in still), (width,key)
+                    ui.keyboard.press('Shift')
+            assert len(places) == 1, (width,places)
+    ui.evaluate('document.activeElement.blur()')
+    ui.set_viewport_size(viewport)
+    # Both colours of the names above a line stand beside what they paint.
+    ui.locator('nav button').nth(3).click()
+    painted = ui.locator('#topColor,#verbColor').evaluate_all('list => list.map(e => e.labels[0]?.innerText.trim())')
+    assert all(painted) and len(set(painted)) == 2, painted
     # Even at the level that hides the most words, each kind has a meaning to turn off.
     ui.locator('nav button').first.click()
     ui.locator('#levels input[value="3"]').check()
@@ -1398,9 +1534,23 @@ def check_list_meanings(ui,worker):
     expect(ui.locator('#list b').first).to_have_text('bore')
     expect(row('bore').locator('.reading-summary')).to_contain_text('지루하게 하다')
     expect(row('bear').locator('.reading-summary')).to_contain_text('곰')
-    for query, word in [('lap t','laptop'),("darlin'",'darling'),('constr','construct'),('constructor','constructor')]:
+    for query, word in [('lap t','laptop'),("darlin'",'darling'),('constr','construct'),('constructor','constructor'),
+                        # As a subtitle has it, around an object, inflected, hyphenated or with its punctuation.
+                        ('picked him up','pick up'),('Turned the offer down.','turn down'),('kept an eye on her','keep an eye on'),
+                        ('hot-dog','hot dog'),('father in law','father-in-law'),('coffee!','coffee')]:
         search.fill(query)
         expect(row(word)).to_be_visible()
+    search.fill('turn the table blue')
+    expect(ui.locator('#empty')).to_have_text('사전에 없는 단어나 표현입니다.')
+    # So are the words of my own list.
+    worker.evaluate('() => chrome.storage.local.set({"rule:pick up":"hide"})')
+    ui.locator('#choose').click()
+    search.fill('picked him up')
+    expect(row('pick up')).to_be_visible()
+    search.fill('put him up')
+    expect(ui.locator('#empty')).to_have_text('목록에 없는 단어입니다.')
+    ui.locator('#stopChoosing').click()
+    worker.evaluate('() => chrome.storage.local.remove("rule:pick up")')
     # Names that share a line share its slot, and a list that shows every match does not promise more.
     count = ui.locator('#list > small')
     for query in ['high','bag']:
@@ -1425,6 +1575,9 @@ def check_list_meanings(ui,worker):
     expect(closed.locator('#list .line')).to_have_count(1)
     expect(closed.locator('#empty')).to_have_text('사전을 열지 못했습니다.')
     expect(closed.locator('#empty')).to_be_visible()
+    closed.locator('#closeList').click()
+    closed.locator('nav button').first.click()
+    expect(closed.locator('#levels + .reason')).to_have_text('사전을 열지 못했습니다.')
     closed.close()
     worker.evaluate("words => chrome.storage.local.remove(words.flatMap(word => ['rule:'+word,'saved:'+word]))",left)
     # A line that is cut off opens too, and only then.
