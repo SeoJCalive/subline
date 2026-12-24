@@ -96,7 +96,9 @@ wine glass, zip code""".split(',')}
 
 # Of two roots with a meaning, the everyday one: came belongs to come rather than to cum.
 EVERYDAY_ROOTS = {'came|verb': 'come', 'dying|verb': 'die', 'flown|verb': 'fly', 'laid|verb': 'lay', 'ridden|verb': 'ride',
-                  'singing|verb': 'sing', 'leaves|noun': 'leaf', 'stories|noun': 'story', 'corpses|noun': 'corpse'}
+                  'singing|verb': 'sing', 'leaves|noun': 'leaf', 'stories|noun': 'story', 'corpses|noun': 'corpse',
+                  'pens|noun': 'pen', 'whiskies|noun': 'whiskey', 'sunk|verb': 'sink', 'rated|verb': 'rate', 'rating|verb': 'rate',
+                  'fulfilled|verb': 'fulfill', 'fulfilling|verb': 'fulfill', 'nosier|adj': 'nosy', 'nosiest|adj': 'nosy'}
 
 
 def lookup_forms(db, entries):
@@ -336,7 +338,7 @@ def build_meanings(db, corrections, general=None, language=None):
     if not general:
         return dict(schemaVersion=1, source=source, entries=entries, forms=forms)
     forms.update(lookup_forms(db, {key: entries[key] for key in established}))
-    forms.update({key: root for key, root in EVERYDAY_ROOTS.items() if key not in entries and root + key[-5:] in entries})
+    forms.update({key: root for key, root in EVERYDAY_ROOTS.items() if key not in entries and root + key[key.index('|'):] in entries})
     # The plural of bee is long gone.
     forms.pop('been|noun', None)
     forms.update({spaced + '|noun': closed for closed, spaced in joined.items() if spaced not in OPEN})
