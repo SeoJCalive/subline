@@ -7,7 +7,7 @@ const surface = token => token.form.replaceAll('’', "'").toLowerCase();
 const owner = /^['’]s?$/i;
 const subjectPronoun = /^(?:i|you|he|she|it|we|they|this|that|these|those|there)$/;
 const direction = /^(?:up|out|off|on|in|away|back|over|around|down|along|by|through|together|apart|aside|ahead|forward)$/;
-const limit = /^(?:just|only|even|not|almost|nearly|about|exactly|precisely|quite|merely|roughly|hardly|barely|right|straight|halfway|far|all|more)$/;
+const limit = /^(?:just|only|even|not|almost|nearly|about|exactly|precisely|quite|merely|roughly|hardly|barely|right|straight|halfway|midway|far|deep|high|way|all|more)$/;
 const localDirection = /^(?:up|down|in|out|over|back|around)$/;
 // What one tells or asks can follow as a sentence in place of a second object. Him in tell him to go is an object, as in want him to go.
 const tells = /^(?:tell|told|ask|promis|show|teach|taught)/;
@@ -216,6 +216,56 @@ function settleInserted(tokens) {
     if (owned) Object.assign(before, {head: noun.id}, before.upos === 'DET' && {deprel: 'det'});
     for (const d of between) Object.assign(d, {head: last.id, deprel: d.upos === 'ADV' ? 'advmod' : 'cc'});
     for (const d of [first, last]) Object.assign(d, {head: noun.id, deprel: 'amod', upos: 'ADJ', separateVerb: true});
+  }
+}
+
+// Far below the ice, all the way down to the mill, the wiring up in the attic: how far and which way open the phrase of the place.
+// But gave up on the case, woke him up in the night and turn right at the light have them with the verb.
+function settleWay(tokens, text, listedParticle) {
+  const placed = t => {
+    const next = tokens[t.id], noun = next && base(next) === 'case' && spaced(text, t, next) ? tokens[next.head - 1] : null;
+    return noun && noun.id > next.id && (nominal.test(noun.upos) || noun.upos === 'ADJ') ? noun : null;
+  };
+  for (const t of tokens) {
+    const word = surface(t), next = tokens[t.id], before = tokens[t.id - 2], verb = tokens[t.head - 1], bare = !tokens.some(d => d.head === t.id && base(d) === 'advmod');
+    if (word === 'way' && /^obl|^obj$/.test(t.deprel) && tokens.some(d => d.head === t.id && /^(?:all|whole)$/.test(surface(d))) && next) {
+      const turns = direction.test(surface(next)) || surface(next) === 'home', noun = placed(t) ?? (turns ? placed(next) : null);
+      const opens = noun && tokens[noun === placed(t) ? t.id : next.id];
+      if (noun && !/^(?:with|without|for|by|like|as|of)$/.test(surface(opens))) {
+        if (opens !== next) Object.assign(next, {head: noun.id, deprel: 'case'});
+        Object.assign(noun, {head: t.head, deprel: 'obl'});
+        Object.assign(t, {head: noun.id, deprel: 'advmod', upos: 'ADV'});
+      } else if (turns && next.upos !== 'NOUN' && base(next) === 'advmod') {
+        Object.assign(next, {head: t.head, deprel: 'advmod'});
+        Object.assign(t, {head: next.id, deprel: 'advmod', upos: 'ADV'});
+      }
+      continue;
+    }
+    const noun = placed(t), how = noun && surface(next);
+    if (!noun || t.fixedRepair) continue;
+    if (t.deprel === 'advmod' && bare && (/^(?:far|halfway|midway|deep|high)$/.test(word) ||
+        /^(?:right|straight)$/.test(word) && !/^(?:at|on|in|for|with|by)$/.test(how) && !/^(?:turn|bear|veer|swing)/.test(surface(verb ?? t))) &&
+        (verb === noun || noun.head === t.head || noun.head === t.id)) {
+      if (noun.head === t.id) noun.head = t.head;
+      if (verb !== noun) t.head = noun.id;
+    }
+    if (!/^(?:up|down|out|over|back)$/.test(word) || !/^(?:at|on|in|by|under|behind|near|inside|outside|beside|above|below)$/.test(how) || base(t) === 'case' || noun.time) continue;
+    const cop = tokens.find(d => d.head === t.id && base(d) === 'cop');
+    const lead = tokens.slice(0, t.id - 1).findLast(d => d.head !== t.id && !(d.upos === 'ADV' && limit.test(surface(d))) && d.upos !== 'PART'), main = lead && be.test(surface(lead)) && !/^(?:aux|cop)/.test(lead.deprel);
+    // The war is over in Europe: over with a place in it may well be ended.
+    if (cop || main) {
+      if (word === 'over' && how === 'in' || noun.head !== t.id && noun.head !== lead.id) continue;
+      if (cop) {
+        for (const d of tokens) if (d.head === t.id && d !== noun) d.head = noun.id;
+        Object.assign(noun, {head: t.head, deprel: t.deprel});
+      } else Object.assign(noun, {head: lead.id, deprel: 'obl'});
+    } else if (lead && !/^(?:PUNCT|CCONJ|INTJ)$/.test(lead.upos)) {
+      if (!nominal.test(lead.upos)) continue;
+      const taker = verb?.upos === 'VERB' && verb.id < t.id && tokens.some(d => d.head === verb.id && /^i?obj$/.test(base(d)) && d.id > verb.id && d.id < t.id);
+      if (taker && (!listedParticle || listedParticle(surface(verb), word))) continue;
+      if (noun.head === t.id) Object.assign(noun, {head: t.head, deprel: verb && nominal.test(verb.upos) ? 'nmod' : 'obl'});
+    } else if (noun.head === t.id) Object.assign(noun, {head: t.head, deprel: t.head ? 'obl' : t.deprel});
+    Object.assign(t, {head: noun.id, deprel: 'case'});
   }
 }
 
@@ -473,6 +523,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     settleInserted(tokens);
     settleMeasure(tokens, text);
     settleWhich(tokens);
+    settleWay(tokens, text, listedParticle);
     settleAdjacent(tokens, text, listedParticle);
     settleFixed(tokens, text, listedParticle);
     const children = new Map();

@@ -1038,6 +1038,8 @@
     hang(tokens, whole && ![t, verb, head].includes(whole) ? whole : subject, t).deprel = 'nsubj';
   }
 
+  const clock = /^(?:dawn|sunrise|morning|noon|midday|afternoon|sunset|dusk|evening|midnight|spring|summer|autumn|fall|winter|march|may|moment|past|end)$/;
+
   // Verbs that go somewhere by themselves, those that nothing goes with unless it is their object, and those that work a machine.
   const travels = /^(?:climb|come|crawl|drive|fall|fly|get|go|head|jump|look|move|point|ride|run|slide|step|swim|travel|turn|walk)$/;
   const takesObject = /^(?:bring|carry|give|hand|lay|put|send|take|throw)$/;
@@ -1191,6 +1193,8 @@
       // Be broke and be lost have a sense of their own in the dictionary, and are what somebody or something is.
       if (index.choices?.[form + '|adj']?.some(([beside]) => /(?:^| )be ~$/.test(beside))) t.state = true;
       if (t.upos === 'NOUN' && ofKind(t, 'family')) t.kin = true;
+      // Back in a minute tells when, and back in the bath where.
+      if (/^(?:NOUN|PROPN|NUM)$/.test(t.upos) && (t.upos === 'NUM' || clock.test(word(t.form)) || ofKind(t, 'time') || nlp(t.form).has('#Date'))) t.time = true;
       if (form === 'used' && t.upos === 'VERB') t.employed = employed(tokens, t, noun => ofKind(noun, 'time'));
       settleFelt(tokens, t);
       settleAsked(tokens, t);

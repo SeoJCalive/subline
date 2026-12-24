@@ -153,6 +153,7 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   // Back off! is what the dictionary lists, and the dictionary tells what be makes a state of.
   assert.deepEqual([['off','compound:prt'],['home','advmod']].map(([form,deprel]) => settle(['Back','ADV','root',0],[form,'ADV',deprel,1])[0].upos), ['VERB','ADV']);
   assert.deepEqual(settle(['lost','VERB','root',0],['paid','VERB','conj',1]).map(t => !!t.state), [true,false]);
+  assert.deepEqual(['minute','morning','rope'].map(noun => !!settle(['Back','ADV','root',0],['in','ADP','case',4],['the','DET','det',4],[noun,'NOUN','obl',1])[3].time), [true,true,false]);
   // Back the car up. Line up! Dance with me. begin with a verb, whatever the parser calls it. War with them. does not.
   assert.equal(settle(['Back','ADV','root',0],['the','DET','det',3],['car','NOUN','obj',1],['up','ADV','compound:prt',1])[0].upos, 'VERB');
   assert.deepEqual(settle(['Line','NOUN','compound',2],['up','NOUN','root',0]).map(t => t.upos + t.deprel), ['VERBroot','ADPcompound:prt']);
