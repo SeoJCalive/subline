@@ -49,6 +49,7 @@
 - 문장 구조의 이름: `What I want is peace.`와 `That's what I mean.`의 `what`은 그 절에서 맡은 대로 `목적어`입니다.
 - 시제 이름: `gotta`, `have got to`, `oughta`도 `have to`처럼 뒤의 동사까지 한 덩어리로 `조동사`입니다.
 - 끊어 읽기: `I / wanna / see / the ocean.`처럼 `wanna`를 `want`와 같이 뒤의 동사와 끊고, 뒤의 동사를 `원형부정사`로 부릅니다.
+- `goin'`, `'em`, `'cause`, `soooo`, `“no”`, 모두 대문자인 줄처럼 다르게 적은 말도 보통 철자로 적은 문장과 이름, `/`, 뜻이 같습니다. `Lemme`, `Gimme`, `Dunno`, `Whatcha`, `'Tis`처럼 여러 단어를 붙여 적은 말은 `동사` 한 덩어리이고, `hafta go`는 `조동사`, `coulda gone`은 `조동사완료`입니다.
 - 밑줄: `get rid`와 `of`처럼 두 줄에 걸친 표현과 `sorta`, `a lotta`, `get outta`, `Ohhh, my God`, `in the 1st place`에도 밑줄과 뜻이 나옵니다.
 - 문장 구조의 이름: `Are you two leaving?`의 `you two`는 주어 하나이고 `Are`와 `leaving`은 `현재진행`으로 묶입니다. `You going home?`처럼 `are`를 뺀 물음에도 이름이 붙습니다.
 - 끊어 읽기: `But / I-I / tried.`처럼 더듬는 말 앞에도 `/`를 놓습니다. `-[Ada] No.`처럼 괄호나 따옴표로 시작하는 둘째 사람의 줄을 앞사람의 말과 섞지 않습니다.

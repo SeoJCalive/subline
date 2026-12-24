@@ -1,4 +1,4 @@
-// One word is written in many ways: goin', 'em, Lemme, soooo, OH, NO! The parser, the rules and the dictionary read its
+// One word is written in many ways: goin', 'em, Lemme, soooo, “no”, OH, NO! The parser, the rules and the dictionary read its
 // usual spelling, and what they find is put back on the words as the subtitle has them.
 import {cutWord, fullWord, lexemes, merge, readings, verbRoot} from './meanings.mjs';
 
@@ -98,6 +98,9 @@ export function respell(written, index, previous = '') {
     if (old) from -= 2;
     edit(from,to,letters(plain,word));
   }
+  // Is he "dead"?: a mark around one word in the middle of a sentence only sets it off, unless the word is what is said or called.
+  for (const {0:quoted,2:word,index:at} of text.matchAll(/(?<=[\p{L}\d] )(?<!\b(?:sa(?:y|ys|id|ying)|call(?:s|ed|ing)?|me|you|him|her|it|us|them) )(["'])([\p{L}\d]+(?:'\p{L}+)?)\1(?![\p{L}\d'])/giu))
+    if (word.toLowerCase() !== 'n' && !edits.some(e => e.from < at+quoted.length && at < e.to)) edit(at,at+quoted.length,word);
   for (const {index:at} of text.matchAll(/…/g)) edit(at,at+1,'...');
   if (!edits.length) return {text,adverbs:[],restore:cue => cue};
   edits.sort((a,b) => a.from-b.from);

@@ -9,12 +9,12 @@ for (const [written,usual] of [["The barn is burnin'.",'The barn is burning.'],[
   ["Leave 'em, 'cause I said so.",'Leave them, because I said so.'],['’Cause it’s cold.',"Because it's cold."],["'Cause, you watch.",'Because, you watch.'],['He coulda burned it.',"He could've burned it."],
   ['Lemme watch.','Let me watch.'],['I dunno.',"I don't know."],['Dunno, Ada.',"I don't know, Ada."],["Whatcha burnin'?",'What are you burning?'],['Whatcha want?','What do you want?'],["'Tis cold.",'It is cold.'],
   ['Get outta here!','Get out of here!'],['You hafta watch.','You have to watch.'],['Soooo cold.','So cold.'],['A goood guard.','A good guard.'],['Ohhh, Ada!','Oh, Ada!'],
-  ['The 1st guard.','The first guard.'],['On June 1st at dawn.','On June 1st at dawn.'],['She said, “No.”','She said, "No."'],['Wait…','Wait...'],
+  ['The 1st guard.','The first guard.'],['On June 1st at dawn.','On June 1st at dawn.'],['She said, “No.”','She said, "No."'],['He is "cold" at dawn.','He is cold at dawn.'],['Wait…','Wait...'],
   ['Get rid\nof it.','Get rid of it.'],['Watch it.\nBurn it.','Watch it.\nBurn it.'],
   ['THE GUARDS WATCH HESTER.','The guards watch Hester.'],["DON'T WATCH\nTHE DAWN.","Don't watch the dawn."],['HESTER: GET UP! I\'M COLD.','HESTER: Get up! I\'m cold.'],['NASA!','NASA!'],['watch it. burn it.','Watch it. Burn it.'],['and burn it.','and burn it.']])
   assert.equal(plain(written),usual,written);
 // Another word, a quotation, a name and a word of its own stay as they are.
-for (const text of ['The cause is cold.',"The guards' dawn.","He said, 'Burn it.'",'World War III.','Mmm, good.','A lemme-watch guard.',"Will-o'-the-wisp."]) assert.equal(plain(text),text,text);
+for (const text of ['The cause is cold.',"The guards' dawn.","He said, 'Burn it.'",'World War III.','Mmm, good.','She said "cold" twice.','A lemme-watch guard.',"Will-o'-the-wisp."]) assert.equal(plain(text),text,text);
 // A line in small letters goes on with the last one, unless that has no capitals either.
 assert.equal(plain('watch it.','The guards'),'watch it.');
 assert.equal(plain('watch it.','it is cold.'),'Watch it.');

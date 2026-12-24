@@ -1723,7 +1723,8 @@ def check_readings(ui):
          'He lied, which hurt.','The boat which he built sank.','Which is yours?','Ask her which is hers.',
          'The twins were born in May.',"She's used to the noise.",'The rope was used to tie him.','The rope he used to climb the wall broke.','He used to climb.','Did you get my e-mail?',
          'He left without paying the bill.','She cried instead of calling him.','He was hit with his eyes shining.','Get back here!','Get over here!','Did you get your bag back?','Get him back on his feet.','I have a way in.',
-         '- Have you met him?\n- I have not.','- Do you have a pen?\n- I have not.',"I'm gonna go.","It's gonna rain.",'I gotta... I gotta go.','He oughta know.'])
+         '- Have you met him?\n- I have not.','- Do you have a pen?\n- I have not.',"I'm gonna go.","It's gonna rain.",'I gotta... I gotta go.','He oughta know.',
+         'We got rid\nof it.',"She's sorta shy.",'Ohhh, my God!','Get outta my car.','In the 1st place, I lied.','Lemme hold the rope.','Whatcha building?'])
     # What the words of an expression say decides its setting, not its grammar or the preposition after it.
     for kind, lines in {'pair':['Pay attention.','Pay attention to the road.','He took a shower.','The police officer left.'],
                         'idiom':['Of course.','He made fun of her.','He broke her heart.'],'phrasal':['Keep out of my room.','Get back up!']}.items():
@@ -1844,6 +1845,11 @@ def check_readings(ui):
     # Whether the parser calls it an auxiliary or a verb, the meaning of gonna waits for a click.
     for key in ["I'm gonna go.|gonna","It's gonna rain.|gonna",'I gotta... I gotta go.|gotta','He oughta know.|oughta']:
         assert words[key]['senses'] and words[key]['uncertain'], key
+    # An expression is marked across two rows and in any spelling. Several words written as one are one word to look up.
+    for line, group in {'We got rid\nof it.':'get rid of',"She's sorta shy.":'sort of','Ohhh, my God!':'oh my god','Get outta my car.':'get out of','In the 1st place, I lied.':'in the first place'}.items():
+        assert group in words[line]['groups'], (line,words[line]['groups'])
+    assert words['Lemme hold the rope.|lemme']['uncertain'] and words['Get outta my car.|outta']['ranges'] == [[4,9]] and words['Whatcha building?|whatcha']['ranges'] == [[0,7]]
+    assert not {'Lemme hold the rope.|me','Whatcha building?|you','Get outta my car.|of'} & words.keys()
     # Readings of several parts of speech carry no single label.
     assert words['[sighs]|sigh']['mixed'] and words['Honey, wait!|honey']['pos'] == 'noun'
     # Every other noun has an article, and every other verb a to: their meanings wait for a click.
@@ -1853,6 +1859,14 @@ def check_readings(ui):
 
 def check_grammar(ui):
     cases = [
+        # Whatever a word is written like, it is read as it is spelled and named where it stands.
+        ("They're takin' the horses.", '', [('role', 'subject', 'They', None), ('form', 'present-progressive', "'re takin'", '하는 중'), ('role', 'object', 'the horses', None)]),
+        ('Hide ’em ’til dawn.', '', [('form', 'imperative', 'Hide', None), ('role', 'object', '’em', None)]),
+        ('Lemme hold the rope.', '', [('form', 'imperative', 'Lemme', None), ('form', 'bare-infinitive', 'hold', None), ('role', 'object', 'the rope', None)]),
+        ('Whatcha building?', '', [('form', 'present-progressive', 'Whatcha…building', '하는 중')]),
+        ("'Tis a trick.", '', [('form', 'simple-present', "'Tis", None), ('role', 'complement', 'a trick', None)]),
+        ('Somebody shoulda warned us.', '', [('role', 'subject', 'Somebody', None), ('form', 'modal-perfect', 'shoulda warned', None), ('role', 'object', 'us', None)]),
+        ('THE WOLVES HOWL AT NIGHT.', '', [('role', 'subject', 'THE WOLVES', None), ('form', 'simple-present', 'HOWL', None)]),
         ('Just close the curtains.', '', [('form', 'imperative', 'Just close', None), ('role', 'object', 'the curtains', None)]),
         ('I just close the curtains.', '', [('role', 'subject', 'I', None), ('form', 'simple-present', 'just close', None), ('role', 'object', 'the curtains', None)]),
         ("Wasn't this your ticket?", '', [('form', 'simple-past', "Wasn't", None), ('role', 'subject', 'this', None), ('role', 'complement', 'your ticket', None)]),
@@ -1905,8 +1919,8 @@ def check_grammar(ui):
         .filter(n => n.nodeType === 3 || n.matches('[aria-pressed],.sl-slash')).map(n => n.textContent).join(''));
       root.remove();
       return out;
-    }""", ['She said, "We won."',"Leave 'em outside.",'She closed the gate.'])
-    assert drawn == ['She /said, /"We /won."',"Leave /'em /outside.",'She /closed /the gate.'], drawn
+    }""", ['She said, "We won."',"Leave 'em outside.",'She closed the gate.','Is he "dead"?','But I-I tried.'])
+    assert drawn == ['She /said, /"We /won."',"Leave /'em /outside.",'She /closed /the gate.','Is /he /"dead"?','But /I-I /tried.'], drawn
     # Without a dictionary the structure and the slashes stay, and only the meanings are missing.
     bare = ui.evaluate("""async lines => {
       const locale = await import('./locales/ko.mjs');
