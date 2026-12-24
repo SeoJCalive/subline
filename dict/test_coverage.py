@@ -208,8 +208,8 @@ with TemporaryDirectory() as directory:
             try:
                 read_tenses(tenses)
                 assert valid, row
-            except ValueError:
-                assert not valid, row
+            except ValueError as error:
+                assert not valid and f'tenses.csv line {row.count(chr(10)) + 2} (' in str(error), (row, error)
         # A row only picks among the senses of its word, and no two rows claim one place.
         entries = {'catch|verb': ['잡다', '타다'], 'bus|noun': ['버스'], 'ferry|noun': ['배'], 'cold|noun': ['감기'],
                    'the|det': ['그'], 'of|prep': ['의']}
@@ -252,13 +252,16 @@ with TemporaryDirectory() as directory:
         correction.write_text('pos,lemma,first,second,third\nnoun,charge,요금,,\nnoun,pin,,,\n', encoding='utf-8')
         local = build_meanings(db, [correction], Path(__file__).with_name('general.csv'))
         assert local['entries']['charge|noun'] == ['요금', '혐의'] and 'pin|noun' not in local['entries']
-        # One meaning is spelled one way in every table.
-        correction.write_text('pos,lemma,first,second,third\nverb,try on,입어보다,,\n', encoding='utf-8')
-        try:
-            build_meanings(db, [correction], Path(__file__).with_name('general.csv'))
-            assert False, 'spelled two ways'
-        except ValueError as error:
-            assert 'Spelled two ways: try on|verb' in str(error), error
+        # One meaning is spelled one way in every table, and whoever broke a row reads where and how.
+        for row, reason in [('verb,try on,입어보다,,', 'Spelled two ways: try on|verb'), ('noun,charge,요금,', 'an empty column keeps its comma'),
+                            ('nuon,charge,요금,,', 'begins with a part of speech'), ('noun,pin,핀,,', 'already has a row'),
+                            ('noun,charge,요금,요금,', 'stands twice'), ('noun,charge,요금,,혐의', 'an empty column stands before')]:
+            correction.write_text(f'pos,lemma,first,second,third\nnoun,pin,,,\n{row}\n', encoding='utf-8')
+            try:
+                build_meanings(db, [correction], Path(__file__).with_name('general.csv'))
+                assert False, row
+            except ValueError as error:
+                assert f'local.csv line 3 ({row}): ' in str(error) and reason in str(error), (row, error)
         # The release corrections must override source order for an inflected
         # verb without changing the lookup of its noun homograph.
         add_glosses(db, [('boil', 'verb', '비등하다'), ('boil', 'noun', '종기')])
@@ -325,4 +328,7 @@ with TemporaryDirectory() as directory:
     association = json.loads(enriched.read_text(encoding='utf-8'))
     assert [r[:2] for r in association['entries'] if r[3].startswith('corpus-')] == [['silver lantern', 'noun']]
     assert association['association']['scores']['silver lantern'][0] == 2
-print('SQLite and coverage: form_of, phrase, POS filtering, coverage metrics and corpus admission passed.')
+    # The tables of this directory build as well. What is wrong with a row stands in the last line of the error.
+    if subprocess.run([sys.executable, Path(__file__).with_name('meanings.py'), '--bundle', root / 'bundle']).returncode:
+        sys.exit(1)
+print('SQLite and coverage: form_of, phrase, POS filtering, coverage metrics, corpus admission and the tables passed.')

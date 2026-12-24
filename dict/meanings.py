@@ -6,6 +6,7 @@ from contextlib import closing
 import csv
 from functools import lru_cache
 import hashlib
+from io import StringIO
 import json
 import lzma
 from pathlib import Path
@@ -242,6 +243,23 @@ def titles(entries):
     return named
 
 
+def table(path, *header):
+    """The rows of a CSV, each with what rejects it by naming the file, the line and what is wrong there."""
+    data = path.read_bytes()
+    try:
+        rows = csv.reader(StringIO(data.decode(), newline=''))
+    except UnicodeDecodeError as error:
+        raise ValueError(f'{path.name} line {data.count(10, 0, error.start) + 1}: save the file as UTF-8') from None
+    if (found := next(rows, [])) != list(header):
+        raise ValueError(f'{path.name} line 1: the header is {",".join(header)}, not {",".join(found)!r}')
+    for row in rows:
+        def reject(reason):
+            raise ValueError(f'{path.name} line {rows.line_num} ({",".join(row)}): {reason}')
+        if len(row) < len(header):
+            reject('a row is ' + ','.join(header) + ', and an empty column keeps its comma')
+        yield row, reject
+
+
 def build_meanings(db, corrections, general=None, language=None):
     if language is None:
         language = load_language()
@@ -254,13 +272,24 @@ def build_meanings(db, corrections, general=None, language=None):
     familiar = set()
     spelled = {}
     for path in tables:
-        with path.open(encoding='utf-8', newline='') as f:
-            for row in csv.reader(f):
-                familiar.update((row[0], sense) for sense in row[2:])
-                # One meaning is spelled one way across the tables, or both spellings show side by side.
-                for sense in filter(None, row[2:]):
-                    if spelled.setdefault((row[0], row[1], sense.replace(' ', '')), sense) != sense:
-                        raise ValueError(f'Spelled two ways: {row[1]}|{row[0]} {sense}')
+        seen = set()
+        for row, reject in table(path, 'pos', 'lemma', 'first', 'second', 'third'):
+            pos, lemma, *columns = row
+            senses = [s for s in columns if s]
+            if pos not in POSITIONS or not lemma:
+                reject(f'a row begins with a part of speech ({", ".join(sorted(POSITIONS))}) and a word')
+            if (pos, lemma) in seen:
+                reject(f'{path.name} already has a row for {pos} {lemma}')
+            seen.add((pos, lemma))
+            if len(senses) != len(set(senses)):
+                reject('the same meaning stands twice')
+            if columns[:len(senses)] != senses or len(columns) > 3 and not columns[-1]:
+                reject('an empty column stands before a meaning, or behind the third one')
+            familiar.update((pos, sense) for sense in senses)
+            # One meaning is spelled one way across the tables, or both spellings show side by side.
+            for sense in senses:
+                if (other := spelled.setdefault((pos, lemma, sense.replace(' ', '')), sense)) != sense:
+                    reject(f'Spelled two ways: {lemma}|{pos} {sense}, but {other} in another row')
     glosses = translations(db, language)
     contexts = noun_contexts(glosses)
     glosses = translations(db, language, synonym_preference(glosses, familiar, language))
@@ -282,21 +311,14 @@ def build_meanings(db, corrections, general=None, language=None):
     corrected, unordered = set(), language.get('unordered', ())
     fixed = {}
     for path in tables:
-        seen = set()
         source['corrections'][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
         with path.open(encoding='utf-8', newline='') as f:
             rows = csv.reader(f)
-            if next(rows) != ['pos', 'lemma', 'first', 'second', 'third']:
-                raise ValueError(f'Invalid correction header: {path}')
+            next(rows)
             for pos, lemma, first, second, third, *more in rows:
                 key = lemma + '|' + pos
                 # Reviewed entries can keep more senses than the source fallback's first three.
-                columns = [first, second, third, *more]
-                senses = [s for s in columns if s]
-                if (pos not in POSITIONS or not lemma or key in seen or len(senses) != len(set(senses))
-                        or columns[:len(senses)] != senses or more and not columns[-1]):
-                    raise ValueError(f'Invalid or duplicate correction: {key}')
-                seen.add(key)
+                senses = [s for s in (first, second, third, *more) if s]
                 if not senses:
                     # A reviewer found no use of this part of speech worth showing.
                     entries.pop(key, None)
@@ -391,17 +413,19 @@ def read_tenses(path):
     """One meaning for each tense name, and one for each expression whose own meaning replaces it.
     An expression without a meaning gets none, as no single one holds for it."""
     tenses = dict(form={}, expression={})
-    with path.open(encoding='utf-8', newline='') as f:
-        rows = csv.reader(f)
-        if next(rows) != ['kind', 'name', 'meaning']:
-            raise ValueError(f'Invalid tense header: {path}')
-        for kind, name, meaning in rows:
-            if kind == 'expression' and name != 'used to' and not re.fullmatch(r"(?:be|have)(?: [a-z]+)+", name):
-                raise ValueError(f'Invalid tense expression: {name}; start with the base auxiliary be or have, or write used to')
-            known = name in FORMS if kind == 'form' else kind == 'expression'
-            if not known or name in tenses[kind] or kind == 'form' and not meaning.strip():
-                raise ValueError(f'Invalid or duplicate tense: {kind},{name},{meaning}')
-            tenses[kind][name] = meaning.strip()
+    for row, reject in table(path, 'kind', 'name', 'meaning'):
+        if len(row) != 3 or row[0] not in tenses:
+            reject('a row is form or expression, the name, and one meaning')
+        kind, name, meaning = row[0], row[1], row[2].strip()
+        if kind == 'expression' and name != 'used to' and not re.fullmatch(r"(?:be|have)(?: [a-z]+)+", name):
+            reject('an expression starts with the base auxiliary be or have, or is used to')
+        if kind == 'form' and name not in FORMS:
+            reject(f'the analysis has no tense {name}')
+        if name in tenses[kind]:
+            reject(f'{name} already has a row')
+        if kind == 'form' and not meaning:
+            reject('only an expression may go without a meaning')
+        tenses[kind][name] = meaning
     return tenses
 
 
