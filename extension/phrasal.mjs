@@ -104,7 +104,7 @@ export function findPhrasals(tokens, {heads, roots}, turn, text, entries = {}) {
         const longer = next && pair+' '+next.form.toLowerCase();
         // It sounds made up to me: that to belongs to the verb above.
         const full = complements.has(longer) && clean(t,next) && !(verb.deprel === 'xcomp' && next.deprel === 'case' && tokens[next.head-1]?.head === verb.head);
-        let registeredOnly = false;
+        let registeredOnly = false, figurative = false;
         if (!full && !(prep && !gap && prepositional.has(pair))) {
           if (!direct) continue;
           const frames = heads.get(lemma)?.get(part)?.filter(e => e.words.length === 2 && e.frame.startsWith('particle')) || [];
@@ -112,13 +112,15 @@ export function findPhrasals(tokens, {heads, roots}, turn, text, entries = {}) {
           // Give back can only mean one thing: the dictionary has a single sense for it and no literal use. Sit down and
           // come back do as well, but there the verb still moves, unless it always moves something else, as send back does.
           const sole = entries[pair+'|verb']?.length === 1 && !frames.some(e => e.literal) && (!bodily.has(lemma) || frames.every(e => e.valency === 'object'));
+          // Get back has no literal use either, but whether one comes back or gets something back is for the object to say.
+          figurative = !sole && entries[pair+'|verb']?.length > 1 && frames.length > 0 && !frames.some(e => e.literal) && !bodily.has(lemma);
           // She looked up at the sky looks nothing up.
           registeredOnly = !particles.has(pair) && ambiguous.has(lemma) && !sole || lemma === 'look' && !tokens.some(c => c.head === verb.id && /^(?:obj|obl)$/.test(c.deprel) && !tokens.some(p => p.head === c.id && p.deprel === 'case'));
         }
         const end = offset + (full ? next : t).end;
         const ranges = gap ? [[offset + verb.start, offset + verb.end], [offset + t.start, end]]
           : [[offset + verb.start, end]];
-        matches.push({word:full ? longer : pair, ranges, registeredOnly});
+        matches.push({word:full ? longer : pair, ranges, registeredOnly, ...registeredOnly && figurative && {figurative}});
         break search;
       }
       // Up to five intervening tokens, with an object or modifier attached to the verb.

@@ -302,7 +302,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       const chosen = context(item.word,item.ranges,tokens.find(t => t.ranges[0][0] === item.ranges[0][0]));
       if (chosen) item.senses = chosen.senses;
     }
-    for (const {word,ranges,registeredOnly,loose,maybe} of phrasals) {
+    for (const {word,ranges,registeredOnly:candidate,loose,maybe,figurative} of phrasals) {
       const known = groups.find(w => w.word === word && w.ranges[0][0] === ranges[0][0]);
       const verb = tokens.find(t => t.ranges[0][0] === ranges[0][0]);
       const item = known || expression(word,'verb',ranges);
@@ -316,10 +316,16 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       }
       // The words around it choose the sense of a verb with its particle as they do for a word alone, and leave no
       // literal one to doubt: what brings back memories carries nothing. An object by itself, or none, only picks a sense.
-      const beside = context(word,ranges,verb), cry = index?.entries[word+'|intj'], end = ranges.at(-1)[1];
+      // The back of I've got your back is what one has, and no particle of the verb that has it.
+      const own = tokens.some(t => t.ranges[0][1] === ranges.at(-1)[1] && t.deprel === 'obj' && t.determined);
+      const beside = own ? undefined : context(word,ranges,verb), cry = index?.entries[word+'|intj'], end = ranges.at(-1)[1];
       // Come on! is not The lights come on, and nothing else can be meant by it. Look out at the sea and Look out that hatch look.
       const said = cry && verb && (!verb.object || text[end] === ',') && !(beside && !beside.loose) && spoken(word,verb,tokens,text) &&
         !tokens.some(t => t.parent === verb && t.deprel === 'obl' && /^\s/.test(text.slice(end,t.ranges[0][0])) && !tokens.some(c => c.parent === t && c.deprel === 'case'));
+      // Get back here! and Did you get your bag back? are told apart by the object. Get him back on his feet says where he gets,
+      // and get back up is an expression of its own.
+      const following = text.slice(end).match(/^\s+([a-z]+)/i)?.[1].toLowerCase();
+      const registeredOnly = candidate && !(figurative && !index?.fixed?.[word+' '+following] && (beside ? ranges.length < 2 || !/^\s*[^\s.,!?;:…]/.test(text.slice(end)) : verb?.objectless));
       Object.assign(item,{ranges,registeredOnly:registeredOnly && !said,loose,maybe,frame:'particle',family:family(dictionary,item.word,'particle')});
       if (said) Object.assign(item,{said:true,senses:[...new Set([...cry,...item.senses])]});
       else if (beside) Object.assign(item,{senses:beside.senses,registeredOnly:registeredOnly && (!!maybe || beside.loose)});
