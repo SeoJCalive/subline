@@ -613,8 +613,8 @@ def check_reset(ui,player,worker):
 
 
 def check_player(context,url,worker):
-    # Netflix keeps the controls, menus and ads in clear boxes after the subtitle, takes focus back by itself and hears
-    # only the keys inside its player.
+    # Netflix keeps the controls, menus and ads in clear boxes after the subtitle, takes focus back by itself, hears only
+    # the keys inside its player and marks the chosen subtitle by the name of its row.
     before = worker.evaluate('chrome.storage.local.get()')
     page = context.new_page()
     page.goto(url)
@@ -715,6 +715,24 @@ def check_player(context,url,worker):
     page.wait_for_function('!document.fullscreenElement')
     page.keyboard.press('Escape')
     expect(page.locator('#player')).to_be_focused()
+    # The menu tells the language at once, after any number of captions in another.
+    choose = '''([label,...lines]) => {
+      document.documentElement.lang = 'ko';
+      const row = name => `<li data-uia="subtitle-item-${name === label ? 'selected-' : ''}${name}">${name}</li>`;
+      const change = over(true,`<ul>${['끄기','영어(CC)','한국어'].map(row).join('')}</ul>`);
+      return lines.reduce((wait,line) => wait.then(() => show(line)).then(() => new Promise(requestAnimationFrame)),change);
+    }'''
+    status = '''async () => {
+      const {netflix} = await chrome.storage.session.get('netflix');
+      return chrome.tabs.sendMessage(netflix.at(-1),'status');
+    }'''
+    page.evaluate(choose,['한국어',*[f'그 사람은 등불을 {n}번 들었다.' for n in range(12)]])
+    expect(layer).to_have_count(0)
+    assert worker.evaluate(status) == 'nonEnglish'
+    page.evaluate(choose,['영어(CC)','We are waiting.'])
+    expect(layer).to_be_visible()
+    page.evaluate(choose,['끄기',''])
+    assert worker.evaluate(status) == 'subtitlesOff'
     page.close()
     added = [key for key in worker.evaluate('chrome.storage.local.get()') if key not in before]
     worker.evaluate('keys => chrome.storage.local.remove(keys)',added)

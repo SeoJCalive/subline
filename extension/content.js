@@ -3,7 +3,7 @@
   const url = chrome.runtime.getURL.bind(chrome.runtime);
   let status = 'preparing', store, draw, analyze, current, result, running, last = '', episodeId, paused = false;
   let selectLanguage, activeTag, languageChange, initializationFailed = false;
-  let track, recent, foreign, doubt = false;
+  let track, recent, foreign, doubt = false, choice = null;
   const host = document.createElement('subline-view');
   host.style.cssText = 'all:initial;inset:0;pointer-events:none;user-select:text;display:block';
   const root = host.attachShadow({mode:'closed'});
@@ -157,6 +157,14 @@
       }
     } finally { running = false; }
   }
+  // The menu marks the chosen subtitle only in the name of its row, and tells the language only by its label.
+  function readMenu() {
+    const row = document.querySelector('[data-uia^="subtitle-item-selected"]'), label = row?.textContent.trim();
+    if (!label || label === choice?.label) return;
+    const english = new Intl.DisplayNames([document.documentElement.lang || 'en'],{type:'language'}).of('en');
+    const language = label.toLowerCase().includes(english.toLowerCase()) ? 'en' : null;
+    choice = {label, language, off:!language && row.matches(':first-child')};
+  }
   // The player does not always tell which language is on. One caption is weak evidence: Korean ones
   // have English letters (FBI가 왔어요) and English ones quote 김치. Judge by the last ten as well.
   // Next to other letters, or after another language, names alone (New York) are no English either.
@@ -197,8 +205,9 @@
         clearCue(analyze ? 'waitingEnglish' : 'preparing');
         root.querySelector('.sl-lookup')?.remove();
         episodeId = next.episode.id;
-        track = null;
+        track = choice = null;
       }
+      readMenu();
       const shifted = measureControls();
       if (next.status === 'seeking') return clearCue(next.status);
       if (next.status) {
@@ -206,18 +215,19 @@
         return reset(next.status);
       }
       const {visibleText:text, nodes} = next;
-      if (track !== next.track) {
-        ({track} = next);
+      const language = next.language || choice?.language, chosen = next.track || choice?.label;
+      if (track !== chosen) {
+        track = chosen;
         recent = [];
         foreign = false;
       }
       if (text && text !== recent.at(-1)) {
         recent = [...recent.slice(-19),text];
-        if (!next.language && recent.length > 9) detect();
+        if (!language && recent.length > 9) detect();
       }
-      if (!/[a-z]/i.test(text) || !next.language && !english(text)) {
+      if (!/[a-z]/i.test(text) || !language && !english(text)) {
         if (current) { current = result = null; restore(); }
-        status = /\p{L}/u.test(text) ? 'nonEnglish' : analyze ? 'waitingEnglish' : 'preparing';
+        status = /\p{L}/u.test(text) ? 'nonEnglish' : choice?.off ? 'subtitlesOff' : analyze ? 'waitingEnglish' : 'preparing';
         if (status === 'nonEnglish') doubt = true;
         return;
       }
