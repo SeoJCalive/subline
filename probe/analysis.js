@@ -1419,6 +1419,8 @@
           behind.deprel = calls ? 'vocative' : 'obl:unmarked';
           continue;
         }
+        // And then I dropped off the kids: behind a particle that belongs to the verb, a noun by itself is its object.
+        if (t.deprel === 'compound:prt' && behind.deprel === 'obl' && !object && behind.upos === 'NOUN' && !ofKind(behind, 'time')) behind.deprel = 'obj';
         // He ended up a hero is one, and It turned out a mess was one. They turned out the lights: no person is a light.
         const who = tokens.find(v => v.head === verb.id && v.deprel === 'nsubj');
         if (t.deprel === 'compound:prt' && becomes.test(lemma + ' ' + part) && !ofKind(behind, 'time') && (lemma === 'end' || who && isAnimate(who) === isAnimate(behind) &&
