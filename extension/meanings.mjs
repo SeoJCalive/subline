@@ -142,9 +142,10 @@ const interrogative = /^(?:what|who|whom|which|where|when|why|how)$/i;
 
 // Come on! and Break a leg! are things to say: they take no subject, auxiliary or inflection.
 // Boys, come on! calls them, for one comma never parts a subject from its verb, and in Come on, we have to go they do something else.
+// Everybody come on! calls them too, for otherwise everybody comes on.
 export const spoken = (word, t, tokens, text) => t.surface.toLowerCase() === word.split(' ')[0] &&
   !tokens.some(c => c.parent === t && /^(?:nsubj|aux|mark)/.test(c.deprel) && c.ranges[0][0] < t.ranges[0][0] &&
-    !(c.deprel === 'nsubj' && /^[^,]*,[^,]*$/.test(text.slice(c.ranges[0][1],t.ranges[0][0]))));
+    !(c.deprel === 'nsubj' && (/^[^,]*,[^,]*$/.test(text.slice(c.ranges[0][1],t.ranges[0][0])) || /^every(?:one|body)$/i.test(c.surface) && !/^[xc]comp$/.test(t.deprel))));
 // A verb phrase glossed as an utterance, not as a verb or a modifier, is one of those. He broke a leg isn't,
 // and I'll take it easy needs the gloss of a verb.
 function phrasing(word, entries, t, tokens, {predicate, modifier}, inflected, text) {

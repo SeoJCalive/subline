@@ -171,7 +171,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         const next = sentence.tokens[i+1];
         const head = sentence.tokens[t.head-1];
         const kids = sentence.tokens.filter(child => child.head === t.id), taken = kids.find(child => child.deprel === 'obj');
-        const be = kids.some(child => /^(?:aux|cop)/.test(child.deprel) && /^(?:['’](?:m|re|s)|am|is|are|was|were|be|been|being|get|gets|got|getting)$/i.test(child.form));
+        const be = settled[n].tokens.some(child => child.head === t.id && /^(?:aux|cop)/.test(child.deprel) && /^(?:['’](?:m|re|s)|am|is|are|was|were|be|been|being|get|gets|got|getting)$/i.test(child.form));
         // I'll sweeten the pot, Don't baby me: what takes an object, and is no such adjective or preposition, is a verb.
         // They were gone: behind be the meaning reads the word as the name above it does.
         let upos = taken && /^(?:NOUN|ADJ|ADP)$/.test(t.upos) && usable && index.entries[t.form.toLowerCase()+'|verb'] &&
@@ -182,6 +182,8 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         else if (full && t.deprel === 'compound' && readings(index,full.word,['adj']).length) upos = 'ADJ';
         else if (/^like$/i.test(t.form) && (/^(?:INTJ|ADJ|ADV|AUX)$/.test(upos) || upos === 'VERB' && /(?:['’]s|\b(?:is|are|was|were|be|been))\s+$/i.test(text.slice(0,a))))
           upos = pausing(text,a,b) ? 'INTJ' : upos === 'ADJ' ? upos : 'ADP';
+        // C'mon! The parser may take a cry for a name.
+        else if (upos === 'PROPN' && usable && pausing(text,a,b) && readings(index,surfaceKey({surface:t.form})).map(r => r.pos).join() === 'intj') upos = 'INTJ';
         // Daddy, look! The parser may take whoever is called for a cry.
         else if (upos === 'INTJ' && usable && api.isKind(t.form,index,...index.kinds.family)) upos = 'NOUN';
         // I'm Bear: nobody is a bare verb.
