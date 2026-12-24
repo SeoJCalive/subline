@@ -1,6 +1,6 @@
-// One word is written in many ways: goin', 'em, coulda, Lemme. The parser, the rules and the dictionary read its
+// One word is written in many ways: goin', 'em, Lemme, soooo. The parser, the rules and the dictionary read its
 // usual spelling, and what they find is put back on the words as the subtitle has them.
-import {cutWord, fullWord, lexemes, merge, readings} from './meanings.mjs';
+import {cutWord, fullWord, lexemes, merge, readings, verbRoot} from './meanings.mjs';
 
 // Marks of one width that say the same.
 const marks = {'’':"'",'‘':"'",'“':'"','”':'"','‐':'-','‑':'-'};
@@ -19,6 +19,18 @@ const merged = {
 // The expression that the adverb stands for: sort of famous.
 const phrases = {kinda:'kind of',sorta:'sort of'};
 
+// The 1st floor, but June 1st.
+const ordinals = {'1st':'first','2nd':'second','3rd':'third'}, month = /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+$/;
+
+const known = (index, word) => readings(index,word).length > 0 || index.verbs.has(word) || !!verbRoot(index,word);
+// Sooo is so, and goood is good. Mmm, World War III and AAA are written so.
+function unstretched(index, word) {
+  if (!/(\p{L})\1\1/iu.test(word) || /^(\p{L})\1+$/iu.test(word)) return;
+  const [twice,once] = ['$1$1','$1'].map(kept => word.replace(/(\p{L})\1{2,}/giu,kept));
+  // Ohhh is oh, although ohh is written as well.
+  return [twice,once].find(short => known(index,short.toLowerCase()) && readings(index,short.toLowerCase()).some(r => r.pos !== 'intj')) ||
+    [once,twice].find(short => known(index,short.toLowerCase()));
+}
 // Without its apostrophe a short form is one only if it is no other word: em, til and coulda, but not cause and bout.
 function shortForm(index, word) {
   if (['noun','verb','adj','adv','intj'].some(pos => index.entries[word+'|'+pos])) return;
@@ -48,10 +60,11 @@ export function respell(written, index) {
       edit(from,to,letters(plain,word),key);
       continue;
     }
+    if (Object.hasOwn(ordinals,lower) && /^\s+\p{Ll}/u.test(text.slice(to)) && !month.test(text.slice(0,at))) edit(from,to,ordinals[lower]);
     // 'S and 're stand apart from their word at times.
     if (!index || /^(?:s|m|re|ve|ll|d|t)$/.test(lower)) continue;
     const cut = cutWord(index,written,from,to), marked = cut !== lower && cut !== "'"+lower+"'";
-    const plain = marked ? fullWord(index,cut)?.word : shortForm(index,lower);
+    const plain = marked ? fullWord(index,cut)?.word : unstretched(index,word) ?? shortForm(index,lower);
     if (!plain || plain === lower) continue;
     if (marked && cut.startsWith("'")) from--;
     if (marked && cut.endsWith("'")) to++;
