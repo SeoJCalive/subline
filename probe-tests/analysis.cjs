@@ -189,6 +189,9 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   // Go around annoying people, but He danced around burning trees.
   const around = (verb, doing, noun) => settle([verb,'VERB','root',0],['around','ADP','case',4],[doing,'ADJ','amod',4],[noun,'NOUN','obl',1]).slice(1).map(t => t.upos + t.head);
   assert.deepEqual([around('go','diagnosing','strangers'),around('danced','burning','trees')], [['ADV1','VERB1','NOUN3'],['ADP4','ADJ4','NOUN1']]);
+  // Got elected captain, but got stolen goods.
+  const got = (done, noun) => settle(['He','PRON','nsubj',2],['got','VERB','root',0],[done,'VERB','amod',4],[noun,'NOUN','obj',2]).slice(2).map(t => t.deprel + t.head);
+  assert.deepEqual([got('elected','captain'),got('fried','chicken')], [['xcomp2','xcomp2'],['amod4','obj2']]);
   // The rope he used to open crates may be a tool. The rope he used to hold, the man he used to help and the bar where he sold drinks are none.
   const employed = (front, more, object) => !!settle([front,'NOUN','root',0],...more ? [[more,'ADV','advmod',4]] : [],['he','PRON','nsubj',more ? 4 : 3],['used','VERB','acl:relcl',1],
     ['to','PART','mark',more ? 6 : 5],['open','VERB','xcomp',more ? 4 : 3],...object ? [['crates','NOUN','obj',more ? 6 : 5]] : []).find(t => t.form === 'used').employed;

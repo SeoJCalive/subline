@@ -1315,6 +1315,20 @@
           Object.assign(noun, {head: after.id, deprel: 'obj'});
         }
       }
+      // Got elected mayor: nobody gets a mayor without an article. What one is elected and what one is then are said of the subject.
+      // But He got fried chicken.
+      const role = /^(?:get|gets|got|gotten|getting)$/.test(form) && after?.upos === 'VERB' && !/ing$/.test(word(after.form)) &&
+        tokens.find(v => v.id > after.id && v.upos === 'NOUN' && (after.head === v.id && after.deprel === 'amod' || v.head === after.id && v.deprel === 'obj'));
+      if (role && (isPerson(role) || ofKind(role, 'human', 'family') || /^(?:appointed|crowned|declared|elected|named|proclaimed|voted)$/.test(word(after.form))) && !index.forms[word(role.form) + '|noun'] && tokens.slice(after.id, role.id - 1).every(v => v.deprel === 'compound')) {
+        if (t.head === after.id) {
+          for (const v of tokens) if (v.head === after.id && v.id < t.id) v.head = t.id;
+          Object.assign(t, after.deprel === 'amod' ? {head: role.head, deprel: role.deprel} : {head: after.head, deprel: after.deprel});
+          if (/^(?:how|when|why|where)$/.test(word(tokens[t.head - 1]?.form ?? ''))) hang(tokens, tokens[t.head - 1], t).deprel = 'advmod';
+        }
+        t.upos = 'VERB';
+        Object.assign(after, {upos: 'ADJ', head: t.id, deprel: 'xcomp'});
+        Object.assign(role, {head: t.id, deprel: 'xcomp'});
+      }
       if (after && word(after.form) === 'to') {
         const behind = tokens.slice(after.id).find(v => v.upos !== 'ADV'), what = behind && word(behind.form);
         const plain = /^(?:VERB|AUX)$/.test(behind?.upos) && headword(what, 'verb') === what;
