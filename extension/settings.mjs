@@ -1,7 +1,7 @@
 import {appearance, complete, forget, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
 import {draw, glossed, legible, narrowVideo, readings, listPicker} from './overlay.mjs';
 import {resolve} from './meanings.mjs';
-import {prepare, wordSearch, wordSenses} from './pipeline.mjs';
+import {namesIn, prepare, wordSearch, wordSenses} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, loadMeanings, packURL, readAsset, readLanguages} from './locale.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -31,6 +31,7 @@ const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shad
   'She stood underneath it.', 'She knows everyone.'];
 const samples = [5,0,6,0,0];
 const fieldSamples = {tense:0,feeling:0,verbs:0,roles:0,slash:0,phrasal:0,pair:3,idiom:4,chunks:6,count:6,posName:6,noun:6,adj:7,adv:7,verb:8,prep:9,other:10};
+// While the parser loads, analyze is undefined. When it fails, null.
 let cue, analyze, selection = 0, activeTab;
 function el(tag, text = '', cls = '') {
   const element = document.createElement(tag);
@@ -432,18 +433,33 @@ changeRule.onchange = async () => {
   changeRule.value = '';
   await apply(() => local.set(changes));
 };
+const typed = () => search.value.trim().toLowerCase().replace(/\s+/g,' ').replaceAll('’',"'");
+// What the subtitles call the words of the search. The answer comes a moment later and draws the list again.
+let heard = {};
+async function hear(query) {
+  if (!analyze || heard.query === query) return;
+  heard = {query};
+  const names = await analyze(query).then(namesIn,() => []);
+  if (heard.query !== query) return;
+  heard.names = names;
+  if (dialog.open && typed() === query) renderList();
+}
 // One row shape for the whole dictionary: words already in the list and new ones differ only in their state.
 function renderList() {
   const current = editingRules ? exceptions : saved;
   const rows = withRemoved(current);
-  const query = search.value.trim().toLowerCase().replace(/\s+/g,' ').replaceAll('’',"'");
+  const query = typed(), focused = document.activeElement;
   sort.disabled = !rows.length || !!query;
   $('#listStatus').className = '';
   $('#listStatus').textContent = '';
-  let shown = [], more = false;
+  let shown = [], more = false, waiting = false;
   if (query) {
     if (dictionary) lookup ??= wordSearch(dictionary);
-    const found = dictionary ? lookup(query,resultLimit) : {matches:[],beyond:[]};
+    const answer = heard.query === query && heard.names, names = answer || [];
+    const found = dictionary ? lookup(query,resultLimit,names) : {matches:[],beyond:[]};
+    // What stands in the dictionary as it was typed needs no second look.
+    waiting = !answer && analyze !== null && !found.matches.some(item => item.tier < 2);
+    if (waiting) hear(query);
     const mine = new Map(rows.map(row => [row.word,row])), beyond = new Set(found.beyond);
     more = found.beyond.some(word => !mine.has(word));
     shown = found.matches.map(item => ({word:item.word,tier:item.tier,item,row:mine.get(item.word)}));
@@ -451,8 +467,8 @@ function renderList() {
     // Never hide a word that is already in the list, even when the dictionary has no entry for it.
     for (const row of rows) {
       const word = row.word, lower = word.toLowerCase();
-      if (known.has(word) || !lower.includes(query) && !beyond.has(word)) continue;
-      shown.push({word,row,tier:lower.startsWith(query) ? 2 : (' '+lower).includes(' '+query) ? 3 : 4});
+      if (known.has(word) || !lower.includes(query) && !beyond.has(word) && !names.includes(word)) continue;
+      shown.push({word,row,tier:names.includes(word) ? 1 : lower.startsWith(query) ? 2 : (' '+lower).includes(' '+query) ? 3 : 4});
     }
     shown.sort((a,b) => a.tier-b.tier || a.word.length-b.word.length || a.word.localeCompare(b.word,'en'));
   } else shown = sortRows(rows,sort.value).map(row => ({word:row.word,row}));
@@ -470,7 +486,6 @@ function renderList() {
     // Enter on a word that is already in the list must not land on its remove button.
     if (first && !first.classList.contains('remove')) first.focus();
   };
-  const focused = document.activeElement;
   const focusedWord = focused.closest('#list .line')?.querySelector('b').textContent;
   const open = opened(list);
   list.replaceChildren();
@@ -529,10 +544,11 @@ function renderList() {
   $('#empty').hidden = !!shown.length && !partial;
   $('#empty').classList.toggle('plain',!!query);
   $('#empty').classList.toggle('partial',!!shown.length);
-  const missing = dictionary === undefined ? copy.loading : dictionary ? copy.noResults : locale.lookupText.unavailable;
+  const missing = dictionary === undefined || !analyze && waiting ? copy.loading : dictionary ? copy.noResults : locale.lookupText.unavailable;
   if (!query) $('#empty').textContent = editingRules ? copy.emptyRules : copy.empty;
   else if (/\p{Script=Hangul}/u.test(query)) $('#empty').textContent = copy.searchEnglish;
-  else $('#empty').textContent = bulk.hidden ? missing : copy.noMatches;
+  // Until the subtitles have answered, nothing is said to be missing.
+  else $('#empty').textContent = analyze && waiting ? '' : bulk.hidden || waiting ? missing : copy.noMatches;
 }
 function openList(isRule) {
   editingRules = isRule;
@@ -758,8 +774,11 @@ if (!reloadLanguage()) {
       lists();
     });
     analyze = await prepare(tag,locale,meanings);
+    lists();
     await example($('#sample').selectedIndex);
   } catch (error) {
+    analyze = null;
+    lists();
     $('#preview').textContent = copy.exampleError;
     console.error(error);
   }

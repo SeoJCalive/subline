@@ -22,6 +22,15 @@ export function wordSenses(index) {
   return word => index ? headwordSenses(index,word,corrected,reviewed) : [];
 }
 
+// What the subtitles call the words of a search: gave it up, made fun of him and coffee. are looked up as they are there.
+// First what covers the most of it. Two words that only stand side by side are neither of them.
+export function namesIn({text, words}) {
+  const found = [...text.matchAll(lexemes)], from = found[0]?.index, to = found.at(-1)?.index+found.at(-1)?.[0].length;
+  const length = ({ranges}) => ranges.at(-1)[1]-ranges[0][0];
+  return [...new Set(words.filter(w => w.family || w.ranges[0][0] <= from && to <= w.ranges.at(-1)[1])
+    .sort((a,b) => length(b)-length(a) || b.word.length-a.word.length).map(w => w.word))];
+}
+
 // Tiers: 0 the word itself, 1 a word it inflects (bee / be), 2 begins with the query,
 // 3 has a word that begins with it (give up / up), 4 contains it.
 export function wordSearch(index) {
@@ -30,9 +39,10 @@ export function wordSearch(index) {
   // Laptop is also found as lap top.
   const spaced = Object.entries(index.forms).map(([form,word]) => [form.split('|')[0],word])
     .filter(([form,word]) => form !== word && form.includes(' ') && form.replaceAll(' ','') === word);
+  const plain = text => text.replaceAll('-',' ');
   const sensesOf = wordSenses(index);
   const titled = name => index.variants?.titles?.[name] || name;
-  return (query, limit = 0) => {
+  return (query, limit = 0, seen = []) => {
     const matches = new Map();
     function add(name, tier) {
       const word = titled(name);
@@ -43,9 +53,11 @@ export function wordSearch(index) {
     const prefix = root && rest.length ? [root,...rest].join(' ') : query;
     // A literal headword can also be another word's inflection (bore / bear).
     for (const key of new Set([query,prefix,query.includes("'") && fullWord(index,query)?.word || query])) {
-      if (sensesOf(key).length) add(key,0);
+      // She's is a word of its own to the subtitles, and mom's is mom.
+      if (!hosted.test(key) && sensesOf(key).length) add(key,0);
       for (const {word} of readings(index,key)) add(word,word === key ? 0 : 1);
     }
+    for (const [i,name] of seen.entries()) if (sensesOf(name).length) add(name,i ? 1 : 0);
     const slots = limit - matches.size;
     let beyond = [];
     if (slots > 0) {
@@ -57,13 +69,19 @@ export function wordSearch(index) {
         listed.add(word);
       };
       for (const [form,word] of spaced) if (query.includes(' ') && form.startsWith(query)) put(word,0);
-      const bounded = [' '+query,' '+prefix];
-      for (const word of words) {
-        const tier = word.startsWith(query) || word.startsWith(prefix) ? 0
-          : bounded.some(part => word.includes(part)) ? 1
-          : query.length > 1 && (word.includes(query) || word.includes(prefix)) ? 2 : -1;
-        if (tier >= 0) put(word,tier);
-      }
+      const scan = (query, prefix, written) => {
+        const bounded = [' '+query,' '+prefix];
+        for (const name of words) {
+          const word = written(name);
+          const tier = word.startsWith(query) || word.startsWith(prefix) ? 0
+            : bounded.some(part => word.includes(part)) ? 1
+            : query.length > 1 && (word.includes(query) || word.includes(prefix)) ? 2 : -1;
+          if (tier >= 0) put(name,tier);
+        }
+      };
+      scan(query,prefix,word => word);
+      // Mother in law is found as mother-in-law, and ice-cr as ice cream.
+      if (/[ -]/.test(query) && !listed.size) scan(plain(query),plain(prefix),plain);
       // Each kind of match keeps a share of the slots, so a short word cannot crowd out the expressions that contain it.
       let room = slots;
       const taken = tiers.map((list,i) => {

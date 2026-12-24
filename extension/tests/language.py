@@ -1398,9 +1398,23 @@ def check_list_meanings(ui,worker):
     expect(ui.locator('#list b').first).to_have_text('bore')
     expect(row('bore').locator('.reading-summary')).to_contain_text('지루하게 하다')
     expect(row('bear').locator('.reading-summary')).to_contain_text('곰')
-    for query, word in [('lap t','laptop'),("darlin'",'darling'),('constr','construct'),('constructor','constructor')]:
+    for query, word in [('lap t','laptop'),("darlin'",'darling'),('constr','construct'),('constructor','constructor'),
+                        # As a subtitle has it, around an object, inflected, hyphenated or with its punctuation.
+                        ('picked him up','pick up'),('Turned the offer down.','turn down'),('kept an eye on her','keep an eye on'),
+                        ('hot-dog','hot dog'),('father in law','father-in-law'),('coffee!','coffee')]:
         search.fill(query)
         expect(row(word)).to_be_visible()
+    search.fill('turn the table blue')
+    expect(ui.locator('#empty')).to_have_text('사전에 없는 단어나 표현입니다.')
+    # So are the words of my own list.
+    worker.evaluate('() => chrome.storage.local.set({"rule:pick up":"hide"})')
+    ui.locator('#choose').click()
+    search.fill('picked him up')
+    expect(row('pick up')).to_be_visible()
+    search.fill('put him up')
+    expect(ui.locator('#empty')).to_have_text('목록에 없는 단어입니다.')
+    ui.locator('#stopChoosing').click()
+    worker.evaluate('() => chrome.storage.local.remove("rule:pick up")')
     # Names that share a line share its slot, and a list that shows every match does not promise more.
     count = ui.locator('#list > small')
     for query in ['high','bag']:
