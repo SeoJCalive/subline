@@ -237,7 +237,28 @@ async function integration() {
   }
   assert.deepEqual(only('Are there seats?', [
     ['Are', 'VERB', 0, 'root'], ['there', 'PRON', 1, 'expl'], ['seats', 'NOUN', 1, 'nsubj'],
-  ], 'role'), [['subject', [[4, 9]]]]);
+  ], 'role'), [['subject', [[10, 15]]]]);
+  assert.deepEqual(only("There's a bug in my soup.", [
+    ['There', 'PRON', 2, 'expl'], ["'s", 'VERB', 0, 'root'], ['a', 'DET', 4, 'det'], ['bug', 'NOUN', 2, 'nsubj'],
+    ['in', 'ADP', 7, 'case'], ['my', 'PRON', 7, 'nmod:poss'], ['soup', 'NOUN', 2, 'obl'],
+  ], 'role'), [['subject', [[8, 13]]]]);
+  const party = [
+    ['Is', 'VERB', 0, 'root'], ['there', 'PRON', 1, 'expl'], ['going', 'VERB', 1, 'nsubj'], ['to', 'PART', 5, 'mark'],
+    ['be', 'VERB', 3, 'xcomp'], ['a', 'DET', 7, 'det'], ['party', 'NOUN', 5, 'nsubj'],
+  ];
+  assert.deepEqual(only('Is there going to be a party?', party, 'role'), [['subject', [[21, 28]]]]);
+  assert.deepEqual(only('Is there going to be a party?', party, 'form'), [['simple-future', [[0, 2], [9, 20]]]]);
+  assert.deepEqual(only("There's got to be a way.", [
+    ['There', 'PRON', 3, 'expl'], ["'s", 'VERB', 3, 'nsubj'], ['got', 'VERB', 0, 'root'], ['to', 'PART', 7, 'mark'],
+    ['be', 'VERB', 7, 'cop'], ['a', 'DET', 7, 'det'], ['way', 'NOUN', 3, 'xcomp'],
+  ], 'role'), [['subject', [[18, 23]]]]);
+  assert.deepEqual(only('There were only three left.', [
+    ['There', 'PRON', 2, 'expl'], ['were', 'VERB', 0, 'root'], ['only', 'ADV', 4, 'advmod'],
+    ['three', 'NUM', 5, 'nsubj:pass'], ['left', 'VERB', 2, 'nsubj'],
+  ], 'role'), [['subject', [[11, 21]]]]);
+  assert.deepEqual(only("There's always tomorrow.", [
+    ['There', 'PRON', 2, 'expl'], ["'s", 'VERB', 0, 'root'], ['always', 'ADV', 2, 'advmod'], ['tomorrow', 'NOUN', 2, 'obl:unmarked'],
+  ], 'role'), [['subject', [[15, 23]]]]);
   assert.deepEqual(only('There she was.', [
     ['There', 'PRON', 3, 'expl'], ['she', 'PRON', 3, 'nsubj'], ['was', 'VERB', 0, 'root'],
   ], 'role'), [['subject', [[6, 9]]]]);
@@ -262,7 +283,7 @@ async function integration() {
   assert.deepEqual(only('There seems to be a leak.', [
     ['There', 'PRON', 2, 'expl'], ['seems', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'],
     ['be', 'VERB', 2, 'xcomp'], ['a', 'DET', 6, 'det'], ['leak', 'NOUN', 4, 'nsubj'],
-  ], 'role'), [['subject', [[0, 5]]]]);
+  ], 'role'), [['subject', [[18, 24]]]]);
   assert.deepEqual(only('There goes the ferry.', [
     ['There', 'PRON', 2, 'expl'], ['goes', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['ferry', 'NOUN', 2, 'nsubj'],
   ], 'role'), [['subject', [[11, 20]]]]);

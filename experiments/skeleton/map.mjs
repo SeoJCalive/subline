@@ -18,6 +18,46 @@ const particle = token => token.deprel === 'compound:prt' || token.deprel === 'a
 const labels = () => ({ role: [], boundary: [], chunk: [], form: [] });
 
 // Correct the dependency before assigning ownership; preserve the noun's external role.
+// There's going to be a party: what stands before to be is the verb, and the noun behind be is the subject.
+// There were only three left: left is said of the three.
+function settleThere(tokens) {
+  const helps = t => be.test(surface(t)) || /^(?:has|have|had|'ve|'d)$/.test(surface(t));
+  const light = t => helps(t) || /^(?:ADV|PART)$/.test(t.upos) && surface(t) !== 'to';
+  for (const there of tokens) {
+    if (surface(there) !== 'there' || base(there) !== 'expl') continue;
+    const to = tokens.find(t => t.id > there.id && surface(t) === 'to' && tokens[t.id] && surface(tokens[t.id]) === 'be');
+    const verb = to && tokens[to.id - 2];
+    const front = tokens[there.id - 2] && surface(tokens[there.id - 2]) === "n't" ? there.id - 3 : there.id - 2;
+    const around = verb && verb !== there ? [tokens[front], ...tokens.slice(there.id, verb.id - 1)].filter(Boolean) : [];
+    if (verb && verb !== there && /^(?:VERB|ADJ|AUX)$/.test(verb.upos) && !be.test(surface(verb)) && tokens.slice(there.id, verb.id - 1).every(light)) {
+      const exist = tokens[to.id], auxiliaries = around.filter(helps);
+      const outer = auxiliaries.find(t => t.id === verb.head);
+      if (outer) Object.assign(verb, { head: outer.head, deprel: outer.deprel });
+      for (const t of tokens) if (t !== verb && auxiliaries.some(a => a.id === t.head)) t.head = verb.id;
+      for (const t of auxiliaries) Object.assign(t, { head: verb.id, upos: 'AUX' }, !/^(?:aux|cop)$/.test(base(t)) && { deprel: verb.upos === 'ADJ' ? 'cop' : 'aux' });
+      const noun = tokens.find(t => t.id > exist.id && nominal.test(t.upos) && [verb.id, exist.id].includes(t.head) && /^(?:xcomp|nsubj|obj)$/.test(base(t)));
+      if (noun) {
+        for (const t of tokens) if (t.head === noun.id && t.id < exist.id) t.head = exist.id;
+        Object.assign(noun, { head: exist.id, deprel: 'nsubj' });
+      }
+      Object.assign(there, { head: verb.id });
+      Object.assign(exist, { head: verb.id, deprel: 'xcomp', upos: 'VERB' });
+      Object.assign(to, { head: exist.id, deprel: 'mark' });
+    }
+    const left = tokens.find(t => t.id > there.id && surface(t) === 'left'), many = left && tokens[left.id - 2];
+    const exist = many && tokens.findLast(t => t.id < many.id && be.test(surface(t)));
+    if (!exist || !(there.head === left.id || left.head === exist.id && base(left) === 'nsubj') || !tokens.slice(Math.max(exist.id, there.id), many.id - 1).every(light)) continue;
+    if (there.head === left.id) {
+      Object.assign(exist, { head: left.head, deprel: left.deprel, upos: 'VERB' });
+      for (const t of tokens) if (t.head === left.id && t !== many) t.head = exist.id;
+    }
+    const mistaken = tokens.find(t => t.head === exist.id && surface(t) === "n't");
+    if (mistaken) mistaken.deprel = 'advmod';
+    Object.assign(many, { head: exist.id, deprel: 'nsubj', upos: nominal.test(many.upos) ? many.upos : 'PRON' });
+    Object.assign(left, { head: many.id, deprel: 'acl', upos: 'VERB' });
+  }
+}
+
 function settleAdjacent(tokens, text) {
   for (const t of tokens) {
     const next = tokens[t.id];
@@ -246,6 +286,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       if (t.deprel === 'mark' && /^(?:PRON|PROPN)$/.test(t.upos) || t.deprel === 'nmod:poss' && t.head !== t.id + 1 && /^(?:i|you|he|she|it|we|they)$/.test(surface(t)) ||
           t.id === 2 && surface(t) === 'that' && be.test(surface(parsed[0])) && /^(?:mark|case)$/.test(t.deprel)) return { ...t, deprel: 'nsubj' };
       if (t.deprel === 'case' && /^(?:my|your|his|her|our|their)$/.test(surface(t))) return { ...t, deprel: 'nmod:poss' };
+      if (base(t) === 'nsubj' && surface(t) === 'there') return { ...t, deprel: 'expl' };
       // Who else knows: else is said of the word before it.
       if (surface(t) === 'else' && /^(?:PRON|ADV)$/.test(parsed[t.id - 2]?.upos) && parsed[t.id - 2].head !== t.id) return { ...t, head: t.id - 1, deprel: 'advmod' };
       // I'm not like you: after be, like is no verb.
@@ -315,6 +356,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         Object.assign(verb, { head: question.id, deprel: 'cop' });
       }
     }
+    settleThere(tokens);
     settleAdjacent(tokens, text);
     settleFixed(tokens, text, listedParticle);
     const children = new Map();
@@ -498,7 +540,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     // There seems to be a mistake: the subject hangs on the last verb.
     const postponed = head => {
       const subject = kids(head).find(d => d.deprel === 'nsubj' && surface(d) !== "n't");
-      const next = !subject && kids(head).find(d => d.deprel === 'xcomp' || surface(d) === 'going');
+      const next = !subject && kids(head).find(d => d.deprel === 'xcomp');
       return next ? postponed(next) : [head, subject];
     };
     // The parser calls the one that is told or paid an indirect object even where the verb has no other: Trust me.
@@ -535,18 +577,16 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       } else if (base(t) === 'expl' && surface(t) === 'there') {
         const [head, nsubj] = postponed(tokens[t.head - 1]);
         const existential = be.test(surface(head));
-        const subject = nsubj ?? (existential ? null : kids(head).find(d => d.deprel === 'obj'));
+        // There's always tomorrow, There's so much to do: with no other noun, what follows be is there.
+        const subject = nsubj ?? kids(head).find(d => d.deprel === 'obj' || existential && t.id < d.id && head.id < d.id &&
+          (d.deprel === 'obl:unmarked' || d.deprel === 'advmod' && d.upos === 'ADJ') &&
+          tokens.slice(Math.max(head.id, t.id), first(phrase(d)) - 1).every(b => /^(?:ADV|PART)$/.test(b.upos)));
         // Are you there?: a subject before there leaves there as the place.
         const placed = subject && subject.start < t.start;
-        // Existential be keeps its grammatical subject, even in inversion. In
-        // "there she stood" and "there goes the bus", there denotes a place.
-        if (subject && (!existential || placed || subject.start < head.start)) {
-          add('adverbial', [t]);
-          add('subject', phrase(subject));
-        } else {
-          add('subject', [t]);
-          if (subject) add(null, phrase(subject));
-        }
+        // In "there she stood" and "there goes the bus", there denotes a place. In There's a bug and Is there a bug?
+        // it only holds the place of the subject, which is the noun that be agrees with.
+        add(subject && (!existential || placed || subject.start < head.start) ? 'adverbial' : null, [t]);
+        if (subject) add('subject', phrase(subject));
       }
       if (t.deprel === 'nsubj') {
         const head = tokens[t.head - 1], subjects = kids(head).filter(d => d.deprel === 'nsubj');

@@ -32,6 +32,7 @@
 - 시제 이름과 뜻: 습관인지 도구인지 가릴 수 없는 `the knife he used to cut it`에는 `과거 습관`을, 일어나지 않은 일인 `If I had known`에는 `그보다 더 전에`를 붙이지 않습니다. `be gone`에도 뜻을 붙이지 않습니다. `They come in from Rockford to play.`의 `to play`에 `to부정사`가 붙습니다.
 - 뜻: `Get over here!`, `Come up here.`처럼 어디로 오라는 말에 `극복하다`, `생기다` 같은 구동사 뜻을 붙이지 않습니다.
 - 끊어 읽기와 이름: `Thanks for joining us.`의 `for`와 `joining`을 끊지 않고 `for joining`을 `동명사구`로 부릅니다. `Have you ever heard of it?`에 `I have not.`이라고 답하면 `have not`은 `현재완료`입니다. `Get back here!`와 `Did you get your bag back?`에 밑줄과 `돌아오다`, `되찾다`가 붙습니다.
+- 문장 구조의 이름: `There's a bug in my soup.`, `Is there a bug?`처럼 무엇이 있다고 말하는 문장에서는 `there`가 아니라 `a bug`에 `주어`가 붙습니다. `Is there going to be a problem?`의 시제는 `미래`로 묶이고, `There were only three left.`의 `left`에는 `주어`가 붙지 않습니다.
 - 업데이트한 뒤 `is`와 함께 담아 둔 `was`, `were`가 뜻 없이 남던 것을 고쳤습니다.
 - 다음 화로 넘어가면 앞 화에서 연 단어 창이 닫힙니다.
 - 뜻: `suspicious`, `unhappy`, `jeans`처럼 뜻이 없던 흔한 단어 약 4,200개와 `next`의 `다음에`처럼 빠져 있던 품사의 뜻을 채웠습니다. `beautifully`, `visibly`, `tragically`처럼 형용사에서 온 부사에도 뜻이 나옵니다.

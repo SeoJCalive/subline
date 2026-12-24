@@ -418,8 +418,8 @@
       if (!/^(?:VERB|AUX)$/.test(t.upos)) return tag(term, 'Auxiliary') ? term : {...term, tags, verbal: false, subject: /^nsubj/.test(t.deprel), adverbial: t.deprel === 'advmod' && !tag(term, 'Particle')};
       // There have been reported cases: the participle belongs to its noun.
       if (t.deprel === 'amod' && verb.start > t.start) return {...term, verbal: false};
-      // Are there seats left? asks with a main verb, which takes no participle.
-      if (!auxiliary(t) && be.test(form)) return {...term, verbal: true, main: true};
+      // Are there seats left? asks with a main verb, which takes no participle. Is there going to be a problem? does not.
+      if (!auxiliary(t) && be.test(form) && !/^(?:n't )?there going to /.test(tokens.slice(t.id, t.id + 5).map(v => word(v.form) + ' ').join(''))) return {...term, verbal: true, main: true};
       if (t.upos !== 'VERB') return {...term, verbal: true};
       // Came in from Rockford to play, the right to mate: a plain verb that the tree marks with to is an infinitive, even
       // where compromise knows a noun. No name is one.
