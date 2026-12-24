@@ -125,7 +125,12 @@ assert.equal(sense('I have known you.', 'known', 'verb', {lemma:'know'}), '알�
 assert.equal(sense('A little girl.', 'little', 'adj'), '작은');
 assert.equal(sense('Yes, Chief.', 'Chief', 'noun', {deprel:'vocative'}), undefined);
 assert.equal(sense('Our chief arrived.', 'chief', 'noun'), '장');
-Object.assign(conversation.entries, {'patient|noun':['환자'], 'patient|adj':['참을성 있는'], 'man|noun':['남자'], 'record|noun':['기록'], 'break|verb':['깨뜨리다'], 'broke|adj':['돈이 없는']});
+Object.assign(conversation.entries, {'patient|noun':['환자'], 'patient|adj':['참을성 있는'], 'man|noun':['남자'], 'record|noun':['기록'], 'break|verb':['깨뜨리다'], 'broke|adj':['돈이 없는'],
+  'bear|verb':['견디다'], 'born|adj':['태어난'], 'worn|adj':['낡은'], 'wear|verb':['입다']});
+Object.assign(conversation.forms, {'worn|verb':'wear', 'broke|verb':'break'});
+// The dictionary knows born as no form of bear, and worn as one of wear.
+assert.equal(sense('She was born.', 'born', 'verb', {lemma:'bear'}), '태어난');
+assert.equal(sense('It was worn.', 'worn', 'verb', {lemma:'wear'}), '입다');
 assert.equal(sense('A patient man.', 'patient', 'noun', {deprel:'compound',parent:{surface:'man'}}), '참을성 있는');
 assert.equal(sense('A patient record.', 'patient', 'noun', {deprel:'compound',parent:{surface:'record'}}), '환자');
 assert.equal(sense("I'm broke.", 'broke', 'verb', {lemma:'break',passive:true}), '돈이 없는');
@@ -136,8 +141,8 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   const index = {schemaVersion:1, forms:{}, kinds:conversation.kinds, entries:{'head|verb':['향하다'],'head|noun':['머리'],'matter|verb':['중요하다'],'leave|noun':['휴가'],'leave|verb':['떠나다'],
     'put on|verb':['입다'],'coat|noun':['외투'],'table|noun':['테이블'],'weight|noun':['무게'],'come on|verb':['시작되다'],'come on|intj':['어서'],'hold on|verb':['기다리다'],
     'minute|noun':['분'],'rope|noun':['밧줄'],'end up|verb':['결국 되다'],'turn out|verb':['판명되다'],'move in|verb':['이사 오다'],'back off|verb':['물러서다'],
-    'back|verb':['후진하다'],'line up|verb':['줄을 서다'],'dance|verb':['춤추다'],'war|verb':['전쟁하다']},
-    choices:{'lost|adj':[['be ~','잃어버린']],'paid|adj':[['~ leave','유급']]}};
+    'back|verb':['후진하다'],'line up|verb':['줄을 서다'],'dance|verb':['춤추다'],'war|verb':['전쟁하다'],'go to war|verb':['참전하다']},
+    choices:{'lost|adj':[['be ~','잃어버린']],'paid|adj':[['~ leave','유급']],'used|adj':[['~ to','익숙한']]}};
   const settle = (...rows) => {
     const tokens = rows.map(([form,upos,deprel,head], i) => ({id:i+1,form,upos,deprel,head}));
     settleParticles(tokens, {roots:new Map(), heads:new Map()}, index);
@@ -168,6 +173,10 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   assert.equal(settle(['Look','VERB','root',0],['for','SCONJ','mark',5],['someone','PRON','obl',1],['to','PART','mark',5],['help','VERB','acl',3])[1].head, 3);
   // Who's that? asks who that is, and It's him has no question to answer.
   assert.deepEqual(['Who','It'].map(first => settle([first,'PRON','nsubj',2],["'s",'VERB','root',0],['that','PRON','obj',2])[2].deprel), ['nsubj','obj']);
+  // He is used to noise, and a rope is used to open crates.
+  const usedTo = (...rows) => settle(['It','PRON','nsubj',3],['is','AUX','aux',3],['used','VERB','root',0],['to','PART','mark',5],...rows)[2].upos;
+  assert.deepEqual([usedTo(['noise','NOUN','obl',3]),usedTo(['waiting','VERB','xcomp',3]),usedTo(['open','VERB','xcomp',3])], ['ADJ','ADJ','VERB']);
+  assert.equal(settle(['I','PRON','nsubj',2],['used','VERB','root',0],['to','PART','xcomp',2],['.','PUNCT','punct',2])[1].upos, 'VERB');
   // Next door is one place behind a noun and behind a particle.
   const nextDoor = (...rows) => settle(...rows,['next','ADJ','amod',rows.length === 2 ? 2 : 5],['door','NOUN',rows.length === 2 ? 'nmod' : 'obl',2]).map(t => t.deprel).slice(-3);
   assert.deepEqual(nextDoor(['The','DET','det',2],['man','NOUN','root',0]), ['root','amod','flat']);

@@ -198,6 +198,16 @@ with TemporaryDirectory() as directory:
         assert reviewed['variants']['titles']['your majesty'] == 'majesty' and 'your honor' not in reviewed['variants']['titles']
         assert reviewed['units']['tea cup'] == 'noun'
         assert reviewed['tenses']['form']['present-perfect'] and reviewed['tenses']['expression']['used to']
+        # An emptied part of speech has no meaning, no inflection leads to one, and what was saved under the root has a way back.
+        db.execute('SAVEPOINT emptied')
+        db.execute("INSERT INTO form VALUES ('lit','verb','light')")
+        add_glosses(db, [('light', 'verb', '켜다'), ('lit', 'adj', '켜진')])
+        emptied = index.with_name('emptied.csv')
+        for row, leads in [('noun,pin,핀', 'light'), ('verb,lit,', None)]:
+            emptied.write_text(f'pos,lemma,first,second,third\n{row},,\n', encoding='utf-8')
+            lit = build_meanings(db, [emptied], Path(__file__).with_name('general.csv'))
+            assert (lit['forms'].get('lit|verb'), 'lit' in lit['renamed']) == (leads, leads is None)
+        db.execute('ROLLBACK TO emptied')
         # A row that no verb group can use stops the build.
         tenses = index.with_name('tenses.csv')
         for row, valid in [('form,past-perfect,뜻', True), ('expression,have been to,뜻', True), ('form,past-prefect,뜻', False),

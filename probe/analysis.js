@@ -1121,6 +1121,22 @@
       settleAsked(tokens, t);
       settleState(tokens, t, index);
       const after = tokens[t.id], head = tokens[t.head - 1];
+      if (after && word(after.form) === 'to') {
+        const behind = tokens.slice(after.id).find(v => v.upos !== 'ADV'), what = behind && word(behind.form);
+        const plain = /^(?:VERB|AUX)$/.test(behind?.upos) && headword(what, 'verb') === what;
+        // Used to working: no infinitive ends in -ing, so to is what it is in used to it.
+        if (after.deprel === 'mark' && /ing$/.test(what) && /^(?:VERB|AUX)$/.test(behind.upos) && !plain) Object.assign(after, {upos: 'SCONJ', gerund: true});
+        // I'm used to it and A man used to getting his way are not about a use: a participle that the dictionary lists before
+        // that very to is an adjective there, but not in The knife was used to kill her or But I used to.
+        const own = tokens.filter(v => v.head === t.id && v.id < t.id), lead = tokens.slice(0, t.id - 1).findLast(v => !/^(?:ADV|PART)$/.test(v.upos));
+        const isBe = v => be.test(word(v?.form ?? '')) || clitic.test(word(v?.form ?? ''));
+        const aux = own.findLast(v => /^(?:aux|cop)/.test(v.deprel)) ?? (isBe(lead) ? lead : undefined);
+        if (t.upos === 'VERB' && !plain && index.choices?.[form + '|adj']?.some(([beside]) => beside === '~ to') &&
+            (aux ? isBe(aux) : behind && behind.upos !== 'PUNCT' && !own.some(v => /^nsubj/.test(v.deprel) && v.upos === 'PRON') && !/^(?:get|gets|got|gotten|getting)$/.test(word(lead?.form ?? '')))) {
+          t.upos = 'ADJ';
+          if (aux?.head === t.id) aux.deprel = 'cop';
+        }
+      }
       // Come on! Shut up! What the dictionary lists as a cry is one, whatever is asked behind its comma.
       if (t.upos === 'VERB' && after && tokens[after.id]?.upos === 'PUNCT' && index.entries[form + ' ' + word(after.form) + '|intj']) t.cry = true;
       // Thanks for joining us, but He cried, for he had lost it.
@@ -1802,6 +1818,8 @@
         && !/\b(?:to|can|could|will|would|should|did|don't)$/i.test(before)
         && /^(?:i|you|we|he|she|it|they|that|this)\s+\w/i.test(after)))) return;
       if (surface === "let's" || (surface === 'know' && /\byou$/i.test(before) && /^[,.?]/.test(after))) return;
+      // Born is no form of a verb that the dictionary has: what it lists as an adjective alone is one behind be, too.
+      if (pos === 'verb' && index.entries[surface+'|adj'] && !index.entries[surface+'|verb'] && !index.forms[surface+'|verb']) pos = 'adj';
       if (target.upos === 'PROPN' && /^[A-Z][a-z]/.test(target.surface) && personalNames.has(surface) &&
         !/\b(?:a|an|the|my|your|his|her|our|their|this|that|last|next|in|on)$/i.test(before)) return;
       if (pos === 'noun' && !(target.upos === 'NOUN' && /^[a-z]/.test(target.surface)) && /^(?:will|can|may|might|would|could|should|shall|anyone|someone|everyone|anything|something|everything)$/.test(surface)) return;

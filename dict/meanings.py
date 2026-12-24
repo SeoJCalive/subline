@@ -308,7 +308,7 @@ def build_meanings(db, corrections, general=None, language=None):
     # steal an inflection from an established entry, or change its level.
     established = set(entries) if general else None
     reviewed = {}
-    corrected, unordered = set(), language.get('unordered', ())
+    corrected, emptied, unordered = set(), set(), language.get('unordered', ())
     fixed = {}
     for path in tables:
         source['corrections'][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -322,6 +322,7 @@ def build_meanings(db, corrections, general=None, language=None):
                 if not senses:
                     # A reviewer found no use of this part of speech worth showing.
                     entries.pop(key, None)
+                    emptied.add(key)
                     if general:
                         established.discard(key)
                     continue
@@ -376,6 +377,9 @@ def build_meanings(db, corrections, general=None, language=None):
     for surface, pos, lemma in db.execute("SELECT * FROM unrelated ORDER BY surface,pos,lemma"):
         if ' ' not in surface and lemma + '|' + pos in entries and lemma not in renamed[surface]:
             renamed[surface].append(lemma)
+    # Nor does an inflection lead to it: born bears nothing.
+    for key in sorted(emptied - entries.keys() & forms.keys()):
+        renamed[key.split('|')[0]].append(forms.pop(key))
     renamed = {surface: lemmas for surface, lemmas in renamed.items() if lemmas}
     source['changes'] += ' General dialogue and verb review; proper-name collisions (see DATA-LICENSE.md).'
     source['changes'] += ' Indexed multiword names, idiomatic verb frames and product/service compounds.'
