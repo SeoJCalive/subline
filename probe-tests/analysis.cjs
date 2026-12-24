@@ -495,6 +495,8 @@ async function integration() {
     'Tell / them / to wait, / all right?', ['imperative', 'Tell'], ['to-infinitive', 'to wait'], ['object', 'them']);
   agree('Whoever she is, I like her.', [['Whoever', 'PRON', 6, 'advcl'], ['she', 'PRON', 1, 'nsubj'], ['is', 'AUX', 1, 'acl:relcl'], [',', 'PUNCT', 1, 'punct'], ['I', 'PRON', 6, 'nsubj'], ['like', 'VERB', 0, 'root'], ['her', 'PRON', 6, 'obj'], ['.', 'PUNCT', 6, 'punct']],
     'Whoever / she / is, / I / like / her.', ['simple-present', 'is'], ['simple-present', 'like'], ['complement', 'Whoever'], ['subject', 'she'], ['subject', 'I'], ['object', 'her']);
+  agree('It is haunted, so they tell me.', [['It', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], ['haunted', 'ADJ', 0, 'root'], [',', 'PUNCT', 7, 'punct'], ['so', 'ADV', 7, 'advmod'], ['they', 'PRON', 7, 'nsubj'], ['tell', 'VERB', 3, 'parataxis'], ['me', 'PRON', 7, 'iobj'], ['.', 'PUNCT', 3, 'punct']],
+    'It / is / haunted, / so / they / tell / me.', ['simple-present', 'is'], ['simple-present', 'tell'], ['subject', 'It'], ['complement', 'haunted'], ['subject', 'they'], ['object', 'me']);
   agree('He turned the lamp all the way down.', [['He', 'PRON', 2, 'nsubj'], ['turned', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['lamp', 'NOUN', 2, 'obj'], ['all', 'DET', 7, 'det:predet'], ['the', 'DET', 7, 'det'], ['way', 'NOUN', 8, 'obl:unmarked'], ['down', 'ADV', 2, 'advmod'], ['.', 'PUNCT', 2, 'punct']],
     'He / turned / the lamp / all the way down.', ['simple-past', 'turned'], ['subject', 'He'], ['object', 'the lamp']);
   agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],

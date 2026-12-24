@@ -1698,7 +1698,9 @@
       if (clause === next && next.upos === 'ADV' && !degreeOf.test(word(next.form)) && !finite(next)) clause = tokens[next.head - 1];
       if (!clause || clause.id < t.id || clause === next && lead.test(word(next.form)) && !finite(next)) clause = after.find(v => finite(v) && !/^(?:aux|cop|acl)/.test(v.deprel));
       if (!clause || clause.id < t.id || !finite(clause) || clause === next && clause.upos !== 'VERB' && !lead.test(word(next.form)) || word(next.form) === 'be' && word(after[1]?.form ?? '') === 'it') continue;
-      if ((reports.test(headword(clause.form, 'verb')) || word(clause.form) === 'goes') && !asks && !after.some(v => v.id > clause.id || /^(?:n't|not)$/.test(word(v.form)))) continue;
+      // So badly hurt, but so dramatically changed: with nobody who does it, so measures.
+      if (next.upos === 'ADV' && !kids(clause).some(v => /^(?:nsubj|expl)/.test(v.deprel)) && headword(clause.form, 'verb') !== word(clause.form)) continue;
+      if ((reports.test(headword(clause.form, 'verb')) || word(clause.form) === 'goes') && !asks && !after.some(v => v.id > clause.id && !person.test(word(v.form)) || /^(?:n't|not)$/.test(word(v.form)))) continue;
       Object.assign(t, {upos: 'CCONJ', head: clause.id, deprel: 'cc'});
       // So open the gate! A command has no subject behind it.
       if (clause === next && next.upos === 'VERB' && !asks && headword(clause.form, 'verb') === word(clause.form)) for (const v of kids(clause)) if (v.deprel === 'nsubj' && v.id > clause.id) v.deprel = 'obj';

@@ -289,7 +289,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         // I'll sweeten the pot, Don't baby me: what takes an object, and is no such adjective or preposition, is a verb.
         // They were gone: behind be the meaning reads the word as the name above it does.
         let upos = taken && /^(?:NOUN|ADJ|ADP)$/.test(t.upos) && usable && index.entries[t.form.toLowerCase()+'|verb'] &&
-          !readings(index,t.form.toLowerCase(),[pos[t.upos]]).length ? 'VERB' : be ? settled[n].tokens[i].upos : t.upos;
+          !readings(index,t.form.toLowerCase(),[pos[t.upos]]).length ? 'VERB' : be || /^so$/i.test(t.form) ? settled[n].tokens[i].upos : t.upos;
         const full = t.form === '&' ? {word:'and',pos:'conj'} : shortened(text,a,b,upos);
         if (full && full.pos !== partOf(upos)) upos = tagOf[full.pos];
         // No fuckin' idea: beside a noun it describes, whatever the parser makes of the rest.
