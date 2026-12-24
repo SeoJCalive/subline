@@ -833,7 +833,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
           (base(d) === 'parataxis' || /^(?:yes|no)$/.test(surface(d))) && !comma(d) ||
           base(d) === 'advcl' && told && /^\s+(?:if|whether|why)\b/i.test(text.slice(t.end)))))) return true;
       for (let up = verb; told && up; up = base(up) === 'xcomp' ? tokens[up.head - 1] : null) {
-        if (kids(up).some(d => d.id > t.id && /^(?:ccomp|parataxis)$/.test(base(d)))) return true;
+        // I'll tell them to go, all right? asks and tells nothing.
+        if (kids(up).some(d => d.id > t.id && (base(d) === 'ccomp' || base(d) === 'parataxis' && (/^(?:VERB|AUX)$/.test(d.upos) || kids(d).some(c => /^(?:nsubj|expl|cop)/.test(c.deprel)))))) return true;
       }
       for (let up = verb; up; up = /^[xc]comp$/.test(base(up)) ? tokens[up.head - 1] : null) {
         if (up !== verb && kids(up).some(d => d.id < up.id && base(d) === 'obj')) return true;

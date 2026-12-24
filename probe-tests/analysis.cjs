@@ -490,6 +490,11 @@ async function integration() {
     'Just wanna / sleep.', ['simple-present', 'Just wanna'], ['bare-infinitive', 'sleep']);
   agree('It makes me wanna sing.', [['It', 'PRON', 2, 'expl'], ['makes', 'VERB', 0, 'root'], ['me', 'PRON', 2, 'obj'], ['wanna', 'AUX', 5, 'aux'], ['sing', 'VERB', 2, 'xcomp'], ['.', 'PUNCT', 2, 'punct']],
     'It / makes / me / wanna / sing.', ['simple-present', 'makes'], ['bare-infinitive', 'wanna'], ['bare-infinitive', 'sing'], ['subject', 'It'], ['object', 'me']);
+  // Nothing is told behind a comma that only asks for consent, and who she is stands in whoever.
+  agree('Tell them to wait, all right?', [['Tell', 'VERB', 0, 'root'], ['them', 'PRON', 1, 'iobj'], ['to', 'PART', 4, 'mark'], ['wait', 'VERB', 1, 'xcomp'], [',', 'PUNCT', 7, 'punct'], ['all', 'ADV', 7, 'advmod'], ['right', 'ADV', 1, 'parataxis'], ['?', 'PUNCT', 1, 'punct']],
+    'Tell / them / to wait, / all right?', ['imperative', 'Tell'], ['to-infinitive', 'to wait'], ['object', 'them']);
+  agree('Whoever she is, I like her.', [['Whoever', 'PRON', 6, 'advcl'], ['she', 'PRON', 1, 'nsubj'], ['is', 'AUX', 1, 'acl:relcl'], [',', 'PUNCT', 1, 'punct'], ['I', 'PRON', 6, 'nsubj'], ['like', 'VERB', 0, 'root'], ['her', 'PRON', 6, 'obj'], ['.', 'PUNCT', 6, 'punct']],
+    'Whoever / she / is, / I / like / her.', ['simple-present', 'is'], ['simple-present', 'like'], ['complement', 'Whoever'], ['subject', 'she'], ['subject', 'I'], ['object', 'her']);
   agree('He turned the lamp all the way down.', [['He', 'PRON', 2, 'nsubj'], ['turned', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['lamp', 'NOUN', 2, 'obj'], ['all', 'DET', 7, 'det:predet'], ['the', 'DET', 7, 'det'], ['way', 'NOUN', 8, 'obl:unmarked'], ['down', 'ADV', 2, 'advmod'], ['.', 'PUNCT', 2, 'punct']],
     'He / turned / the lamp / all the way down.', ['simple-past', 'turned'], ['subject', 'He'], ['object', 'the lamp']);
   agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],

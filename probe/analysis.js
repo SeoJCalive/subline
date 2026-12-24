@@ -1799,6 +1799,8 @@
         // Who's Captain Finch? The parser hangs him from who, but be has both.
         const asked = head?.deprel === 'nsubj' && /^(?:who|what)$/i.test(head.form) && tokens[head.head - 1];
         if (t.deprel === 'nsubj' && asked && t.id > asked.id && (be.test(word(asked.form)) || clitic.test(word(asked.form)))) t.head = asked.id;
+        // Whoever it is: what the parser takes for a clause of its own says who it is.
+        if (t.upos === 'AUX' && be.test(word(t.form)) && /^acl/.test(t.deprel) && !kids(t).length && kids(head).some(v => v.deprel === 'nsubj' && v.id > head.id && v.id < t.id)) t.deprel = 'cop';
         // Which is why the best thing is sleep: a second be has a subject of its own, and what follows it is said of that one.
         const again = kids(t).filter(v => v.deprel === 'cop').slice(1).at(-1), own = again && again.id > t.id && kids(t).findLast(v => v.deprel === 'nsubj' && v.id > t.id && v.id < again.id);
         const said = own && kids(t).find(v => v.id > again.id && /^(?:NOUN|PROPN|PRON|ADJ|NUM)$/.test(v.upos));
