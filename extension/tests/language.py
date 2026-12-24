@@ -1083,6 +1083,19 @@ def check_bulk(ui,worker):
         assert worker.evaluate('chrome.storage.local.get()') == {k:v for k,v in before.items() if k not in removed}
         ui.locator('#closeList').click()
         worker.evaluate('data => chrome.storage.local.set(data)',before)
+    # With nothing left to choose from, the keys go on to the search.
+    for rules in (True, False):
+        ui.locator('nav button').nth(0 if rules else 4).click()
+        ui.locator('#rules' if rules else '#saved').click()
+        ui.locator('#choose').click()
+        ui.locator('#chooseAll').check()
+        ui.locator('#removeSelected').click()
+        ui.locator('#confirm').click()
+        expect(ui.locator('#choose')).to_be_disabled()
+        ui.keyboard.type('tea')
+        expect(ui.locator('#search')).to_have_value('tea')
+        ui.locator('#closeList').click()
+        worker.evaluate('data => chrome.storage.local.set(data)',before)
     # A word without a meaning does not hold the others back from showing theirs, and the choice names it.
     worker.evaluate('() => chrome.storage.local.set({"rule:zorblex":"hide"})')
     ui.locator('nav button').first.click()

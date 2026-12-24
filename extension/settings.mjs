@@ -420,7 +420,9 @@ function choose(active) {
   changeRule.hidden = !editingRules;
   renderList();
   results.scrollTop = 0;
-  (active ? $('#stopChoosing') : $('#choose')).focus();
+  const next = active ? $('#stopChoosing') : $('#choose');
+  // With nothing left to choose from, the next thing to do is to search.
+  (next.disabled ? search : next).focus();
 }
 $('#choose').onclick = () => choose(true);
 $('#stopChoosing').onclick = () => choose(false);
@@ -543,7 +545,7 @@ function renderList() {
     const next = focused.matches('summary') ? row?.querySelector('summary') : control(row);
     // Enter pressed again right after adding must not take the word out.
     (next && (!next.matches('.remove') || focused.matches('.remove')) ? next : search).focus({preventScroll:true});
-  }
+  } else if (focused.matches('dialog :disabled')) search.focus();
   // Without the dictionary, my own words are not all there is to find. An exception says so on its line already.
   const partial = !!query && bulk.hidden && !dictionary && !editingRules;
   $('#empty').hidden = !!shown.length && !partial;
