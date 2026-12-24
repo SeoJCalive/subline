@@ -1538,6 +1538,9 @@ def check_list_meanings(ui,worker):
     expect(closed.locator('#list .line')).to_have_count(1)
     expect(closed.locator('#empty')).to_have_text('사전을 열지 못했습니다.')
     expect(closed.locator('#empty')).to_be_visible()
+    closed.locator('#closeList').click()
+    closed.locator('nav button').first.click()
+    expect(closed.locator('#levels + .reason')).to_have_text('사전을 열지 못했습니다.')
     closed.close()
     worker.evaluate("words => chrome.storage.local.remove(words.flatMap(word => ['rule:'+word,'saved:'+word]))",left)
     # A line that is cut off opens too, and only then.

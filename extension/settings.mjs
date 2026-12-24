@@ -99,7 +99,7 @@ function preview() {
   // Kinds of words that are off can leave every level looking the same.
   const {partsOfSpeech} = groups, every = Object.fromEntries(partsOfSpeech.map(key => [key,true]));
   const off = gloss ? [] : glossed(cue,{...opts,...every},data).map(w => w.pos);
-  levelOff.textContent = off.length ? format(copy.fieldOff,{field:partsOfSpeech.some(key => opts[key])
+  levelOff.textContent = cue.unavailable ? locale.lookupText.unavailable : off.length ? format(copy.fieldOff,{field:partsOfSpeech.some(key => opts[key])
     ? [...new Set(off)].map(key => preferencesText.fields[key]).join(separator) : copy.everyPart}) : '';
   $('#demoSave').disabled = $('#demoShift').disabled = !layer.querySelector('[aria-pressed]');
   const remove = demoWord()?.getAttribute('aria-pressed') === 'true';
@@ -730,7 +730,7 @@ function updateControls() {
   // Turning SubLine off greys out everything that only shapes the subtitles. Showing no meanings greys out
   // which of them to show. How a meaning looks still matters to the words that have a rule.
   const on = store.enabled !== false, none = opts.level === 'none';
-  for (const note of meaningsOff) note.textContent = none ? copy.allOff : '';
+  for (const note of meaningsOff) note.textContent = dictionary === null ? locale.lookupText.unavailable : none ? copy.allOff : '';
   for (const field of fields) {
     if (field.type === 'checkbox') field.checked = opts[field.id];
     else field.value = opts[field.id];
@@ -791,6 +791,7 @@ if (!reloadLanguage()) {
       dictionary = index;
       dictionarySenses = wordSenses(index);
       lists();
+      updateControls();
     });
     analyze = await prepare(tag,locale,meanings);
     spell = analyze.spell;
