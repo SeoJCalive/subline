@@ -617,10 +617,12 @@ async function integration() {
   const broken = [['She', 'PRON', 2, 'nsubj'], ['is', 'VERB', 0, 'root'], ['not', 'PART', 2, 'advmod'], ['Is', 'AUX', 6, 'cop'], ['it', 'PRON', 6, 'nsubj'], ['over', 'ADJ', 0, 'root'], ['?', 'PUNCT', 6, 'punct']];
   assert.deepEqual(only('She is not... Is it over?', broken, 'role'), [['subject', [[17, 19]]], ['complement', [[20, 24]]]]);
   assert.deepEqual(only('Is it over...?', [['Is', 'AUX', 3, 'cop'], ['it', 'PRON', 3, 'nsubj'], ['over', 'ADJ', 0, 'root']], 'chunk'), []);
+  assert.deepEqual(only('She is...? We won.', [['She', 'PRON', 2, 'nsubj'], ['is', 'VERB', 0, 'root'], ['We', 'PRON', 4, 'nsubj'], ['won', 'VERB', 0, 'root']], 'chunk').map(([, [[at]]]) => at), [11, 14]);
+  assert.equal(prepareUtterances('Dad... can I come?')[0].text, 'Dad,   can I come?');
   // What is said twice, or taken back, is not heard the first time.
   const heard = text => prepareUtterances(text)[0].text.replace(/\u2028+/g, '_');
-  assert.deepEqual(["I was... I was asleep.", 'Who, who did it?', 'My cat is... is ill.', 'The thing-- the thing moved.', 'Ten-- I mean, twenty.', 'Two... no, three men.'].map(heard),
-    ['_    I was asleep.', '_who did it?', 'My cat _    is ill.', '_ the thing moved.', '_twenty.', '_three men.']);
+  assert.deepEqual(["I was... I was asleep.", 'Who, who did it?', 'My cat is... is ill.', 'The thing-- the thing moved.', 'Ten-- I mean, twenty.', 'Two... no, three men.', "It's, it's new."].map(heard),
+    ['_    I was asleep.', '_who did it?', 'My cat _    is ill.', '_ the thing moved.', '_twenty.', '_three men.', "_it's new."]);
   assert.deepEqual(['I love it... it is new.', 'I know you, you know me.', 'If it snows, it snows.', 'There, there, sir.', 'Four cats, no dogs.'].map(heard),
     ['I love it    it is new.', 'I know you, you know me.', 'If it snows, it snows.', 'There, there, sir.', 'Four cats, no dogs.']);
   // A name before a colon says who speaks, and belongs to no sentence.

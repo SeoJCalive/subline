@@ -844,7 +844,7 @@
   }
 
   // Who, who won? The, the door: said again behind a comma where a clause begins, or before any noun.
-  const opening = "(?:i|you|he|she|it|we|they|my|your|his|her|our|their|this|that|there|a|the|and|but|if|to|in|is|are|was|were|do|did|can|what|who|where|when|why|how)";
+  const opening = "(?:i|you|he|she|it|we|they|my|your|his|her|our|their|this|that|there|a|the|and|but|if|to|in|is|are|was|were|do|did|can|what|who|where|when|why|how)(?:['’]\\p{L}+)?";
   const again = new RegExp("(?:(?<=^\\s*|[.!?…,;:]\\s*|(?<![\\p{L}'’])(?:and|but|or|so|well|oh|uh|um)\\s+)(?!there,\\s+there,)(?:(" + opening + "(?:\\s+[\\p{L}'’]+){1,2}),\\s+(?=\\1(?:['’]\\p{L}|\\s+\\p{L}))|(" + opening + "),\\s+(?=\\2(?:['’]\\p{L}|,?\\s+\\p{L})))" +
     "|(?<![\\p{L}'’])(the|an?|my|your|our|their|and|but|if),\\s+(?=\\3,?\\s+\\p{L}))", 'giu');
   // Ten-- I mean, twenty minutes. Two... no, three.
@@ -857,6 +857,7 @@
   // capital behind them begins anew and leaves the words before unsaid, but for I and names: But... I can't, The winner is... Ann.
   const pause = /(\.{2,}|…|-{2,}|—)([ \t]*\r?\n?[ \t]*)(?=[\s"“‘']*([\p{L}\d]))/gu;
   const goesOn = /^(?:and|but|or|so|because|'cause|if|when|while|although|though|that|think|thought|know|knew|mean|say|said|guess|hope|swear|feel|believe|suppose|wish|bet)$/;
+  const asks = /^(?:am|are|is|was|were|do|does|did|have|has|had|can|could|will|would|shall|should|may|must)(?:n't)? (?:i|you|he|she|it|we|they|there)\b/;
   const spokenWords = text => [...text.matchAll(/[\p{L}\p{M}\d]+(?:['’]\p{L}+)*/gu)];
   function settlePauses(text) {
     for (const {index, 0: whole, 1: dots, 2: gap, 3: first} of text.matchAll(pause)) {
@@ -881,7 +882,8 @@
       const on = !/\p{Lu}/u.test(first) || (/^i(?:'|$)/.test(next[0]) || noun) && (goesOn.test(said.at(-1)) ||
         !tagged(lead, '#Verb') && tagged(left[0][0], '(#Conjunction|#Preposition|#Adverb)') || noun && !tagged(rest, '#Verb'));
       if (!on) text = text.slice(0, end) + '\u2029' + text.slice(end + 1);
-      else if (/^[.…]/.test(dots)) text = text.slice(0, index) + dots.replace(/./g, ' ') + text.slice(end);
+      // Dad... can I ask something? calls him first.
+      else if (/^[.…]/.test(dots)) text = text.slice(0, index) + (asks.test(next.join(' ')) && !tagged(lead, '#Verb') && tagged(left.at(-1)[0], '#Noun') ? ',' : ' ').padEnd(dots.length) + text.slice(end);
     }
     return text;
   }
@@ -963,7 +965,7 @@
       const part = raw.slice(start, end);
       let from = 0;
       for (const match of part.matchAll(/[.!?…]+["”’')\]]*(?=\s|$)|\u2029/g)) {
-        const cut = match[0] === '\u2029' || /(?:--|[—–])$/.test(part.slice(from, match.index));
+        const cut = match[0] === '\u2029' || /(?:--|[—–])$/.test(part.slice(from, match.index)) || /^(?:\.{2}|…).*[!?]/.test(match[0]);
         if (!cut && !completeEnding(match[0])) continue;
         const to = match.index + match[0].length;
         if (start + to > prefix && part.slice(from, match.index).trim()) {
