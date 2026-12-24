@@ -484,6 +484,8 @@ async function integration() {
   // Wanna is want to, and what one wants is a verb of its own.
   agree('I wanna see the ocean.', [['I', 'PRON', 3, 'nsubj'], ['wanna', 'AUX', 3, 'aux'], ['see', 'VERB', 0, 'root'], ['the', 'DET', 5, 'det'], ['ocean', 'NOUN', 3, 'obj'], ['.', 'PUNCT', 3, 'punct']],
     'I / wanna / see / the ocean.', ['simple-present', 'wanna'], ['bare-infinitive', 'see'], ['subject', 'I'], ['object', 'the ocean']);
+  agree('He turned the lamp all the way down.', [['He', 'PRON', 2, 'nsubj'], ['turned', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['lamp', 'NOUN', 2, 'obj'], ['all', 'DET', 7, 'det:predet'], ['the', 'DET', 7, 'det'], ['way', 'NOUN', 8, 'obl:unmarked'], ['down', 'ADV', 2, 'advmod'], ['.', 'PUNCT', 2, 'punct']],
+    'He / turned / the lamp / all the way down.', ['simple-past', 'turned'], ['subject', 'He'], ['object', 'the lamp']);
   agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
     'Are / they / not staying?', ['present-progressive', 'Are'], ['present-progressive', 'not staying'], ['subject', 'they']);
   agree("I'm here asking you.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'cop'], ['here', 'ADV', 0, 'root'], ['asking', 'VERB', 3, 'advcl'], ['you', 'PRON', 4, 'obj']],

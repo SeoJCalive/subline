@@ -239,12 +239,14 @@ function settleWay(tokens, text, listedParticle) {
     if (word === 'way' && /^obl|^obj$/.test(t.deprel) && tokens.some(d => d.head === t.id && /^(?:all|whole)$/.test(surface(d))) && next) {
       const turns = direction.test(surface(next)) || spot.test(surface(next)), noun = placed(t) ?? (turns ? placed(next) : null);
       const opens = noun && tokens[noun === placed(t) ? t.id : next.id];
+      // Turned the volume all the way down: the way can hang from the very word behind it.
+      const head = t.head === next.id ? next.head : t.head;
       if (noun && !/^(?:with|without|for|by|like|as|of)$/.test(surface(opens))) {
         if (opens !== next) Object.assign(next, {head: noun.id, deprel: 'case'});
-        Object.assign(noun, {head: t.head, deprel: 'obl'});
+        Object.assign(noun, {head, deprel: 'obl'});
         Object.assign(t, {head: noun.id, deprel: 'advmod', upos: 'ADV'});
       } else if (turns && next.upos !== 'NOUN' && base(next) === 'advmod') {
-        Object.assign(next, {head: t.head, deprel: 'advmod'});
+        Object.assign(next, {head, deprel: 'advmod'});
         Object.assign(t, {head: next.id, deprel: 'advmod', upos: 'ADV'});
       }
       continue;
