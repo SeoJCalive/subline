@@ -153,6 +153,41 @@ function settleMeasure(tokens, text) {
   }
 }
 
+// Which one did he finish?, In which state were you born?, what course others take: the parser gives the question word and its
+// noun a place each, but the verb has one for both. In caves in which bats sleep, the bats have their own.
+function settleWhich(tokens) {
+  for (const t of tokens) {
+    if (!/^(?:which|what|whose)$/.test(surface(t))) continue;
+    const noun = tokens.slice(t.id).find(d => d.head !== t.id && !(d.head > d.id && /^(?:amod|compound|nummod|advmod|det)$/.test(base(d)) && tokens.slice(d.id, d.head - 1).every(v => v.head === d.head || v.head > d.head)));
+    if (!noun || !/^(?:NOUN|PROPN|NUM)$/.test(noun.upos) || t.head !== noun.id && t.head !== noun.head || !tokens.slice(t.id, noun.id - 1).every(d => d.head === noun.id || tokens[d.head - 1]?.head === noun.id)) continue;
+    let end = noun.id;
+    while (tokens[end] && /^(?:conj|cc)$/.test(base(tokens[end])) && tokens[end].id > noun.id && /^(?:NOUN|PROPN|CCONJ)$/.test(tokens[end].upos)) end++;
+    const aux = tokens[end], denied = aux && surface(tokens[aux.id] ?? aux) === "n't", verb = tokens[noun.head - 1];
+    const subject = aux?.upos === 'AUX' && tokens.slice(aux.id + denied).find(d => base(d) !== 'det' && base(d) !== 'nmod' && d.upos !== 'ADJ' && base(d) !== 'compound');
+    const inverted = !!subject && /^nsubj/.test(subject.deprel) && subject.head === noun.head;
+    const cases = tokens.filter(d => base(d) === 'case' && d.id < t.id && (d.head === t.id || d.head === noun.id));
+    if (t.head === noun.id) {
+      if (base(noun) !== 'nsubj') continue;
+      if (inverted && verb?.upos === 'VERB' && !cases.length && !tokens.some(d => d.head === verb.id && base(d) === 'obj')) noun.deprel = 'obj';
+      else if (!inverted && cases.length && verb?.id > noun.id) {
+        Object.assign(t, {head: verb.id, deprel: 'obl', upos: 'PRON'});
+        for (const d of cases) d.head = t.id;
+      } else if (surface(t) === 'what' && aux && be.test(surface(aux)) && verb?.upos === 'NOUN' && verb.id > aux.id && tokens.slice(aux.id, verb.id - 1).every(d => d.head === verb.id) &&
+          tokens.some(d => d.head === verb.id && (surface(d) === 'the' || d.deprel === 'nmod:poss'))) {
+        // What color was the car? asks what the car was.
+        for (const d of tokens) if (d.head === verb.id && (d.id > verb.id || d.id < noun.id)) d.head = noun.id;
+        Object.assign(noun, {head: verb.head, deprel: verb.deprel});
+        Object.assign(verb, {head: noun.id, deprel: 'nsubj'});
+        Object.assign(aux, {head: noun.id, deprel: 'cop'});
+      }
+    } else if (inverted || t.deprel === noun.deprel) {
+      Object.assign(noun, {deprel: cases.length ? 'obl' : base(t) === 'nsubj' && inverted ? 'obj' : t.deprel});
+      Object.assign(t, {head: noun.id, deprel: 'det'});
+      for (const d of cases) d.head = noun.id;
+    }
+  }
+}
+
 // Get 'em, 'tis: the parser takes the mark of a left-out sound for a word. It belongs to the word behind it.
 function settleElision(tokens) {
   for (const t of tokens) {
@@ -405,6 +440,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     settleThere(tokens);
     settleAll(tokens, text);
     settleMeasure(tokens, text);
+    settleWhich(tokens);
     settleAdjacent(tokens, text, listedParticle);
     settleFixed(tokens, text, listedParticle);
     const children = new Map();

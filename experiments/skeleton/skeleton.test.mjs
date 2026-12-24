@@ -66,6 +66,9 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['Nobody raised cattle that size.', 'object', 'cattle that size'],
     ['Is a sailor half his age stronger?', 'subject', 'a sailor half his age'],
     ['The oxygen in cabin two is low.', 'prepositional-phrase', 'in cabin two'],
+    ['In which red barn did you hide?', 'prepositional-phrase', 'In which red barn'],
+    ['Out of the boats, which one did the captain choose?', 'object', 'which one'],
+    ['There are caves in which bats sleep.', 'subject', 'bats'],
     ['She told us all about the wreck.', 'prepositional-phrase', 'all about the wreck'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
