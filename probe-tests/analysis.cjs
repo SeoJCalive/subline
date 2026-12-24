@@ -141,7 +141,7 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   const index = {schemaVersion:1, forms:{}, kinds:conversation.kinds, entries:{'head|verb':['향하다'],'head|noun':['머리'],'matter|verb':['중요하다'],'leave|noun':['휴가'],'leave|verb':['떠나다'],
     'put on|verb':['입다'],'coat|noun':['외투'],'table|noun':['테이블'],'weight|noun':['무게'],'come on|verb':['시작되다'],'come on|intj':['어서'],'hold on|verb':['기다리다'],
     'minute|noun':['분'],'rope|noun':['밧줄'],'end up|verb':['결국 되다'],'turn out|verb':['판명되다'],'move in|verb':['이사 오다'],'back off|verb':['물러서다'],
-    'back|verb':['후진하다'],'line up|verb':['줄을 서다'],'dance|verb':['춤추다'],'war|verb':['전쟁하다'],'go to war|verb':['참전하다']},
+    'back|verb':['후진하다'],'line up|verb':['줄을 서다'],'dance|verb':['춤추다'],'war|verb':['전쟁하다'],'war|noun':['전쟁'],'go to war|verb':['참전하다']},
     choices:{'lost|adj':[['be ~','잃어버린']],'paid|adj':[['~ leave','유급']],'used|adj':[['~ to','익숙한']]}};
   const settle = (...rows) => {
     const tokens = rows.map(([form,upos,deprel,head], i) => ({id:i+1,form,upos,deprel,head}));
@@ -183,6 +183,9 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   // A key sewn up: what the dictionary has only as the past of a verb is no noun.
   Object.assign(index.forms, {'sewn|verb':'sew'});
   assert.deepEqual(settle(['a','DET','det',3],['blade','NOUN','compound',3],['sewn','NOUN','root',0]).map(t => t.upos + t.head), ['DET2','NOUN0','VERB2']);
+  // Came to incubate has a verb behind to: the dictionary knows no such noun.
+  index.entries['incubate|verb'] = ['품다'];
+  assert.deepEqual(settle(['She','PRON','nsubj',2],['came','VERB','root',0],['to','ADP','case',4],['incubate','NOUN','obl',2]).slice(2).map(t => t.upos), ['PART','VERB']);
   // The rope he used to open crates may be a tool. The rope he used to hold, the man he used to help and the bar where he sold drinks are none.
   const employed = (front, more, object) => !!settle([front,'NOUN','root',0],...more ? [[more,'ADV','advmod',4]] : [],['he','PRON','nsubj',more ? 4 : 3],['used','VERB','acl:relcl',1],
     ['to','PART','mark',more ? 6 : 5],['open','VERB','xcomp',more ? 4 : 3],...object ? [['crates','NOUN','obj',more ? 6 : 5]] : []).find(t => t.form === 'used').employed;
@@ -451,6 +454,11 @@ async function integration() {
     'I / had / the letter / you / wrote / translated.', ['simple-past', 'had'], ['simple-past', 'wrote'], ['participle', 'translated'], ['subject', 'I'], ['object', 'the letter'], ['subject', 'you']);
   agree('He made me cut the grass.', [['He', 'PRON', 2, 'nsubj'], ['made', 'VERB', 0, 'root'], ['me', 'PRON', 2, 'obj'], ['cut', 'VERB', 2, 'xcomp'], ['the', 'DET', 6, 'det'], ['grass', 'NOUN', 4, 'obj'], ['.', 'PUNCT', 2, 'punct']],
     'He / made / me / cut / the grass.', ['simple-past', 'made'], ['bare-infinitive', 'cut'], ['subject', 'He'], ['object', 'me'], ['object', 'the grass']);
+  // An -ing in the place of the subject names what is done. Set apart from a subject it tells how.
+  agree('Crossing the river at night is dangerous.', [['Crossing', 'VERB', 7, 'csubj'], ['the', 'DET', 3, 'det'], ['river', 'NOUN', 1, 'obj'], ['at', 'ADP', 5, 'case'], ['night', 'NOUN', 1, 'obl'], ['is', 'AUX', 7, 'cop'], ['dangerous', 'ADJ', 0, 'root'], ['.', 'PUNCT', 7, 'punct']],
+    'Crossing / the river / at night / is / dangerous.', ['gerund-phrase', 'Crossing'], ['simple-present', 'is'], ['object', 'the river'], ['complement', 'dangerous']);
+  agree('Climbing the hill, he fell.', [['Climbing', 'VERB', 6, 'advcl'], ['the', 'DET', 3, 'det'], ['hill', 'NOUN', 1, 'obj'], [',', 'PUNCT', 1, 'punct'], ['he', 'PRON', 6, 'nsubj'], ['fell', 'VERB', 0, 'root'], ['.', 'PUNCT', 6, 'punct']],
+    'Climbing / the hill, / he / fell.', ['participle', 'Climbing'], ['simple-past', 'fell'], ['object', 'the hill'], ['subject', 'he']);
   agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
     'Are / they / not staying?', ['present-progressive', 'Are'], ['present-progressive', 'not staying'], ['subject', 'they']);
   agree("I'm here asking you.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'cop'], ['here', 'ADV', 0, 'root'], ['asking', 'VERB', 3, 'advcl'], ['you', 'PRON', 4, 'obj']],

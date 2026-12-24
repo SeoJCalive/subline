@@ -667,6 +667,17 @@
       if (form && doing && /^(?:participle|passive-present|present-perfect)$/.test(form)) {
         const whole = auxiliary(doing) ? tokens[doing.head - 1] : doing, opens = kids(tokens, whole).filter(v => v.id < doing.id);
         if (opens.some(v => [v, ...kids(tokens, v)].some(d => d.gerund === true) && !opens.some(d => d.id > v.id && /^nsubj/.test(d.deprel)))) form = 'gerund-phrase';
+        // Crossing the river is dangerous: what stands in the place of the subject names what is done as well. But Walking
+        // home, he fell has its own subject, and Standing by the door was a man tells of him.
+        const main = tokens[whole.head - 1];
+        const lacks = main && main.id > whole.id && !kids(tokens, main).some(v => /^(?:nsubj|expl)/.test(v.deprel) && v.id < main.id) && !tokens.slice(whole.id, main.id - 1).some(v => v.form === ',' && [whole.id, main.id].includes(v.head));
+        if (/^csubj/.test(whole.deprel) && main?.id > whole.id || whole.deprel === 'advcl' && lacks) {
+          const placed = isPerson(main) || /^(?:fac|flank|hang|lin|sitt|stand|surround)ing$/.test(word(whole.form)) && main.upos === 'NOUN';
+          if (!placed || !kids(tokens, main).some(v => v.deprel === 'cop')) form = 'gerund-phrase';
+        }
+        // Consider not telling him.
+        const lead = tokens.slice(0, t.id - 1).findLast(v => !/^(?:ADV|PART)$/.test(v.upos));
+        if (form === 'participle' && whole.deprel === 'xcomp' && lead === main && lead?.upos === 'VERB') form = 'gerund-phrase';
       }
       // Nobody is told to do something to you: Thank you and Love you leave out I, See you tomorrow I'll and Bless you God.
       // But Come here, you and Stay away, you fink call somebody.
@@ -1312,8 +1323,10 @@
       // the dictionary lists as going to it (go to work).
       if (before?.head === t.id && word(before.form) === 'to' && /^(?:NOUN|VERB)$/.test(t.upos) && !tokens.some(v => v.head === t.id && v !== before && v.id < t.id)) {
         const goes = /^(?:go|goes|going|went|gone)$/.test(word(tokens[t.id - 3]?.form ?? '')) && index.entries['go to ' + form + '|verb'];
-        if (goes || t.upos === 'NOUN' && t.deprel === 'obl') Object.assign(t, {upos: 'NOUN', deprel: 'obl'}), Object.assign(before, {upos: 'ADP', deprel: 'case'});
-        else if (t.upos === 'NOUN' && /^(?:advcl|xcomp|acl)/.test(t.deprel) && index.entries[form + '|verb']) t.upos = 'VERB', Object.assign(before, {upos: 'PART', deprel: 'mark'});
+        // To incubate: the dictionary has no noun like that.
+        const only = index.entries[form + '|verb'] && !index.entries[form + '|noun'] && !index.forms[form + '|noun'];
+        if (goes || t.upos === 'NOUN' && t.deprel === 'obl' && !only) Object.assign(t, {upos: 'NOUN', deprel: 'obl'}), Object.assign(before, {upos: 'ADP', deprel: 'case'});
+        else if (t.upos === 'NOUN' && (only || /^(?:advcl|xcomp|acl)/.test(t.deprel) && index.entries[form + '|verb'])) Object.assign(t, {upos: 'VERB'}, t.deprel === 'obl' && {deprel: 'advcl'}), Object.assign(before, {upos: 'PART', deprel: 'mark'});
       }
       // Come on! Shut up! What the dictionary lists as a cry is one, whatever is asked behind its comma.
       if (t.upos === 'VERB' && after && tokens[after.id]?.upos === 'PUNCT' && index.entries[form + ' ' + word(after.form) + '|intj']) t.cry = true;
@@ -1562,6 +1575,22 @@
           Object.assign(noun, {head: verb.id, deprel: 'nsubj'});
           if (aux) Object.assign(aux, {head: verb.id, deprel: 'aux'});
         }
+      }
+      // Building a nest takes weeks: what one builds has no place behind a noun.
+      for (const t of tokens) if (t.upos === 'NOUN' && t.deprel === 'csubj' && /ing$/i.test(t.form)) t.upos = 'VERB';
+      // Finding water took all day, Not knowing is worse: a verb with a tense and no subject has the -ing before it for one.
+      for (const t of tokens) {
+        const verb = /ing$/i.test(t.form) && t.upos === 'VERB' && (!t.head || tokens[t.head - 1].upos === 'PUNCT') && !kids(t).some(v => v.id < t.id && !/^(?:advmod|discourse|cc|punct)/.test(v.deprel)) &&
+          kids(t).find(v => v.id > t.id && /^(?:[xc]comp|advcl|parataxis)$/.test(v.deprel));
+        if (!verb || kids(verb).some(v => v.id < verb.id && /^(?:nsubj|expl|mark|cc)/.test(v.deprel)) || tokens.slice(t.id, verb.id).some(v => v.form === ',')) continue;
+        const first = kids(verb).find(v => auxiliary(v) && v.id < verb.id) ?? verb, form = word(first.form);
+        if (first === verb ? verb.upos !== 'VERB' || samePast.test(form) || headword(form, 'verb') === form || /ing$/.test(form) || tokens[verb.id - 2].deprel === 'obj' && undergoes.test(word(t.form)) : !/^(?:is|are|was|were|has|had|does|did|wo|ca|do)$/.test(form) && !modal.test(form)) continue;
+        hang(tokens, t, verb).deprel = 'csubj';
+      }
+      // Losing you would hurt: who stands right behind that -ing is no second subject.
+      for (const t of tokens) {
+        const lost = tokens[t.id - 2];
+        if (/^nsubj/.test(t.deprel) && lost?.deprel === 'csubj' && lost.head === t.head && /ing$/i.test(lost.form) && t.id < t.head) Object.assign(t, {head: lost.id, deprel: 'obj'});
       }
       // Did you see the boat leave?, got the lights turned off: what somebody is made or seen to do, or what is done to a
       // thing, has no subject of its own. But I see people like it and I heard the king died tell what is so.
