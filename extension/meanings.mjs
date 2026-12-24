@@ -607,6 +607,9 @@ function mistaken(index, word, sentence) {
     return forms.find(form => Object.hasOwn(index.renamed,form) && index.renamed[form].includes(word));
 }
 
+// An e-mail is an email, but to re-sign is not to resign, and a do-do is stammered.
+const closed = word => /^(?:re-|(.+)-\1$)/.test(word) ? undefined : word.replaceAll('-','');
+
 // They also filed what is written as one word under its first piece: I'm, didn't and ex-wife under i, did and ex.
 // A piece that stands in the sentence by itself as well may be the one that was saved.
 const contracted = /^(?:i|you|he|she|it|we|they|this|that|these|those|there|here|who|what|where|when|why|how|let|could|should|would|might|must)'/;
@@ -619,7 +622,7 @@ function writtenWhole(index, word, sentence) {
     let whole;
     if (pieces.length > 1) {
       const spaced = own.replaceAll('-',' ');
-      whole = (readings(index,own)[0] || !reading(index,spaced,'verb') && readings(index,spaced)[0])?.word;
+      whole = (readings(index,own)[0] || !reading(index,spaced,'verb') && readings(index,spaced)[0] || readings(index,closed(own))[0])?.word;
     } else if (contracted.test(form) || /n't/.test(form)) whole = form;
     if (!whole) return;
     if (isWord(index,pieces[0],word)) names.add(whole);
@@ -748,7 +751,7 @@ export function joinWords(text, tokens, singles, index, dictionary) {
       // Face-to-face is face to face. Make-up isn't to make up, but neither is it to make.
       const spaced = key.replaceAll('-',' '), action = reading(index,spaced,'verb');
       const known = whole(key,[[start,end]],parts) || whole(key.replace(/'\w*$/,''),[[start,end]],parts) ||
-        !action && whole(spaced,[[start,end]],parts);
+        !action && whole(spaced,[[start,end]],parts) || whole(closed(key),[[start,end]],parts);
       if (action) for (const part of parts) part.covered = true;
       // C-minus and the B-team, Ring-a-ding-ding: behind a letter, or in a jingle that ends on the same piece twice, no piece means what it does by itself.
       const pieces = key.split('-'), jingle = pieces.length > 2 && pieces.at(-1) === pieces.at(-2) && pieces[0] !== pieces.at(-1);

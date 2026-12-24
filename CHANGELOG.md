@@ -24,6 +24,7 @@
 - 뜻: `I got home.`의 `got`은 `도착하다`, `It got dark.`는 `되다`, `What's it called?`의 `called`는 `부르다`, `Give that back.`의 `back`은 `뒤로`, `Sorry for the mess.`의 `for`는 `때문에`가 먼저 나옵니다. `They sealed off the road.`에 밑줄과 뜻이 붙고, `C-minus`와 `Ring-a-ding-ding`에는 조각의 뜻이 붙지 않습니다.
 - 문장 구조의 이름: `That's it.`의 `it`은 보어, `Who do you think would win?`의 `Who`는 주어, `Who do you think you are?`의 `Who`는 보어입니다. `He's worried Dad's gonna be mad.`의 `worried`와 `Dad`를 나누고, `Head straight back.`에 `명령`이 붙습니다.
 - 뜻: `She gave the money back.`, `They handed out flyers.`, `Send him back.`처럼 뜻이 하나뿐인 구동사에 밑줄과 뜻이 붙습니다. `Keep the kids away.`의 뜻은 `멀리 두다`입니다. `They won, which is great.`의 `which`는 `그것`으로 나오고, `the house which he built`의 `which`에는 뜻이 저절로 붙지 않습니다.
+- 뜻: `He was born here.`의 `born`은 `태어난`, `I'm used to it.`과 `She's used to working late.`의 `used`는 `익숙한`으로 나옵니다. `e-mail`은 `email`, `make-up`은 `makeup`처럼 붙여 쓰는 단어로 읽고 담습니다.
 - 시제 이름과 뜻: 습관인지 도구인지 가릴 수 없는 `the knife he used to cut it`에는 `과거 습관`을, 일어나지 않은 일인 `If I had known`에는 `그보다 더 전에`를 붙이지 않습니다. `be gone`에도 뜻을 붙이지 않습니다. `They come in from Rockford to play.`의 `to play`에 `to부정사`가 붙습니다.
 - 업데이트한 뒤 `is`와 함께 담아 둔 `was`, `were`가 뜻 없이 남던 것을 고쳤습니다.
 - 다음 화로 넘어가면 앞 화에서 연 단어 창이 닫힙니다.

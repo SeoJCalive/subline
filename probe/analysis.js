@@ -1321,6 +1321,12 @@
         for (const v of run.slice(1)) Object.assign(v, {head: t.id, deprel: 'flat'});
         Object.assign(t, {head, deprel: deprel === 'compound' && head < t.id ? 'nmod' : deprel});
       }
+      // An e-mail is one thing, and not two that hang from the same verb.
+      for (const t of tokens) {
+        const hyphen = tokens[t.id], last = tokens[t.id + 1];
+        if (hyphen?.form === '-' && last?.upos === 'NOUN' && t.upos === 'NOUN' && t.head === last.head && t.end === hyphen.start && hyphen.end === last.start)
+          Object.assign(t, {head: last.id, deprel: 'compound'});
+      }
       // Backwards, so that in Will Will come? the name is known before its auxiliary is judged.
       for (const t of tokens.toReversed()) {
         const next = tokens[t.id], head = tokens[t.head - 1];

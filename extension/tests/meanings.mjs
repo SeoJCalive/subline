@@ -588,6 +588,12 @@ assert.deepEqual(joined('coffee-lover',[['coffee','NOUN'],['lover','NOUN']]),[['
 Object.assign(lexicon.entries,{'coffee to go|phrase':['가져가는 커피'],'coffee up|verb':['커피를 마시다']});
 assert.deepEqual(joined('coffee-to-go',[['coffee','NOUN'],['to','ADP'],['go','NOUN']]),[['coffee to go','coffee-to-go']]);
 assert.deepEqual(joined('coffee-up',[['coffee','NOUN'],['up','ADP']]),[['coffee','coffee'],['up','up']]);
+// An e-mail is an email, but to re-sign is not to resign, and nobody stammers about a dodo.
+Object.assign(lexicon.entries,{'email|noun':['이메일'],'resign|verb':['사임하다'],'dodo|noun':['도도']});
+lexicon.forms['emails|noun'] = 'email';
+assert.deepEqual(joined('e-mails',[['e','NOUN'],['mails','NOUN']]),[['email','e-mails']]);
+assert.deepEqual(joined('re-sign',[['re','VERB'],['sign','VERB']]),[['re','re'],['sign','sign']]);
+assert.deepEqual(joined('do-do',[['do','AUX'],['do','VERB']]),[['do','do'],['do','do']]);
 assert.deepEqual(joined('C-coffee?',[['coffee','NOUN']]),[['coffee','C-coffee']]);
 const masked = text => analysis.prepareUtterances(text).map(turn => turn.text);
 assert.deepEqual(masked('W-w-water! Th-that'),['    water!    that']);

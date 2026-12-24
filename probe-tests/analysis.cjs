@@ -456,6 +456,8 @@ async function integration() {
   // To play is an infinitive wherever the tree marks it, even if compromise reads a noun between two places.
   agree('They come in from Rockford to play.', [['They', 'PRON', 2, 'nsubj'], ['come', 'VERB', 0, 'root'], ['in', 'ADV', 2, 'advmod'], ['from', 'ADP', 5, 'case'], ['Rockford', 'PROPN', 2, 'obl'], ['to', 'PART', 7, 'mark'], ['play', 'VERB', 2, 'advcl']],
     'They / come in / from Rockford / to play.', ['simple-present', 'come in'], ['to-infinitive', 'to play'], ['subject', 'They']);
+  agree('Send me an e-mail.', [['Send', 'VERB', 0, 'root'], ['me', 'PRON', 1, 'iobj'], ['an', 'DET', 6, 'det'], ['e', 'NOUN', 1, 'obj'], ['-', 'PUNCT', 4, 'punct'], ['mail', 'NOUN', 1, 'obj']],
+    'Send / me / an e-mail.', ['imperative', 'Send'], ['indirect-object', 'me'], ['object', 'an e-mail']);
   // What stands behind this is has no tense of its own.
   agree('Her job is guard them.', [['Her', 'PRON', 2, 'nmod:poss'], ['job', 'NOUN', 4, 'nsubj'], ['is', 'AUX', 4, 'aux'], ['guard', 'VERB', 0, 'root'], ['them', 'PRON', 4, 'obj']],
     'Her job / is / guard / them.', ['simple-present', 'is'], ['bare-infinitive', 'guard'], ['subject', 'Her job'], ['object', 'them']);
