@@ -1,4 +1,4 @@
-// One word is written in many ways: goin', 'em, Lemme, soooo. The parser, the rules and the dictionary read its
+// One word is written in many ways: goin', 'em, Lemme, soooo, OH, NO! The parser, the rules and the dictionary read its
 // usual spelling, and what they find is put back on the words as the subtitle has them.
 import {cutWord, fullWord, lexemes, merge, readings, verbRoot} from './meanings.mjs';
 
@@ -41,9 +41,36 @@ function shortForm(index, word) {
 const letters = (word, written) => word === 'I' || !/^\W*\p{Lu}/u.test(written) ? word
   : /\p{Lu}.*\p{Lu}/u.test(written) && !/\p{Ll}/u.test(written) ? word.toUpperCase() : word[0].toUpperCase()+word.slice(1);
 
+// Who speaks and what is heard keep their capitals: they tell them from what is said.
+const aside = /\[[^\]]*\]|\([^)]*\)|^[ \t]*-?[ \t]*\p{Lu}[\p{Lu}\d .'#-]*:(?=\s|$)/gmu;
+function smallLetters(index, text) {
+  const kept = [...text.matchAll(aside)].map(m => [m.index,m.index+m[0].length]);
+  const said = [...text.matchAll(lexemes)].filter(({index:at}) => !kept.some(([a,b]) => a <= at && at < b));
+  if (said.length < 2 || said.some(([word]) => /\p{Ll}/u.test(word))) return text;
+  for (const {0:word,index:at} of said) {
+    // A word that no dictionary knows is a name.
+    const lower = word.toLowerCase(), base = lower.replace(/(?:n't|'.*)$/,''), verb = () => globalThis.nlp?.(lower).has('#Verb');
+    const named = !/\d/.test(base) && ![lower,base,base+'g'].some(form => known(index,form)) && !verb();
+    text = text.slice(0,at)+(named ? word[0]+lower.slice(1) : lower)+text.slice(at+word.length);
+  }
+  return text;
+}
+// Each sentence, I and Mr. Lee get their capitals. After dots it may go on, and so it does after a line that ends no sentence.
+const ends = /(?<![.…]|\b(?:mrs?|ms|dr|st|[ap]\.m|\p{L}))[.!?]["']?\s*$/iu;
+const capitals = (text, goes) => text.replace(/\p{Ll}[\p{L}']*/gu,(word, at) => {
+  const before = text.slice(0,at).replace(aside,''), opens = /^[\s"'-]*$/.test(before) ? !goes : ends.test(before) || /\n\s*-\s*["']?$/.test(before);
+  return opens && !/[\p{L}\d]$/u.test(before) || /^i(?:'|$)/.test(word) || /^(?:mrs?|ms|dr)$/.test(word) || /(?:^|\s)(?:mrs?|ms|dr)\.?\s$/i.test(before) ? word[0].toUpperCase()+word.slice(1) : word;
+});
+// A line in small letters may go on with the last one. One that ends a sentence and begins another so has no capitals at all.
+const small = text => /\p{Ll}/u.test(text) && !/\p{Lu}/u.test(text);
+const uncapitalized = (text, previous) => small(text) && (/(?<![\p{L}'])(?:i(?=['\s])|(?:mrs?|ms|dr)\.\s)/u.test(text) || ends.test(previous) && !/\p{Lu}/u.test(previous) ||
+  [...text.matchAll(/\s["']?\p{Ll}/gu)].some(m => ends.test(text.slice(0,m.index))));
+
 // The usual spelling of a subtitle, and restore, which puts its ranges back on the subtitle.
-export function respell(written, index) {
+export function respell(written, index, previous = '') {
   let text = plainMarks(written);
+  const said = plainMarks(previous), lowered = index ? smallLetters(index,text) : text;
+  if (lowered !== text || uncapitalized(text,said)) text = capitals(lowered,!!said && !ends.test(said));
   // Get rid⏎of it: a sentence goes on in the next row.
   text = text.replace(/(?<=[^\s\])♪])\r?\n(?=["']?\p{Ll})/gu, gap => ' '.padStart(gap.length));
   const edits = [], edit = (from, to, plain, word) => edits.push({from,to,plain,word});
