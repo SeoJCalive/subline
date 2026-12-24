@@ -1502,17 +1502,20 @@
     const lead = /^(?:what|who|which|where|when|why|how|here|there)$/;
     for (const t of tokens) {
       const before = tokens[t.id - 2], next = tokens[t.id], after = tokens.slice(t.id).filter(v => v.upos !== 'PUNCT');
-      if (word(t.form) !== 'so' || !/^(?:advmod|discourse|root|obj|parataxis|xcomp)$/.test(t.deprel) || !next || next.upos === 'PUNCT' || word(next.form) === 'to') continue;
+      if (word(t.form) !== 'so' || !/^(?:advmod|discourse|root|obj|parataxis|xcomp|conj)$/.test(t.deprel) || !next || next.upos === 'PUNCT' || word(next.form) === 'to') continue;
       let clause = tokens[t.head - 1];
       const own = clause?.id > t.id && kids(clause).some(v => /^(?:nsubj|expl)/.test(v.deprel) && v.id > t.id);
       if (before && !/^(?:PUNCT|CCONJ|INTJ)$/.test(before.upos) && !own) continue;
-      const behind = kids(t).filter(v => v !== next && v.upos !== 'PUNCT'), said = next.upos === 'AUX' && t.deprel === 'root' && next.head === t.id;
+      const behind = kids(t).filter(v => v !== next && v.upos !== 'PUNCT'), said = next.upos === 'AUX' && next.head === t.id;
       if (next.upos === 'AUX' && !asks && /^(?:PRON|PROPN|NOUN|DET|NUM)$/.test(after[1]?.upos)) {
         // So am I. So did the others.
         if (said) {
           for (const v of behind) v.head = next.id;
-          Object.assign(next, {head: 0, deprel: 'root'});
+          Object.assign(next, {head: t.head, deprel: t.deprel});
           Object.assign(t, {upos: 'ADV', head: next.id, deprel: 'advmod'});
+          // The sheep are tired, but so are the wolves.
+          const who = !kids(next).some(v => v.deprel === 'nsubj') && tokens.slice(next.id).find(v => /^(?:NOUN|PROPN|PRON)$/.test(v.upos) && v.head < next.id);
+          if (who) Object.assign(who, {head: next.id, deprel: 'nsubj'});
         }
         continue;
       }
@@ -1520,7 +1523,7 @@
         // So is this your horse? asks what this is.
         clause = behind.findLast(v => /^nsubj/.test(v.deprel)) ?? behind.at(-1);
         for (const v of [next, ...behind]) if (v !== clause) v.head = clause.id;
-        Object.assign(clause, {head: 0, deprel: 'root'});
+        Object.assign(clause, {head: t.head, deprel: t.deprel});
       }
       // So naturally he left, so now you know, So what if he knows?
       if (clause === next && next.upos === 'ADV' && !degreeOf.test(word(next.form)) && !finite(next)) clause = tokens[next.head - 1];

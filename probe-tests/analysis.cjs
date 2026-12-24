@@ -634,6 +634,7 @@ async function integration() {
   assert.deepEqual(soIs('So the crew rowed.', [['So', 'ADV', 4, 'advmod'], ['the', 'DET', 3, 'det'], ['crew', 'NOUN', 4, 'nsubj'], ['rowed', 'VERB', 0, 'root']]), ['conjunction']);
   assert.deepEqual(soIs('So who are you?', [['So', 'ADV', 2, 'advmod'], ['who', 'PRON', 0, 'root'], ['are', 'AUX', 2, 'cop'], ['you', 'PRON', 2, 'nsubj'], ['?', 'PUNCT', 2, 'punct']]), ['conjunction']);
   assert.deepEqual(soIs('So am I.', [['So', 'ADV', 0, 'root'], ['am', 'AUX', 1, 'cop'], ['I', 'PRON', 1, 'nsubj']]), ['adverbial']);
+  assert.deepEqual(soIs('He is ill, but so are we.', [['He', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], ['ill', 'ADJ', 0, 'root'], [',', 'PUNCT', 6, 'punct'], ['but', 'CCONJ', 6, 'cc'], ['so', 'ADV', 3, 'conj'], ['are', 'AUX', 6, 'cop'], ['we', 'PRON', 6, 'nsubj']]), ['adverbial']);
   assert.deepEqual(soIs('So they say.', [['So', 'ADV', 3, 'advmod'], ['they', 'PRON', 3, 'nsubj'], ['say', 'VERB', 0, 'root']]), ['adverbial']);
   assert.deepEqual(soIs('So many rowed.', [['So', 'ADV', 2, 'advmod'], ['many', 'ADJ', 3, 'nsubj'], ['rowed', 'VERB', 0, 'root']]), ['subject']);
   // Set apart in front of a clause, Now, Why, See and Wait only ask to be heard. Now we rest and Why, sir, did you go? do not.
