@@ -646,6 +646,12 @@ async function integration() {
     [['/', [[14, 14]]], ['/', [[17, 17]]]]);
   assert.deepEqual(only("There was a leak, wasn't there?", [['There', 'PRON', 2, 'expl'], ['was', 'VERB', 0, 'root'], ['a', 'DET', 4, 'det'], ['leak', 'NOUN', 2, 'nsubj'], [',', 'PUNCT', 6, 'punct'],
     ['was', 'AUX', 8, 'cop'], ["n't", 'PART', 8, 'advmod'], ['there', 'ADV', 2, 'advmod'], ['?', 'PUNCT', 2, 'punct']], 'chunk').map(([label]) => label), ['verb', 'subject', 'verb']);
+  // A command goes on behind so, behind a clause with its own subject and behind somebody called, whatever adverb stands before it.
+  const tenseOf = (text, tree) => only(text, tree, 'form').at(-1)[0];
+  assert.equal(tenseOf('It broke, so go.', [['It', 'PRON', 2, 'nsubj'], ['broke', 'VERB', 0, 'root'], [',', 'PUNCT', 5, 'punct'], ['so', 'ADV', 5, 'advmod'], ['go', 'VERB', 2, 'parataxis'], ['.', 'PUNCT', 2, 'punct']]), 'imperative');
+  assert.equal(tenseOf('If he calls, slowly go.', [['If', 'SCONJ', 3, 'mark'], ['he', 'PRON', 3, 'nsubj'], ['calls', 'VERB', 6, 'advcl'], [',', 'PUNCT', 3, 'punct'], ['slowly', 'ADV', 6, 'advmod'], ['go', 'VERB', 0, 'root'], ['.', 'PUNCT', 6, 'punct']]), 'imperative');
+  assert.equal(tenseOf('My son, never go.', [['My', 'PRON', 2, 'nmod:poss'], ['son', 'NOUN', 5, 'nsubj'], [',', 'PUNCT', 2, 'punct'], ['never', 'ADV', 5, 'advmod'], ['go', 'VERB', 0, 'root'], ['.', 'PUNCT', 5, 'punct']]), 'imperative');
+  assert.equal(tenseOf('If he calls, they just go.', [['If', 'SCONJ', 3, 'mark'], ['he', 'PRON', 3, 'nsubj'], ['calls', 'VERB', 7, 'advcl'], [',', 'PUNCT', 3, 'punct'], ['they', 'PRON', 7, 'nsubj'], ['just', 'ADV', 7, 'advmod'], ['go', 'VERB', 0, 'root'], ['.', 'PUNCT', 7, 'punct']]), 'simple-present');
   const drop = [['Drop', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['kids', 'NOUN', 1, 'obj'], ['off', 'ADP', 1, 'compound:prt']];
   assert.deepEqual(only('Drop the kids off.', drop, 'form'), [['imperative', [[0, 4]]]]);
   assert.deepEqual(only('Drop the kids off.', drop, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[0, 4]]]]);

@@ -121,6 +121,7 @@
 - 절을 잇는 `so`를 `접속사`로 부릅니다: `The tide turned, so we rowed home.`, `So who won?` `So am I.`와 `I think so.`의 `so`는 `부사어`이고, `so tired`와 `so many`의 `so`는 뒤의 말과 한 덩어리입니다.
 - 말을 꺼내는 `Now, who wants cake?`, `Why, that's my ring!`, `See, I never trusted him.`, `Wait, is that my coat?`의 첫말에는 이름을 붙이지 않습니다. `Now we leave.`의 `Now`는 `부사어`, `Wait here.`의 `Wait`는 `명령`입니다.
 - 달래는 `There, there, don't cry.`의 `There, there`는 이름 없이 한 덩어리로 두고, 되묻는 `There was a witness, wasn't there?`의 `there`에도 이름을 붙이지 않습니다.
+- 시제 이름: `The bridge is out, so take the old road.`, `If he asks, just smile.`, `My son, never forget this.`처럼 `so`, 절, 부르는 말 뒤에서 시키는 말에도 `명령`이 붙습니다.
 
 ## 0.1.0
 
