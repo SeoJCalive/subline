@@ -571,8 +571,10 @@ export function fullWord(index, cut, part) {
 
 // Derive an adverb only from attested adjective glosses, using the target language's endings.
 export function addAdverb(index, word) {
-  if (!word.endsWith('ly') || index.entries[word+'|adv']) return;
-  const adj = word.endsWith('ily') ? word.slice(0,-3)+'y' : word.slice(0,-2);
+  // Lively is no adverb of live.
+  if (!word.endsWith('ly') || ['adv','adj','noun','verb'].some(pos => index.entries[word+'|'+pos])) return;
+  // Happily, visibly and tragically are spelled differently from happy, visible and tragic.
+  const stem = word.slice(0,-2), adj = [stem.replace(/i$/,'y'),stem+'le',stem.replace(/(?<=ic)al$/,'')].find(key => index.entries[key+'|adj']);
   const senses = [];
   for (const sense of index.entries[adj+'|adj'] || []) {
     const ending = index.adverbEndings.find(([from]) => sense.endsWith(from));

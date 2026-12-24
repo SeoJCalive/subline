@@ -29,6 +29,8 @@
 - 끊어 읽기와 이름: `Thanks for joining us.`의 `for`와 `joining`을 끊지 않고 `for joining`을 `동명사구`로 부릅니다. `Have you ever heard of it?`에 `I have not.`이라고 답하면 `have not`은 `현재완료`입니다. `Get back here!`와 `Did you get your bag back?`에 밑줄과 `돌아오다`, `되찾다`가 붙습니다.
 - 업데이트한 뒤 `is`와 함께 담아 둔 `was`, `were`가 뜻 없이 남던 것을 고쳤습니다.
 - 다음 화로 넘어가면 앞 화에서 연 단어 창이 닫힙니다.
+- 뜻: `suspicious`, `unhappy`, `jeans`처럼 뜻이 없던 흔한 단어 약 4,200개와 `next`의 `다음에`처럼 빠져 있던 품사의 뜻을 채웠습니다. `beautifully`, `visibly`, `tragically`처럼 형용사에서 온 부사에도 뜻이 나옵니다.
+- 뜻: 원본 사전에서 온 뜻을 읽고 흔한 단어 약 800개를 바로잡았습니다. `corn`은 `옥수수`, `remedy`는 `치료법`, `straw`는 `빨대`가 먼저 나오고, `distress`는 `디스트레스` 대신 `고통`으로 나옵니다.
 - `construct`나 `constructor`를 검색하면 검색이 멈추고 앞 검색의 결과가 남던 것을 고쳤습니다.
 - 맞는 단어를 모두 보여 주면서도 `이상`이 붙거나, 더 있는데 40개를 채우지 않던 검색 결과를 고쳤습니다. 사전을 열지 못하면 내 단어가 찾아져도 그 사실을 알립니다.
 - `take back`, `work out`, `crash`의 뜻과 진행형·완료형의 일부 판정을 바로잡았습니다. 글자 그대로도 쓰이는 표현에는 그 뜻을 함께 보여 줍니다.

@@ -15,6 +15,7 @@
 - `supplement.csv`의 회화·직함·학교·공공 업무 어휘 및 구동사 보강도 SubLine 기여자가 작성한 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 자료다. 배포 중인 SubLine의 구동사 문형과 위 v6 표제어·집계 정보를 참고해 짧은 한국어 풀이를 추가하고 순서를 조정했다. 자막이나 평가용 문장을 배포 자료에 넣지 않았다.
 - `supplement.csv`의 추가 어휘·다의어와 문맥별 풀이도 SubLine 기여자가 작성한 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 자료다. 검토 대상은 확장에 동봉한 NGSL 목록과 기존 사전·v6 표현 목록에서 골랐다. NGSL의 출처와 조건은 확장의 `NGSL.LICENSE`에 있다. 보정표에 빈도 순위나 자막 예문을 넣지 않았다.
 - `everyday.csv`는 원본에 뜻이 없거나 표기·순서가 어색한 단어와 품사에 SubLine 기여자가 직접 쓴 짧은 한국어 풀이다. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)으로 제공한다. 검토할 단어는 NGSL 목록, 기존 사전 표제어, 개발용 자막에 나온 낱말에서 골랐다. 자막 문장이나 빈도 수치는 넣지 않았다.
+- `everyday.csv`와 `supplement.csv`에 NGSL 밖의 흔한 단어를 채울 때는 위 Tatoeba 영어 문장 내보내기에서 단어와 품사가 나온 횟수만 세어 빈도 20,000위 안에서 골랐다. 뜻은 SubLine 기여자가 직접 썼고, Tatoeba의 문장·번역·빈도 수치는 넣지 않았다.
 - `tenses.csv`는 시제 이름과 표현 옆에 나오는 짧은 뜻으로 SubLine 기여자가 직접 썼다. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)으로 제공한다. 자막 문장은 넣지 않았다.
 - `expressions.csv`는 묶음마다 구동사, 짝꿍 표현, 관용구 가운데 어느 것인지 SubLine 기여자가 직접 정한 표다. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)으로 제공한다. 자막 문장은 넣지 않았다.
 - `choices.csv`는 함께 오는 말에 따라 사전의 어느 뜻을 고를지 SubLine 기여자가 직접 정한 표다. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)으로 제공한다. 자막 문장은 넣지 않았다.
