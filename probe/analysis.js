@@ -348,11 +348,13 @@
     if (bare) return 'bare-infinitive';
     if (first === 'used' && chain[1]?.word === 'to') return 'habitual-past';
     const words = chain.map(term => term.word);
-    if (words.some((word, i) => be.test(words[i - 1]) && (word === 'gonna' || word === 'going' && words[i + 1] === 'to'))) return 'simple-future';
-    if (words.some((word, i) => word === 'to' && have.test(words[i - 1]))) return 'modal-infinitive';
+    // Is going to be seen, has to be done: what stands behind to tells the rest, as behind will and must.
+    const going = words.some((word, i) => be.test(words[i - 1]) && (word === 'gonna' || word === 'going' && words[i + 1] === 'to'));
+    const lead = words.findLastIndex((word, i) => word === 'gonna' && going || word === 'to' && (words[i - 1] === 'going' && going || have.test(words[i - 1])));
     const last = chain.at(-1);
-    const future = /^(?:will|shall)$/.test(first);
-    const modalForm = modal.test(first) && !future;
+    const future = going || lead < 0 && /^(?:will|shall)$/.test(first);
+    const modalForm = !future && (lead >= 0 || modal.test(first));
+    if (lead >= 0) chain = chain.slice(lead + 1);
     const tense = future ? 'future' : past.test(first) || tag(chain[0], 'PastTense') ? 'past' : 'present';
     const perfect = chain.some((term, i) => have.test(term.word) && participle(chain[i + 1]));
     const progressive = chain.some((term, i) => be.test(term.word) && gerund(chain[i + 1]));
@@ -360,7 +362,7 @@
     if (perfect || progressive || passive) return (passive ? 'passive-' : '') + (modalForm ? 'modal' : tense)
       + (perfect ? '-perfect' : '') + (progressive ? '-progressive' : '');
     if (modalForm) return 'modal-infinitive';
-    if (gerund(last)) return 'participle';
+    if (lead < 0 && gerund(last)) return 'participle';
     return 'simple-' + tense;
   }
 
@@ -809,7 +811,7 @@
           continue;
         }
         // To do all that time: only a do that opens its clause can be an auxiliary.
-        if (support.test(current) && (chain.length > 1 || infinitive) || !follows(current, next) && !(current === "let's" && base(next))) break;
+        if (support.test(current) && (chain.length > 1 || infinitive) || !follows(current, next) && !((current === "let's" || current === 'gonna' && chain.length > 1) && base(next))) break;
         take(k);
       }
       const opening = included[0].index;

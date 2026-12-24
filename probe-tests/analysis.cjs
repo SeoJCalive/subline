@@ -432,6 +432,13 @@ async function integration() {
     'Does / the car / you / bought / run / well?', ['simple-present', 'Does'], ['simple-present', 'run'], ['simple-past', 'bought'], ['subject', 'the car'], ['subject', 'you']);
   agree('Have any of you met the king?', [['Have', 'VERB', 0, 'root'], ['any', 'DET', 5, 'nsubj'], ['of', 'ADP', 4, 'case'], ['you', 'PRON', 2, 'nmod'], ['met', 'VERB', 1, 'xcomp'], ['the', 'DET', 7, 'det'], ['king', 'NOUN', 5, 'obj'], ['?', 'PUNCT', 1, 'punct']],
     'Have / any of you / met / the king?', ['present-perfect', 'Have'], ['present-perfect', 'met'], ['subject', 'any of you'], ['object', 'the king']);
+  // Have to and be going to leave the passive as it is. Tired is no passive there either.
+  agree('The roof has to be fixed before winter.', [['The', 'DET', 2, 'det'], ['roof', 'NOUN', 3, 'nsubj'], ['has', 'VERB', 0, 'root'], ['to', 'PART', 6, 'mark'], ['be', 'AUX', 6, 'aux:pass'], ['fixed', 'VERB', 3, 'xcomp'], ['before', 'ADP', 8, 'case'], ['winter', 'NOUN', 6, 'obl'], ['.', 'PUNCT', 3, 'punct']],
+    'The roof / has to be fixed / before winter.', ['passive-modal', 'has to be fixed'], ['subject', 'The roof']);
+  agree('Are the guests going to be fed?', [['Are', 'AUX', 4, 'aux'], ['the', 'DET', 3, 'det'], ['guests', 'NOUN', 4, 'nsubj'], ['going', 'VERB', 0, 'root'], ['to', 'PART', 7, 'mark'], ['be', 'AUX', 7, 'aux:pass'], ['fed', 'VERB', 4, 'xcomp'], ['?', 'PUNCT', 4, 'punct']],
+    'Are / the guests / going to be fed?', ['passive-future', 'Are'], ['passive-future', 'going to be fed'], ['subject', 'the guests']);
+  agree("She's going to be tired tomorrow.", [['She', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 3, 'aux'], ['going', 'VERB', 0, 'root'], ['to', 'PART', 6, 'mark'], ['be', 'AUX', 6, 'cop'], ['tired', 'ADJ', 3, 'xcomp'], ['tomorrow', 'NOUN', 6, 'obl:unmarked'], ['.', 'PUNCT', 3, 'punct']],
+    "She's going to be / tired / tomorrow.", ['simple-future', "'s going to be"], ['subject', 'She'], ['complement', 'tired']);
   agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
     'Are / they / not staying?', ['present-progressive', 'Are'], ['present-progressive', 'not staying'], ['subject', 'they']);
   agree("I'm here asking you.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'cop'], ['here', 'ADV', 0, 'root'], ['asking', 'VERB', 3, 'advcl'], ['you', 'PRON', 4, 'obj']],

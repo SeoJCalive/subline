@@ -39,6 +39,7 @@
 - 끊어 읽기: `Thank you`, `Excuse me`, `See you`, `Nice to meet you` 같은 인사말은 `/`와 이름 없이 한 덩어리로 둡니다. `I / love / you`나 `I / want / to thank / you`는 그대로 나눕니다.
 - 시제 이름: `The villagers fear the king.`의 `fear`, `Does that matter?`의 `matter`처럼 명사로도 쓰는 동사에 비어 있던 시제가 붙습니다. `They made her wait outside.`의 `wait`는 `원형부정사`, `Is there a man waiting outside?`의 `waiting`은 `분사`입니다.
 - 시제 이름: `Has the lock on the back gate been changed?`처럼 주어가 길어 동사가 멀리 떨어진 물음도 앞뒤가 `수동 · 현재완료`로 묶입니다. `Are you sure he left?`의 `Are`에 `left`의 시제가 붙지 않습니다.
+- 시제 이름: `has to be fixed`는 `수동 · 조동사`, `is going to be read`는 `수동 · 미래`, `is going to be working`은 `미래진행`입니다.
 - `전치사`를 켜면 `그 외 품사`처럼 `안 띄움`이 아닌 어느 단어 수준에서든 뜻이 나옵니다. 처음 값은 꺼짐 그대로입니다.
 - 뜻: `gonna`, `gotta`의 뜻이 어떤 줄에만 나오던 것을 단어 창에서만 보이게 맞췄습니다. `should have told`의 `조동사완료`에는 뜻을 붙이지 않습니다. `Mrs.`는 `부인`이고, `Japs`처럼 남을 낮잡는 말은 `일본인 비하`처럼 풀이합니다.
 - 업데이트한 뒤 `is`와 함께 담아 둔 `was`, `were`가 뜻 없이 남던 것을 고쳤습니다.
