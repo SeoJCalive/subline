@@ -175,6 +175,7 @@ input[type=text]:focus-visible { outline:none; border-color:var(--accent); box-s
 #grammar h2 { display:flex; align-items:center; }
 #grammar .hint { flex:1; min-width:0; height:0; display:flex; align-items:center; }
 #grammar .hint span { color:var(--text); background:var(--card); border-radius:var(--r-s); padding:3px 8px; box-shadow:var(--lift); line-height:1.4; }
+#grammar .hint p { margin:0; }
 #grammar .hint:empty,#grammar .hint:not(:empty) + small { display:none; }
 section > h2:not(:first-child) { margin:28px 0 16px; border-top:1px solid var(--line); padding-top:26px; }
 section > h2 small { font-weight:400; line-height:1; margin-left:5px; }
@@ -305,6 +306,7 @@ aside[inert] { opacity:.45; }
   #recent { --row:34px; }
   #levels { display:grid; grid:repeat(3,auto) / auto-flow 1fr; }
   .reason { font-size:var(--t-s); }
+  #grammar .hint span { display:flex; flex-wrap:wrap; column-gap:18px; }
   #levels label { padding:8px 14px; } #levels span { font-size:var(--t-m); }
   .checks { grid-template-columns:repeat(3,1fr); gap:4px 12px; }
   select,button,input { padding:5px 10px; }

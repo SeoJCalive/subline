@@ -25,6 +25,10 @@
 .sl-lookup strong { font-size:var(--t-xl); line-height:1.3; }
 .sl-lookup .pos { color:var(--muted); margin-right:2px; }
 .sl-lookup .meaning, .sl-lookup .also { margin:8px 0 14px; color:var(--text-2); word-break:keep-all; }
+/* The button of the expression keeps to its line, which is no higher for it unless the picture is low. */
+.sl-lookup .also { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.sl-lookup .also p { margin:0; }
+.sl-lookup .also .save { flex:none; margin-block:-6px; }
 /* Meanings scroll behind the buttons on a low picture. The bottom padding of the box belongs to this row. */
 .sl-lookup .actions { position:sticky; bottom:-16px; display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 -18px -16px; padding:0 18px 16px; background:var(--dialog); box-shadow:0 -6px 6px var(--dialog); }
 .sl-lookup .more { box-shadow:0 -1px var(--edge),0 -10px 10px -4px rgb(0 0 0 / 22%); }
@@ -32,12 +36,14 @@
 @media (max-height:420px) {
   .sl-lookup { padding-block:10px; }
   .sl-lookup .meaning, .sl-lookup .also { margin:4px 0 6px; }
+  .sl-lookup .also { margin-bottom:10px; }
+  .sl-lookup .also .save { margin-block:0; }
   .sl-lookup .close { margin-top:-4px; }
   .sl-lookup .actions { bottom:-10px; margin-bottom:-10px; padding-bottom:10px; }
 }
 @media (max-height:280px) {
   .sl-lookup { padding-block:6px; }
-  .sl-lookup .meaning, .sl-lookup .also { margin:2px 0; }
+  .sl-lookup .meaning { margin:2px 0; }
   .sl-lookup .close { margin-top:0; }
   .sl-lookup .actions { bottom:-6px; margin-bottom:-6px; padding-bottom:6px; }
 }

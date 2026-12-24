@@ -542,6 +542,31 @@ def check_keyboard(ui,player,worker):
     box.locator('.save').click()
     expect(box.locator('.save')).to_have_text('+')
     box.locator('.close').click()
+    # The expression told below a word is saved from its own line as the word is. Whoever came to over by Tab finds it in there.
+    player.evaluate("show('They came over last night.')")
+    over, whole = [layer.get_by_role('button',name=name,exact=True) for name in ('over','came over')]
+    layer.evaluate('e => { e.tabIndex = -1; e.focus(); }')
+    while not over.evaluate(ring):
+        player.keyboard.press('Tab')
+    player.keyboard.press('Shift+Enter')
+    word_save, phrase_save = box.locator('.actions .save'), box.locator('.also .save')
+    phrase_save.press('Enter')
+    expect(whole).to_have_attribute('aria-pressed','true')
+    expect(phrase_save).to_be_focused()
+    expect(phrase_save).to_have_text('−')
+    expect(word_save).to_have_text('+')
+    word_save.press('Enter')
+    expect(word_save).to_have_text('−')
+    first, second = [worker.evaluate('key => chrome.storage.local.get(key).then(rows => rows[key])','saved:'+word) for word in ('come over','over')]
+    assert first['word'] == 'come over' and '놀러 오다' in first['meaning'] and first['addedAt'] > 0
+    assert [first[key] for key in ('sentence','title','language')] == [second[key] for key in ('sentence','title','language')]
+    player.keyboard.press('Escape')
+    expect(whole).to_be_focused()
+    player.keyboard.press('Shift+Enter')
+    expect(box.locator('.save')).to_have_text('−')
+    box.locator('.save').press('Enter')
+    expect(whole).to_have_count(0)
+    player.keyboard.press('Escape')
     player.evaluate("show('We saw a ferry.')")
     expect(ferry).to_be_visible()
 
@@ -1172,6 +1197,28 @@ def check_save(ui,player,worker):
     expect(player.locator('.sl-backdrop')).to_have_count(0)
     save = ui.locator('#save')
     expect(save).to_be_disabled()
+    # What was closed without saving waits in the next view, until it is chosen back or another view saves that setting.
+    def reopen(background, size, waiting):
+        tab = ui.context.new_page()
+        tab.goto(ui.url)
+        tab.locator('nav button').nth(3).click()
+        expect(tab.locator('#background')).to_be_checked(checked=background)
+        expect(tab.locator('#mainSize')).to_have_value(size)
+        expect(tab.locator('#save')).to_be_enabled(enabled=waiting)
+        return tab
+    tab = reopen(True,'32',True)
+    tab.locator('#background').uncheck()
+    tab.close()
+    tab = reopen(False,'32',False)
+    tab.locator('#mainSize').select_option('40')
+    tab.close()
+    assert worker.evaluate('chrome.storage.local.get()') == before
+    ui.locator('nav button').nth(3).click()
+    ui.locator('#mainSize').select_option('44')
+    save.click()
+    expect(save).to_be_disabled()
+    reopen(False,'44',False).close()
+    worker.evaluate('chrome.storage.local.remove("option:mainSize")')
     ui.locator('nav button').first.click()
     ui.locator('#levels input[value="2"]').check()
     ui.locator('nav button').nth(1).click()
@@ -1416,6 +1463,10 @@ def check_toggles(ui,worker):
                     if not hover: ui.locator('#'+key).focus()
                     expect(ui.locator('#grammar .hint span')).to_have_count(1)
                     [(x,y,right,bottom)] = ui.evaluate(boxes,['#grammar .hint span'])
+                    # A name that the hint explains is not broken off from what it says about it.
+                    if key in ('tense','roles','chunks'):
+                        pieces = ui.locator('#grammar .hint p').evaluate_all('list => list.map(e => e.getClientRects().length && e.offsetHeight < 1.9*parseFloat(getComputedStyle(e).fontSize))')
+                        assert len(pieces) > 1 and all(pieces), (width,key)
                     places.add((x,(y+bottom)/2))
                     assert ui.evaluate(boxes,labels) == still and right <= width, (width,key)
                     assert all(bottom <= label[1]+8 or label[3] <= y+8 for label in still), (width,key)

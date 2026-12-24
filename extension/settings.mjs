@@ -166,7 +166,18 @@ $('#enabled').onchange = e => apply(() => local.set({enabled:e.target.checked}))
 let draft;
 const defaults = settings({});
 const verbColor = 'option:verbColor';
-const stage = (field,value) => { draft[field === 'level' ? field : 'option:'+field] = value; };
+// The popup closes on any press outside it. What was chosen and not saved waits for the next settings view, until the
+// browser closes or an update may have changed what there is to choose. A view that is open keeps its own choices, and
+// each key stands alone, so that no view drops those of another.
+const session = chrome.storage.session, kept = 'draft:';
+const forgetDraft = keys => session.remove(keys.map(key => kept+key));
+const stage = (field,value) => {
+  const key = field === 'level' ? field : 'option:'+field;
+  draft[key] = value;
+  settle();
+  if (Object.hasOwn(draft,key)) session.set({[kept+key]:value});
+  else forgetDraft([key]);
+};
 // A choice is unsaved only while it differs from what is stored now, whoever stored it.
 function settle() {
   for (const key of Object.keys(draft)) {
@@ -177,6 +188,7 @@ function settle() {
 // Legacy profiles keep one colour for both marks. Choosing the grammar colour leaves the verbs as they were.
 const chosen = () => ({...settings(draft),verbColor:draft[verbColor] === store[verbColor] ? settings(store).verbColor : draft[verbColor]});
 $('#revert').onclick = () => {
+  forgetDraft(Object.keys(draft));
   draft = Object.create(store);
   $('#applied').textContent = '';
   updateControls();
@@ -189,6 +201,8 @@ $('#done').onclick = $('#save').onclick = async e => {
   $('main').inert = true;
   try {
     await local.set(changes);
+    // Whatever another view kept for these settings is older than this.
+    await forgetDraft(Object.keys(changes));
     if (finish) return window.close();
     draft = Object.create(store);
     updateControls();
@@ -239,10 +253,13 @@ for (const [group,fields] of Object.entries(groups)) {
   }
   if (grid.querySelector('[data-hint]')) {
     // Every hint of a group stands in one place, beside its heading, where it covers no switch. The pointer comes first.
+    // Each name that a hint explains keeps to a line of its own, or side by side where the group has the width but not the height.
     const hint = el('small','','hint');
     const point = () => {
       const text = (grid.querySelector('label:hover') || grid.querySelector('label:has(:focus-visible)'))?.dataset.hint;
-      hint.replaceChildren(...text ? [el('span',text)] : []);
+      const box = el('span');
+      if (text) box.append(...text.split('\n').map(part => el('p',part)));
+      hint.replaceChildren(...text ? [box] : []);
     };
     for (const type of ['mouseover','mouseleave','focusin','focusout']) grid.addEventListener(type,point);
     heading.append(hint);
@@ -641,6 +658,7 @@ $('#confirm').onclick = async () => {
     }
     const keys = Object.keys(store).filter(key => /^(enabled|configured|language|level)$|^(option|saved|rule|ruleAdded):/.test(key));
     await local.remove(keys);
+    await forgetDraft(['level',...Object.keys(defaults).map(key => 'option:'+key)]);
     location.reload();
   } catch {
     $('#scope').append(el('p',removing ? copy.removeError : copy.resetError,'failure'));
@@ -749,13 +767,15 @@ function update() {
 function reloadLanguage() {
   if (chooseLanguage(languages,store.language,browser).tag === tag) return false;
   history.replaceState({tab:tabs.findIndex(button => button.getAttribute('aria-pressed') === 'true'),
-    sample:$('#sample').selectedIndex, system:system.open, focus:document.activeElement === picker, draft:{...draft}, display},'');
+    sample:$('#sample').selectedIndex, system:system.open, focus:document.activeElement === picker, display},'');
   location.reload();
   return true;
 }
 // A different settings view can change the selection while the markup loads.
-store = await local.get();
-draft = Object.assign(Object.create(store),restored?.draft);
+const [now, waiting] = await Promise.all([local.get(),session.get()]);
+store = now;
+draft = Object.create(store);
+for (const key in waiting) if (key.startsWith(kept)) draft[key.slice(kept.length)] = waiting[key];
 for (const select of document.querySelectorAll('select')) listPicker(select);
 tab(restored?.tab ?? 0);
 if (restored) $('#sample').selectedIndex = restored.sample;
