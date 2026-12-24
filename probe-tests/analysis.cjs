@@ -594,7 +594,7 @@ async function integration() {
   assert.deepEqual(only('All right, close it.', right, 'chunk').map(([name]) => name), ['verb', 'object']);
   assert.deepEqual(only('We did all right, Tom.', [['We', 'PRON', 2, 'nsubj'], ['did', 'VERB', 0, 'root'], ['all', 'ADV', 4, 'advmod'], ['right', 'ADV', 2, 'advmod'], [',', 'PUNCT', 2, 'punct'], ['Tom', 'PROPN', 2, 'vocative']], 'chunk').at(-1),
     ['adverbial', [[7, 16]]]);
-  assert.deepEqual(only('Are you there?', [['Are', 'AUX', 0, 'root'], ['you', 'PRON', 1, 'nsubj'], ['there', 'ADV', 1, 'expl']], 'role'), [['subject', [[4, 7]]]]);
+  assert.deepEqual(only('Are you there?', [['Are', 'AUX', 0, 'root'], ['you', 'PRON', 1, 'nsubj'], ['there', 'ADV', 1, 'expl']], 'role'), [['subject', [[4, 7]]], ['complement', [[8, 13]]]]);
   assert.deepEqual(only('Is that your car?', [['Is', 'AUX', 0, 'root'], ['that', 'PRON', 4, 'nsubj'], ['your', 'PRON', 4, 'nmod:poss'], ['car', 'NOUN', 1, 'nsubj']], 'role'),
     [['subject', [[3, 7]]], ['complement', [[8, 16]]]]);
   assert.deepEqual(only('Is that you, Dad?', [['Is', 'AUX', 3, 'cop'], ['that', 'PRON', 3, 'mark'], ['you', 'PRON', 0, 'root']], 'role'),
