@@ -45,6 +45,7 @@
     "morningGreeting": "좋은 아침",
     "pause": "음",
     "thereIs": "있다",
+    "whichRefers": {"pron": "그것", "det": "그"},
     "rightTransition": "자",
     "rightReply": "그래",
     "iMean": "그러니까",

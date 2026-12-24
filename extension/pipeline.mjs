@@ -146,6 +146,30 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     if (subject && (subject.upos === 'PRON' ? /^(?:he|she|it|this|that|who|(?:some|every|any|no)(?:one|body|thing))$/.test(who)
       : /^(?:NOUN|PROPN)$/.test(subject.upos) && !index.forms[who+'|noun'] && !tokens.some(c => c.head === subject.id && c.deprel === 'conj'))) return past;
   }
+  // They won, which is great. takes up what was said, and The house which he built only the noun before it. Which is it? and
+  // I know which is better ask.
+  function refers(t, tokens) {
+    if (t.form.toLowerCase() !== 'which') return;
+    const next = tokens[t.id], after = tokens.slice(t.id), end = tokens.at(-1).form;
+    // Both of which, in which case.
+    let at = t.id-2;
+    while (tokens[at]?.upos === 'ADP' || /^(?:DET|PRON|NUM|ADJ)$/.test(tokens[at]?.upos) && /^of$/i.test(tokens[at+1].form)) at--;
+    const lead = tokens[at], named = t.upos === 'DET';
+    if (!next || next.upos === 'PUNCT' || /^of$/i.test(next.form) || named && at === t.id-2) return;
+    // Which do you want?, in which state were you born?
+    const aux = after.find(c => c.upos === 'AUX');
+    if (aux && /^(?:i|you|he|she|it|we|they|there)$/i.test(tokens[aux.id]?.form) && after.slice(0,aux.id-t.id-1).every(c => /^(?:NOUN|PROPN|ADJ|CCONJ)$/.test(c.upos))) return;
+    const opens = !lead || lead.upos === 'PUNCT' || lead.upos === 'CCONJ' && !at;
+    // They won, which is great, right?
+    if (end === '?' && !(opens && lead && after.some(c => c.form === ',') && tokens.slice(0,at).some(c => c.upos === 'VERB'))) return;
+    if (opens) return 'clause';
+    if (named) return;
+    let clause = tokens[t.head-1] || t;
+    while (tokens[clause.head-1]?.id > t.id) clause = tokens[clause.head-1];
+    if (clause.deprel === 'advcl:relcl') return 'clause';
+    // Certain means which you might..., that which matters.
+    if (/^acl/.test(clause.deprel) || /^(?:NOUN|PRON)$/.test(lead.upos) && !/^(?:me|you|him|her|us|them)$/i.test(lead.form) && (clause.id < t.id || !clause.head)) return 'noun';
+  }
   // The parser reads "It is creaking" as an adjective or a noun as often as a verb.
   const inflected = (surface, pos) => usable && (pos === 'verb' || /(?:ing|ed)$/i.test(surface)) &&
     verbRoot(index,surface.toLowerCase());
@@ -205,7 +229,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
             usable && api.isKind(t.form,index,...index.kinds.family)),
           actor:capital.test(t.form) && globalThis.nlp('the '+t.form.toLowerCase()).has('#Actor'),
           modifiesNext:/^(?:NOUN|PROPN)$/.test(next?.upos) && head === next && /^(?:compound|amod)$/.test(t.deprel),
-          subject,undergoes,becomes:!taken && kids.some(child => child.deprel === 'xcomp' && settled[n].tokens[child.id-1].upos === 'ADJ'),
+          subject,undergoes,refers:refers(t,sentence.tokens),becomes:!taken && kids.some(child => child.deprel === 'xcomp' && settled[n].tokens[child.id-1].upos === 'ADJ'),
           determined:kids.some(child => /^(?:det|nmod:poss)$/.test(child.deprel)),passive:be,objectless,named:kids.some(child => child.id < t.id && /^(?:compound|flat)$/.test(child.deprel)),
           root:upos === 'VERB' ? homograph(t,kids,sentence.tokens) : undefined,
           verb:t.deprel === 'obj' ? head?.form : undefined,
@@ -332,7 +356,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       }
       // Every other noun has an article and every other verb a to, so their glosses wait for a click like an auxiliary's.
       if (own && upos !== 'AUX' && !/^(?:an?|the)$/.test(key) && !(key === 'to' && upos === 'PART')) {
-        Object.assign(item,{word:own.word,senses:own.senses});
+        // No word stands for the which of The house which he built, so its meaning waits for a click.
+        const {refers} = tokens[i], taken = refers && lexical.context.whichRefers[own.pos];
+        Object.assign(item,{word:own.word,senses:taken ? [taken] : own.senses},refers === 'noun' && {lookupOnly:true});
         continue;
       }
       // Any other reading helps on click, but is no evidence for automatic display.

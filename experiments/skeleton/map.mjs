@@ -561,7 +561,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         continue;
       }
       const name = roles[base(t)] ?? (base(t) === 'expl' && surface(t) === 'it' ? 'subject' : null);
-      if (name) add(name === 'indirect-object' && !receives(t) ? 'object' :
+      // That's it, It's 3:30: be has no object.
+      if (name) add(/^i?obj$/.test(base(t)) && be.test(surface(tokens[t.head - 1])) ? 'complement' : name === 'indirect-object' && !receives(t) ? 'object' :
         name === 'object' && tells.test(surface(tokens[t.head - 1])) && kids(tokens[t.head - 1]).some(d =>
           d.id > t.id && base(d) === 'ccomp' && /^\s+(?:why|how|where|when|what|who|which|whether)\b/i.test(text.slice(t.end))) ? 'indirect-object' : name, phrase(t));
     }
@@ -573,7 +574,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to'));
       if (t.upos !== 'VERB' && !be.test(surface(t)) && !negates(t) && dependents.some(d => base(d) === 'cop')) {
         predicate(t);
-      } else if (base(t) === 'xcomp' && /^(ADJ|NOUN|PROPN)$/.test(t.upos)) {
+      } else if (base(t) === 'xcomp' && (/^(ADJ|NOUN|PROPN)$/.test(t.upos) || /^(NUM|PRON)$/.test(t.upos) && be.test(surface(tokens[t.head - 1])))) {
         predicate(t);
       }
       const verbal = t.upos === 'VERB' || t.upos === 'AUX' && !['aux', 'cop'].includes(base(t));

@@ -166,6 +166,8 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   assert.deepEqual([after('end','up','a','hero'),after('turn','out','the','lights')], ['xcomp','obj']);
   // Whoever hangs from the verb before for is looked for.
   assert.equal(settle(['Look','VERB','root',0],['for','SCONJ','mark',5],['someone','PRON','obl',1],['to','PART','mark',5],['help','VERB','acl',3])[1].head, 3);
+  // Who's that? asks who that is, and It's him has no question to answer.
+  assert.deepEqual(['Who','It'].map(first => settle([first,'PRON','nsubj',2],["'s",'VERB','root',0],['that','PRON','obj',2])[2].deprel), ['nsubj','obj']);
   // Next door is one place behind a noun and behind a particle.
   const nextDoor = (...rows) => settle(...rows,['next','ADJ','amod',rows.length === 2 ? 2 : 5],['door','NOUN',rows.length === 2 ? 'nmod' : 'obl',2]).map(t => t.deprel).slice(-3);
   assert.deepEqual(nextDoor(['The','DET','det',2],['man','NOUN','root',0]), ['root','amod','flat']);

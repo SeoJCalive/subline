@@ -1498,7 +1498,9 @@ def check_readings(ui):
          'They burned down the barn.','The barn burned down.','How did your sister make out?','They made out.',"C'mon!",'Everybody look out!',"They went up 'n' down.",
          'Thanks for calling me.','He cried, for he had lost it.','We got home at noon.','What have you got here?','It got dark.','I got a letter.',"What's it called?",'He called me.','Tom said he could cover.','They covered the hole.',
          "I'm telling you, her brother's right.",'He sat right there.','Police have sealed off the street.','That story sounds made up to me.',"I'll make it up to you.",'I got a B-minus.','Ring-a-ling-ling!','She has a five-year-old son.',
-         'I did it for you.','You know what I mean?','Do you know what that was?','You know what? Never mind.','Give that back.'])
+         'I did it for you.','You know what I mean?','Do you know what that was?','You know what? Never mind.','Give that back.',
+         'Give me that back.','She gave the coat back.','Give me back my hat.','They sent him back.','He hurt his back.','Sit down.','Keep the dog away.',
+         'He lied, which hurt.','The boat which he built sank.','Which is yours?','Ask her which is hers.'])
     # What the words of an expression say decides its setting, not its grammar or the preposition after it.
     for kind, lines in {'pair':['Pay attention.','Pay attention to the road.','He took a shower.','The police officer left.'],
                         'idiom':['Of course.','He made fun of her.','He broke her heart.'],'phrasal':['Keep out of my room.','Get back up!']}.items():
@@ -1556,6 +1558,13 @@ def check_readings(ui):
     # You know what calls for attention by itself, not in front of its own clause.
     assert words['You know what I mean?']['groups'] == [] and words['Do you know what that was?']['groups'] == []
     assert 'you know what' in words['You know what? Never mind.']['groups'] and words['Give that back.|back']['senses'][0] == '뒤로'
+    # A verb and a particle that can mean one thing are marked wherever the object stands. Sit down still moves.
+    for line, groups in {'Give me that back.':['give back'],'She gave the coat back.':['give back'],'Give me back my hat.':['give back'],'They sent him back.':['send back'],'He hurt his back.':[],'Sit down.':[]}.items():
+        assert words[line]['groups'] == groups, (line,words[line]['groups'])
+    assert words['Keep the dog away.']['phrases']['keep away'] == '멀리 두다'
+    # Which asks, or takes up what was said. The one that belongs to a noun has no word of its own.
+    for key, sense, quiet in [('He lied, which hurt.|which','그것',False),('The boat which he built sank.|which','그것',True),('Which is yours?|which','어느 것',False),('Ask her which is hers.|which','어느 것',False)]:
+        assert words[key]['senses'][0] == sense and bool(words[key].get('lookupOnly')) == quiet, (key,words[key])
     # What only sounds made up is made up to nobody.
     assert words['Police have sealed off the street.']['groups'] == ['seal off'] and words['That story sounds made up to me.']['groups'] == ['make up']
     assert 'make it up to' in words["I'll make it up to you."]['groups']
@@ -1624,6 +1633,13 @@ def check_grammar(ui):
         ('Give that back, all right?', '', [('form', 'imperative', 'Give', None), ('role', 'object', 'that', None)]),
         ("we're getting reports of fires\nand train delays all across the county.", 'Turning now to local news,', [('role', 'subject', 'we', None), ('form', 'present-progressive', "'re getting", '하는 중'), ('role', 'object', 'reports of fires\nand train delays', None)]),
         ("we're getting reports of floods\nand power losses all across the valley.", 'Turning now to state news,', [('role', 'subject', 'we', None), ('form', 'present-progressive', "'re getting", '하는 중'), ('role', 'object', 'reports of floods\nand power losses', None)]),
+        ("He's about fifty.", '', [('role', 'subject', 'He', None), ('form', 'simple-present', "'s", None), ('role', 'complement', 'about fifty', None)]),
+        ('Who do you think would sing?', '', [('role', 'subject', 'Who', None), ('form', 'simple-present', 'do…think', None), ('role', 'subject', 'you', None), ('form', 'modal-infinitive', 'would sing', None)]),
+        ('Who does he think he is?', '', [('role', 'complement', 'Who', None), ('form', 'simple-present', 'does…think', None), ('role', 'subject', 'he', None), ('role', 'subject', 'he', None), ('form', 'simple-present', 'is', None)]),
+        ("He's worried Dad's gonna be sad.", '', [('role', 'subject', 'He', None), ('form', 'simple-present', "'s", None), ('role', 'complement', 'worried', None), ('role', 'subject', 'Dad', None), ('form', 'simple-future', "'s gonna be", None), ('role', 'complement', 'sad', None)]),
+        ("I'm glad Mom's here.", '', [('role', 'subject', 'I', None), ('form', 'simple-present', "'m", None), ('role', 'complement', 'glad', None), ('role', 'subject', 'Mom', None), ('form', 'simple-present', "'s", None), ('role', 'complement', 'here', None)]),
+        ('Head straight back.', '', [('form', 'imperative', 'Head', None)]),
+        ('Climb right up!', 'Okay, listen,', [('form', 'imperative', 'Climb', None)]),
         ('Are you glad you came out?', 'I like it', [('form', 'simple-present', 'Are', None), ('role', 'subject', 'you', None), ('role', 'complement', 'glad', None), ('role', 'subject', 'you', None), ('form', 'simple-past', 'came out', None)]),
     ]
     actual = ui.evaluate("""async cases => {

@@ -431,9 +431,10 @@
       // Stand up and fight: a verb behind another one that opens the sentence is one, although compromise knows a noun.
       const joined = t.deprel === 'conj' && verb.upos === 'VERB' && /^(?:root|parataxis)$/.test(verb.deprel) && !kids(tokens, verb).some(v => /^(?:nsubj|mark|aux)/.test(v.deprel)) &&
         !kids(tokens, t).some(v => /^(?:nsubj|mark|aux)/.test(v.deprel)) && !progressive(t) && headword(t.form, 'verb') === form;
-      // Play music. and Quick, call security! begin with one for the same reason, while Play music? offers some.
-      const opens = /^(?:root|parataxis)$/.test(t.deprel) && kids(tokens, t).some(v => /^i?obj$/.test(v.deprel)) && !kids(tokens, t).some(v => /^(?:nsubj|mark|aux)/.test(v.deprel)) &&
-        tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|ADV|ADJ)$/.test(v.upos) || v.upos === 'CCONJ' && /^(?:And|But)$/.test(v.form) || v.deprel === 'vocative') && tokens.at(-1).form !== '?' && !progressive(t) &&
+      // Play music. and Quick, call security! begin with one for the same reason, while Play music? offers some. So do
+      // Climb right up! and Listen, head home.
+      const opens = /^(?:root|parataxis)$/.test(t.deprel) && kids(tokens, t).some(v => /^i?obj$/.test(v.deprel) || v.deprel === 'advmod' && v.id > t.id && (particle.test(word(v.form)) || direction.test(word(v.form)))) && !kids(tokens, t).some(v => /^(?:nsubj|mark|aux)/.test(v.deprel)) &&
+        tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|ADV|ADJ)$/.test(v.upos) || v.upos === 'CCONJ' && /^(?:And|But)$/.test(v.form) || v.deprel === 'vocative' || v.upos === 'VERB' && tokens[v.id].form === ',') && tokens.at(-1).form !== '?' && !progressive(t) &&
         headword(t.form, 'verb') === form && !roots?.get(form)?.some(root => root !== form);
       return (samePast.test(form) || joined || opens) && !tag(term, 'Verb') ? {...term, tags: ['Verb', 'Infinitive']} : term;
     };
@@ -1024,6 +1025,59 @@
     Object.assign(be, {upos: 'AUX', head: t.id, deprel: 'cop'});
   }
 
+  // He's worried Dad's gonna be mad, I'm glad Mom's here: who does or is something behind an adjective opens a clause.
+  // The parser takes the adjective for his or him for its object. But You're good people tells what they are, and the
+  // truth is poor people suffer.
+  function settleFelt(tokens, t) {
+    if (!/^(?:ADJ|VERB)$/.test(t.upos)) return;
+    const owns = v => /^['’]s$/i.test(tokens[v.id]?.form ?? '') && tokens[v.id].start === v.end;
+    let noun = tokens[t.id], verb = tokens[t.id - 2];
+    while (noun && !owns(noun) && noun.head > noun.id && /^(?:det|nmod:poss|amod|compound)$/.test(noun.deprel)) noun = tokens[noun.head - 1];
+    if (!/^(?:NOUN|PROPN|PRON)$/.test(noun?.upos)) return;
+    while (/^(?:ADV|PART)$/.test(verb?.upos)) verb = tokens[verb.id - 2];
+    const isBe = v => !!v && (be.test(word(v.form)) || clitic.test(word(v.form)));
+    const pronoun = v => /^(?:i|you|he|she|it|we|they)$/.test(word(v?.form ?? ''));
+    let who = tokens[verb?.id - 2];
+    // Are you worried?
+    if (pronoun(verb) && isBe(who)) [verb, who] = [who, verb];
+    if (!isBe(verb)) return;
+    const lone = owns(noun), own = tokens[noun.id], head = tokens[noun.head - 1];
+    const above = noun.head === t.id && /^(?:i?obj|nsubj|vocative)$/.test(noun.deprel), below = t.deprel === 'amod' && t.head === noun.id && pronoun(who);
+    if (!above && !below) return;
+    // No owner stands before an article: She's proud Dad's a doctor.
+    const does = (/^nsubj/.test(noun.deprel) || lone && noun.deprel === 'nmod:poss' && tokens[own.id]?.upos === 'DET') && head.id > noun.id ? head
+      : lone && !/^(?:nmod|compound)/.test(noun.deprel) && tokens.find(v => v.id > own.id && (v.head === noun.id || v.head === t.id) && v.deprel !== 'punct');
+    if (!does || tokens.slice(noun.id, does.id - 1).some(v => v.upos === 'PUNCT' && v !== own)) return;
+    if (below) {
+      const top = does === head ? does : noun;
+      Object.assign(t, {head: top.head, deprel: top.deprel});
+      for (const v of tokens.slice(0, t.id - 1)) if (v === who || v === verb || v.id > verb.id && v.head === does.id) v.head = t.id;
+      Object.assign(who, {upos: 'PRON', deprel: 'nsubj'});
+      Object.assign(verb, {upos: 'AUX', deprel: 'cop'});
+    }
+    Object.assign(does, {head: t.id, deprel: 'ccomp'});
+    Object.assign(noun, {head: does.id, deprel: 'nsubj'});
+    if (lone) Object.assign(own, {upos: 'AUX', head: does.id, deprel: does.upos === 'VERB' ? 'aux' : 'cop'});
+  }
+
+  // Who do you think would win? What did you say his name was? What stands before think or say belongs to the clause
+  // behind it: as the subject that the clause lacks, or as what be says of the one it has. What do you want to do? stays.
+  function settleAsked(tokens, t) {
+    const kids = v => tokens.filter(d => d.head === v.id), verb = tokens[t.head - 1];
+    if (!verb || t.id > verb.id || t.deprel !== 'obj' && !(t.deprel === 'nsubj' && kids(verb).some(v => v.deprel === 'nsubj' && v.id > t.id && v.id < verb.id))) return;
+    const above = verb.deprel === 'ccomp' && tokens[verb.head - 1]?.id > t.id;
+    const clause = kids(verb).find(v => v.deprel === 'ccomp' && v.id > verb.id) || above && verb;
+    if (!clause) return;
+    const asks = above && clause === verb ? tokens[verb.head - 1] : verb;
+    // The parser can hang the subject of that clause on think or on the question word.
+    const own = tokens.find(v => v.id > asks.id && v.id < clause.id && /^(?:obj|nsubj)/.test(v.deprel) && [asks.id, t.id, clause.id].includes(v.head) && !/^(?:me|him|her|us|them)$/.test(word(v.form)));
+    const lead = kids(clause).filter(v => v.id < clause.id), form = word(clause.form);
+    if (own ? !be.test(form) : lead.some(v => /^(?:nsubj|expl)/.test(v.deprel) && v !== t || v.deprel === 'mark') ||
+        !(lead.some(v => /^(?:aux|cop)/.test(v.deprel)) || be.test(form) || samePast.test(form) || !/ing$/.test(form) && headword(form, 'verb') !== form)) return;
+    if (own) Object.assign(own, {head: clause.id, deprel: 'nsubj'});
+    Object.assign(t, {head: clause.id, deprel: own ? 'obj' : 'nsubj'});
+  }
+
   // On the TV may be a place, and so the parser wavers between Turn on / the TV and Turn / on the TV, and between
   // turned / down a road and turned down / a road. The dictionary says which particles a verb takes, and the verb and
   // the kind of the noun whether this is one.
@@ -1044,17 +1098,18 @@
       // Back the car up. Whatever takes an object is a verb.
       if (/^(?:ADV|ADJ)$/.test(t.upos) && t.deprel === 'root' && index.entries[word(t.form) + '|verb'] && tokens.some(v => v.head === t.id && v.deprel === 'obj' && v.id > t.id)) t.upos = 'VERB';
       // Table the motion. Hand over the money: nothing but a verb stands right before an article at the start.
-      if (t.upos !== 'NOUN' || t.deprel !== 'root' || t.id > 1 && tokens[t.id - 2].upos !== 'PUNCT' || !index.entries[word(t.form) + '|verb']) continue;
+      if (t.upos !== 'NOUN' || !/^(?:root|parataxis)$/.test(t.deprel) || t.id > 1 && tokens[t.id - 2].upos !== 'PUNCT' || !index.entries[word(t.form) + '|verb']) continue;
       const bare = /^(?:DET|PRON)$/.test(next?.upos) && noun?.head === t.id;
       const over = next?.deprel === 'case' && noun?.head === t.id && takesObject.test(word(t.form)) && /^(?:DET|PRON)$/.test(after?.upos);
       if (bare && noun.id > next.id || over) Object.assign(t, {upos: 'VERB'}), noun.deprel = 'obj';
       // Dance with me. invites, War with them. does not, and Lunch with me? offers some.
       else if (noun?.head === t.id && noun.deprel === 'obl' && /^with (?:me|us)$/.test(word(next.form + ' ' + noun.form)) && tokens.at(-1).form !== '?') t.upos = 'VERB';
-      // Head home. Turn left here. Head for the hills. But Ride home? offers one.
+      // Head home. Turn left here. Step right up! Head for the hills. But Ride home? offers one.
       else if (travels.test(word(t.form)) && tokens.at(-1).form !== '?') {
         const to = next?.deprel === 'case' && noun?.head === t.id && /^(?:for|into|to|towards?)$/.test(word(next.form));
+        const where = next?.deprel === 'advmod' && next.head === after?.id ? after : next, way = word(where?.form ?? '');
         if (to) Object.assign(t, {upos: 'VERB'}), noun.deprel = 'obl';
-        else if (next?.head === t.id && direction.test(word(next.form))) Object.assign(t, {upos: 'VERB'}), Object.assign(next, {upos: 'ADV', deprel: 'advmod'});
+        else if (where?.head === t.id && (direction.test(way) || where !== next && particle.test(way))) Object.assign(t, {upos: 'VERB'}), Object.assign(where, {upos: 'ADV', deprel: 'advmod'});
       }
     }
     for (const t of tokens) {
@@ -1062,6 +1117,8 @@
       // Be broke and be lost have a sense of their own in the dictionary, and are what somebody or something is.
       if (index.choices?.[form + '|adj']?.some(([beside]) => /(?:^| )be ~$/.test(beside))) t.state = true;
       if (t.upos === 'NOUN' && ofKind(t, 'family')) t.kin = true;
+      settleFelt(tokens, t);
+      settleAsked(tokens, t);
       settleState(tokens, t, index);
       const after = tokens[t.id], head = tokens[t.head - 1];
       // Come on! Shut up! What the dictionary lists as a cry is one, whatever is asked behind its comma.
@@ -1072,8 +1129,18 @@
       // Give this back, all right? A verb takes no particle for a second object. But one can break her back.
       if (t.deprel === 'obj' && particle.test(form) && before && word(before.form) !== 'her' && !tokens.some(v => v.head === t.id && v.deprel !== 'punct') &&
           tokens.some(v => v.head === t.head && v.id < t.id && /^i?obj$/.test(v.deprel))) Object.assign(t, {upos: 'ADV', deprel: 'advmod'});
+      // Give me that back. Nor does this or that make a noun of it, if the verb takes both a person and the particle.
+      if (t.deprel === 'obj' && t.upos === 'NOUN' && particle.test(form) && before?.head === t.id && /^(?:this|that)$/.test(word(before.form)) &&
+          !tokens.some(v => v.head === t.id && v !== before && v.deprel !== 'punct') && tokens.some(v => v.head === t.head && v.deprel === 'iobj') &&
+          [word(head.form), ...dictionary.roots.get(word(head.form)) || []].some(root => index.entries[root + ' ' + form + '|verb'])) {
+        Object.assign(before, {upos: 'PRON', head: t.head, deprel: 'obj'});
+        Object.assign(t, {upos: 'ADV', deprel: 'advmod'});
+      }
       // Give that back. The particle of a verb is no noun.
       if (t.upos === 'NOUN' && t.deprel === 'compound:prt') t.upos = 'ADV';
+      // Who's that with the hat? asks who that is.
+      if (t.deprel === 'obj' && (be.test(word(head?.form ?? '')) || clitic.test(word(head?.form ?? ''))) && t.id > head.id &&
+          tokens.some(v => v.head === head.id && v.id < head.id && v.deprel === 'nsubj' && /^(?:who|what|which)$/.test(word(v.form)))) t.deprel = 'nsubj';
       // You know what I mean? What stands before its own subject belongs to the verb behind it.
       const asked = after?.deprel === 'nsubj' && tokens[after.head - 1];
       if (/^(?:what|who|whom)$/.test(form) && t.deprel === 'obj' && asked?.upos === 'VERB' && asked.deprel === 'ccomp' && asked.head === t.head &&

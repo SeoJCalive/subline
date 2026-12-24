@@ -39,7 +39,7 @@ python3 coverage.py measure /경로/화별.json --labels /경로/뜻-대상.csv
 | `verb,charge,~ [person] with,기소하다` | They **charged him with** fraud. |
 | `noun,joint,smoke ~,대마초 담배` | He **smoked** an old **joint**. |
 
-- `turn down` 같은 구동사도 표제어로 적습니다: `verb,turn down,~ [machine],줄이다`.
+- `turn down` 같은 구동사도 표제어로 적습니다: `verb,turn down,~ [machine],줄이다`. `give back`처럼 뜻이 하나뿐인 구동사는 뜻이 갈릴 일이 없다고 보고 자막에 바로 밑줄을 긋습니다. 목적어가 있을 때 뜻이 달라지면 그 뜻도 네 CSV에 적어 주세요.
 - 적은 말은 그 단어 바로 옆에 있어야 합니다. 동사의 주어와 목적어, 명사를 목적어로 받는 동사는 떨어져 있어도 됩니다. 문장부호를 넘어서는 찾지 않습니다. 동사 뒤에 명사 하나만 적은 줄은 그 명사가 목적어일 때만 맞습니다. `~ [meal]`은 `have lunch`에는 맞고 `have lunch plans`에는 맞지 않습니다.
 - `.`은 문장의 처음이나 구절의 끝입니다. `tell [person] ~ .`은 `Tell me straight.`에는 맞고 `Tell me straight away.`에는 맞지 않습니다.
 - `one's`는 `my`, `Ann's` 같은 소유격 모두, `not`은 `n't`, `$`는 `$50` 같은 금액에도 맞습니다.

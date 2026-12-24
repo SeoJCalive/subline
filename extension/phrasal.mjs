@@ -107,11 +107,13 @@ export function findPhrasals(tokens, {heads, roots}, turn, text, entries = {}) {
         let registeredOnly = false;
         if (!full && !(prep && !gap && prepositional.has(pair))) {
           if (!direct) continue;
-          const known = particles.has(pair) || heads.get(lemma)?.get(part)?.some(e =>
-            e.words.length === 2 && e.frame.startsWith('particle'));
-          if (!known) continue;
+          const frames = heads.get(lemma)?.get(part)?.filter(e => e.words.length === 2 && e.frame.startsWith('particle')) || [];
+          if (!particles.has(pair) && !frames.length) continue;
+          // Give back can only mean one thing: the dictionary has a single sense for it and no literal use. Sit down and
+          // come back do as well, but there the verb still moves, unless it always moves something else, as send back does.
+          const sole = entries[pair+'|verb']?.length === 1 && !frames.some(e => e.literal) && (!bodily.has(lemma) || frames.every(e => e.valency === 'object'));
           // She looked up at the sky looks nothing up.
-          registeredOnly = !particles.has(pair) && ambiguous.has(lemma) || lemma === 'look' && !tokens.some(c => c.head === verb.id && /^(?:obj|obl)$/.test(c.deprel) && !tokens.some(p => p.head === c.id && p.deprel === 'case'));
+          registeredOnly = !particles.has(pair) && ambiguous.has(lemma) && !sole || lemma === 'look' && !tokens.some(c => c.head === verb.id && /^(?:obj|obl)$/.test(c.deprel) && !tokens.some(p => p.head === c.id && p.deprel === 'case'));
         }
         const end = offset + (full ? next : t).end;
         const ranges = gap ? [[offset + verb.start, offset + verb.end], [offset + t.start, end]]
@@ -121,7 +123,7 @@ export function findPhrasals(tokens, {heads, roots}, turn, text, entries = {}) {
       }
       // Up to five intervening tokens, with an object or modifier attached to the verb.
       if (!/^(DET|ADJ|NOUN|PROPN|PRON|ADV|NUM)$/.test(t.upos)) break;
-      if (t.head === verb.id && /^(obj|advmod)$/.test(t.deprel)) gap = true;
+      if (t.head === verb.id && /^(i?obj|advmod)$/.test(t.deprel)) gap = true;
     }
     // Come on over is come over with an on that only urges.
     const last = matches[found];
