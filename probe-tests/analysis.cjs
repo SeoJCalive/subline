@@ -141,7 +141,7 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   const index = {schemaVersion:1, forms:{}, kinds:conversation.kinds, entries:{'head|verb':['향하다'],'head|noun':['머리'],'matter|verb':['중요하다'],'leave|noun':['휴가'],'leave|verb':['떠나다'],
     'put on|verb':['입다'],'coat|noun':['외투'],'table|noun':['테이블'],'weight|noun':['무게'],'come on|verb':['시작되다'],'come on|intj':['어서'],'hold on|verb':['기다리다'],
     'minute|noun':['분'],'rope|noun':['밧줄'],'end up|verb':['결국 되다'],'turn out|verb':['판명되다'],'move in|verb':['이사 오다'],'back off|verb':['물러서다'],
-    'back|verb':['후진하다'],'line up|verb':['줄을 서다'],'dance|verb':['춤추다'],'war|verb':['전쟁하다'],'go to war|verb':['참전하다']},
+    'back|verb':['후진하다'],'line up|verb':['줄을 서다'],'dance|verb':['춤추다'],'war|verb':['전쟁하다'],'war|noun':['전쟁'],'go to war|verb':['참전하다']},
     choices:{'lost|adj':[['be ~','잃어버린']],'paid|adj':[['~ leave','유급']],'used|adj':[['~ to','익숙한']]}};
   const settle = (...rows) => {
     const tokens = rows.map(([form,upos,deprel,head], i) => ({id:i+1,form,upos,deprel,head}));
@@ -181,6 +181,21 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   const usedTo = (...rows) => settle(['It','PRON','nsubj',3],['is','AUX','aux',3],['used','VERB','root',0],['to','PART','mark',5],...rows)[2].upos;
   assert.deepEqual([usedTo(['noise','NOUN','obl',3]),usedTo(['waiting','VERB','xcomp',3]),usedTo(['open','VERB','xcomp',3])], ['ADJ','ADJ','VERB']);
   assert.equal(settle(['I','PRON','nsubj',2],['used','VERB','root',0],['to','PART','xcomp',2],['.','PUNCT','punct',2])[1].upos, 'VERB');
+  // A key sewn up: what the dictionary has only as the past of a verb is no noun.
+  Object.assign(index.forms, {'sewn|verb':'sew'});
+  assert.deepEqual(settle(['a','DET','det',3],['blade','NOUN','compound',3],['sewn','NOUN','root',0]).map(t => t.upos + t.head), ['DET2','NOUN0','VERB2']);
+  // Came to incubate has a verb behind to: the dictionary knows no such noun.
+  index.entries['incubate|verb'] = ['품다'];
+  assert.deepEqual(settle(['She','PRON','nsubj',2],['came','VERB','root',0],['to','ADP','case',4],['incubate','NOUN','obl',2]).slice(2).map(t => t.upos), ['PART','VERB']);
+  // Go around annoying people, but He danced around burning trees.
+  const around = (verb, doing, noun) => settle([verb,'VERB','root',0],['around','ADP','case',4],[doing,'ADJ','amod',4],[noun,'NOUN','obl',1]).slice(1).map(t => t.upos + t.head);
+  assert.deepEqual([around('go','diagnosing','strangers'),around('danced','burning','trees')], [['ADV1','VERB1','NOUN3'],['ADP4','ADJ4','NOUN1']]);
+  // Got elected captain, but got stolen goods.
+  const got = (done, noun) => settle(['He','PRON','nsubj',2],['got','VERB','root',0],[done,'VERB','amod',4],[noun,'NOUN','obj',2]).slice(2).map(t => t.deprel + t.head);
+  assert.deepEqual([got('elected','captain'),got('fried','chicken')], [['xcomp2','xcomp2'],['amod4','obj2']]);
+  // Will this head forged? has no other verb for will, and Will this head stop? has one.
+  const asked = (...rows) => settle(['Will','AUX','aux',3],['this','DET','det',3],['head','NOUN','root',0],...rows)[2].upos;
+  assert.deepEqual([asked(['forged','VERB','acl',3],['?','PUNCT','punct',3]),asked(['stop','VERB','acl',3],['?','PUNCT','punct',3])], ['VERB','NOUN']);
   // The rope he used to open crates may be a tool. The rope he used to hold, the man he used to help and the bar where he sold drinks are none.
   const employed = (front, more, object) => !!settle([front,'NOUN','root',0],...more ? [[more,'ADV','advmod',4]] : [],['he','PRON','nsubj',more ? 4 : 3],['used','VERB','acl:relcl',1],
     ['to','PART','mark',more ? 6 : 5],['open','VERB','xcomp',more ? 4 : 3],...object ? [['crates','NOUN','obj',more ? 6 : 5]] : []).find(t => t.form === 'used').employed;
@@ -411,6 +426,64 @@ async function integration() {
     'It / rarely snows.', ['simple-present', 'rarely snows'], ['subject', 'It']);
   agree('How long is it?', [['How', 'ADV', 2, 'advmod'], ['long', 'ADV', 3, 'advmod'], ['is', 'VERB', 0, 'root'], ['it', 'PRON', 3, 'nsubj'], ['?', 'PUNCT', 3, 'punct']],
     'How long / is / it?', ['simple-present', 'is'], ['subject', 'it']);
+  // A verb by its place has a tense, although Compromise knows a noun. What somebody is made to do has none.
+  agree('The villagers fear the king.', [['The', 'DET', 2, 'det'], ['villagers', 'NOUN', 3, 'nsubj'], ['fear', 'VERB', 0, 'root'], ['the', 'DET', 5, 'det'], ['king', 'NOUN', 3, 'obj'], ['.', 'PUNCT', 3, 'punct']],
+    'The villagers / fear / the king.', ['simple-present', 'fear'], ['subject', 'The villagers'], ['object', 'the king']);
+  agree('They made her wait outside.', [['They', 'PRON', 2, 'nsubj'], ['made', 'VERB', 0, 'root'], ['her', 'PRON', 2, 'obj'], ['wait', 'VERB', 2, 'xcomp'], ['outside', 'ADV', 4, 'advmod'], ['.', 'PUNCT', 2, 'punct']],
+    'They / made / her / wait / outside.', ['simple-past', 'made'], ['bare-infinitive', 'wait'], ['subject', 'They'], ['object', 'her']);
+  agree("He vanished before they'd even cut the rope.", [['He', 'PRON', 2, 'nsubj'], ['vanished', 'VERB', 0, 'root'], ['before', 'SCONJ', 7, 'mark'], ['they', 'PRON', 7, 'nsubj'], ["'d", 'AUX', 7, 'aux'], ['even', 'ADV', 7, 'advmod'], ['cut', 'VERB', 2, 'advcl'], ['the', 'DET', 9, 'det'], ['rope', 'NOUN', 7, 'obj'], ['.', 'PUNCT', 2, 'punct']],
+    "He / vanished / before / they'd even cut / the rope.", ['simple-past', 'vanished'], ['past-perfect', "'d even cut"], ['subject', 'He'], ['subject', 'they'], ['object', 'the rope']);
+  agree("He'd let me go.", [['He', 'PRON', 3, 'nsubj'], ["'d", 'AUX', 3, 'aux'], ['let', 'VERB', 0, 'root'], ['me', 'PRON', 3, 'obj'], ['go', 'VERB', 3, 'xcomp'], ['.', 'PUNCT', 3, 'punct']],
+    "He'd let / me / go.", ['bare-infinitive', 'go'], ['subject', 'He'], ['object', 'me']);
+  // A question has one verb, however long its subject is. Its subject can have a verb of its own.
+  agree('Has the lock on the back gate been changed?', [['Has', 'AUX', 9, 'aux'], ['the', 'DET', 3, 'det'], ['lock', 'NOUN', 9, 'nsubj:pass'], ['on', 'ADP', 7, 'case'], ['the', 'DET', 7, 'det'], ['back', 'NOUN', 7, 'compound'], ['gate', 'NOUN', 3, 'nmod'], ['been', 'AUX', 9, 'aux:pass'], ['changed', 'VERB', 0, 'root'], ['?', 'PUNCT', 9, 'punct']],
+    'Has / the lock / on the back gate / been changed?', ['passive-present-perfect', 'Has'], ['passive-present-perfect', 'been changed'], ['subject', 'the lock']);
+  agree('Does the woman who runs this place know your name?', [['Does', 'AUX', 8, 'aux'], ['the', 'DET', 3, 'det'], ['woman', 'NOUN', 8, 'nsubj'], ['who', 'PRON', 5, 'nsubj'], ['runs', 'VERB', 3, 'acl:relcl'], ['this', 'DET', 7, 'det'], ['place', 'NOUN', 5, 'obj'], ['know', 'VERB', 0, 'root'], ['your', 'PRON', 10, 'nmod:poss'], ['name', 'NOUN', 8, 'obj'], ['?', 'PUNCT', 8, 'punct']],
+    'Does / the woman / who / runs / this place / know / your name?', ['simple-present', 'Does'], ['simple-present', 'know'], ['simple-present', 'runs'], ['subject', 'the woman'], ['subject', 'who'], ['object', 'this place'], ['object', 'your name']);
+  agree("Isn't the man with the beard following us?", [['Is', 'AUX', 4, 'cop'], ["n't", 'PART', 4, 'advmod'], ['the', 'DET', 4, 'det'], ['man', 'NOUN', 0, 'root'], ['with', 'ADP', 7, 'case'], ['the', 'DET', 7, 'det'], ['beard', 'NOUN', 4, 'nmod'], ['following', 'VERB', 4, 'acl'], ['us', 'PRON', 8, 'obj'], ['?', 'PUNCT', 4, 'punct']],
+    "Isn't / the man / with the beard / following / us?", ['present-progressive', "Isn't"], ['present-progressive', 'following'], ['subject', 'the man'], ['object', 'us']);
+  agree('Are you sure he left?', [['Are', 'AUX', 3, 'cop'], ['you', 'PRON', 3, 'nsubj'], ['sure', 'ADJ', 0, 'root'], ['he', 'PRON', 5, 'nsubj'], ['left', 'VERB', 3, 'ccomp'], ['?', 'PUNCT', 3, 'punct']],
+    'Are / you / sure / he / left?', ['simple-present', 'Are'], ['simple-past', 'left'], ['subject', 'you'], ['complement', 'sure'], ['subject', 'he']);
+  agree('Does the car you bought run well?', [['Does', 'AUX', 5, 'aux'], ['the', 'DET', 3, 'det'], ['car', 'NOUN', 0, 'root'], ['you', 'PRON', 5, 'nsubj'], ['bought', 'VERB', 3, 'acl:relcl'], ['run', 'VERB', 5, 'xcomp'], ['well', 'ADV', 5, 'advmod'], ['?', 'PUNCT', 5, 'punct']],
+    'Does / the car / you / bought / run / well?', ['simple-present', 'Does'], ['simple-present', 'run'], ['simple-past', 'bought'], ['subject', 'the car'], ['subject', 'you']);
+  agree('Have any of you met the king?', [['Have', 'VERB', 0, 'root'], ['any', 'DET', 5, 'nsubj'], ['of', 'ADP', 4, 'case'], ['you', 'PRON', 2, 'nmod'], ['met', 'VERB', 1, 'xcomp'], ['the', 'DET', 7, 'det'], ['king', 'NOUN', 5, 'obj'], ['?', 'PUNCT', 1, 'punct']],
+    'Have / any of you / met / the king?', ['present-perfect', 'Have'], ['present-perfect', 'met'], ['subject', 'any of you'], ['object', 'the king']);
+  // Have to and be going to leave the passive as it is. Tired is no passive there either.
+  agree('The roof has to be fixed before winter.', [['The', 'DET', 2, 'det'], ['roof', 'NOUN', 3, 'nsubj'], ['has', 'VERB', 0, 'root'], ['to', 'PART', 6, 'mark'], ['be', 'AUX', 6, 'aux:pass'], ['fixed', 'VERB', 3, 'xcomp'], ['before', 'ADP', 8, 'case'], ['winter', 'NOUN', 6, 'obl'], ['.', 'PUNCT', 3, 'punct']],
+    'The roof / has to be fixed / before winter.', ['passive-modal', 'has to be fixed'], ['subject', 'The roof']);
+  agree('Are the guests going to be fed?', [['Are', 'AUX', 4, 'aux'], ['the', 'DET', 3, 'det'], ['guests', 'NOUN', 4, 'nsubj'], ['going', 'VERB', 0, 'root'], ['to', 'PART', 7, 'mark'], ['be', 'AUX', 7, 'aux:pass'], ['fed', 'VERB', 4, 'xcomp'], ['?', 'PUNCT', 4, 'punct']],
+    'Are / the guests / going to be fed?', ['passive-future', 'Are'], ['passive-future', 'going to be fed'], ['subject', 'the guests']);
+  agree("She's going to be tired tomorrow.", [['She', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 3, 'aux'], ['going', 'VERB', 0, 'root'], ['to', 'PART', 6, 'mark'], ['be', 'AUX', 6, 'cop'], ['tired', 'ADJ', 3, 'xcomp'], ['tomorrow', 'NOUN', 6, 'obl:unmarked'], ['.', 'PUNCT', 3, 'punct']],
+    "She's going to be / tired / tomorrow.", ['simple-future', "'s going to be"], ['subject', 'She'], ['complement', 'tired']);
+  // A participle behind an object or a noun says what is done to it, wherever its own clause ends.
+  agree('Get this man arrested.', [['Get', 'VERB', 0, 'root'], ['this', 'DET', 3, 'det'], ['man', 'NOUN', 1, 'obj'], ['arrested', 'VERB', 1, 'xcomp'], ['.', 'PUNCT', 1, 'punct']],
+    'Get / this man / arrested.', ['imperative', 'Get'], ['participle', 'arrested'], ['object', 'this man']);
+  agree('There was a ring locked away in the safe.', [['There', 'PRON', 2, 'expl'], ['was', 'VERB', 0, 'root'], ['a', 'DET', 4, 'det'], ['ring', 'NOUN', 2, 'nsubj'], ['locked', 'VERB', 4, 'acl'], ['away', 'ADV', 5, 'advmod'], ['in', 'ADP', 9, 'case'], ['the', 'DET', 9, 'det'], ['safe', 'ADJ', 5, 'obl'], ['.', 'PUNCT', 2, 'punct']],
+    'There / was / a ring / locked away / in the safe.', ['simple-past', 'was'], ['participle', 'locked away'], ['subject', 'a ring']);
+  agree('I had the letter you wrote translated.', [['I', 'PRON', 2, 'nsubj'], ['had', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['letter', 'NOUN', 2, 'obj'], ['you', 'PRON', 6, 'nsubj'], ['wrote', 'VERB', 4, 'acl:relcl'], ['translated', 'VERB', 6, 'advcl'], ['.', 'PUNCT', 2, 'punct']],
+    'I / had / the letter / you / wrote / translated.', ['simple-past', 'had'], ['simple-past', 'wrote'], ['participle', 'translated'], ['subject', 'I'], ['object', 'the letter'], ['subject', 'you']);
+  agree('He made me cut the grass.', [['He', 'PRON', 2, 'nsubj'], ['made', 'VERB', 0, 'root'], ['me', 'PRON', 2, 'obj'], ['cut', 'VERB', 2, 'xcomp'], ['the', 'DET', 6, 'det'], ['grass', 'NOUN', 4, 'obj'], ['.', 'PUNCT', 2, 'punct']],
+    'He / made / me / cut / the grass.', ['simple-past', 'made'], ['bare-infinitive', 'cut'], ['subject', 'He'], ['object', 'me'], ['object', 'the grass']);
+  // An -ing in the place of the subject names what is done. Set apart from a subject it tells how.
+  agree('Crossing the river at night is dangerous.', [['Crossing', 'VERB', 7, 'csubj'], ['the', 'DET', 3, 'det'], ['river', 'NOUN', 1, 'obj'], ['at', 'ADP', 5, 'case'], ['night', 'NOUN', 1, 'obl'], ['is', 'AUX', 7, 'cop'], ['dangerous', 'ADJ', 0, 'root'], ['.', 'PUNCT', 7, 'punct']],
+    'Crossing / the river / at night / is / dangerous.', ['gerund-phrase', 'Crossing'], ['simple-present', 'is'], ['object', 'the river'], ['complement', 'dangerous']);
+  agree('Climbing the hill, he fell.', [['Climbing', 'VERB', 6, 'advcl'], ['the', 'DET', 3, 'det'], ['hill', 'NOUN', 1, 'obj'], [',', 'PUNCT', 1, 'punct'], ['he', 'PRON', 6, 'nsubj'], ['fell', 'VERB', 0, 'root'], ['.', 'PUNCT', 6, 'punct']],
+    'Climbing / the hill, / he / fell.', ['participle', 'Climbing'], ['simple-past', 'fell'], ['object', 'the hill'], ['subject', 'he']);
+  // What is the object of the clause that it opens, or its subject.
+  agree('What I want is peace.', [['What', 'PRON', 5, 'nsubj'], ['I', 'PRON', 3, 'nsubj'], ['want', 'VERB', 1, 'acl:relcl'], ['is', 'AUX', 5, 'cop'], ['peace', 'NOUN', 0, 'root'], ['.', 'PUNCT', 5, 'punct']],
+    'What / I / want / is / peace.', ['simple-present', 'want'], ['simple-present', 'is'], ['object', 'What'], ['subject', 'I'], ['complement', 'peace']);
+  agree('What happened was awful.', [['What', 'PRON', 4, 'nsubj'], ['happened', 'VERB', 1, 'acl:relcl'], ['was', 'AUX', 4, 'cop'], ['awful', 'ADJ', 0, 'root'], ['.', 'PUNCT', 4, 'punct']],
+    'What / happened / was / awful.', ['simple-past', 'happened'], ['simple-past', 'was'], ['subject', 'What'], ['complement', 'awful']);
+  // Gotta and have got to are have to. Got to see is not.
+  agree('You gotta be kidding me.', [['You', 'PRON', 4, 'nsubj'], ['gotta', 'AUX', 4, 'aux'], ['be', 'AUX', 4, 'aux'], ['kidding', 'VERB', 0, 'root'], ['me', 'PRON', 4, 'obj'], ['.', 'PUNCT', 4, 'punct']],
+    'You / gotta be kidding / me.', ['modal-progressive', 'gotta be kidding'], ['subject', 'You'], ['object', 'me']);
+  agree("He's got to tell her the truth.", [['He', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 3, 'aux'], ['got', 'VERB', 0, 'root'], ['to', 'PART', 5, 'mark'], ['tell', 'VERB', 3, 'xcomp'], ['her', 'PRON', 5, 'iobj'], ['the', 'DET', 8, 'det'], ['truth', 'NOUN', 5, 'obj'], ['.', 'PUNCT', 3, 'punct']],
+    "He's got to tell / her / the truth.", ['modal-infinitive', "'s got to tell"], ['subject', 'He'], ['indirect-object', 'her'], ['object', 'the truth']);
+  agree('She got to see the king.', [['She', 'PRON', 2, 'nsubj'], ['got', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'], ['see', 'VERB', 2, 'xcomp'], ['the', 'DET', 6, 'det'], ['king', 'NOUN', 4, 'obj'], ['.', 'PUNCT', 2, 'punct']],
+    'She / got / to see / the king.', ['simple-past', 'got'], ['to-infinitive', 'to see'], ['subject', 'She'], ['object', 'the king']);
+  // Wanna is want to, and what one wants is a verb of its own.
+  agree('I wanna see the ocean.', [['I', 'PRON', 3, 'nsubj'], ['wanna', 'AUX', 3, 'aux'], ['see', 'VERB', 0, 'root'], ['the', 'DET', 5, 'det'], ['ocean', 'NOUN', 3, 'obj'], ['.', 'PUNCT', 3, 'punct']],
+    'I / wanna / see / the ocean.', ['simple-present', 'wanna'], ['bare-infinitive', 'see'], ['subject', 'I'], ['object', 'the ocean']);
   agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
     'Are / they / not staying?', ['present-progressive', 'Are'], ['present-progressive', 'not staying'], ['subject', 'they']);
   agree("I'm here asking you.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'cop'], ['here', 'ADV', 0, 'root'], ['asking', 'VERB', 3, 'advcl'], ['you', 'PRON', 4, 'obj']],

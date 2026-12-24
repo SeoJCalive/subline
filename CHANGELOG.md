@@ -38,6 +38,17 @@
 - 문장 구조의 이름: `There's a bug in my soup.`, `Is there a bug?`처럼 무엇이 있다고 말하는 문장에서는 `there`가 아니라 `a bug`에 `주어`가 붙습니다. `Is there going to be a problem?`의 시제는 `미래`로 묶이고, `There were only three left.`의 `left`에는 `주어`가 붙지 않습니다.
 - 끊어 읽기: `Thank you`, `Excuse me`, `See you`, `Nice to meet you` 같은 인사말은 `/`와 이름 없이 한 덩어리로 둡니다. `I / love / you`나 `I / want / to thank / you`는 그대로 나눕니다.
 - 끊어 읽기와 이름: `I made it all up.`의 `it all`, `in room four`, `a fish that size`, `which one`, `a slow, but steady, pulse`, `down in the cellar`, `all the way to the station`을 저마다 한 덩어리로 둡니다. `Why is the boat here?`의 `here`와 `You're supposed to be asleep.`의 `asleep`은 보어이고, `What are you talking about?`의 `What`에 `목적어`가 붙습니다.
+- 시제 이름: `The villagers fear the king.`의 `fear`, `Does that matter?`의 `matter`처럼 명사로도 쓰는 동사에 비어 있던 시제가 붙습니다. `They made her wait outside.`의 `wait`는 `원형부정사`, `Is there a man waiting outside?`의 `waiting`은 `분사`입니다.
+- 시제 이름: `Has the lock on the back gate been changed?`처럼 주어가 길어 동사가 멀리 떨어진 물음도 앞뒤가 `수동 · 현재완료`로 묶입니다. `Are you sure he left?`의 `Are`에 `left`의 시제가 붙지 않습니다.
+- 시제 이름: `has to be fixed`는 `수동 · 조동사`, `is going to be read`는 `수동 · 미래`, `is going to be working`은 `미래진행`입니다.
+- 시제 이름: `Get this man arrested.`의 `arrested`, `There was a ring locked away in the safe.`의 `locked away`처럼 목적어나 명사 뒤에서 꾸미는 과거분사에 `분사`가 붙습니다.
+- 시제 이름: `Crossing the river at night is dangerous.`의 `Crossing`처럼 주어 노릇을 하는 `-ing`는 `분사`가 아니라 `동명사구`입니다.
+- 끊어 읽기: `He goes around telling lies.`처럼 `go around` 뒤에 `-ing`가 오면 `around`를 동사에 붙이고 `-ing`를 따로 끊습니다.
+- 문장 구조의 이름: `He got elected mayor.`의 `elected`와 `mayor`를 한 목적어로 묶지 않고 따로 `보어`로 부릅니다.
+- 문장 구조의 이름: `Won't this look forged?`의 `this look`을 한 명사로 묶지 않고 `this`는 `주어`, `look`은 `동사`로 나눕니다.
+- 문장 구조의 이름: `What I want is peace.`와 `That's what I mean.`의 `what`은 그 절에서 맡은 대로 `목적어`입니다.
+- 시제 이름: `gotta`, `have got to`, `oughta`도 `have to`처럼 뒤의 동사까지 한 덩어리로 `조동사`입니다.
+- 끊어 읽기: `I / wanna / see / the ocean.`처럼 `wanna`를 `want`와 같이 뒤의 동사와 끊고, 뒤의 동사를 `원형부정사`로 부릅니다.
 - `전치사`를 켜면 `그 외 품사`처럼 `안 띄움`이 아닌 어느 단어 수준에서든 뜻이 나옵니다. 처음 값은 꺼짐 그대로입니다.
 - 뜻: `gonna`, `gotta`의 뜻이 어떤 줄에만 나오던 것을 단어 창에서만 보이게 맞췄습니다. `should have told`의 `조동사완료`에는 뜻을 붙이지 않습니다. `Mrs.`는 `부인`이고, `Japs`처럼 남을 낮잡는 말은 `일본인 비하`처럼 풀이합니다.
 - 업데이트한 뒤 `is`와 함께 담아 둔 `was`, `were`가 뜻 없이 남던 것을 고쳤습니다.
