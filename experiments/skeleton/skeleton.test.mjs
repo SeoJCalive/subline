@@ -78,6 +78,8 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['Is it up to her?', 'prepositional-phrase', 'up to her'],
     ['When he is up, the dog barks.', 'complement', 'up'],
     ['Why is the ladder here?', 'complement', 'here'],
+    ['What is the pilot worried about?', 'object', 'What'],
+    ['Who did the bishop dance with?', 'object', 'Who'],
     ['She told us all about the wreck.', 'prepositional-phrase', 'all about the wreck'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);

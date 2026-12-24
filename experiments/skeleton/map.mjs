@@ -273,6 +273,33 @@ function settleWay(tokens, text, listedParticle) {
   }
 }
 
+// What are you talking about?, Who do these boots belong to?: what is asked is the object of the preposition left at the end.
+function settleLeft(tokens) {
+  for (const t of tokens) {
+    const aux = tokens[t.id], own = tokens.find(d => d.head === t.id && d.id < t.id && /^(?:what|which|whose)$/.test(surface(d)));
+    if (!/^(?:what|who|whom|which)$/.test(surface(t)) && !(own && t.upos === 'NOUN')) continue;
+    if (tokens.some(d => d.head === t.id && d.id < t.id && base(d) === 'case')) {
+      if (base(t) === 'obj') t.deprel = 'obl';
+      continue;
+    }
+    // What were they looking at?: with its auxiliary in front, the verb is no clause about them.
+    const asked = !own && aux?.upos === 'AUX' && base(aux) === 'aux' && tokens[aux.head - 1];
+    if (asked?.upos === 'VERB' && /^acl/.test(asked.deprel) && (asked.head === t.id || tokens[asked.head - 1].head === t.id && base(tokens[asked.head - 1]) === 'nsubj')) {
+      if (asked.head !== t.id) tokens[asked.head - 1].head = asked.id;
+      for (const d of tokens) if (d !== asked && d.head === t.id) d.head = asked.id;
+      Object.assign(asked, {head: t.head, deprel: t.deprel});
+      Object.assign(t, {head: asked.id, deprel: tokens.some(d => d.head === asked.id && /^i?obj$/.test(d.deprel)) ? 'obl' : 'obj'});
+    }
+    const verb = tokens[t.head - 1], next = d => tokens[d.id];
+    if (!verb || verb.id < t.id || !(/^(?:obl|obj)/.test(t.deprel) || t.deprel === 'nsubj' && tokens.some(d => d.id > t.id && d.head === verb.id && d.deprel === 'nsubj'))) continue;
+    const left = tokens.find(d => d.id > verb.id && d.upos === 'ADP' && (d.head === t.id && base(d) === 'case' || d.head === verb.id && base(d) === 'obl') &&
+      (!next(d) || /^(?:PUNCT|CCONJ|SCONJ|AUX)$/.test(next(d).upos)) && !tokens.some(c => c.head === d.id));
+    if (!left) continue;
+    Object.assign(left, {head: verb.id, deprel: 'dep'});
+    Object.assign(t, {deprel: 'obl', asked: true});
+  }
+}
+
 // When he's up, Why is the boat here?, There's no one about: a place behind be is what be says of its subject, or where
 // somebody is. The parser hangs it on whatever stands near.
 const spot = /^(?:here|there|home|nearby|up|down|in|out|over|back|away|off|on|around|outside|inside|(?:up|down)stairs)$/;
@@ -587,6 +614,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     settleAdjacent(tokens, text, listedParticle);
     settleFixed(tokens, text, listedParticle);
     settlePlace(tokens);
+    settleLeft(tokens);
     const children = new Map();
     for (const token of tokens) {
       if (!children.has(token.head)) children.set(token.head, []);
@@ -830,7 +858,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         add('complement', phrase(t));
         continue;
       }
-      const name = roles[base(t)] ?? (base(t) === 'expl' && surface(t) === 'it' ? 'subject' : null);
+      const name = t.asked ? 'object' : roles[base(t)] ?? (base(t) === 'expl' && surface(t) === 'it' ? 'subject' : null);
       // That's it, It's 3:30: be has no object.
       if (name) add(/^i?obj$/.test(base(t)) && be.test(surface(tokens[t.head - 1])) ? 'complement' : name === 'indirect-object' && !receives(t) ? 'object' :
         name === 'object' && tells.test(surface(tokens[t.head - 1])) && kids(tokens[t.head - 1]).some(d =>
