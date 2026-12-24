@@ -326,7 +326,8 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   };
   box.onscroll = () => controls.classList.toggle('more',box.scrollHeight-box.scrollTop-box.clientHeight > 1);
   box.place();
-  close.focus({preventScroll:true});
+  // Over a video, whoever opened it with the mouse keeps the keys on the player.
+  if (keyboard || !root.host) close.focus({preventScroll:true});
 }
 
 // Pack in reading order. Average the two sweeps so a collision moves both

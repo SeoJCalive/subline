@@ -71,9 +71,15 @@
     releasing = false;
   }
   root.addEventListener('mousedown',e => {
-    if (!player() || !e.target.closest('.sl-layer')) return;
+    if (!player() || !e.target.closest('.sl-layer,.sl-lookup :is(button,summary)')) return;
     e.preventDefault();
     release();
+  });
+  // The list of exceptions hears the keys while it is open, and then gives the focus to its select.
+  let pressed = false;
+  for (const type of ['pointerdown','keydown']) addEventListener(type,() => { pressed = type === 'pointerdown'; },true);
+  root.addEventListener('focusin',({target}) => {
+    if (pressed && player() && target.localName === 'select') release();
   });
   // The player also takes focus by itself whenever its controls hide. Only a key or a press may move a reader off a word,
   // out of an open list or out of a lookup opened from the keyboard.

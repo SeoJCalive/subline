@@ -772,6 +772,27 @@ def check_player(context,url,worker):
     assert page.evaluate('heard') == ['click']
     page.keyboard.press('Escape')
     expect(page.locator('#player')).to_be_focused()
+    # What the mouse presses in the lookup leaves the keys to the player. Whoever comes by Tab presses with a key.
+    page.evaluate("show('He opened the safe.')")
+    safe = layer.get_by_role('button',name='safe',exact=True)
+    safe.click(modifiers=['Shift'])
+    presses = [lambda: None, box.locator('.save').click, box.locator('summary').click,
+               lambda: (select.click(),choices.last.click()), lambda: (select.click(),select.click()), box.locator('.close').click]
+    for press in presses:
+        press()
+        page.evaluate('heard.length = 0')
+        page.keyboard.press('Space')
+        assert page.evaluate('heard') == [' ']
+        expect(choices).to_have_count(0)
+        expect(safe).to_have_attribute('aria-pressed',str(press != presses[0]).lower())
+    expect(box).to_have_count(0)
+    safe.focus()
+    page.keyboard.press('Shift+Enter')
+    box.locator('.save').focus()
+    page.keyboard.press('Space')
+    expect(safe).to_have_attribute('aria-pressed','false')
+    page.keyboard.press('Escape')
+    worker.evaluate('chrome.storage.local.remove(["rule:safe","ruleAdded:safe"])')
     # The menu tells the language at once, after any number of captions in another.
     choose = '''([label,...lines]) => {
       document.documentElement.lang = 'ko';
