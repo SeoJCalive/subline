@@ -292,6 +292,9 @@ const ruleOptions = Object.entries(rules).filter(([key]) => key);
 const dialog = $('#listWindow'), system = $('#systemWindow'), list = $('#list'), search = $('#search'), sort = $('#sort');
 const results = $('#results');
 let dictionary, lookup;
+// The spelling to show for a word, as in the subtitle it was saved from. The word itself stays the key.
+let spell = word => word;
+const nameOf = (word,row) => spell(word,row?.sentence ?? store['saved:'+word]?.sentence);
 const recentRows = 5;
 let exceptions, saved, editingRules;
 function lists() {
@@ -330,7 +333,7 @@ function clearRemoved() {
 function wordAction(row,remove,run) {
   const {word} = row;
   const button = el('button',remove ? '−' : '+',remove ? 'remove' : 'add');
-  button.title = format(copy.actionAria,{word,action:remove ? copy.remove : copy.save});
+  button.title = format(copy.actionAria,{word:nameOf(word,row),action:remove ? copy.remove : copy.save});
   button.setAttribute('aria-label',button.title);
   button.onclick = e => {
     // The second half of a double click would undo the first.
@@ -370,9 +373,9 @@ function renderRecent() {
   const active = document.activeElement, focused = [...recent.children].indexOf(active.closest('#recent > *'));
   const open = opened(recent);
   recent.replaceChildren(...rows.map(item => {
-    const {word} = item, mine = !!store['saved:'+word];
+    const {word} = item, name = nameOf(word,item), mine = !!store['saved:'+word];
     const row = el('div','',mine ? 'row' : 'row new');
-    row.append(meaningLine(word,sensesOf(item),open.has(word)),wordAction(item,mine,() => setSaved(store,item,listed,!mine)));
+    row.append(meaningLine(name,sensesOf(item),open.has(name)),wordAction(item,mine,() => setSaved(store,item,listed,!mine)));
     return row;
   }));
   foldLines(recent);
@@ -405,7 +408,7 @@ function selectionState() {
   const show = changeRule.querySelector('[value=show]'), [word,...more] = [...selected].filter(meaningless);
   show.disabled = more.length+!!word === selected.size;
   show.textContent = dictionary && word ? format(copy.showExcept,{rule:rules.show,
-    word:more.length ? format(copy.wordAndMore,{word,count:more.length}) : word}) : rules.show;
+    word:more.length ? format(copy.wordAndMore,{word:nameOf(word),count:more.length}) : nameOf(word)}) : rules.show;
 }
 function choose(active) {
   clearRemoved();
@@ -491,11 +494,11 @@ function renderList() {
   list.replaceChildren();
   if (query && shown.length) list.append(el('small',format(more ? copy.filteredMore : copy.filtered,{count:shown.length})));
   for (const {word,item,row} of shown) {
-    const mine = !!store[(editingRules ? 'rule:' : 'saved:')+word];
+    const mine = !!store[(editingRules ? 'rule:' : 'saved:')+word], name = nameOf(word,row);
     const line = el('div','',mine ? 'line' : 'line new'), details = el('div');
     // A saved gloss belongs to the language and context it was captured in.
     const senses = !editingRules && row ? sensesOf(row) : item?.senses || dictionarySenses(word);
-    details.append(meaningLine(word,senses,open.has(word)));
+    details.append(meaningLine(name,senses,open.has(name)));
     if (!editingRules && row?.sentence) details.append(el('p',row.sentence),el('small',row.title || copy.untitled));
     line.append(details);
     if (!bulk.hidden) {
@@ -503,7 +506,7 @@ function renderList() {
       box.type = 'checkbox';
       box.value = word;
       box.checked = selected.has(word);
-      box.setAttribute('aria-label',format(copy.chooseWord,{word}));
+      box.setAttribute('aria-label',format(copy.chooseWord,{word:name}));
       box.onchange = () => {
         if (box.checked) selected.add(word);
         else selected.delete(word);
@@ -524,7 +527,7 @@ function renderList() {
       const select = listPicker(options(el('select'),mine ? ruleOptions : Object.entries(rules)));
       select.value = store['rule:'+word] || '';
       select.querySelector('[value=show]').disabled = meaningless(word);
-      select.setAttribute('aria-label',format(copy.ruleAria,{word}));
+      select.setAttribute('aria-label',format(copy.ruleAria,{word:name}));
       select.onchange = () => apply(() => setRule(store,word,select.value));
       line.append(select);
       if (mine) line.append(wordAction(row,true,() => setRule(store,word,'')));
@@ -603,7 +606,7 @@ const resetLabel = $('#confirm').textContent;
 function ask(label,scope) {
   $('#confirmTitle').textContent = $('#confirm').textContent = label;
   $('#scope').textContent = scope;
-  $('#removals').replaceChildren(...(dialog.open ? Array.from(selected,word => el('li',word)) : []));
+  $('#removals').replaceChildren(...(dialog.open ? Array.from(selected,word => el('li',nameOf(word))) : []));
   confirmation.showModal();
 };
 $('#resetAll').onclick = () => ask(resetLabel,format(copy.scope,{saved:saved.length,rules:exceptions.length}));
@@ -663,7 +666,8 @@ for (const id of ['csv','anki']) {
   button.setAttribute('aria-label',button.title);
   $('#'+id).onclick = () => {
     const link = el('a');
-    link.href = URL.createObjectURL(new Blob([serialize(sortRows(saved,sort.value),id === 'anki',preferencesText)],{type:'text/plain;charset=utf-8'}));
+    const rows = sortRows(saved,sort.value).map(row => ({...row,word:nameOf(row.word,row)}));
+    link.href = URL.createObjectURL(new Blob([serialize(rows,id === 'anki',preferencesText)],{type:'text/plain;charset=utf-8'}));
     link.download = id === 'anki' ? copy.ankiFilename : copy.csvFilename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href),1000);
@@ -774,6 +778,7 @@ if (!reloadLanguage()) {
       lists();
     });
     analyze = await prepare(tag,locale,meanings);
+    spell = analyze.spell;
     lists();
     await example($('#sample').selectedIndex);
   } catch (error) {

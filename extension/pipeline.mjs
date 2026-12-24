@@ -101,6 +101,73 @@ export function wordSearch(index) {
   };
 }
 
+const title = word => word[0].toUpperCase()+word.slice(1);
+// Christmas and God are the same word with their capital, while Chase is no chase and Mark no mark.
+const impersonal = (index, form) => !!index?.proper.includes(form.toLowerCase()) && !globalThis.nlp('I told '+form+' about it').has('#Person');
+
+// Words are looked up and saved in small letters. To be shown, they get back the capital that they always have: I, the
+// days, peoples and places that compromise knows, and what the expressions never write small (French horn, TV). The sentence
+// a word came from tells the rest (in May, on Earth), and there a word without an entry is a name as it stands. Any
+// other word stays small, also in a name or an address: the Royal Navy, Yes, Captain.
+function speller(index, {heads}) {
+  const nlp = globalThis.nlp, place = '(#Country|#City|#Region)', whole = new Map(), uses = new Map(), known = new Map();
+  for (const lemma of new Set([...heads.values()].flatMap(tails => [...tails.values()].flat().map(e => e.lemma)))) {
+    const key = lemma.toLowerCase();
+    whole.set(key,whole.has(key) ? key : lemma);
+    for (const word of new Set(lemma.match(lexemes))) {
+      const small = word.toLowerCase(), use = uses.get(small) || {small:0,large:0};
+      if (word === small) use.small++;
+      else Object.assign(use,{large:use.large+1,word});
+      uses.set(small,use);
+    }
+  }
+  const listed = word => !index || readings(index,word).length > 0;
+  // What the word is whatever the sentence says, what it is in case the sentence says nothing, and how the expressions write it.
+  function about(word) {
+    if (known.has(word)) return known.get(word);
+    const doc = nlp(word), use = uses.get(word), actor = doc.has('#Actor');
+    const always = word === 'i' || !word.includes('-') && doc.has('(#Demonym|#WeekDay)') ? title(word)
+      : use?.large > (doc.has('#Person') ? 2 : 1) && use.large >= 10*use.small && !actor ? use.word : undefined;
+    const usual = listed(word) ? word : doc.has('#Acronym') ? word.toUpperCase() : doc.has('(#ProperNoun|#Month)') ? title(word) : word;
+    const found = {word,always,usual,place:doc.has(place),written:use?.large > 0 && !use.small && !actor};
+    known.set(word,found);
+    return found;
+  }
+  function said(word, sentence) {
+    const forms = [...sentence.matchAll(word.includes('-') ? hyphenated : lexemes)];
+    const places = forms.filter(([form]) => form.toLowerCase().startsWith(word) && /^(?:e?s)?(?:'|$)/i.test(form.slice(word.length))).map(m => m.index);
+    const written = sentence.slice(places[0],places[0]+word.length), short = /^[A-Z\d]{2,}$/.test(written);
+    if (!places.length) return;
+    if (places.some(at => sentence.slice(at,at+word.length) === word)) return word;
+    // EBay and O'Connor have their own capitals wherever they stand.
+    if (/[a-z'][A-Z][a-z]/.test(written)) return written;
+    if (!places.some(at => short ? /[a-z]\S*\s+$/.test(sentence.slice(0,at)) : nameCue({surface:written,ranges:[[at]]},sentence))) return;
+    if (!listed(word)) return written;
+    const term = nlp(sentence.replaceAll('\n',' ')).match(word);
+    if (short) return term.has('#Acronym') && (index?.names.includes(word) || !/[aeiou]/.test(word)) ? written : undefined;
+    if (impersonal(index,written) && !globalThis.SubLineAnalysis.isKind(word,index,...index.kinds.family) || about(word).written) return written;
+    // On its own, not beside another name: moved to Turkey, speaks Polish, but not the New York office.
+    const joined = places.some(at => /[a-z,;]\s+[A-Z]\S*\s+$/.test(sentence.slice(0,at)) || /^\S*\s+[A-Z][a-z]/.test(sentence.slice(at)));
+    const people = /(?:ish|ic|an)$/.test(word) && !!index?.entries[word+'|adj'];
+    if (!joined && (people || term.has('#Month') || term.has(place))) return written;
+  }
+  return (key, sentence = '') => {
+    const own = whole.get(key), alone = !key.includes(' '), text = sentence.replaceAll('’',"'");
+    if (!alone && own && own !== key) return own;
+    const words = key.split(' ').map(word => {
+      const base = word.replace(/[,.!?]+$/,'').replace(hosted,''), {always,usual,place} = about(base);
+      return (always || said(base,text) || (alone || place ? usual : base))+word.slice(base.length);
+    });
+    // Good Friday, North Korean, Great Britain
+    const last = words.length === 2 && about(key.split(' ')[1]);
+    if (last && words[1] !== last.word && (last.always || !listed(last.word))) words[0] = title(words[0]);
+    let shown = words.join(' ');
+    if (!alone) for (const name of nlp(key).match(place+'+').out('array')) if (name.includes(' '))
+      shown = shown.replace(new RegExp(name,'i'),name.replace(/\S+/g,word => word === 'of' ? word : title(word)));
+    return shown;
+  };
+}
+
 export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   const [parser, dictionary, ranks, index, lexical] = await Promise.all([
     loadParser(), loadExpressions(packURL(tag,'expressions.json')),
@@ -108,9 +175,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     meanings, json(packURL(tag,'lexical.json')),
   ]);
   const api = globalThis.SubLineAnalysis;
-  const usable = !!index, sensesOf = wordSenses(index);
+  const usable = !!index, sensesOf = wordSenses(index), spell = speller(index,dictionary);
   const names = new Set(index?.names);
-  const proper = new Set(index?.proper), reviewed = new Set(index?.reviewed), interjections = new Set(index?.interjections);
+  const reviewed = new Set(index?.reviewed), interjections = new Set(index?.interjections);
   // The dictionary owns the order. Retain all supplied senses for manual lookup.
   function expression(word, part, ranges) {
     const reviewed = index?.fixed?.[word];
@@ -243,7 +310,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         const token = {surface,cut:!!full,pos:pos[upos] || 'other',ranges:[[a,b]],upos,deprel:t.deprel,parent:head,literal:t.literal,
           namePart:(head?.upos === 'PROPN' && t.deprel === 'compound') ||
             (next?.upos === 'PROPN' && next.head === t.id && next.deprel === 'flat'),
-          proper:capital.test(t.form) && (globalThis.nlp(t.form).has('(#Demonym|#Date)') || proper.has(t.form.toLowerCase()) && !globalThis.nlp('I told '+t.form+' about it').has('#Person') ||
+          proper:capital.test(t.form) && (globalThis.nlp(t.form).has('(#Demonym|#Date)') || impersonal(index,t.form) ||
             usable && api.isKind(t.form,index,...index.kinds.family)),
           actor:capital.test(t.form) && globalThis.nlp('the '+t.form.toLowerCase()).has('#Actor'),
           modifiesNext:/^(?:NOUN|PROPN)$/.test(next?.upos) && head === next && /^(?:compound|amod)$/.test(t.deprel),
@@ -464,8 +531,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         }
       }
     }
-    return {text, items, words, ranks, language:tag, sensesOf, unavailable: !usable};
+    return {text, items, words, ranks, language:tag, sensesOf, spell:word => spell(word,text), unavailable: !usable};
   };
   await (warmup ??= analyze('She has given up coffee.'));
-  return analyze;
+  // The lists show the same spelling without a subtitle of their own.
+  return Object.assign(analyze,{spell});
 }

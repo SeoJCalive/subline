@@ -248,6 +248,7 @@ def check(context, url):
     check_keyboard(ui,player,worker)
     check_player(context,url,worker)
     ui.bring_to_front()
+    check_capitals(ui,player,worker)
     check_lists(ui,worker,saved)
     check_list_meanings(ui,worker)
     check_bulk(ui,worker)
@@ -809,6 +810,57 @@ def check_player(context,url,worker):
     page.close()
     added = [key for key in worker.evaluate('chrome.storage.local.get()') if key not in before]
     worker.evaluate('keys => chrome.storage.local.remove(keys)',added)
+
+
+def check_capitals(ui,player,worker):
+    # Every place shows a name with its capital, while the word stays the same one to look up and to save.
+    before = worker.evaluate('chrome.storage.local.get()')
+    player.bring_to_front()
+    layer, box = player.locator('.sl-layer'), player.locator('.sl-lookup')
+    for line, word, shown in [('Coffee is on Tuesday.','coffee','coffee'),('Coffee is on Tuesday.','tuesday','Tuesday'),('I moved to Lisbon.','i','I'),
+                              ('I moved to Lisbon.','lisbon','Lisbon'),('We married in May.','may','May'),('It may rain.','may','may'),
+                              ('Yes, Captain, she is Turkish.','captain','captain'),('Yes, Captain, she is Turkish.','turkish','Turkish'),
+                              ('THE CAPTAIN IS LATE.','captain','captain')]:
+        player.evaluate('line => show(line)',line)
+        button = layer.locator('[aria-pressed]').filter(has_text=re.compile(f'^{word}$',re.I))
+        expect(button).to_have_attribute('title',re.compile('^'+shown+' '))
+        button.click(modifiers=['Shift'])
+        expect(box.locator('strong')).to_have_text(shown)
+        if f'saved:{word}' not in worker.evaluate('chrome.storage.local.get()'):
+            box.locator('.save').click()
+            expect(box.locator('.save')).to_have_text('−')
+            assert worker.evaluate('word => chrome.storage.local.get("saved:"+word)',word)[f'saved:{word}']['word'] == word
+        box.locator('.close').click()
+    # One was saved by an earlier version, whose rows are the same. An exception has no sentence of its own.
+    worker.evaluate('() => chrome.storage.local.set({"rule:tuesday":"hide","rule:lisbon":"hide"})')
+    names = ['captain','coffee','I','Lisbon','May','Tuesday','Turkish']
+    ui.bring_to_front()
+    ui.locator('nav button').last.click()
+    expect(ui.locator('#recent b')).to_have_text(['Turkish','captain','May','Lisbon','I'])
+    ui.locator('#saved').click()
+    expect(ui.locator('#list b')).to_have_text(names)
+    with ui.expect_download() as download:
+        ui.locator('#csv').click()
+    with download.value.path().open(encoding='utf-8-sig',newline='') as stream:
+        assert [row[0] for row in csv.reader(stream)][1:] == names
+    ui.locator('#search').fill('tuesday')
+    expect(ui.locator('#list b').first).to_have_text('Tuesday')
+    expect(ui.locator('#list .line:not(.new)')).to_have_count(1)
+    ui.locator('#search').fill('')
+    ui.locator('#choose').click()
+    ui.locator('#chooseAll').check()
+    ui.locator('#removeSelected').click()
+    expect(ui.locator('#removals li')).to_have_text(names)
+    ui.locator('#cancel').click()
+    ui.locator('#closeList').click()
+    ui.locator('nav button').first.click()
+    ui.locator('#rules').click()
+    expect(ui.locator('#list b')).to_have_text(['Lisbon','Tuesday'])
+    ui.locator('#closeList').click()
+    added = [key for key in worker.evaluate('chrome.storage.local.get()') if key not in before]
+    worker.evaluate('keys => chrome.storage.local.remove(keys)',added)
+    player.evaluate("show('She has given up coffee.')")
+    ui.locator('nav button').last.click()
 
 
 def check_theme(ui,player,worker):
