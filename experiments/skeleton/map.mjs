@@ -590,6 +590,14 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         add(subject && (!existential || placed || subject.start < head.start) ? 'adverbial' : null, [t]);
         if (subject) add('subject', phrase(subject));
       }
+      // What I need is a drink, That's what I mean: what is named by its place in its own clause.
+      const who = /^what(?:ever)?$/.test(surface(t)) && tokens.slice(t.id).find(d => base(d) === 'nsubj'), clause = who && tokens[who.head - 1];
+      const own = clause && !kids(t).some(d => base(d) === 'case') && !(clause.head === t.id && kids(clause).some(d => base(d) === 'ccomp')) && clause.id >= who.id && who.id > t.id && phrase(who)[0].id === t.id + (owner.test(tokens[t.id].form) ? 2 : 1) && (clause.deprel === 'acl:relcl' && clause.head === t.id || base(t) === 'nsubj' && t.head > clause.id && !/^(?:aux|cop)/.test(clause.deprel)) && clause;
+      if (own) {
+        const said = be.test(surface(own)) || kids(own).some(d => base(d) === 'cop' && d.id < own.id) && !kids(own).some(d => d.id > own.id && d.upos === 'ADP');
+        add(said ? 'complement' : 'object', phrase(t));
+        continue;
+      }
       if (t.deprel === 'nsubj') {
         const head = tokens[t.head - 1], subjects = kids(head).filter(d => d.deprel === 'nsubj');
         const cop = be.test(surface(head)) ? head : [head, ...subjects].flatMap(kids).find(d => base(d) === 'cop');

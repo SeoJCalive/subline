@@ -1209,6 +1209,8 @@
   function settleAsked(tokens, t) {
     const kids = v => tokens.filter(d => d.head === v.id), verb = tokens[t.head - 1];
     if (!verb || t.id > verb.id || t.deprel !== 'obj' && !(t.deprel === 'nsubj' && kids(verb).some(v => v.deprel === 'nsubj' && v.id > t.id && v.id < verb.id))) return;
+    // What he doesn't know won't hurt him asks nothing, and what stands before his verb belongs to it.
+    if (word(t.form) === 'what' && t.id === 1 && tokens[t.id]?.head === verb.id && /^nsubj/.test(tokens[t.id].deprel)) return;
     const above = verb.deprel === 'ccomp' && tokens[verb.head - 1]?.id > t.id;
     const clause = kids(verb).find(v => v.deprel === 'ccomp' && v.id > verb.id) || above && verb;
     if (!clause) return;

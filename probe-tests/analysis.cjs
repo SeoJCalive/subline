@@ -468,6 +468,11 @@ async function integration() {
     'Crossing / the river / at night / is / dangerous.', ['gerund-phrase', 'Crossing'], ['simple-present', 'is'], ['object', 'the river'], ['complement', 'dangerous']);
   agree('Climbing the hill, he fell.', [['Climbing', 'VERB', 6, 'advcl'], ['the', 'DET', 3, 'det'], ['hill', 'NOUN', 1, 'obj'], [',', 'PUNCT', 1, 'punct'], ['he', 'PRON', 6, 'nsubj'], ['fell', 'VERB', 0, 'root'], ['.', 'PUNCT', 6, 'punct']],
     'Climbing / the hill, / he / fell.', ['participle', 'Climbing'], ['simple-past', 'fell'], ['object', 'the hill'], ['subject', 'he']);
+  // What is the object of the clause that it opens, or its subject.
+  agree('What I want is peace.', [['What', 'PRON', 5, 'nsubj'], ['I', 'PRON', 3, 'nsubj'], ['want', 'VERB', 1, 'acl:relcl'], ['is', 'AUX', 5, 'cop'], ['peace', 'NOUN', 0, 'root'], ['.', 'PUNCT', 5, 'punct']],
+    'What / I / want / is / peace.', ['simple-present', 'want'], ['simple-present', 'is'], ['object', 'What'], ['subject', 'I'], ['complement', 'peace']);
+  agree('What happened was awful.', [['What', 'PRON', 4, 'nsubj'], ['happened', 'VERB', 1, 'acl:relcl'], ['was', 'AUX', 4, 'cop'], ['awful', 'ADJ', 0, 'root'], ['.', 'PUNCT', 4, 'punct']],
+    'What / happened / was / awful.', ['simple-past', 'happened'], ['simple-past', 'was'], ['subject', 'What'], ['complement', 'awful']);
   agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
     'Are / they / not staying?', ['present-progressive', 'Are'], ['present-progressive', 'not staying'], ['subject', 'they']);
   agree("I'm here asking you.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'cop'], ['here', 'ADV', 0, 'root'], ['asking', 'VERB', 3, 'advcl'], ['you', 'PRON', 4, 'obj']],
