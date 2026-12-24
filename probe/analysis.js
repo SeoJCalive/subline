@@ -869,7 +869,12 @@
     }
     return text;
   }
-  const mask = text => settlePauses(markDots(text.replace(speaker, match => ' '.repeat(match.length))
+  // MAN 1: Come on! A name in front of a line says who speaks, as [Maeve] does. Everything but a name does so only in capitals.
+  const cue = /(^|\s)([ \t]*)((?:\p{Lu}[\p{Lu}\d.'’-]+)(?: [\p{Lu}\d][\p{Lu}\d.'’-]*){0,2}|\p{Lu}[\p{L}'’]+(?: (?:\p{Lu}[\p{L}'’]+|\d+)){0,2}):(?=\s|$)/gu;
+  const speaks = name => !/\p{Ll}/u.test(name) || tagged(name, '(#Person|#Actor|#ProperNoun)');
+  const hideCues = text => text.replace(cue, (match, gap, indent, name, at) => !/(?:^|\n)[ \t]*$/.test(text.slice(0, at) + gap) || !speaks(name) ? match
+    : (text.slice(0, at).trim() ? '\u2029' : gap) + indent + skip(name + ':'));
+  const mask = text => settlePauses(markDots(hideCues(text.replace(speaker, match => ' '.repeat(match.length)))
     .replace(captions, match => ' '.repeat(match.length)).replace(/[♩♪♫♬]/g, ' ').replace(joining, (match, at, line) => match === 'n' && letter(at, line) ? match : match.replace(/n/i, '&').replace(/[^&]/g, ' '))
     .replace(stammer, (match, repeated, onset, at) => !repeated && /\p{Lu}/u.test(text[at]) && /\p{Lu}/u.test(text[at + match.length])
       && /[\p{L}\d,][ \t]+$/u.test(text.slice(0, at)) ? match : ' '.repeat(match.length)).replace(mended, mend).replace(again, skip)));
@@ -919,7 +924,7 @@
       // A capitalized subject pronoun with its verb opens a clause of its own. Spliced onto an open verb
       // it turns into an object (found + You look beautiful.), while a name or noun can finish the tail.
       const continues = !/^[^\p{L}]*(?:I|You|He|She|It|We|They)(?:['’]\p{L}|\s+\p{L})/u.test(current);
-      const prefix = turn.start === 0 && context && continues && !speaker.test(turn.text) && !singing.test(turn.text) ? context + ' ' : '';
+      const prefix = turn.start === 0 && context && continues && !/^\s*\u2028/.test(current) && !speaker.test(turn.text) && !singing.test(turn.text) ? context + ' ' : '';
       turns.push({text: prefix + current, start: turn.start, prefix: prefix.length});
     }
     return turns;
@@ -1510,6 +1515,16 @@
         const noun = tokens[t.id - 2];
         if (t.upos === 'PROPN' && t.deprel === 'nsubj' && noun?.upos === 'NOUN' && noun.deprel === 'nsubj' && noun.head === t.head) Object.assign(t, {head: noun.id, deprel: 'appos'});
       }
+      for (const t of tokens) {
+        const next = tokens[t.id], head = tokens[t.head - 1];
+        // Step 3, you push: what a number names is no verb.
+        if (t.upos === 'VERB' && next?.upos === 'NUM' && next.head === t.id && next.deprel === 'flat') t.upos = 'NOUN';
+        // What's up? be tells what up says of what.
+        if (t.deprel === 'compound:prt' && /^what$/i.test(head.form) && kids(t).some(v => v.deprel === 'cop')) {
+          Object.assign(t, {upos: 'ADV', head: head.head, deprel: head.deprel});
+          Object.assign(head, {head: t.id, deprel: 'nsubj'});
+        }
+      }
       for (const t of tokens) settleBe(tokens, t, dictionary);
       for (const t of tokens) if (described(tokens, t)) t.upos = 'ADJ';
       // You know what? Look, he's here. These only ask to be heard, as hey does, and nothing is looked at.
@@ -1624,6 +1639,9 @@
         if (!sentence || sentence.reason || ranges.some(([, b]) => b > sentence.end)) continue;
         // Rule chunks can be adjacent across two sentences in one speaker turn.
         if (!parsed && kind === 'boundary' && !lastChunk.has(sentence)) continue;
+        // [Maeve] / the boat: a slash stands between words that are said, not behind who says them.
+        const before = kind === 'boundary' ? original.slice(0, ranges[0][0]).trimEnd().length : 0;
+        if (before > prefix && raw[before - 1] === ' ') continue;
         add(kind, label, label === 'subject' ? ranges.map(range => withoutMarker(raw, range)) : ranges);
         if (kind === 'chunk') lastChunk.add(sentence);
       }

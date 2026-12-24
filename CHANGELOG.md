@@ -117,6 +117,7 @@
 - `Mrs. Osei`, `St. Patrick`, `John F. Kennedy`, `the U.S. Army`, `at 9 a.m. on Sundays`의 점에서 문장이 끊기지 않습니다. 이름과 `/`가 뒤의 말까지 이어지고, `a.m.`과 `p.m.`에도 뜻이 나옵니다. `It's 3 a.m. Go to sleep.`처럼 거기서 끝난 문장은 그대로 나눕니다.
 - 말줄임표나 줄표로 끊긴 문장에는 같은 자막에 다른 문장이 있거나 물음표가 붙었어도 이름과 `/`를 붙이지 않습니다: `He can't just... Where's my sword?`, `Did they find the...?`. `The whales are... singing.`처럼 뒤에서 이어지는 문장은 한 문장으로 읽습니다.
 - 더듬거나 고쳐 말한 문장은 마지막에 한 말로 읽습니다. `The king has... The king has fled.`, `Who, who did this?`, `Ten-- I mean, twenty.`에서 앞의 말에는 이름과 `/`를 붙이지 않고, 그 단어의 뜻은 눌러서 볼 수 있습니다.
+- 말하는 사람의 이름은 문장과 따로 읽습니다. `MAN 1: Get down!`, `Clara: Is it over?`, `[Maeve] bought a red hat.`에서 이름 뒤에 `/`가 붙거나 이름이 주어가 되지 않습니다.
 
 ## 0.1.0
 

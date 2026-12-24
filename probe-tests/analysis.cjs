@@ -622,6 +622,10 @@ async function integration() {
     ['_    I was asleep.', '_who did it?', 'My cat _    is ill.', '_ the thing moved.', '_twenty.', '_three men.']);
   assert.deepEqual(['I love it... it is new.', 'I know you, you know me.', 'If it snows, it snows.', 'There, there, sir.', 'Four cats, no dogs.'].map(heard),
     ['I love it    it is new.', 'I know you, you know me.', 'If it snows, it snows.', 'There, there, sir.', 'Four cats, no dogs.']);
+  // A name before a colon says who speaks, and belongs to no sentence.
+  assert.deepEqual(['MAN 1: Get down!', 'Clara: Is it over?', 'Remember: it is locked.', "I'll never--\nNURSE KELLY: Sir!"].map(text => prepareUtterances(text)[0].text.replace(/\u2028+/g, '_')),
+    ['_ Get down!', '_ Is it over?', 'Remember: it is locked.', "I'll never--\u2029_ Sir!"]);
+  assert.equal(prepareUtterances('Clara: the boat sank.', 'She left because')[0].prefix, 0);
   const drop = [['Drop', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['kids', 'NOUN', 1, 'obj'], ['off', 'ADP', 1, 'compound:prt']];
   assert.deepEqual(only('Drop the kids off.', drop, 'form'), [['imperative', [[0, 4]]]]);
   assert.deepEqual(only('Drop the kids off.', drop, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[0, 4]]]]);
@@ -785,7 +789,8 @@ async function integration() {
   const joined = analyze(text, dictionary, {previousCue, parse: parsed, mapDependencies});
   assert.deepEqual(labels(joined, 'role'), [['object', [[5, 22]]]]);
   assert.deepEqual(labels(joined, 'verb'), [['verb', [[27, 31]]]]);
-  assert.deepEqual(labels(joined, 'boundary'), [['/', [[5, 5]]]]);
+  // No slash stands behind who speaks or what sounds.
+  assert.deepEqual(labels(joined, 'boundary'), []);
   assert.ok(!joined.targets.some(({surface}) => surface === 'Nora' || surface === 'carried'));
   assert.equal(prepareUtterances('the parcels.', 'Nora stopped.”')[0].prefix, 0);
   assert.equal(prepareUtterances('- The parcels.', 'Nora carried')[0].prefix, 0);
