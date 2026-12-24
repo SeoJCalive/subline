@@ -410,6 +410,15 @@ async function integration() {
     'It / rarely snows.', ['simple-present', 'rarely snows'], ['subject', 'It']);
   agree('How long is it?', [['How', 'ADV', 2, 'advmod'], ['long', 'ADV', 3, 'advmod'], ['is', 'VERB', 0, 'root'], ['it', 'PRON', 3, 'nsubj'], ['?', 'PUNCT', 3, 'punct']],
     'How long / is / it?', ['simple-present', 'is'], ['subject', 'it']);
+  // A verb by its place has a tense, although Compromise knows a noun. What somebody is made to do has none.
+  agree('The villagers fear the king.', [['The', 'DET', 2, 'det'], ['villagers', 'NOUN', 3, 'nsubj'], ['fear', 'VERB', 0, 'root'], ['the', 'DET', 5, 'det'], ['king', 'NOUN', 3, 'obj'], ['.', 'PUNCT', 3, 'punct']],
+    'The villagers / fear / the king.', ['simple-present', 'fear'], ['subject', 'The villagers'], ['object', 'the king']);
+  agree('They made her wait outside.', [['They', 'PRON', 2, 'nsubj'], ['made', 'VERB', 0, 'root'], ['her', 'PRON', 2, 'obj'], ['wait', 'VERB', 2, 'xcomp'], ['outside', 'ADV', 4, 'advmod'], ['.', 'PUNCT', 2, 'punct']],
+    'They / made / her / wait / outside.', ['simple-past', 'made'], ['bare-infinitive', 'wait'], ['subject', 'They'], ['object', 'her']);
+  agree("He vanished before they'd even cut the rope.", [['He', 'PRON', 2, 'nsubj'], ['vanished', 'VERB', 0, 'root'], ['before', 'SCONJ', 7, 'mark'], ['they', 'PRON', 7, 'nsubj'], ["'d", 'AUX', 7, 'aux'], ['even', 'ADV', 7, 'advmod'], ['cut', 'VERB', 2, 'advcl'], ['the', 'DET', 9, 'det'], ['rope', 'NOUN', 7, 'obj'], ['.', 'PUNCT', 2, 'punct']],
+    "He / vanished / before / they'd even cut / the rope.", ['simple-past', 'vanished'], ['past-perfect', "'d even cut"], ['subject', 'He'], ['subject', 'they'], ['object', 'the rope']);
+  agree("He'd let me go.", [['He', 'PRON', 3, 'nsubj'], ["'d", 'AUX', 3, 'aux'], ['let', 'VERB', 0, 'root'], ['me', 'PRON', 3, 'obj'], ['go', 'VERB', 3, 'xcomp'], ['.', 'PUNCT', 3, 'punct']],
+    "He'd let / me / go.", ['bare-infinitive', 'go'], ['subject', 'He'], ['object', 'me']);
   agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
     'Are / they / not staying?', ['present-progressive', 'Are'], ['present-progressive', 'not staying'], ['subject', 'they']);
   agree("I'm here asking you.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'cop'], ['here', 'ADV', 0, 'root'], ['asking', 'VERB', 3, 'advcl'], ['you', 'PRON', 4, 'obj']],
