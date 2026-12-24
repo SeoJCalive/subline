@@ -31,7 +31,9 @@ const letters = (word, written) => word === 'I' || !/^\W*\p{Lu}/u.test(written) 
 
 // The usual spelling of a subtitle, and restore, which puts its ranges back on the subtitle.
 export function respell(written, index) {
-  const text = plainMarks(written);
+  let text = plainMarks(written);
+  // Get rid⏎of it: a sentence goes on in the next row.
+  text = text.replace(/(?<=[^\s\])♪])\r?\n(?=["']?\p{Ll})/gu, gap => ' '.padStart(gap.length));
   const edits = [], edit = (from, to, plain, word) => edits.push({from,to,plain,word});
   for (const {0:word,index:at} of text.matchAll(lexemes)) {
     let from = at, to = at+word.length;
