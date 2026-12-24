@@ -535,7 +535,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         const item = matches.map(r => ({...r,...api.beside({surface,pos:r.pos,ranges},r.word,index,text)})).find(r => r.focus) ||
           prep && adv && (/^\s+[\p{L}\d"]/u.test(label.slice(at+surface.length)) ? prep : adv) ||
           verb && acts(surface,at,verb) && verb || merge(matches,key);
-        words.push({...item,ranges,lookupOnly:true});
+        words.push({...item,ranges,lookupOnly:true,...api.helping.test(item.word) && {uncertain:true}});
         return true;
       };
       if (!add(label,0)) for (const m of label.matchAll(hyphenated)) {

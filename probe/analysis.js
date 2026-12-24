@@ -877,9 +877,10 @@
         continue;
       }
       // Okay, yeah-- wait: a cry needs nothing behind it.
-      if (/^[-—]/.test(dots) && left.every(m => tagged(m[0], '#Expression'))) continue;
+      const cries = left.every(m => tagged(m[0], '#Expression'));
+      if (/^[-—]/.test(dots) && cries) continue;
       const lead = left.map(m => m[0]).join(' '), rest = right.map(m => m[0]).join(' '), noun = !begins(next[0]) && tagged(right[0][0], '#Noun');
-      const on = !/\p{Lu}/u.test(first) || (/^i(?:'|$)/.test(next[0]) || noun) && (goesOn.test(said.at(-1)) ||
+      const on = !/\p{Lu}/u.test(first) || !cries && (/^i(?:'|$)/.test(next[0]) || noun) && (goesOn.test(said.at(-1)) ||
         !tagged(lead, '#Verb') && tagged(left[0][0], '(#Conjunction|#Preposition|#Adverb)') || noun && !tagged(rest, '#Verb'));
       if (!on) text = text.slice(0, end) + '\u2029' + text.slice(end + 1);
       // Dad... can I ask something? calls him first.
@@ -1296,6 +1297,8 @@
     }
     for (const t of tokens) {
       const form = word(t.form), before = tokens[t.id - 2];
+      // Step 3, you push: what a number names is no verb.
+      if (t.upos === 'VERB' && tokens[t.id]?.upos === 'NUM' && tokens[t.id].head === t.id && tokens[t.id].deprel === 'flat') t.upos = 'NOUN';
       // Be broke and be lost have a sense of their own in the dictionary, and are what somebody or something is.
       if (index.choices?.[form + '|adj']?.some(([beside]) => /(?:^| )be ~$/.test(beside))) t.state = true;
       if (t.upos === 'NOUN' && ofKind(t, 'family')) t.kin = true;
@@ -1626,9 +1629,7 @@
         if (t.upos === 'PROPN' && t.deprel === 'nsubj' && noun?.upos === 'NOUN' && noun.deprel === 'nsubj' && noun.head === t.head) Object.assign(t, {head: noun.id, deprel: 'appos'});
       }
       for (const t of tokens) {
-        const next = tokens[t.id], head = tokens[t.head - 1];
-        // Step 3, you push: what a number names is no verb.
-        if (t.upos === 'VERB' && next?.upos === 'NUM' && next.head === t.id && next.deprel === 'flat') t.upos = 'NOUN';
+        const head = tokens[t.head - 1];
         // Who's Captain Finch? The parser hangs him from who, but be has both.
         const asked = head?.deprel === 'nsubj' && /^(?:who|what)$/i.test(head.form) && tokens[head.head - 1];
         if (t.deprel === 'nsubj' && asked && t.id > asked.id && (be.test(word(asked.form)) || clitic.test(word(asked.form)))) t.head = asked.id;
