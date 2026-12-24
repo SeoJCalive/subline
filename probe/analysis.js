@@ -126,6 +126,8 @@
       // More or less in front of an adjective is a degree word, not the end of a phrase (no more difficult).
       const degreed = above(last);
       if (/^(?:more|less)$/.test(word(last.form)) && /^(?:ADJ|ADV)$/.test(degreed?.upos) && !inside(degreed) && degreed.start > last.start) return false;
+      // Do you know what this is? A question word with a subject behind it opens a clause of its own.
+      if (/^(?:what|who|where|how)$/.test(word(last.form)) && allTokens.some(t => above(t) === last && t.deprel === 'nsubj' && t.start >= end)) return false;
       if (hasParticle(frame) || hasPreposition(frame)) {
         if (!verbal(matched[0]) || valency === 'no-object' && objects.has(first)) return false;
         const host = first.deprel === 'cop' || first.deprel === 'aux:pass' ? above(first) : first;
@@ -1070,6 +1072,12 @@
       // Give this back, all right? A verb takes no particle for a second object. But one can break her back.
       if (t.deprel === 'obj' && particle.test(form) && before && word(before.form) !== 'her' && !tokens.some(v => v.head === t.id && v.deprel !== 'punct') &&
           tokens.some(v => v.head === t.head && v.id < t.id && /^i?obj$/.test(v.deprel))) Object.assign(t, {upos: 'ADV', deprel: 'advmod'});
+      // Give that back. The particle of a verb is no noun.
+      if (t.upos === 'NOUN' && t.deprel === 'compound:prt') t.upos = 'ADV';
+      // You know what I mean? What stands before its own subject belongs to the verb behind it.
+      const asked = after?.deprel === 'nsubj' && tokens[after.head - 1];
+      if (/^(?:what|who|whom)$/.test(form) && t.deprel === 'obj' && asked?.upos === 'VERB' && asked.deprel === 'ccomp' && asked.head === t.head &&
+          !tokens.some(v => v.head === asked.id && v.deprel === 'obj')) t.head = asked.id;
       // Reports of surges and power outages: two nouns with nothing between them are joined to the one before as a whole.
       if (t.upos === 'NOUN' && t.deprel === 'conj' && before?.upos === 'NOUN' && before.deprel === 'conj' && before.head && before.head !== t.id) {
         hang(tokens, t, tokens[before.head - 1]);

@@ -1311,7 +1311,8 @@ def check_readings(ui):
          'This is how it is done.','The battle was lost.','Nothing is lost.',"My son's gone, my wife's gone.",'The kids are done with lunch.','Line up!',
          'They burned down the barn.','The barn burned down.','How did your sister make out?','They made out.',"C'mon!",'Everybody look out!',"They went up 'n' down.",
          'Thanks for calling me.','He cried, for he had lost it.','We got home at noon.','What have you got here?','It got dark.','I got a letter.',"What's it called?",'He called me.','Tom said he could cover.','They covered the hole.',
-         "I'm telling you, her brother's right.",'He sat right there.','Police have sealed off the street.','That story sounds made up to me.',"I'll make it up to you.",'I got a B-minus.','Ring-a-ling-ling!','She has a five-year-old son.'])
+         "I'm telling you, her brother's right.",'He sat right there.','Police have sealed off the street.','That story sounds made up to me.',"I'll make it up to you.",'I got a B-minus.','Ring-a-ling-ling!','She has a five-year-old son.',
+         'I did it for you.','You know what I mean?','Do you know what that was?','You know what? Never mind.','Give that back.'])
     # What the words of an expression say decides its setting, not its grammar or the preposition after it.
     for kind, lines in {'pair':['Pay attention.','Pay attention to the road.','He took a shower.','The police officer left.'],
                         'idiom':['Of course.','He made fun of her.','He broke her heart.'],'phrasal':['Keep out of my room.','Get back up!']}.items():
@@ -1361,11 +1362,14 @@ def check_readings(ui):
         assert words[key]['senses'][0] == sense, (key,words[key]['senses'])
     # A preposition stands before what somebody does, a conjunction before a clause. Where one gets, what one becomes, what
     # a thing is called and who covers without an object are other senses than those with one.
-    for key, sense in {'Thanks for calling me.|for':'위해','He cried, for he had lost it.|for':'때문에','We got home at noon.|get':'도착하다','What have you got here?|get':'가지고 있다','It got dark.|get':'되다','I got a letter.|get':'받다',
+    for key, sense in {'Thanks for calling me.|for':'때문에','I did it for you.|for':'위해','He cried, for he had lost it.|for':'때문에','We got home at noon.|get':'도착하다','What have you got here?|get':'가지고 있다','It got dark.|get':'되다','I got a letter.|get':'받다',
                        "What's it called?|call":'부르다','He called me.|call':'전화하다','Tom said he could cover.|cover':'대신하다','They covered the hole.|cover':'덮다',
                        "I'm telling you, her brother's right.|right":'맞는','He sat right there.|right':'바로'}.items():
         assert words[key]['senses'][0] == sense, (key,words[key]['senses'])
     assert words['Thanks for calling me.']['conjunctions'] == [] and words['He cried, for he had lost it.']['conjunctions'] == ['for']
+    # You know what calls for attention by itself, not in front of its own clause.
+    assert words['You know what I mean?']['groups'] == [] and words['Do you know what that was?']['groups'] == []
+    assert 'you know what' in words['You know what? Never mind.']['groups'] and words['Give that back.|back']['senses'][0] == '뒤로'
     # What only sounds made up is made up to nobody.
     assert words['Police have sealed off the street.']['groups'] == ['seal off'] and words['That story sounds made up to me.']['groups'] == ['make up']
     assert 'make it up to' in words["I'll make it up to you."]['groups']
