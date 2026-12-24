@@ -506,7 +506,7 @@
     const states = (t, tokens) => {
       const form = word(t.form), behind = kids(tokens, t).filter(v => v.start > t.start), object = behind.find(v => v.deprel === 'obj');
       const somebody = object && (/^(?:me|you|him|her|us|them|other|your(?:self|selves))$/.test(word(object.form)) || isPerson(object));
-      if (/^(?:want|need|prefer|wonder)$/.test(form)) return true;
+      if (/^(?:want|wanna|need|prefer|wonder)$/.test(form)) return true;
       // Hope to see you, but Think big.
       if (/^(?:hope|wish)$/.test(form) && behind.some(v => v.deprel === 'xcomp' && kids(tokens, v).some(c => c.deprel === 'mark'))) return true;
       if (/^(?:hope|wish|think|guess|figure)$/.test(form)) return behind.some(v => v.deprel === 'ccomp' || word(v.form) === 'so') && !/^(?:,|how|what|who|which|why|when|where)$/.test(word(tokens[t.id].form));
@@ -1829,9 +1829,10 @@
       }
       // I wanna go is I want to go, and a desk I want moved: want has the subject, and what one wants is a verb of its own.
       for (const t of tokens) {
-        const verb = /^(?:wanna|want|need)$/.test(word(t.form)) && t.deprel === 'aux' && tokens[t.head - 1];
+        const verb = /^(?:wanna|want|need)$/.test(word(t.form)) && (t.deprel === 'aux' || t.deprel === 'discourse' && word(t.form) === 'wanna') && tokens[t.head - 1];
         if (!verb || verb.id < t.id || word(t.form) !== 'wanna' && !inflected(verb)) continue;
-        for (const v of kids(verb)) if (v !== t && v.id < t.id) v.head = t.id;
+        // What do you wanna talk about?: what is asked stays with the verb that it is asked of.
+        for (const v of kids(verb)) if (v !== t && v.id < t.id && !(/^(?:obj|obl)$/.test(v.deprel) && /^(?:what|who|whom|which)$/.test(word(v.form)))) v.head = t.id;
         Object.assign(t, {upos: 'VERB', head: verb.head, deprel: verb.deprel});
         Object.assign(verb, {head: t.id, deprel: 'xcomp'});
       }
@@ -2555,8 +2556,8 @@
   }
 
   // A headword for one form, so that inflections missing from the dictionary still share it.
-  // Every rule about a verb asks for it, and Compromise takes a millisecond to tell.
-  const infinitives = new Map();
+  // Every rule about a verb asks for it, and Compromise takes a millisecond to tell. It makes wanna a form of want to.
+  const infinitives = new Map([['wanna', 'wanna']]);
   function headword(surface, pos) {
     const form = word(surface);
     if (pos === 'verb') {

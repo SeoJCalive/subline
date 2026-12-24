@@ -484,6 +484,12 @@ async function integration() {
   // Wanna is want to, and what one wants is a verb of its own.
   agree('I wanna see the ocean.', [['I', 'PRON', 3, 'nsubj'], ['wanna', 'AUX', 3, 'aux'], ['see', 'VERB', 0, 'root'], ['the', 'DET', 5, 'det'], ['ocean', 'NOUN', 3, 'obj'], ['.', 'PUNCT', 3, 'punct']],
     'I / wanna / see / the ocean.', ['simple-present', 'wanna'], ['bare-infinitive', 'see'], ['subject', 'I'], ['object', 'the ocean']);
+  agree('What do you wanna cook?', [['What', 'PRON', 5, 'obj'], ['do', 'AUX', 5, 'aux'], ['you', 'PRON', 5, 'nsubj'], ['wanna', 'AUX', 5, 'aux'], ['cook', 'VERB', 0, 'root'], ['?', 'PUNCT', 5, 'punct']],
+    'What / do / you / wanna / cook?', ['simple-present', 'do'], ['simple-present', 'wanna'], ['bare-infinitive', 'cook'], ['object', 'What'], ['subject', 'you']);
+  agree('Just wanna sleep.', [['Just', 'ADV', 3, 'advmod'], ['wanna', 'AUX', 3, 'discourse'], ['sleep', 'VERB', 0, 'root'], ['.', 'PUNCT', 3, 'punct']],
+    'Just wanna / sleep.', ['simple-present', 'Just wanna'], ['bare-infinitive', 'sleep']);
+  agree('It makes me wanna sing.', [['It', 'PRON', 2, 'expl'], ['makes', 'VERB', 0, 'root'], ['me', 'PRON', 2, 'obj'], ['wanna', 'AUX', 5, 'aux'], ['sing', 'VERB', 2, 'xcomp'], ['.', 'PUNCT', 2, 'punct']],
+    'It / makes / me / wanna / sing.', ['simple-present', 'makes'], ['bare-infinitive', 'wanna'], ['bare-infinitive', 'sing'], ['subject', 'It'], ['object', 'me']);
   agree('He turned the lamp all the way down.', [['He', 'PRON', 2, 'nsubj'], ['turned', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['lamp', 'NOUN', 2, 'obj'], ['all', 'DET', 7, 'det:predet'], ['the', 'DET', 7, 'det'], ['way', 'NOUN', 8, 'obl:unmarked'], ['down', 'ADV', 2, 'advmod'], ['.', 'PUNCT', 2, 'punct']],
     'He / turned / the lamp / all the way down.', ['simple-past', 'turned'], ['subject', 'He'], ['object', 'the lamp']);
   agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
