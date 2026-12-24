@@ -384,6 +384,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         if (joined[0].id !== cc.id + 1) break;
         parts.add(other);
         last = joined.at(-1).id;
+        // Signs of storms and power failures.
+        while (parts.has(tokens[last])) last++;
       }
       return tokens.slice(first - 1, last);
     };
@@ -633,6 +635,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       }
       else if (base(t) === 'case' && tokens[t.head - 1]?.upos === 'VERB' && kids(t).some(d => d.fixedRepair))
         add('prepositional-phrase', subtree(t, d => base(d) === 'fixed'));
+      else if (base(t) === 'mark' && t.gerund) add('prepositional-phrase', subtree(t, d => base(d) === 'fixed'));
       else if (t.upos === 'CCONJ' || t.upos === 'SCONJ' || base(t) === 'mark') add('conjunction', subtree(t, d => base(d) === 'fixed'));
       else if (t.upos === 'ADV' || /^(?:advmod|compound:prt|obl:tmod)$/.test(t.deprel)) add('adverbial', phrase(t));
       else if (nominal.test(t.upos) || t.upos === 'ADJ' || t.upos === 'DET' && (base(t) !== 'det' || tokens[t.id]?.upos === 'PUNCT')) add(t.upos === 'ADJ' ? 'complement' : 'noun-phrase', phrase(t));

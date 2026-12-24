@@ -102,7 +102,8 @@ export function findPhrasals(tokens, {heads, roots}, turn, text, entries = {}) {
       if (j === i+1 || gap) for (const lemma of lemmas) {
         const pair = lemma+' '+part;
         const longer = next && pair+' '+next.form.toLowerCase();
-        const full = complements.has(longer) && clean(t,next);
+        // It sounds made up to me: that to belongs to the verb above.
+        const full = complements.has(longer) && clean(t,next) && !(verb.deprel === 'xcomp' && next.deprel === 'case' && tokens[next.head-1]?.head === verb.head);
         let registeredOnly = false;
         if (!full && !(prep && !gap && prepositional.has(pair))) {
           if (!direct) continue;

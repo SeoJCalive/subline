@@ -191,8 +191,12 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
           kids.some(child => child.id < t.id && /^(?:aux|cop)$/.test(child.deprel) && /^(?:['’](?:m|re|s)|am|is|are|was|were)$/i.test(child.form))) upos = 'NOUN';
         const object = upos === 'VERB' && taken;
         // The sky cleared up. An object may have gone ahead (the mess I cleared up, It was cleared up), or stand there with another name.
-        const objectless = upos === 'VERB' && !taken && !/^acl/.test(t.deprel) && !(be && !/in[g'’]?$/i.test(t.form)) && !(head?.upos === 'ADJ' && kids.some(child => child.deprel === 'mark')) &&
+        const objectless = upos === 'VERB' && settled[n].tokens[i].upos !== 'ADJ' && !taken && !/^acl/.test(t.deprel) && !/^(?:what|which|who)(?:ever)?$/i.test(next?.form) && kids.filter(child => child.deprel === 'nsubj').length < 2 && !(be && !/in[g'’]?$/i.test(t.form)) && !(head?.upos === 'ADJ' && kids.some(child => child.deprel === 'mark')) &&
           !kids.some(child => child.deprel === 'ccomp' || /^(?:iobj|obl)$/.test(child.deprel) && !sentence.tokens.some(c => c.head === child.id && c.deprel === 'case'));
+        const subject = kids.find(child => /^(?:nsubj|expl)/.test(child.deprel))?.form;
+        // It's called Mirkwood is, and He's called me has, unless the parser tells.
+        const undergoes = upos === 'VERB' && !/in[g'’]?$/i.test(t.form) && (t.deprel === 'acl' && !subject && !kids.some(child => child.deprel === 'mark') ||
+          be && (/^(?:it|this|that|what|which)$/i.test(subject) || kids.some(child => child.deprel === 'aux:pass' || /^(?:aux|cop)/.test(child.deprel) && !/^['’]s$/i.test(child.form) && !/^ha(?:ve|s|d)$/i.test(child.form))));
         const surface = !full ? text.slice(a,b) : capital.test(t.form) ? full.word[0].toUpperCase()+full.word.slice(1) : full.word;
         const token = {surface,cut:!!full,pos:pos[upos] || 'other',ranges:[[a,b]],upos,deprel:t.deprel,parent:head,literal:t.literal,
           namePart:(head?.upos === 'PROPN' && t.deprel === 'compound') ||
@@ -201,7 +205,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
             usable && api.isKind(t.form,index,...index.kinds.family)),
           actor:capital.test(t.form) && globalThis.nlp('the '+t.form.toLowerCase()).has('#Actor'),
           modifiesNext:/^(?:NOUN|PROPN)$/.test(next?.upos) && head === next && /^(?:compound|amod)$/.test(t.deprel),
-          subject:kids.find(child => /^(?:nsubj|expl)/.test(child.deprel))?.form,
+          subject,undergoes,becomes:!taken && kids.some(child => child.deprel === 'xcomp' && settled[n].tokens[child.id-1].upos === 'ADJ'),
           determined:kids.some(child => /^(?:det|nmod:poss)$/.test(child.deprel)),passive:be,objectless,named:kids.some(child => child.id < t.id && /^(?:compound|flat)$/.test(child.deprel)),
           root:upos === 'VERB' ? homograph(t,kids,sentence.tokens) : undefined,
           verb:t.deprel === 'obj' ? head?.form : undefined,

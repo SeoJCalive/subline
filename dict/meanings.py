@@ -466,10 +466,10 @@ def read_choices(path, entries, forms, kinds):
                 reject('. stands first or last, where the sentence begins or the clause ends')
             for part in parts:
                 if part.startswith('['):
-                    if part[1:-1] not in {'person', 'thing', 'number', 'object', 'none', *kinds} or part[-1] != ']':
+                    if part[1:-1] not in {'person', 'thing', 'number', 'object', 'none', 'state', *kinds} or part[-1] != ']':
                         reject(f'unknown kind {part}')
                     # Any object at all, and no object: She cheered him up, but She cheered up.
-                    if part in ('[object]', '[none]') and (pos != 'verb' or parts[-2:] != ['~', part]):
+                    if part in ('[object]', '[none]', '[state]') and (pos != 'verb' or parts[-2:] != ['~', part]):
                         reject(f'{part} stands last, right after ~')
                     if part == '[thing]' and (pos != 'verb' or parts[:2] != ['~', '[thing]']):
                         reject('[thing] is only the object immediately after the verb')

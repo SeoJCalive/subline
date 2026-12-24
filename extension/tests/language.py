@@ -1282,6 +1282,7 @@ def check_readings(ui):
         const {words,items} = await analyze(line);
         for (const w of words) if (!w.family) out[line+'|'+w.word] = w;
         out[line] = {subjects:items.filter(i => i.kind === 'chunk' && i.label === 'subject').map(i => i.ranges.map(r => line.slice(...r))),
+          conjunctions:items.filter(i => i.kind === 'chunk' && i.label === 'conjunction').map(i => line.slice(...i.ranges[0])),
           groups:words.filter(w => w.family && !w.registeredOnly).map(w => w.word),
           phrases:Object.fromEntries(words.filter(w => w.family).map(w => [w.word,w.senses[0]])),
           families:words.filter(w => w.family && !w.registeredOnly).map(w => w.family)};
@@ -1308,7 +1309,9 @@ def check_readings(ui):
          'Look out!','Look out at the sea.',"They play rock 'n' roll.",'Cheer her up.','We are lost.','They lost.','Have you seen it?','They have a car.',
          'Pay attention.','He took a shower.','The police officer left.','Of course.','He made fun of her.','Keep out of my room.','He broke her heart.','Get back up!',
          'This is how it is done.','The battle was lost.','Nothing is lost.',"My son's gone, my wife's gone.",'The kids are done with lunch.','Line up!',
-         'They burned down the barn.','The barn burned down.','How did your sister make out?','They made out.',"C'mon!",'Everybody look out!',"They went up 'n' down."])
+         'They burned down the barn.','The barn burned down.','How did your sister make out?','They made out.',"C'mon!",'Everybody look out!',"They went up 'n' down.",
+         'Thanks for calling me.','He cried, for he had lost it.','We got home at noon.','What have you got here?','It got dark.','I got a letter.',"What's it called?",'He called me.','Tom said he could cover.','They covered the hole.',
+         "I'm telling you, her brother's right.",'He sat right there.','Police have sealed off the street.','That story sounds made up to me.',"I'll make it up to you.",'I got a B-minus.','Ring-a-ling-ling!','She has a five-year-old son.'])
     # What the words of an expression say decides its setting, not its grammar or the preposition after it.
     for kind, lines in {'pair':['Pay attention.','Pay attention to the road.','He took a shower.','The police officer left.'],
                         'idiom':['Of course.','He made fun of her.','He broke her heart.'],'phrasal':['Keep out of my room.','Get back up!']}.items():
@@ -1356,6 +1359,19 @@ def check_readings(ui):
     for key, sense in {'We are lost.|lost':'길을 잃은','They lost.|lose':'잃다','Have you seen it?|have':'했다','They have a car.|have':'가지고 있다','The battle was lost.|lost':'진',
                        'Nothing is lost.|lost':'잃어버린','This is how it is done.|do':'하다','The kids are done with lunch.|done':'끝난'}.items():
         assert words[key]['senses'][0] == sense, (key,words[key]['senses'])
+    # A preposition stands before what somebody does, a conjunction before a clause. Where one gets, what one becomes, what
+    # a thing is called and who covers without an object are other senses than those with one.
+    for key, sense in {'Thanks for calling me.|for':'위해','He cried, for he had lost it.|for':'때문에','We got home at noon.|get':'도착하다','What have you got here?|get':'가지고 있다','It got dark.|get':'되다','I got a letter.|get':'받다',
+                       "What's it called?|call":'부르다','He called me.|call':'전화하다','Tom said he could cover.|cover':'대신하다','They covered the hole.|cover':'덮다',
+                       "I'm telling you, her brother's right.|right":'맞는','He sat right there.|right':'바로'}.items():
+        assert words[key]['senses'][0] == sense, (key,words[key]['senses'])
+    assert words['Thanks for calling me.']['conjunctions'] == [] and words['He cried, for he had lost it.']['conjunctions'] == ['for']
+    # What only sounds made up is made up to nobody.
+    assert words['Police have sealed off the street.']['groups'] == ['seal off'] and words['That story sounds made up to me.']['groups'] == ['make up']
+    assert 'make it up to' in words["I'll make it up to you."]['groups']
+    # A grade and a jingle are one word each, and a compound still means what its pieces do.
+    assert not words['I got a B-minus.|b-minus']['senses'] and not words['Ring-a-ling-ling!|ring-a-ling-ling']['senses']
+    assert words['She has a five-year-old son.|year']['senses'][0] == '해'
     assert "My son's gone, my wife's gone.|gone" in words and "My son's gone, my wife's gone.|go" not in words
     assert words['This place brings back memories.']['phrases']['bring back'] == '떠올리게 하다'
     assert words['What are you looking for?']['groups'] == ['look for'] and words['This place brings back memories.']['groups'] == ['bring back']
@@ -1407,6 +1423,17 @@ def check_grammar(ui):
         ('Your Honor, I object.', '', [('role', 'subject', 'I', None), ('form', 'simple-present', 'object', None)]),
         ("The window hasn't been cleaned.", '', [('role', 'subject', 'The window', None), ('form', 'passive-present-perfect', "hasn't been cleaned", None)]),
         ('Will you lend me a pen?', 'I need your answer before', [('form', 'simple-future', 'Will…lend', None), ('role', 'subject', 'you', None), ('role', 'indirect-object', 'me', None), ('role', 'object', 'a pen', None)]),
+        ('Come on, are you serious?', '', [('form', 'imperative', 'Come on', None), ('form', 'simple-present', 'are', None), ('role', 'subject', 'you', None), ('role', 'complement', 'serious', None)]),
+        ('Sit down, okay?', '', [('form', 'imperative', 'Sit down', None)]),
+        ('Need a hand, sir?', '', [('form', 'simple-present', 'Need', None), ('role', 'object', 'a hand', None)]),
+        ('You know what? He lied.', '', [('role', 'subject', 'He', None), ('form', 'simple-past', 'lied', None)]),
+        ('You know what he said.', '', [('role', 'subject', 'You', None), ('form', 'simple-present', 'know', None), ('role', 'object', 'what', None), ('role', 'subject', 'he', None), ('form', 'simple-past', 'said', None)]),
+        ('Look, kid, go home.', '', [('form', 'imperative', 'go', None)]),
+        ('That sounds made up to me.', '', [('role', 'subject', 'That', None), ('form', 'simple-present', 'sounds', None), ('role', 'complement', 'made up', None)]),
+        ("I'm telling you, her brother's right.", '', [('role', 'subject', 'I', None), ('form', 'present-progressive', "'m telling", '하는 중'), ('role', 'indirect-object', 'you', None), ('role', 'subject', 'her brother', None), ('form', 'simple-present', "'s", None), ('role', 'complement', 'right', None)]),
+        ('Give that back, all right?', '', [('form', 'imperative', 'Give', None), ('role', 'object', 'that', None)]),
+        ("we're getting reports of fires\nand train delays all across the county.", 'Turning now to local news,', [('role', 'subject', 'we', None), ('form', 'present-progressive', "'re getting", '하는 중'), ('role', 'object', 'reports of fires\nand train delays', None)]),
+        ("we're getting reports of floods\nand power losses all across the valley.", 'Turning now to state news,', [('role', 'subject', 'we', None), ('form', 'present-progressive', "'re getting", '하는 중'), ('role', 'object', 'reports of floods\nand power losses', None)]),
         ('Are you glad you came out?', 'I like it', [('form', 'simple-present', 'Are', None), ('role', 'subject', 'you', None), ('role', 'complement', 'glad', None), ('role', 'subject', 'you', None), ('form', 'simple-past', 'came out', None)]),
     ]
     actual = ui.evaluate("""async cases => {

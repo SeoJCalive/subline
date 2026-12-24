@@ -750,6 +750,13 @@ export function joinWords(text, tokens, singles, index, dictionary) {
       const known = whole(key,[[start,end]],parts) || whole(key.replace(/'\w*$/,''),[[start,end]],parts) ||
         !action && whole(spaced,[[start,end]],parts);
       if (action) for (const part of parts) part.covered = true;
+      // C-minus and the B-team, Ring-a-ding-ding: behind a letter, or in a jingle that ends on the same piece twice, no piece means what it does by itself.
+      const pieces = key.split('-'), jingle = pieces.length > 2 && pieces.at(-1) === pieces.at(-2) && pieces[0] !== pieces.at(-1);
+      if (!known && parts.length >= pieces.length && (/^[A-HJ-Z]-/.test(m[0]) || jingle && parts.some(w => w.pos !== 'other' && w.senses.length))) {
+        words.push({word:key.replace(/'\w*$/,''),pos:'other',ranges:[[start,end]],senses:[]});
+        i = last;
+        continue;
+      }
       if (known) {
         if (known.word === spaced && known.pos === 'other') known.family = family(dictionary,spaced);
         words.push(known);
