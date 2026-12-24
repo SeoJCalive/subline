@@ -458,6 +458,11 @@ async function integration() {
     'They / come in / from Rockford / to play.', ['simple-present', 'come in'], ['to-infinitive', 'to play'], ['subject', 'They']);
   agree('Send me an e-mail.', [['Send', 'VERB', 0, 'root'], ['me', 'PRON', 1, 'iobj'], ['an', 'DET', 6, 'det'], ['e', 'NOUN', 1, 'obj'], ['-', 'PUNCT', 4, 'punct'], ['mail', 'NOUN', 1, 'obj']],
     'Send / me / an e-mail.', ['imperative', 'Send'], ['indirect-object', 'me'], ['object', 'an e-mail']);
+  // A preposition stays with what is done, and that has the name of a gerund.
+  const sold = parse('He left by selling cars.', [['He', 'PRON', 2, 'nsubj'], ['left', 'VERB', 0, 'root'], ['by', 'SCONJ', 4, 'mark'], ['selling', 'VERB', 2, 'advcl'], ['cars', 'NOUN', 4, 'obj']]);
+  require('../probe/analysis.js').settleParticles(sold[0].tokens, dictionary, {entries:{}, forms:{}, kinds:conversation.kinds});
+  assert.deepEqual(analyze('He left by selling cars.', dictionary, {parse: [sold], mapDependencies}).items.filter(i => i.kind === 'form').map(i => [i.label, i.ranges]),
+    [['simple-past', [[3, 7]]], ['gerund-phrase', [[8, 18]]]]);
   // What stands behind this is has no tense of its own.
   agree('Her job is guard them.', [['Her', 'PRON', 2, 'nmod:poss'], ['job', 'NOUN', 4, 'nsubj'], ['is', 'AUX', 4, 'aux'], ['guard', 'VERB', 0, 'root'], ['them', 'PRON', 4, 'obj']],
     'Her job / is / guard / them.', ['simple-present', 'is'], ['bare-infinitive', 'guard'], ['subject', 'Her job'], ['object', 'them']);

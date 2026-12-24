@@ -613,6 +613,12 @@
     const label = (name, ranges) => {
       const [[start]] = ranges, {token: t, tokens} = at.get(start) ?? {};
       let form = settle(name, ranges);
+      // For joining us, of being late: behind a preposition -ing names what is done. With her eyes shining only tells how.
+      const doing = tokens?.find(v => v.start >= start && v.end <= ranges.at(-1)[1] && /in[g'’]?$/i.test(v.form));
+      if (form && doing && /^(?:participle|passive-present|present-perfect)$/.test(form)) {
+        const whole = auxiliary(doing) ? tokens[doing.head - 1] : doing, opens = kids(tokens, whole).filter(v => v.id < doing.id);
+        if (opens.some(v => [v, ...kids(tokens, v)].some(d => d.gerund === true) && !opens.some(d => d.id > v.id && /^nsubj/.test(d.deprel)))) form = 'gerund-phrase';
+      }
       // Nobody is told to do something to you: Thank you and Love you leave out I, See you tomorrow I'll and Bless you God.
       // But Come here, you and Stay away, you fink call somebody.
       if (form === 'imperative' && t && toYou(t, tokens)) form = null;
@@ -1176,7 +1182,11 @@
       if (t.upos === 'VERB' && after && tokens[after.id]?.upos === 'PUNCT' && index.entries[form + ' ' + word(after.form) + '|intj']) t.cry = true;
       // Thanks for joining us, but He cried, for he had lost it.
       if (/^(?:SCONJ|ADP)$/.test(t.upos) && /^(?:mark|case)$/.test(t.deprel) && preposition.test(form) &&
-          /in[g'’]?$/i.test(tokens.slice(t.id).find(v => v.id === t.head || v.head === t.head && v.upos === 'AUX')?.form)) Object.assign(t, {upos: 'ADP', gerund: true});
+          /in[g'’]?$/i.test(tokens.slice(t.id).find(v => v.id === t.head || v.head === t.head && v.upos === 'AUX')?.form))
+        // He was in taking a bath: right behind be the word may say where, and what he does stands apart from it.
+        Object.assign(t, {upos: 'ADP', gerund: particle.test(form) && before && (be.test(word(before.form)) || clitic.test(word(before.form))) ? 'apart' : true});
+      // Instead of helping: the of of a longer preposition opens it as well.
+      else if (t.deprel === 'fixed' && form === 'of' && /^(?:VERB|AUX)$/.test(after?.upos) && /in[g'’]?$/i.test(after.form)) t.gerund = true;
       // Give this back, all right? A verb takes no particle for a second object. But one can break her back.
       if (t.deprel === 'obj' && particle.test(form) && before && word(before.form) !== 'her' && !tokens.some(v => v.head === t.id && v.deprel !== 'punct') &&
           tokens.some(v => v.head === t.head && v.id < t.id && /^i?obj$/.test(v.deprel))) Object.assign(t, {upos: 'ADV', deprel: 'advmod'});

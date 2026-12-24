@@ -570,8 +570,11 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const dependents = kids(t);
       // The verb of a wanted man is a part of the noun phrase.
       if (surface(t) === "n't" || t.fixedRepair || t.deprel === 'amod' && t.head > t.id || prenominalGerund(t)) continue;
+      // For joining us, instead of helping: the preposition stays with what is done, as the to of to join does.
+      const opens = d => d.id < t.id && [d, ...kids(d)].some(c => c.gerund === true) && !dependents.some(c => base(c) === 'nsubj' && c.id > d.id) &&
+        (t.upos === 'VERB' || dependents.some(c => /^(?:aux|cop)$/.test(base(c)) && c.id > d.id));
       const aux = dependents.filter(d => ['aux', 'cop'].includes(base(d)) ||
-        d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to'));
+        d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to') || opens(d)).flatMap(d => opens(d) ? subtree(d, c => base(c) === 'fixed') : [d]);
       if (t.upos !== 'VERB' && !be.test(surface(t)) && !negates(t) && dependents.some(d => base(d) === 'cop')) {
         predicate(t);
       } else if (base(t) === 'xcomp' && (/^(ADJ|NOUN|PROPN)$/.test(t.upos) || /^(NUM|PRON)$/.test(t.upos) && be.test(surface(tokens[t.head - 1])))) {
@@ -580,7 +583,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const verbal = t.upos === 'VERB' || t.upos === 'AUX' && !['aux', 'cop'].includes(base(t));
       if (verbal || aux.length) {
         // I'm here, you're there; Is that why you ran?: a be of its own is no auxiliary of another verb.
-        const others = verbal ? aux.filter(d => base(d) === 'cop' || d.upos === 'VERB') : [];
+        // So is the be of This is for helping you.
+        const others = verbal ? aux.filter(d => base(d) === 'cop' || d.upos === 'VERB' || base(d) === 'aux' && dependents.some(c => c.id > d.id && opens(c))) : [];
         for (const d of others) add('verb', [d]);
         const group = verbal ? [t, ...dependents.filter(d => d.fixedRepair), ...aux.filter(d => !others.includes(d))] : aux.filter(d => d.deprel !== 'compound:prt');
         // I don't much want to, who really knew: an adverb between two words of the verb, or between subject and verb.
