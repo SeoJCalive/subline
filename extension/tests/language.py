@@ -426,14 +426,16 @@ def check_keyboard(ui,player,worker):
     before = worker.evaluate('chrome.storage.local.get()')
 
     def pick(page, select):
+        choices = page.get_by_role('listbox').get_by_role('option')
         select.press('Enter')
-        page.wait_for_function('e => e.matches(":open")',arg=select.element_handle())
+        expect(choices).to_have_text(['항상 뜻 보기','설정대로 뜻 보기','뜻 숨기기'])
+        expect(choices.nth(1)).to_be_focused()
         page.keyboard.press('ArrowDown')
         page.keyboard.press('Enter')
         expect(select).to_have_value('hide')
-        assert not select.evaluate('e => e.matches(":open")')
+        expect(choices).to_have_count(0)
 
-    # Enter opens the same native picker over the video, in the preview and in the lists.
+    # Enter opens the same list over the video, in the preview and in the lists.
     ui.bring_to_front()
     ui.locator('nav button').first.click()
     ui.locator('#demoShift').focus()
@@ -449,8 +451,12 @@ def check_keyboard(ui,player,worker):
     ui.locator('#choose').click()
     ui.locator('#chooseAll').check()
     ui.locator('#changeRule').press('Enter')
-    ui.wait_for_function('() => document.querySelector("#changeRule").matches(":open")')
-    ui.keyboard.press('ArrowDown')
+    # Escape closes the list and nothing else.
+    expect(ui.get_by_role('listbox').get_by_role('option',name='항상 뜻 보기',exact=True)).to_be_focused()
+    ui.keyboard.press('Escape')
+    expect(ui.get_by_role('listbox')).to_have_count(0)
+    expect(ui.locator('#changeRule')).to_be_focused()
+    ui.keyboard.press('Alt+ArrowDown')
     ui.keyboard.press('Enter')
     expect(ui.locator('#list .line > span')).to_have_text(['항상 뜻 보기'])
     ui.locator('#closeList').click()
@@ -713,6 +719,41 @@ def check_player(context,url,worker):
     assert box.evaluate(front) == 'subline-view'
     page.evaluate('() => document.exitFullscreen()')
     page.wait_for_function('!document.fullscreenElement')
+    # An open list of exceptions stays when the player takes focus, and the video hears none of its keys.
+    select, choices = box.locator('select'), page.get_by_role('listbox').get_by_role('option')
+    page.evaluate('heard.length = 0')
+    for opened in ['mouse','keyboard']:
+        select.click() if opened == 'mouse' else select.press('Space')
+        expect(choices).to_have_count(3)
+        assert choices.first.evaluate(front) == 'subline-view'
+        at, words = page.get_by_role('listbox').bounding_box(), layer.bounding_box()
+        assert at['y'] >= 0 and at['y']+at['height'] <= words['y'], (at,words)
+        page.evaluate('async () => { player.focus(); await over(false); }')
+        expect(choices.nth(1)).to_be_focused()
+        page.keyboard.press('Escape')
+        expect(choices).to_have_count(0)
+        expect(select).to_be_focused()
+        expect(select).to_have_value('')
+    select.click()
+    page.evaluate('player.focus()')
+    page.keyboard.press('ArrowDown')
+    page.keyboard.press('Enter')
+    expect(choices).to_have_count(0)
+    expect(select).to_have_value('hide')
+    expect(layer.locator('.below')).to_have_count(0)
+    assert page.evaluate('heard') == []
+    # A press outside closes it and does there what it always does.
+    select.click()
+    page.mouse.click(5,5)
+    expect(choices).to_have_count(0)
+    expect(box).to_be_visible()
+    assert page.evaluate('heard') == ['click']
+    # What is pressed inside the lookup stays under the pointer.
+    select.click()
+    box.locator('strong').click()
+    expect(choices).to_have_count(0)
+    expect(box).to_be_visible()
+    assert page.evaluate('heard') == ['click']
     page.keyboard.press('Escape')
     expect(page.locator('#player')).to_be_focused()
     # The menu tells the language at once, after any number of captions in another.

@@ -2,17 +2,6 @@ import {complete, separator, settings, setRule, setSaved} from './preferences.mj
 import {automatic, lexemes, marked, resolve} from './meanings.mjs';
 import {format} from './locale.mjs';
 
-// Closed native selects commit on arrow and type-ahead in Chrome. Only a choice inside
-// the picker should write a rule. Leave Space and Enter to the browser: a picker opened by
-// showPicker() in a content script never returns the choice or closes.
-export function rulePicker(select) {
-  select.onkeydown = e => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
-    if (/^(Arrow|Home|End|Page)/.test(e.key) || e.key.length === 1 && e.key !== ' ') e.preventDefault();
-  };
-  return select;
-}
-
 const intersects = ([a,b], [x,y]) => a < y && x < b;
 const overlaps = (a,b) => a.ranges.some(r => b.ranges.some(s => intersects(r,s)));
 // The words with a meaning below a subtitle under these settings.
@@ -108,6 +97,103 @@ addEventListener('keydown',e => {
   e.preventDefault();
   e.stopImmediatePropagation();
 },true);
+
+// Chrome closes the list of a select as soon as focus leaves it, and the player takes focus whenever its controls hide.
+// This list stays until the reader chooses or leaves, and hears the keys wherever the focus is. The select keeps the
+// name, the value and what cannot be chosen. `settle` makes room for the list and tells whether it opens upwards.
+let picking;
+const picked = () => picking?.list.isConnected && picking;
+function pick(select, settle) {
+  const list = node('ul','','sl-rules');
+  list.popover = 'manual';
+  list.setAttribute('role','listbox');
+  list.setAttribute('aria-label',select.getAttribute('aria-label'));
+  const close = (row, pressed) => {
+    picking = null;
+    select.focus({preventScroll:true});
+    list.remove();
+    // What was pressed must not move before the press ends.
+    if (pressed) addEventListener('pointerup',() => setTimeout(() => settle?.()),{once:true,capture:true});
+    else settle?.();
+    if (!row || row.option.selected) return;
+    row.option.selected = true;
+    select.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  const state = {select,list,close,rows:[]};
+  for (const option of select.options) {
+    // The name of the whole select is not a choice.
+    if (option.hidden) continue;
+    const row = node('li',option.text);
+    row.option = option;
+    row.setAttribute('role','option');
+    row.setAttribute('aria-selected',option.selected);
+    if (option.disabled) row.setAttribute('aria-disabled',true);
+    else {
+      row.tabIndex = -1;
+      // The mark stays where the next key acts, even while an ad has the focus.
+      row.onfocus = () => {
+        state.row?.classList.remove('on');
+        row.classList.add('on');
+        state.row = row;
+      };
+      row.onpointermove = () => row.focus({preventScroll:true});
+      row.onclick = () => close(row);
+      state.rows.push(row);
+    }
+    list.append(row);
+  }
+  list.onwheel = e => e.preventDefault();
+  list.style.minWidth = select.offsetWidth+'px';
+  list.style.fontSize = getComputedStyle(select).fontSize;
+  select.after(list);
+  list.showPopover();
+  const up = settle?.(list);
+  select.scrollIntoView({block:'nearest'});
+  const from = select.getBoundingClientRect(), {offsetWidth:width, offsetHeight:height} = list;
+  const y = up ?? from.bottom+height+8 > innerHeight ? from.top-height-4 : from.bottom+4;
+  const top = Math.max(4,Math.min(y,innerHeight-height-4));
+  list.style.top = top+'px';
+  // On a low picture it stands beside the select instead of over it.
+  list.style.left = Math.max(4,Math.min(top === y ? from.left : from.right+4,innerWidth-width-4))+'px';
+  picking = state;
+  (state.rows.find(row => row.option.selected) || state.rows[0]).focus({preventScroll:true});
+}
+// Only a choice from the list writes a rule. A closed select in Chrome would write one on every arrow and letter.
+export function rulePicker(select, settle) {
+  select.onmousedown = e => {
+    if (e.button) return;
+    e.preventDefault();
+    if (picked()?.select === select) picking.close();
+    else pick(select,settle);
+  };
+  select.onkeydown = e => {
+    if (e.ctrlKey || e.metaKey || e.isComposing) return;
+    const opens = e.altKey ? /^Arrow(Up|Down)$/.test(e.key) : /^( |Enter|F4)$/.test(e.key);
+    if (opens || !e.altKey && (/^(Arrow|Home|End|Page)/.test(e.key) || e.key.length === 1)) e.preventDefault();
+    if (opens) pick(select,settle);
+  };
+  return select;
+}
+addEventListener('keydown',e => {
+  if (!picked() || e.ctrlKey || e.metaKey || e.isComposing) return;
+  e.stopImmediatePropagation();
+  const {rows,row,close} = picking, {key} = e, at = rows.indexOf(row), last = rows.length-1;
+  // The browser goes on from the select, as it does from a list of its own.
+  if (key === 'Tab') return close(row);
+  const to = {ArrowUp:Math.max(0,at-1),ArrowDown:Math.min(last,at+1),Home:0,PageUp:0,End:last,PageDown:last}[key];
+  if (to === undefined && !/^(Enter| |Escape)$/.test(key)) return;
+  e.preventDefault();
+  if (key === 'Escape' || e.altKey) close();
+  else if (to !== undefined) rows[to].focus({preventScroll:true});
+  else if (!e.repeat) close(row);
+},true);
+for (const type of ['pointerdown','wheel']) addEventListener(type,e => {
+  if (!picked()) return;
+  const {select,list,close} = picking, target = select.getRootNode().elementFromPoint(e.clientX,e.clientY);
+  if (target !== select && !list.contains(target)) close(null,type === 'pointerdown');
+},true);
+addEventListener('resize',() => picked()?.close());
+
 // The player may take focus while a lookup remains open in its shadow tree.
 let lookupRoot;
 addEventListener('keydown',e => {
@@ -146,7 +232,17 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   };
   box.onkeydown = e => e.stopPropagation();
   box.onclick = e => e.stopPropagation();
-  const select = rulePicker(node('select'));
+  let up;
+  // Between the meaning and the buttons the list covers neither those nor the subtitle, if the lookup can grow by it.
+  const select = rulePicker(node('select'),list => {
+    controls.style.marginTop = list && up ? list.offsetHeight+14+'px' : '';
+    box.place();
+    if (list && box.scrollHeight > box.clientHeight) {
+      controls.style.marginTop = '';
+      box.place();
+    }
+    return up;
+  });
   select.setAttribute('aria-label',copy.rule);
   for (const [key,value] of Object.entries(rules)) select.add(new Option(value,key));
   select.onchange = () => apply(root,() => actions.setRule(store,item.word,select.value),settingsText.saveError);
@@ -202,6 +298,8 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   }
   let center = .5, top = 1, bottom = 1;
   box.place = () => {
+    // Another subtitle must not move the list away from the pointer.
+    if (box.contains(picked()?.list)) return;
     const bounds = root.querySelector('.sl-layer')?.getBoundingClientRect();
     // Between subtitles, keep clear of where the last one was.
     if (bounds) [top,bottom] = [bounds.top/innerHeight,bounds.bottom/innerHeight];
@@ -218,7 +316,8 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
     const least = first+parseFloat(getComputedStyle(box).paddingBottom)+2*box.clientTop;
     box.style.maxHeight = Math.max(least,Math.min(Math.max(innerHeight*.42,lookupRoom),Math.max(above,below)))+'px';
     box.style.left = Math.max(4, Math.min(center*innerWidth-box.offsetWidth/2, innerWidth-box.offsetWidth-4))+'px';
-    const y = above >= box.offsetHeight || above >= below ? above+4-box.offsetHeight : innerHeight-below-4;
+    up = above >= box.offsetHeight || above >= below;
+    const y = up ? above+4-box.offsetHeight : innerHeight-below-4;
     box.style.top = Math.max(4,Math.min(y,innerHeight-box.offsetHeight-4))+'px';
     // Where the buttons would stand in front of its letters, 2px short of the line, they scroll with the rest.
     controls.classList.toggle('last',first-2 > box.clientHeight-controls.offsetHeight);

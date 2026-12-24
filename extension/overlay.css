@@ -48,4 +48,10 @@
 .sl-lookup .save { background:var(--primary); border-color:transparent; color:var(--on-primary); width:34px; height:34px; padding:0; font:22px/1 Arial; }
 .sl-lookup .save:hover { background:var(--primary-hover); }
 .sl-lookup .save:active { background:var(--primary-active); }
+.sl-rules { position:fixed; inset:auto; box-sizing:border-box; max-width:calc(100vw - 8px); margin:0; padding:4px; list-style:none; border:1px solid var(--edge); border-radius:var(--r-l); background:var(--dialog); color:var(--text); box-shadow:var(--float); font:var(--t-m)/1.4 sans-serif; pointer-events:auto; text-align:left; word-break:keep-all; }
+.sl-rules li { position:relative; padding:5px 32px 5px 12px; border-radius:var(--r-m); cursor:pointer; }
+.sl-rules .on { background:var(--control-hover); outline-offset:-2px; }
+.sl-rules li:not(:focus-visible) { outline:none; }
+.sl-rules [aria-disabled] { color:var(--off); cursor:default; }
+.sl-rules [aria-selected=true]::after { content:''; position:absolute; right:14px; top:50%; width:5px; height:10px; translate:0 -60%; rotate:45deg; border:solid var(--accent-text); border-width:0 2px 2px 0; }
 .sl-lookup .close { float:right; margin:-6px -8px 0 12px; width:34px; height:34px; padding:0; border:0; background:none; box-shadow:none; font:24px/1 Arial; color:var(--muted); }

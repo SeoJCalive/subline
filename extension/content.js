@@ -24,7 +24,7 @@
     if (picture) picture.after(host);
     else parent.append(host);
     // Moving the host closed it.
-    root.querySelector('.sl-lookup')?.showPopover();
+    for (const box of root.querySelectorAll('[popover]')) box.showPopover();
   }
   // How much of the picture the controls take. An open menu makes them shorter for a while.
   let controls = {height:0};
@@ -75,11 +75,11 @@
     e.preventDefault();
     release();
   });
-  // The player also takes focus by itself whenever its controls hide. Only a key or a press may move a reader off a word
-  // or out of a lookup opened from the keyboard.
+  // The player also takes focus by itself whenever its controls hide. Only a key or a press may move a reader off a word,
+  // out of an open list or out of a lookup opened from the keyboard.
   root.addEventListener('focusout',({target,relatedTarget,sourceCapabilities}) => {
     if (releasing || sourceCapabilities || !relatedTarget?.contains(host)) return;
-    if (!target.matches('.sl-layer button') && !target.closest('.sl-lookup')?.keyboard) return;
+    if (!target.matches('.sl-layer button,[role=option]') && !target.closest('.sl-lookup')?.keyboard) return;
     queueMicrotask(() => target.focus({preventScroll:true}));
   });
   function uncover() {
@@ -267,9 +267,10 @@
   addEventListener('resize',reposition);
   document.addEventListener('fullscreenchange',() => {
     // What enters the top layer last stands in front, and now that is the video.
-    const box = root.querySelector('.sl-lookup');
-    box?.hidePopover();
-    box?.showPopover();
+    for (const box of root.querySelectorAll('[popover]')) {
+      box.hidePopover();
+      box.showPopover();
+    }
     reposition();
   });
   for (const event of ['seeking','seeked','ended']) document.addEventListener(event,() => sample(),true);
