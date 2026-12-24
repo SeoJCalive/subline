@@ -161,9 +161,12 @@
   function readMenu() {
     const row = document.querySelector('[data-uia^="subtitle-item-selected"]'), label = row?.textContent.trim();
     if (!label || label === choice?.label) return;
-    const english = new Intl.DisplayNames([document.documentElement.lang || 'en'],{type:'language'}).of('en');
-    const language = label.toLowerCase().includes(english.toLowerCase()) ? 'en' : null;
-    choice = {label, language, off:!language && row.matches(':first-child')};
+    const name = new Intl.DisplayNames([document.documentElement.lang || 'en'],{type:'language'}).of('en').toLowerCase();
+    const isEnglish = row => row.textContent.toLowerCase().includes(name);
+    const language = isEnglish(row) ? 'en' : null, off = !language && row.matches(':first-child');
+    // Where no row is called English, the menu may call it something else.
+    const other = !language && !off && [...document.querySelectorAll('[data-uia^="subtitle-item"]')].some(isEnglish);
+    choice = {label, language, off, other};
   }
   // The player does not always tell which language is on. One caption is weak evidence: Korean ones
   // have English letters (FBI가 왔어요) and English ones quote 김치. Judge by the last ten as well.
@@ -175,6 +178,12 @@
     const captions = recent.slice(-10), others = count(captions.join('\n'),other);
     const words = captions.filter(line => !others && !doubt || sentence.test(line)).join('\n');
     return !foreign && count(text,latin) >= count(text,other) && count(words,latin) > others;
+  }
+  // What the subtitles are while none has letters: as the menu says, or else as the last ones were.
+  function elsewhere() {
+    if (choice?.other || foreign) return true;
+    const captions = recent.join('\n'), others = count(captions,other), words = count(captions,latin);
+    return others || words ? others > words : !choice && doubt;
   }
   // French or Spanish shares the letters. Chrome tells them apart once there are ten, and takes
   // short English lines for another language less often with twenty.
@@ -215,7 +224,7 @@
         return reset(next.status);
       }
       const {visibleText:text, nodes} = next;
-      const language = next.language || choice?.language, chosen = next.track || choice?.label;
+      const {language,label:chosen} = choice || {language:next.language,label:next.track};
       if (track !== chosen) {
         track = chosen;
         recent = [];
@@ -227,7 +236,8 @@
       }
       if (!/[a-z]/i.test(text) || !language && !english(text)) {
         if (current) { current = result = null; restore(); }
-        status = /\p{L}/u.test(text) ? 'nonEnglish' : choice?.off ? 'subtitlesOff' : analyze ? 'waitingEnglish' : 'preparing';
+        status = !language && (/\p{L}/u.test(text) || elsewhere()) ? 'nonEnglish'
+          : choice?.off ? 'subtitlesOff' : analyze ? 'waitingEnglish' : 'preparing';
         if (status === 'nonEnglish') doubt = true;
         return;
       }

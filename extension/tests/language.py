@@ -770,10 +770,27 @@ def check_player(context,url,worker):
     page.evaluate(choose,['한국어',*[f'그 사람은 등불을 {n}번 들었다.' for n in range(12)]])
     expect(layer).to_have_count(0)
     assert worker.evaluate(status) == 'nonEnglish'
+    # Between two captions it is still the same language.
+    page.evaluate(choose,['한국어',''])
+    assert worker.evaluate(status) == 'nonEnglish'
+    page.evaluate(choose,['영어(CC)',''])
+    assert worker.evaluate(status) == 'waitingEnglish'
+    page.evaluate(choose,['영어(CC)','We are waiting.','김치!',''])
+    assert worker.evaluate(status) == 'waitingEnglish'
     page.evaluate(choose,['영어(CC)','We are waiting.'])
     expect(layer).to_be_visible()
     page.evaluate(choose,['끄기',''])
     assert worker.evaluate(status) == 'subtitlesOff'
+    # Until the menu opens in the next episode, the captions tell the language, and before those the last episode.
+    follow = '''async ([episode,...lines]) => {
+      await over(false);
+      history.replaceState(null,'','/watch/'+episode);
+      for (const line of lines) { show(line); await new Promise(requestAnimationFrame); }
+    }'''
+    for episode, lines, expected in [(4,['♪',''],'waitingEnglish'),(4,['그 사람은 등불을 들었다.',''],'nonEnglish'),
+                                     (5,['♪',''],'nonEnglish'),(5,['We are waiting for him.','김치!',''],'waitingEnglish')]:
+        page.evaluate(follow,[episode,*lines])
+        assert worker.evaluate(status) == expected, (episode,lines)
     page.close()
     added = [key for key in worker.evaluate('chrome.storage.local.get()') if key not in before]
     worker.evaluate('keys => chrome.storage.local.remove(keys)',added)
