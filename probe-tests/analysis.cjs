@@ -473,7 +473,21 @@ async function integration() {
   agree('She is exhausting.', said('exhausting', 'VERB'), 'She / is / exhausting.', ['simple-present', 'is'], ['subject', 'She'], ['complement', 'exhausting']);
   // Nobody is told to do something to you.
   const toYou = (verb, more = []) => [[verb, 'VERB', 0, 'root'], ['you', 'PRON', 1, 'obj'], ...more];
-  assert.deepEqual(only('Thank you.', toYou('Thank'), 'form'), [['simple-present', [[0, 5]]]]);
+  assert.deepEqual(only('Love you.', toYou('Love'), 'form'), [['simple-present', [[0, 4]]]]);
+  // What is said to greet or thank somebody is one piece without a name, as hello is. The rest of the line keeps its own.
+  agree('Oh, thank you so much.', [['Oh', 'INTJ', 3, 'discourse'], [',', 'PUNCT', 1, 'punct'], ['thank', 'VERB', 0, 'root'], ['you', 'PRON', 3, 'obj'], ['so', 'ADV', 6, 'advmod'], ['much', 'ADV', 3, 'advmod']],
+    'Oh, / thank you / so much.');
+  agree('Excuse me, who left?', [['Excuse', 'VERB', 0, 'root'], ['me', 'PRON', 1, 'obj'], [',', 'PUNCT', 5, 'punct'], ['who', 'PRON', 5, 'nsubj'], ['left', 'VERB', 1, 'parataxis']],
+    'Excuse me, / who / left?', ['simple-past', 'left'], ['subject', 'who']);
+  agree("Nice to meet you, I'm Ana.", [['Nice', 'ADJ', 0, 'root'], ['to', 'PART', 3, 'mark'], ['meet', 'VERB', 1, 'xcomp'], ['you', 'PRON', 3, 'obj'], [',', 'PUNCT', 1, 'punct'], ['I', 'PRON', 8, 'nsubj'], ["'m", 'AUX', 8, 'cop'], ['Ana', 'PROPN', 1, 'parataxis']],
+    "Nice to meet you, / I'm / Ana.", ['simple-present', "'m"], ['subject', 'I'], ['complement', 'Ana']);
+  agree('Tell her thank you.', [['Tell', 'VERB', 0, 'root'], ['her', 'PRON', 1, 'iobj'], ['thank', 'VERB', 1, 'ccomp'], ['you', 'PRON', 3, 'obj']],
+    'Tell / her / thank you.', ['imperative', 'Tell'], ['indirect-object', 'her']);
+  // A sentence that only has the same words does not greet.
+  agree('We thank you.', [['We', 'PRON', 2, 'nsubj'], ['thank', 'VERB', 0, 'root'], ['you', 'PRON', 2, 'obj']],
+    'We / thank / you.', ['simple-present', 'thank'], ['subject', 'We'], ['object', 'you']);
+  agree('I want to thank you.', [['I', 'PRON', 2, 'nsubj'], ['want', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'], ['thank', 'VERB', 2, 'xcomp'], ['you', 'PRON', 4, 'obj']],
+    'I / want / to thank / you.', ['simple-present', 'want'], ['to-infinitive', 'to thank'], ['subject', 'I'], ['object', 'you']);
   // A bare noun behind the verb leaves it a command, and who needs something is told nothing.
   const bare = (verb, noun) => only(`${verb} ${noun}.`, [[verb, 'VERB', 0, 'root'], [noun, 'NOUN', 1, 'obj']], 'form').map(([name]) => name);
   assert.deepEqual([bare('Answer', 'letters'), bare('Play', 'chess'), bare('Need', 'money'), bare('Found', 'letters')], [['imperative'], ['imperative'], ['simple-present'], ['simple-past']]);

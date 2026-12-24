@@ -330,7 +330,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     // so many questions, right now, just a friend, a while ago, Aunt Agnes. Behind it only enough and else are.
     const modifies = t => {
       const head = tokens[t.head - 1], before = t.id < t.head, word = surface(t);
-      if (/^(?:VERB|AUX)$/.test(head.upos)) return false;
+      // Then / see you, as in Then / I'll see / you.
+      if (/^(?:VERB|AUX)$/.test(head.upos) || head.finite) return false;
       if (base(t) === 'advmod') {
         if (!before) return /^(?:enough|else)$/.test(word) || head.upos === 'ADJ' && direction.test(word);
         // We're all afraid: this all is we. But They're all right.
@@ -400,7 +401,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     // The word that this one belongs to names them both.
     const inside = t => tokens.some(d => d !== t && !used.has(d) && phrase(d).includes(t));
     const cry = t => base(t) === 'discourse' || t.upos === 'INTJ' && base(t) !== 'vocative';
-    const exclaims = t => t.upos === 'INTJ' && !(tokens[t.id - 2]?.form === ',' && /^\p{Lu}/u.test(t.form) && !/^(?:god|jesus|christ|lord)$/.test(surface(t)));
+    // Oh, / thank you stays apart from what is cried before it.
+    const exclaims = t => t.upos === 'INTJ' && !t.greeting && !(tokens[t.id - 2]?.form === ',' && /^\p{Lu}/u.test(t.form) && !/^(?:god|jesus|christ|lord)$/.test(surface(t)));
     const chunks = [];
     const used = new Set();
     const add = (name, parts) => {
