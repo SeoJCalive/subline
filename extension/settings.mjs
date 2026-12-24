@@ -230,12 +230,22 @@ for (const [group,fields] of Object.entries(groups)) {
     const input = el('input'), label = el('label');
     input.type = 'checkbox'; input.id = key;
     label.append(input,preferencesText.fields[key]);
-    const hint = copy.examples[key];
-    if (hint) {
-      input.setAttribute('aria-description',hint);
-      (grid.firstChild ? label : heading).append(el('small',hint,'hint'));
+    const example = copy.examples[key];
+    if (example) {
+      input.setAttribute('aria-description',example);
+      label.dataset.hint = example;
     }
     grid.append(label);
+  }
+  if (grid.querySelector('[data-hint]')) {
+    // Every hint of a group stands in one place, beside its heading, where it covers no switch. The pointer comes first.
+    const hint = el('small','','hint');
+    const point = () => {
+      const text = (grid.querySelector('label:hover') || grid.querySelector('label:has(:focus-visible)'))?.dataset.hint;
+      hint.replaceChildren(...text ? [el('span',text)] : []);
+    };
+    for (const type of ['mouseover','mouseleave','focusin','focusout']) grid.addEventListener(type,point);
+    heading.append(hint);
   }
   if (group !== 'grammar') {
     const note = el('small');

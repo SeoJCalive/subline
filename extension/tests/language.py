@@ -1364,6 +1364,28 @@ def check_toggles(ui,worker):
         for shown in (False, True):
             ui.locator('#slash').set_checked(shown)
             expect(ui.locator('#preview .sl-slash').first).to_be_visible(visible=shown)
+    # Every hint of a group stands in one place, moves nothing and covers no other switch, for the pointer and for Tab.
+    boxes = 'names => names.map(name => { const {x,y,right,bottom} = document.querySelector(name).getBoundingClientRect(); return [x,y,right,bottom]; })'
+    for width in (viewport['width'],360):
+        ui.set_viewport_size({'width':width,'height':900})
+        for keys in (['tense','feeling','verbs','roles','slash','chunks'],['phrasal','pair','idiom']):
+            labels, places = [f'label:has(#{key})' for key in keys], set()
+            ui.mouse.move(0,0)
+            still = ui.evaluate(boxes,labels)
+            for key in keys:
+                for hover in (True, False):
+                    ui.evaluate('document.activeElement.blur()')
+                    ui.locator(f'label:has(#{key})').hover() if hover else ui.mouse.move(0,0)
+                    if not hover: ui.locator('#'+key).focus()
+                    expect(ui.locator('#grammar .hint span')).to_have_count(1)
+                    [(x,y,right,bottom)] = ui.evaluate(boxes,['#grammar .hint span'])
+                    places.add((x,(y+bottom)/2))
+                    assert ui.evaluate(boxes,labels) == still and right <= width, (width,key)
+                    assert all(bottom <= label[1]+8 or label[3] <= y+8 for label in still), (width,key)
+                    ui.keyboard.press('Shift')
+            assert len(places) == 1, (width,places)
+    ui.evaluate('document.activeElement.blur()')
+    ui.set_viewport_size(viewport)
     # Both colours of the names above a line stand beside what they paint.
     ui.locator('nav button').nth(3).click()
     painted = ui.locator('#topColor,#verbColor').evaluate_all('list => list.map(e => e.labels[0]?.innerText.trim())')
