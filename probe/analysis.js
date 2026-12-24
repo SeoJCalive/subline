@@ -995,9 +995,11 @@
       } else if (t.upos === 'VERB' && !samePast.test(form) && !irregular.test(form) && headword(form, 'verb') === form) {
         // You're obstinate and I'm Bear, but All we can do is wait: nobody is a bare verb.
         const name = /^[A-Z][a-z]/.test(t.form);
+        // Nor does anybody have to be one: You're supposed to be asleep.
+        const wished = !subject && aux.deprel === 'cop' && !sameParticiple.test(form) && !dictionary?.roots.get(form)?.some(root => root !== form) && own.some(v => v.deprel === 'mark' && word(v.form) === 'to');
         // All he does is watch TV: is stands by itself. What's he do? has a does in it, He's come home a has.
         if (between.every(v => v.upos === 'ADV') && !(sameParticiple.test(form) && (word(aux.form) === "'s" || aux.deprel === 'aux:pass'))) aux.deprel = 'cop';
-        if ((aux.deprel === 'cop' || name) && subject && isPerson(subject) && !own.some(v => v.deprel === 'obj')) Object.assign(t, {upos: name ? 'PROPN' : 'ADJ'}), aux.deprel = 'cop';
+        if ((aux.deprel === 'cop' || name) && (wished || subject && isPerson(subject)) && !own.some(v => v.deprel === 'obj')) Object.assign(t, {upos: name ? 'PROPN' : 'ADJ'}), aux.deprel = 'cop';
       } else if (t.upos === 'VERB') {
         // Nobody goes a person, and the dictionary marks what else be turns into a state: They were gone, I'm done and
         // Are you lost? say how someone is, and so does The job is finished. with nothing behind it.

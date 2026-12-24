@@ -555,6 +555,8 @@ async function integration() {
   assert.deepEqual(only('Will Byers is here.', [['Will', 'AUX', 4, 'aux'], ['Byers', 'PROPN', 1, 'flat'], ['is', 'AUX', 4, 'cop'], ['here', 'ADV', 0, 'root']], 'role'), [['subject', [[0, 10]]], ['complement', [[14, 18]]]]);
   // Nobody is a bare verb.
   assert.deepEqual(only("I'm Bear.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'aux'], ['Bear', 'VERB', 0, 'root']], 'role'), [['subject', [[0, 1]]], ['complement', [[4, 8]]]]);
+  assert.deepEqual(only('He seems to be afloat.', [['He', 'PRON', 2, 'nsubj'], ['seems', 'VERB', 0, 'root'], ['to', 'PART', 5, 'mark'], ['be', 'AUX', 5, 'cop'], ['afloat', 'VERB', 2, 'xcomp']], 'role'),
+    [['subject', [[0, 2]]], ['complement', [[15, 21]]]]);
   // A question has one subject; the rest is what is said of it.
   assert.deepEqual(only("No, it's no problem.", [['No', 'INTJ', 4, 'discourse'], [',', 'PUNCT', 1, 'punct'], ['it', 'PRON', 4, 'nsubj'], ["'s", 'VERB', 0, 'root'], ['no', 'DET', 6, 'det'], ['problem', 'NOUN', 4, 'nsubj']], 'role'),
     [['subject', [[4, 6]]], ['complement', [[9, 19]]]]);
