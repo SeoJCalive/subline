@@ -1566,6 +1566,13 @@ def check_grammar(ui):
         ('Give that back, all right?', '', [('form', 'imperative', 'Give', None), ('role', 'object', 'that', None)]),
         ("we're getting reports of fires\nand train delays all across the county.", 'Turning now to local news,', [('role', 'subject', 'we', None), ('form', 'present-progressive', "'re getting", '하는 중'), ('role', 'object', 'reports of fires\nand train delays', None)]),
         ("we're getting reports of floods\nand power losses all across the valley.", 'Turning now to state news,', [('role', 'subject', 'we', None), ('form', 'present-progressive', "'re getting", '하는 중'), ('role', 'object', 'reports of floods\nand power losses', None)]),
+        ("He's about fifty.", '', [('role', 'subject', 'He', None), ('form', 'simple-present', "'s", None), ('role', 'complement', 'about fifty', None)]),
+        ('Who do you think would sing?', '', [('role', 'subject', 'Who', None), ('form', 'simple-present', 'do…think', None), ('role', 'subject', 'you', None), ('form', 'modal-infinitive', 'would sing', None)]),
+        ('Who does he think he is?', '', [('role', 'complement', 'Who', None), ('form', 'simple-present', 'does…think', None), ('role', 'subject', 'he', None), ('role', 'subject', 'he', None), ('form', 'simple-present', 'is', None)]),
+        ("He's worried Dad's gonna be sad.", '', [('role', 'subject', 'He', None), ('form', 'simple-present', "'s", None), ('role', 'complement', 'worried', None), ('role', 'subject', 'Dad', None), ('form', 'simple-future', "'s gonna be", None), ('role', 'complement', 'sad', None)]),
+        ("I'm glad Mom's here.", '', [('role', 'subject', 'I', None), ('form', 'simple-present', "'m", None), ('role', 'complement', 'glad', None), ('role', 'subject', 'Mom', None), ('form', 'simple-present', "'s", None), ('role', 'complement', 'here', None)]),
+        ('Head straight back.', '', [('form', 'imperative', 'Head', None)]),
+        ('Climb right up!', 'Okay, listen,', [('form', 'imperative', 'Climb', None)]),
         ('Are you glad you came out?', 'I like it', [('form', 'simple-present', 'Are', None), ('role', 'subject', 'you', None), ('role', 'complement', 'glad', None), ('role', 'subject', 'you', None), ('form', 'simple-past', 'came out', None)]),
     ]
     actual = ui.evaluate("""async cases => {

@@ -21,6 +21,7 @@
 - 시제 이름: `Come on, let's go, okay?`와 `Sit down, okay?`에도 `명령`이 붙습니다. `You know what?`과 `Look, he's here.`의 `Look`처럼 말을 꺼내는 말에는 이름을 붙이지 않습니다.
 - 문장 구조의 이름: `That sounds made up.`의 `That`은 주어, `made up`은 보어이고, `I'm telling you, his mom's right.`의 `his mom`은 주어입니다. `Give this back, all right?`의 `back`에 목적어가, `Thanks for joining us.`의 `for`에 접속사가 붙던 것을 고쳤습니다. `You know what I mean?`에는 더 이상 `있잖아`가 붙지 않습니다.
 - 뜻: `I got home.`의 `got`은 `도착하다`, `It got dark.`는 `되다`, `What's it called?`의 `called`는 `부르다`, `Give that back.`의 `back`은 `뒤로`, `Sorry for the mess.`의 `for`는 `때문에`가 먼저 나옵니다. `They sealed off the road.`에 밑줄과 뜻이 붙고, `C-minus`와 `Ring-a-ding-ding`에는 조각의 뜻이 붙지 않습니다.
+- 문장 구조의 이름: `That's it.`의 `it`은 보어, `Who do you think would win?`의 `Who`는 주어, `Who do you think you are?`의 `Who`는 보어입니다. `He's worried Dad's gonna be mad.`의 `worried`와 `Dad`를 나누고, `Head straight back.`에 `명령`이 붙습니다.
 - 업데이트한 뒤 `is`와 함께 담아 둔 `was`, `were`가 뜻 없이 남던 것을 고쳤습니다.
 - 다음 화로 넘어가면 앞 화에서 연 단어 창이 닫힙니다.
 - `construct`나 `constructor`를 검색하면 검색이 멈추고 앞 검색의 결과가 남던 것을 고쳤습니다.
