@@ -61,6 +61,9 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['Sit the hell down!', 'verb', 'Sit the hell down'],
     ['The cure is, laughter.', 'complement', 'laughter'],
     ['Remind them why he is here.', 'indirect-object', 'them'],
+    ['The tide carried it all to the reef.', 'object', 'it all'],
+    ['They all vanished.', 'subject', 'They all'],
+    ['She told us all about the wreck.', 'prepositional-phrase', 'all about the wreck'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
     const annotation = tag(name ?? '', phrase, source);

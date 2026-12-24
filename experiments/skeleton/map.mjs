@@ -58,9 +58,13 @@ function settleThere(tokens) {
   }
 }
 
-function settleAdjacent(tokens, text) {
+function settleAdjacent(tokens, text, listedParticle) {
   for (const t of tokens) {
-    const next = tokens[t.id];
+    const next = tokens[t.id], verb = tokens[t.head - 1];
+    // Called him back, threw it all away: what the dictionary lists with the verb is its particle behind the object as well.
+    if (t.deprel === 'advmod' && verb?.upos === 'VERB' && direction.test(surface(t)) && listedParticle?.(surface(verb), surface(t)) &&
+        !/^(?:here|there)$/.test(surface(next ?? t)) && !tokens.some(d => d.head === t.id && base(d) === 'advmod') &&
+        tokens.some(d => d.head === verb.id && base(d) === 'obj' && d.id > verb.id && d.id < t.id) && !tokens.slice(verb.id, t.id - 1).some(d => base(d) === 'case')) t.deprel = 'compound:prt';
     if (!next || !spaced(text, t, next)) continue;
     const head = tokens[t.head - 1], word = surface(t);
     // You ain't old enough: enough measures the adjective before it.
@@ -104,6 +108,26 @@ function settleAdjacent(tokens, text) {
         Object.assign(t, {upos: 'ADP', deprel: 'case'});
       }
     }
+  }
+}
+
+// Made it all up, for us both, they all know: what counts a pronoun from behind belongs to it. But tell you all about it,
+// all over the place and left her all alone measure what comes next.
+function settleAll(tokens, text) {
+  for (const t of tokens) {
+    const who = tokens[t.id - 2], next = tokens[t.id], word = surface(t);
+    if (!who || !/^(?:all|both|each)$/.test(word) || !/^(?:advmod|nmod:unmarked)$/.test(t.deprel) || !spaced(text, who, t)) continue;
+    const own = t.head === who.id, beside = t.head === who.head, behind = next && spaced(text, t, next) ? next : null;
+    const place = word === 'all' && behind && base(behind) === 'case' && /^(?:about|over|through|around|along|across)$/.test(surface(behind)) && tokens[behind.head - 1];
+    const counted = word === 'all' ? /^(?:it|us|you|them|we|they)$/ : /^(?:us|you|them|we|they)$/;
+    if (place) Object.assign(t, {head: place.id, deprel: 'advmod'});
+    else if (own && behind && (surface(behind) === 'too' || !counted.test(surface(who)) && /^(?:ADJ|ADV)$/.test(behind.upos)))
+      Object.assign(t, {head: surface(behind) === 'too' ? behind.head : behind.id, deprel: 'advmod'});
+    else if (counted.test(surface(who)) && (own || (base(who) === 'nsubj'
+      // You all right? You all set? leave out their be.
+      ? word !== 'all' || !(who.id === 1 && tokens.at(-1).form === '?') && (beside || t.head === behind?.id) && surface(behind ?? t) !== 'but' &&
+        (/^(?:VERB|AUX)$/.test(behind?.upos) || behind?.upos === 'ADV' && behind.head === t.head && tokens[t.head - 1].upos === 'VERB')
+      : beside || t.head === behind?.id && behind.head === who.head && direction.test(surface(behind))))) Object.assign(t, {head: who.id, deprel: 'nmod:unmarked', separateVerb: true});
   }
 }
 
@@ -357,7 +381,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       }
     }
     settleThere(tokens);
-    settleAdjacent(tokens, text);
+    settleAll(tokens, text);
+    settleAdjacent(tokens, text, listedParticle);
     settleFixed(tokens, text, listedParticle);
     const children = new Map();
     for (const token of tokens) {
