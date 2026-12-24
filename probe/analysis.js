@@ -673,6 +673,8 @@
     // Was that Tom I heard?: a verb has one subject, so the other one is that of was. What's it like? has one verb.
     const linked = (aux, verb) => {
       const a = at.get(aux.start)?.token, {token: b, tokens} = at.get(verb.start) ?? {};
+      // Are you sure he left?: are says what stands before the other verb.
+      if (a?.deprel === 'cop' && a.id < a.head && a.head < b?.id) return false;
       return !b || (b.deprel !== 'acl:relcl' && /^(?:VERB|AUX)$/.test(b.upos) || a?.head === b.id && a.deprel !== 'cop')
         && kids(tokens, b).filter(v => v.deprel === 'nsubj' && v.start > aux.start && v.end <= b.start).length < 2;
     };
@@ -688,7 +690,17 @@
       }
       return false;
     };
-    return {align, label, clitics, linked, said, groups: []};
+    // Has the lock on the back gate been changed?: where the verb goes on behind its subject, however long that is.
+    const resumes = term => {
+      const {token: a, tokens} = at.get(term.start) ?? {}, verb = auxiliary(a) && tokens[a.head - 1];
+      if (verb?.upos !== 'VERB') return;
+      const own = kids(tokens, verb).filter(v => v.id < verb.id), subject = own.find(v => /^(?:nsubj|expl)/.test(v.deprel) && v.id > a.id);
+      // The point is you never knew, Is that why you ran?: this be stands between two clauses.
+      if (!subject || own.some(v => v !== subject && /^nsubj/.test(v.deprel) || v.id > a.id && /^(?:why|how|when|where)$/.test(word(v.form)))
+        || tokens.slice(a.id).find(v => /^(?:nsubj|expl)/.test(v.deprel)) !== subject) return;
+      return (own.find(v => auxiliary(v) && v.id > subject.id) ?? verb).start;
+    };
+    return {align, label, clitics, linked, resumes, said, groups: []};
   }
 
   function verbChunks(terms, text, question, add, finite, evidence, prefix) {
@@ -722,8 +734,14 @@
       return ranges;
     };
     let previousVerb = -1;
+    // What an auxiliary went on with behind its subject. The subject can have verbs of its own: Does the man who lied know?
+    const taken = new Set();
     for (let i = 0; i < terms.length; i++) {
       const first = terms[i];
+      if (taken.has(first)) {
+        previousVerb = i;
+        continue;
+      }
       const clauseStart = i === 0 || /^[,;:‐–—-]/.test(text.slice(terms[i - 1].end, first.start).trim());
       const imperativeCue = clauseStart || before(i, /^(?:please|then)$/);
       const command = imperativeCue && /^(?:thank|remember|come|bugger)$/.test(first.word);
@@ -740,18 +758,19 @@
       let j = i;
       const cueQuestion = prefix && first.start === prefix && (modal.test(first.word) || support.test(first.word)) &&
         /^(?:i|you|he|she|it|we|they|there)$/.test(terms[i + 1]?.word);
-      if (question && !first.main && (clauseStart || cueQuestion || terms.slice(0, i).every(term => !predicate(term))
-        && terms.slice(0, i).some(term => tag(term, 'QuestionWord') || /^(?:what|which|who|how|where|when|why)(?:'.+)?$/.test(term.word))) && (be.test(first.word)
-        || have.test(first.word) || support.test(first.word) || modal.test(first.word))) {
-        let k = i + 1, subject = false;
-        while (k < terms.length && gap(terms[k - 1], terms[k]) && !predicate(terms[k]) && !/^(?:why|how|when|where)$/.test(terms[k].word)
+      const auxiliary = be.test(first.word) || have.test(first.word) || support.test(first.word) || modal.test(first.word);
+      const resume = auxiliary && !first.main ? evidence?.resumes(first) : undefined;
+      if (resume || question && !first.main && auxiliary && (clauseStart || cueQuestion || terms.slice(0, i).every(term => !predicate(term))
+        && terms.slice(0, i).some(term => tag(term, 'QuestionWord') || /^(?:what|which|who|how|where|when|why)(?:'.+)?$/.test(term.word)))) {
+        let k = i + 1, subject = !!resume;
+        while (resume ? terms[k]?.start < resume : k < terms.length && gap(terms[k - 1], terms[k]) && !predicate(terms[k]) && !/^(?:why|how|when|where)$/.test(terms[k].word)
           && (nominal(terms[k]) || modifier(terms[k]) || terms[k].word === 'there')) {
-          if (subject && terms[k].verbal !== false && follows(first.word, terms[k])) break;
+          if (!resume && subject && terms[k].verbal !== false && follows(first.word, terms[k])) break;
           subject ||= tag(terms[k], 'Noun') || terms[k].subject || terms[k].word === 'there';
           k++;
         }
         const next = terms[k];
-        if (subject && next && gap(terms[k - 1], next) && (!evidence || evidence.linked(first, next))) {
+        if (subject && next && gap(terms[k - 1], next) && (resume || !evidence || evidence.linked(first, next))) {
           // In colloquial wh-questions 's can stand for do-support.
           if (first.suffix === "'s" && base(next) && !participle(next)) first.word = 'does';
           if (follows(first.word, next) || be.test(first.word) && next.word === 'going' && terms[k + 1]?.word === 'to' && base(terms[k + 2])) {
@@ -772,7 +791,7 @@
       while (j + 1 < terms.length) {
         const k = skip(j + 1);
         const current = chain.at(-1).word, next = terms[k];
-        if (!next || !gap(terms[k - 1], next)) break;
+        if (!next || !gap(terms[k - 1], next) || taken.has(next)) break;
         const t = skip(k + 1), m = skip(t + 1), to = terms[t], main = terms[m];
         if (be.test(current) && next.word === 'gonna' && to && gap(terms[t - 1], to) && base(to)) {
           take(k, t);
@@ -805,7 +824,9 @@
         && terms.slice(previousVerb + 1, i).every(term => nominal(term));
       const imperative = first.word === "let's" || command && !question || imperativeCue && !question
         && (base(first) && !modal.test(first.word) && !be.test(first.word) || first.word === 'be')
-        && (!support.test(first.word) || chain.length > 1);
+        && (!support.test(first.word) || chain.length > 1)
+        // Do you even care! asks, and Don't you touch me! does not.
+        && !(resume && j > i && terms[i + 1].word !== 'not');
       const label = gerund(first) && previousVerb >= 0 && i === previousVerb + 1 && gap(terms[previousVerb], first)
         ? 'gerund-phrase' : verbForm(chain, infinitive, imperative, bare);
       const ranges = spans(included);
@@ -816,7 +837,10 @@
       if (evidence && form !== undefined) evidence.groups.push({name: form, ranges: words});
       else if (form) add('form', form, ranges);
       previousVerb = head.index;
-      i = j;
+      if (resume && j > i) {
+        for (const term of included) taken.add(term);
+        previousVerb = i;
+      } else i = j;
     }
   }
 
@@ -1476,7 +1500,36 @@
         const noun = tokens[t.id - 2];
         if (t.upos === 'PROPN' && t.deprel === 'nsubj' && noun?.upos === 'NOUN' && noun.deprel === 'nsubj' && noun.head === t.head) Object.assign(t, {head: noun.id, deprel: 'appos'});
       }
+      const inflected = t => t.upos === 'VERB' && inflects(word(t.form), dictionary?.roots);
       const alone = t => !kids(t).some(v => auxiliary(v) || /^(?:nsubj|mark|cc)/.test(v.deprel));
+      const within = (t, top) => { for (let up = tokens[t.head - 1]; up; up = tokens[up.head - 1]) if (up === top) return true; };
+      // Have any of you seen him?: with no subject before it, have asks along with the verb behind.
+      for (const have of tokens) {
+        if (!/^ha(?:ve|s|d)$/.test(word(have.form)) || tokens.at(-1).form !== '?' || kids(have).some(v => v.deprel === 'nsubj' || auxiliary(v))) continue;
+        const done = kids(have).find(v => /^(?:[xc]comp|advcl)$/.test(v.deprel) && inflected(v) && kids(v).some(d => d.deprel === 'nsubj' && d.id > have.id) && !kids(v).some(auxiliary));
+        if (!done) continue;
+        for (const v of kids(have)) if (v !== done) v.head = done.id;
+        Object.assign(done, {head: have.head, deprel: have.deprel});
+        Object.assign(have, {upos: 'AUX', head: done.id, deprel: 'aux'});
+      }
+      // The surgeon who did his bypass called, What she did shocked everyone: do helps no verb in the past, so it has the subject
+      // and the object beside it for itself.
+      for (const t of tokens) {
+        const verb = /^(?:do|does|did)$/.test(word(t.form)) && t.deprel === 'aux' && tokens[t.head - 1];
+        if (!verb || verb.id < t.id || !inflected(verb)) continue;
+        const own = kids(verb).filter(v => v.id < verb.id), who = own.findLast(v => /^nsubj/.test(v.deprel) && v.id < t.id), what = own.find(v => word(v.form) === 'what' && v.id < (who?.id ?? 0));
+        const noun = what ?? (/^acl/.test(verb.deprel) && who && /^(?:who|that|which)$/.test(word(who.form)) ? tokens[verb.head - 1] : undefined), above = noun && tokens[noun.head - 1];
+        if (!noun || own.some(v => v.id > t.id && word(v.form) === "n't")) continue;
+        for (const v of own) if (v !== what && v !== t && v.id > noun.id) Object.assign(v, {head: t.id}, v.id > t.id && /^nsubj/.test(v.deprel) && {deprel: 'obj'});
+        Object.assign(t, {upos: 'VERB', head: noun.id, deprel: 'acl:relcl'});
+        if (what) what.deprel = 'nsubj';
+        else {
+          const aux = above?.upos === 'AUX' && above.id < noun.id ? above : undefined, {head, deprel} = aux ?? noun;
+          Object.assign(verb, {head, deprel});
+          Object.assign(noun, {head: verb.id, deprel: 'nsubj'});
+          if (aux) Object.assign(aux, {head: verb.id, deprel: 'aux'});
+        }
+      }
       // Did you see the boat leave?: what somebody is made or seen to do has no subject of its own. But I see people like it
       // tells what is so.
       for (const t of tokens) {
@@ -1490,6 +1543,32 @@
         if (!open || !causes.test(word(verb.form)) || headword(t.form, 'verb') !== word(t.form)) continue;
         Object.assign(who, {head: verb.id, deprel: 'obj'});
         t.deprel = 'xcomp';
+      }
+      // Have the men who robbed it been caught?, Isn't the man with the beard following us?, Is the key in the drawer?: an
+      // auxiliary or be before a noun without a subject of its own asks about that noun, and what stands behind it is the predicate.
+      for (const noun of tokens) {
+        if (!/^(?:NOUN|PROPN|PRON)$/.test(noun.upos)) continue;
+        // Did the wallet you found belong to Tom?: what somebody found is a clause of its own, and did helps the verb behind it.
+        const inner = kids(noun).find(v => /^acl/.test(v.deprel) && v.upos === 'VERB' && kids(v).some(d => d.deprel === 'nsubj' && d.id > noun.id && d.id < v.id) && kids(v).some(d => auxiliary(d) && d.id < noun.id));
+        const above = tokens[noun.head - 1];
+        const main = inner && (noun.deprel === 'nsubj' && above.id > inner.id ? above : kids(inner).find(v => /^[xc]comp$/.test(v.deprel) && v.upos === 'VERB' && v.id > inner.id && !kids(v).some(d => /^(?:mark|nsubj)/.test(d.deprel))));
+        if (main) {
+          for (const v of [...kids(inner), ...kids(noun)]) if (v !== main && (v.id > main.id || auxiliary(v) && v.id < noun.id)) v.head = main.id;
+          if (main !== above) Object.assign(main, {head: noun.head, deprel: noun.deprel}), Object.assign(noun, {head: main.id, deprel: 'nsubj'});
+          continue;
+        }
+        const own = kids(noun), behind = own.filter(v => v.id > noun.id), be = own.find(v => v.deprel === 'cop' && v.id < noun.id);
+        const helped = !be && behind.find(v => /^acl/.test(v.deprel) && v.upos === 'VERB' && kids(v).some(d => auxiliary(d) && d.id < noun.id));
+        const asks = be && tokens.at(-1).form === '?' && own.some(v => /^(?:det|nmod:poss)$/.test(v.deprel)) && !own.some(v => /^(?:nsubj|expl|csubj|mark|case)/.test(v.deprel) || v.id < be.id && !/^(?:ADV|PUNCT|INTJ|CCONJ)$/.test(v.upos)) &&
+          tokens.slice(be.id, noun.id - 1).every(v => own.includes(v) || within(v, noun)) && word(tokens[be.id]?.form ?? '') !== 'that';
+        const cased = v => kids(v).filter(d => d.deprel === 'case');
+        const said = helped || asks && (behind.find(v => /^nmod/.test(v.deprel) && !cased(v).length && !kids(v).some(d => d.deprel === 'punct')) ?? behind.find(v => v.deprel === 'acl' && !/^(?:nsubj)/.test(v.deprel)) ??
+          behind.findLast(v => v.deprel === 'nmod' && cased(v).length && !cased(v).some(d => word(d.form) === 'of')));
+        if (!said) continue;
+        Object.assign(said, {head: noun.head, deprel: noun.deprel});
+        for (const v of own) if (v !== said && (v === be || /^(?:advmod|punct|discourse|cc|vocative)$/.test(v.deprel) && (v.id < noun.id && v.upos !== 'ADJ' || v.id > said.id || v.id === be?.id + 1 && v.upos === 'PART'))) v.head = said.id;
+        Object.assign(noun, {head: said.id, deprel: 'nsubj'});
+        if (be && said.upos === 'VERB' && !kids(said).some(v => v.deprel === 'mark')) be.deprel = inflected(said) ? 'aux:pass' : 'aux';
       }
       // Bats hunt at night, Will the girl with the violin play?: a noun right before a verb is no part of it. It is the subject,
       // or belongs to the one that stands before its preposition.
