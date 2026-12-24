@@ -535,7 +535,9 @@ function emit(out, chunks, text, allChunks = true, named = []) {
   }
   starts.sort((a, b) => a[0] - b[0]);
   for (let i = 1; i < starts.length; i++) {
-    const [start] = starts[i], before = text.slice(0, start);
+    // But / I-I never did: the slash stands before the stammer, which the parser never sees.
+    const [own] = starts[i], onset = text.slice(starts[i - 1][1], own).match(/(?:(\p{L}+)-)+$/u);
+    const start = onset && text.slice(own).toLowerCase().startsWith(onset[1].toLowerCase()) ? own - onset[0].length : own, before = text.slice(0, start);
     // Keep a suffix label, but never a slash inside the contraction or across sentence punctuation.
     // Well-plated is one word, whatever its halves are.
     if (!/[\s\p{P}]$/u.test(before) || /[\p{L}\d][-‐‑]$/u.test(before) || /^[’']/.test(text.slice(start)) && !/\s$/.test(before) ||
