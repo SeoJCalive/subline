@@ -490,6 +490,9 @@ async function integration() {
     'Just wanna / sleep.', ['simple-present', 'Just wanna'], ['bare-infinitive', 'sleep']);
   agree('It makes me wanna sing.', [['It', 'PRON', 2, 'expl'], ['makes', 'VERB', 0, 'root'], ['me', 'PRON', 2, 'obj'], ['wanna', 'AUX', 5, 'aux'], ['sing', 'VERB', 2, 'xcomp'], ['.', 'PUNCT', 2, 'punct']],
     'It / makes / me / wanna / sing.', ['simple-present', 'makes'], ['bare-infinitive', 'wanna'], ['bare-infinitive', 'sing'], ['subject', 'It'], ['object', 'me']);
+  // How many they are belongs to the pronoun, and leaves the verb whole.
+  agree('Are you two leaving?', [['Are', 'AUX', 4, 'aux'], ['you', 'PRON', 4, 'nsubj'], ['two', 'NUM', 4, 'nsubj'], ['leaving', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
+    'Are / you two / leaving?', ['present-progressive', 'Are'], ['present-progressive', 'leaving'], ['subject', 'you two']);
   // With be left out, whoever does it and the -ing make a sentence. What goes on from the last line may be anything.
   agree('You baking again?', [['You', 'PRON', 2, 'nsubj'], ['baking', 'VERB', 0, 'root'], ['again', 'ADV', 2, 'advmod'], ['?', 'PUNCT', 2, 'punct']],
     'You / baking / again?', ['participle', 'baking'], ['subject', 'You']);

@@ -1795,6 +1795,13 @@
         } else if (auxiliary(t) && noun.deprel === 'nmod:poss' && noun.head === t.head) noun.deprel = 'nsubj';
       }
       tokens = tokens.map(rooted);
+      // Are you two hungry?, See those 2 over there?: how many they are belongs to the pronoun.
+      for (const t of tokens) {
+        const who = tokens[t.id - 2];
+        if (t.upos !== 'NUM' || !/^(?:we|us|you|them|these|those)$/.test(word(who?.form ?? '')) || ![who.head, who.id].includes(t.head) || /^(?:obj|nummod)$/.test(t.deprel) || kids(t).some(v => v.upos !== 'PUNCT')) continue;
+        if (t.deprel === 'nsubj') who.deprel = 'nsubj';
+        Object.assign(t, {head: who.id, deprel: 'nmod:unmarked', separateVerb: true});
+      }
       // Does the name Tex Penthollow mean anything: a name right behind a noun is no second subject.
       for (const t of tokens) {
         const noun = tokens[t.id - 2];

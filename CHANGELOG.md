@@ -49,6 +49,7 @@
 - 문장 구조의 이름: `What I want is peace.`와 `That's what I mean.`의 `what`은 그 절에서 맡은 대로 `목적어`입니다.
 - 시제 이름: `gotta`, `have got to`, `oughta`도 `have to`처럼 뒤의 동사까지 한 덩어리로 `조동사`입니다.
 - 끊어 읽기: `I / wanna / see / the ocean.`처럼 `wanna`를 `want`와 같이 뒤의 동사와 끊고, 뒤의 동사를 `원형부정사`로 부릅니다.
+- 문장 구조의 이름: `Are you two leaving?`의 `you two`는 주어 하나이고 `Are`와 `leaving`은 `현재진행`으로 묶입니다. `You going home?`처럼 `are`를 뺀 물음에도 이름이 붙습니다.
 - 뜻: 절을 잇는 `so`에는 `그렇게`가 아니라 `그래서`가 나옵니다.
 - `전치사`를 켜면 `그 외 품사`처럼 `안 띄움`이 아닌 어느 단어 수준에서든 뜻이 나옵니다. 처음 값은 꺼짐 그대로입니다.
 - 뜻: `gonna`, `gotta`의 뜻이 어떤 줄에만 나오던 것을 단어 창에서만 보이게 맞췄습니다. `should have told`의 `조동사완료`에는 뜻을 붙이지 않습니다. `Mrs.`는 `부인`이고, `Japs`처럼 남을 낮잡는 말은 `일본인 비하`처럼 풀이합니다.
