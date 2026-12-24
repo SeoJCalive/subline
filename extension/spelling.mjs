@@ -1,0 +1,110 @@
+// One word is written in many ways: goin', 'em, coulda, Lemme. The parser, the rules and the dictionary read its
+// usual spelling, and what they find is put back on the words as the subtitle has them.
+import {cutWord, fullWord, lexemes, merge, readings} from './meanings.mjs';
+
+// Marks of one width that say the same.
+const marks = {'’':"'",'‘':"'",'“':'"','”':'"','‐':'-','‑':'-'};
+const plainMarks = text => text.replace(/[’‘“”‐‑]/g, mark => marks[mark]);
+
+// Several words written as one. What stands behind whatcha tells its verb, and kinda is one adverb to the parser as well.
+const progressive = /^\s+(?:not\s+)?(?:gonna\b|\w+in(?:g\b|'))/i;
+const merged = {
+  lemme:'let me', gimme:'give me', hafta:'have to', "'tis":'it is', tis:'it is', "'twas":'it was', twas:'it was',
+  lotta:'lot of', lotsa:'lots of', outta:'out of',
+  kinda:(after, before) => /\b(?:what|which|some|any|every|all|same|other|the)\s+$/i.test(before) ? 'kind of' : 'kinda', sorta:'kinda',
+  dunno:(after, before) => /[\p{L}\d]\s+$/u.test(before) ? "don't know" : "I don't know",
+  whatcha:after => progressive.test(after) ? 'what are you' : /^\s+(?:got|been)\b/i.test(after) ? 'what have you' : 'what do you',
+  whaddya:'what do you', didja:'did you', wouldja:'would you', couldja:'could you',
+};
+// The expression that the adverb stands for: sort of famous.
+const phrases = {kinda:'kind of',sorta:'sort of'};
+
+// Without its apostrophe a short form is one only if it is no other word: em, til and coulda, but not cause and bout.
+function shortForm(index, word) {
+  if (['noun','verb','adj','adv','intj'].some(pos => index.entries[word+'|'+pos])) return;
+  const verb = index.forms[word+'|verb'];
+  return ['conj','prep','pron'].map(pos => index.forms[word+'|'+pos]).find(Boolean) || (verb?.endsWith("'ve") ? verb : undefined);
+}
+
+const letters = (word, written) => word === 'I' || !/^\W*\p{Lu}/u.test(written) ? word
+  : /\p{Lu}.*\p{Lu}/u.test(written) && !/\p{Ll}/u.test(written) ? word.toUpperCase() : word[0].toUpperCase()+word.slice(1);
+
+// The usual spelling of a subtitle, and restore, which puts its ranges back on the subtitle.
+export function respell(written, index) {
+  const text = plainMarks(written);
+  const edits = [], edit = (from, to, plain, word) => edits.push({from,to,plain,word});
+  for (const {0:word,index:at} of text.matchAll(lexemes)) {
+    let from = at, to = at+word.length;
+    const lower = word.toLowerCase(), led = /(?:^|[^\p{L}\d])'$/u.test(text.slice(0,at)) && Object.hasOwn(merged,"'"+lower);
+    const key = led ? "'"+lower : lower;
+    // A kinda-sorta friend and a will-o'-the-wisp are words of their own, but a-dancin' is dancing.
+    const old = /in$/i.test(word) && text[to] === "'" && /(?<![\p{L}\d'])a-$/iu.test(text.slice(0,at));
+    if (!old && /[\p{L}\d]-$/u.test(text.slice(0,at)) || /^'?-\p{L}/u.test(text.slice(to))) continue;
+    if (Object.hasOwn(merged,key)) {
+      if (led) from--;
+      const plain = typeof merged[key] === 'string' ? merged[key] : merged[key](text.slice(to),text.slice(0,at));
+      edit(from,to,letters(plain,word),key);
+      continue;
+    }
+    // 'S and 're stand apart from their word at times.
+    if (!index || /^(?:s|m|re|ve|ll|d|t)$/.test(lower)) continue;
+    const cut = cutWord(index,written,from,to), marked = cut !== lower && cut !== "'"+lower+"'";
+    const plain = marked ? fullWord(index,cut)?.word : shortForm(index,lower);
+    if (!plain || plain === lower) continue;
+    if (marked && cut.startsWith("'")) from--;
+    if (marked && cut.endsWith("'")) to++;
+    if (old) from -= 2;
+    edit(from,to,letters(plain,word));
+  }
+  for (const {index:at} of text.matchAll(/…/g)) edit(at,at+1,'...');
+  if (!edits.length) return {text,adverbs:[],restore:cue => cue};
+  edits.sort((a,b) => a.from-b.from);
+  let plain = '', done = 0;
+  for (const e of edits) {
+    plain += text.slice(done,e.from);
+    e.start = plain.length;
+    plain += e.plain;
+    e.end = plain.length;
+    done = e.to;
+  }
+  plain += text.slice(done);
+  // Kinda is marked as kind of is.
+  const adverbs = edits.filter(e => e.plain.toLowerCase() === 'kinda').map(e => ({word:phrases[e.word],ranges:[[e.start,e.end]]}));
+  return {text:plain,adverbs,restore:cue => restore(cue,edits,index)};
+}
+
+function restore({items, words, ...cue}, edits, index) {
+  const back = (at, end) => {
+    let shift = 0;
+    for (const e of edits) {
+      if (at < e.start || at === e.start && end) break;
+      if (at < e.end || at === e.end && end) return end ? e.to : e.from;
+      shift = e.to-e.end;
+    }
+    return at+shift;
+  };
+  const spans = ranges => {
+    const found = [];
+    for (const range of ranges.map(([a,b]) => a === b ? [back(a),back(a)] : [back(a),back(b,true)]))
+      if (!found.some(([a,b]) => a <= range[0] && range[1] <= b)) found.push(range);
+    return found;
+  };
+  const meets = (e, {ranges}) => ranges.some(([a,b]) => a < e.end && e.start < b);
+  for (const e of edits) if (e.word) {
+    items = items.filter(({kind,ranges:[[at]]}) => kind !== 'boundary' || at <= e.start || e.end <= at);
+    // One word has one name: Lemme is a verb, whatever me is to it.
+    const own = items.filter(i => i.kind === 'chunk' && meets(e,i)), name = own.find(i => i.label === 'verb') || own[0];
+    items = items.flatMap(item => {
+      if (!/^(?:chunk|role)$/.test(item.kind) || item === name || !meets(e,item) || item.kind === 'role' && name?.label !== 'verb') return [item];
+      const ranges = item.ranges.flatMap(([a,b]) => [[a,Math.min(b,e.start)],[Math.max(a,e.end),b]]).filter(([a,b]) => a < b);
+      return ranges.length ? [{...item,ranges}] : [];
+    });
+    // And one entry, its own if the dictionary has one.
+    const parts = words.filter(w => !w.family && meets(e,w)), entries = index ? readings(index,e.word) : [];
+    if (!parts.length) continue;
+    const {pos,...entry} = entries.length ? merge(entries,e.word) : {word:e.word,senses:[]};
+    const whole = {...entry,pos:pos || 'other',ranges:[[e.start,e.end]]};
+    words = words.flatMap(w => w === parts[0] ? [whole] : parts.includes(w) ? [] : [w]);
+  }
+  return {...cue,items:items.map(i => ({...i,ranges:spans(i.ranges)})),words:words.map(w => ({...w,ranges:spans(w.ranges)}))};
+}

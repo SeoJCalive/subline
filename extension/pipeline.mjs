@@ -1,7 +1,8 @@
 import {loadParser, loadExpressions} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
 import {findPhrasals} from './phrasal.mjs';
-import {markMeanings, joinWords, spoken, doing, lexemes, hyphenated, hosted, capital, nameCue, frame, family, readings, headwordSenses, merge, cutWord, fullWord, addAdverb, verbRoot} from './meanings.mjs';
+import {markMeanings, joinWords, spoken, doing, lexemes, hyphenated, hosted, capital, nameCue, frame, family, readings, headwordSenses, merge, fullWord, addAdverb, verbRoot} from './meanings.mjs';
+import {respell} from './spelling.mjs';
 import {tenseMeaning} from './tenses.mjs';
 import {loadMeanings, packURL, readAsset} from './locale.mjs';
 
@@ -206,13 +207,8 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         !api.isKind(noun.surface,index,'')) return new RegExp(movement);
   }
   const surfaceKey = t => t.surface.toLowerCase().replaceAll('’',"'");
-  function shortened(text, a, b, upos) {
-    // At 6 p.m. sharp: the last dot is no part of the token, but it is part of the entry.
-    const [dotted] = usable && text[b] === '.' && text.slice(a,b).includes('.') ? readings(index,text.slice(a,b+1).toLowerCase()) : [];
-    if (dotted) return dotted;
-    const cut = usable && cutWord(index,text,a,b);
-    return cut && cut.length > b-a ? fullWord(index,cut,partOf(upos)) : undefined;
-  }
+  // At 6 p.m. sharp: the last dot is no part of the token, but it is part of the entry.
+  const shortened = (text, a, b) => usable && text[b] === '.' && text.slice(a,b).includes('.') ? readings(index,text.slice(a,b+1).toLowerCase())[0] : undefined;
   // I was, like, obsessed: between pauses like is a pause itself. What the parser takes for one elsewhere compares.
   const pausing = (text, a, b) => /(?:^|[.!?,:;…\]"“—]|(?:^|\s)[-‐–])\s*$/.test(text.slice(0,a)) && /^\s*(?:[.,!?…—-]|$)/.test(text.slice(b));
   // A name is no inflection: Drew didn't draw.
@@ -261,7 +257,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   // The parser reads "It is creaking" as an adjective or a noun as often as a verb.
   const inflected = (surface, pos) => usable && (pos === 'verb' || /(?:ing|ed)$/i.test(surface)) &&
     verbRoot(index,surface.toLowerCase());
-  const analyze = async (text, previousCue = '') => {
+  const read = async (text, previousCue, adverbs) => {
     const parse = [], tokens = [], phrasals = [], nodes = new Map();
     const turns = api.prepareUtterances(text, previousCue);
     for (const turn of turns) {
@@ -290,16 +286,14 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         // They were gone: behind be the meaning reads the word as the name above it does.
         let upos = taken && /^(?:NOUN|ADJ|ADP)$/.test(t.upos) && usable && index.entries[t.form.toLowerCase()+'|verb'] &&
           !readings(index,t.form.toLowerCase(),[pos[t.upos]]).length ? 'VERB' : be || /^so$/i.test(t.form) ? settled[n].tokens[i].upos : t.upos;
-        const full = t.form === '&' ? {word:'and',pos:'conj'} : shortened(text,a,b,upos);
+        const full = t.form === '&' ? {word:'and',pos:'conj'} : shortened(text,a,b);
         if (full && full.pos !== partOf(upos)) upos = tagOf[full.pos];
-        // No fuckin' idea: beside a noun it describes, whatever the parser makes of the rest.
-        else if (full && t.deprel === 'compound' && readings(index,full.word,['adj']).length) upos = 'ADJ';
         else if (/^like$/i.test(t.form) && (/^(?:INTJ|ADJ|ADV|AUX)$/.test(upos) || upos === 'VERB' && /(?:['’]s|\b(?:is|are|was|were|be|been))\s+$/i.test(text.slice(0,a))))
           upos = pausing(text,a,b) ? 'INTJ' : upos === 'ADJ' ? upos : 'ADP';
         // C'mon! The parser may take a cry for a name.
         else if (upos === 'PROPN' && usable && pausing(text,a,b) && readings(index,surfaceKey({surface:t.form})).map(r => r.pos).join() === 'intj') upos = 'INTJ';
-        // Daddy, look! The parser may take whoever is called for a cry.
-        else if (upos === 'INTJ' && usable && api.isKind(t.form,index,...index.kinds.family)) upos = 'NOUN';
+        // Daddy, look! Look Pop, I don't know. The parser may take whoever is called for a cry, or for what one looks like.
+        else if ((upos === 'INTJ' || upos === 'ADJ' && nameCue({surface:t.form,upos,ranges:[[a]]},text)) && usable && api.isKind(t.form,index,...index.kinds.family)) upos = 'NOUN';
         // I'm Bear: nobody is a bare verb.
         else if (upos === 'VERB' && capital.test(t.form) && !taken && !/(?:ing|ed|en|ne)$/.test(t.form) && nameCue({surface:t.form,upos,ranges:[[a]]},text) &&
           kids.some(child => child.id < t.id && /^(?:aux|cop)$/.test(child.deprel) && /^(?:['’](?:m|re|s)|am|is|are|was|were)$/i.test(child.form))) upos = 'NOUN';
@@ -335,7 +329,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     for (const token of tokens) token.parent = nodes.get(token.parent);
     const {items, targets} = api.analyze(text, dictionary, {parse, previousCue, mapDependencies});
     if (usable) for (const item of items) if (item.kind === 'form') item.meaning = tenseMeaning(item,text,tokens,index.tenses);
-    const groups = [];
+    const groups = usable ? adverbs.filter(({ranges:[[at]]}) => tokens.some(t => t.upos === 'ADV' && t.ranges[0][0] === at)).map(({word,ranges}) => expression(word,'phrase',ranges)) : [];
     for (const {kind,label,ranges} of items) {
       if (kind !== 'expression') continue;
       const target = targets.find(t => t.expression && t.lemma === label && t.ranges[0][0] === ranges[0][0]);
@@ -495,9 +489,6 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
           !/^(?:I|you|he|she|it|we|they)$/i.test(tokens[i+1]?.surface)) Object.assign(item,{pos:'other',senses:[lexical.context.thereIs,...senses]});
       else if (part) item.pos = shownAs(part);
     }
-    // I'm gonna go, It's gonna rain: the parser calls one of these an auxiliary and the other a verb. Their meanings wait
-    // for a click in both, like those of every auxiliary.
-    for (const item of singles) if (api.helping.test(item.word)) item.uncertain = true;
     const words = joinWords(text,tokens,singles,index || {entries:{},forms:{}},dictionary).concat(groups);
     // prepareUtterances masks captions for syntax. Resolve them separately for
     // click/Shift+click without creating automatic candidates for metadata.
@@ -550,6 +541,14 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       }
     }
     return {text, items, words, ranks, language:tag, sensesOf, spell:word => spell(word,text), unavailable: !usable};
+  };
+  const analyze = async (text, previousCue = '') => {
+    const plain = respell(text,index,previousCue);
+    const cue = plain.restore(await read(plain.text,respell(previousCue,index).text,plain.adverbs));
+    // I'm gonna go, It's gonna rain: the parser calls one of these an auxiliary and the other a verb. Their meanings wait
+    // for a click in both, like those of every auxiliary.
+    for (const item of cue.words) if (api.helping.test(item.word)) item.uncertain = true;
+    return {...cue,text};
   };
   await (warmup ??= analyze('She has given up coffee.'));
   // The lists show the same spelling without a subtitle of their own.

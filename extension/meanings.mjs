@@ -547,7 +547,7 @@ export function cutWord(index, text, a, b) {
   // Between two marks stands a quoted word, or rock 'n' roll.
   if (leads && trails) return "'"+word+"'";
   // Nor is it a quoted noun or verb in front of I or we: 'Cause I said so.
-  const own = readings(index,word).length > 0 && !(leads && /^\s+(?:I|we|he|she|they)\b/.test(text.slice(b)));
+  const own = readings(index,word).length > 0 && !(leads && /^,?\s+(?:I|we|you|he|she|it|they|there)\b/.test(text.slice(b)));
   if (trails) {
     const opened = [...text.slice(0,a).matchAll(/(?:^|[^\p{L}\d])['‘]([\p{L}\d]+)/gu)].some(([,first]) => !fullWord(index,"'"+first.toLowerCase()));
     return own && opened ? word : word+"'";
@@ -560,13 +560,14 @@ export function cutWord(index, text, a, b) {
 // 'Cause, o' and doin' are because, of and doing. What is left of a word without its apostrophe is often another word.
 // The part of speech is the parser's if the whole word has it.
 export function fullWord(index, cut, part) {
+  const known = word => readings(index,word).length || verbRoot(index,word), word = cut.replace(/in'$/,'ing');
+  // A takin is an animal, but takin' is take far more often.
+  if (word !== cut && known(word) && (!known(cut.slice(0,-1)) || index.forms[word+'|verb'] && !readings(index,word,dictionaryParts,true).length)) return {word,pos:part};
   const parts = ['conj','prep',...dictionaryParts].filter(pos => index.forms[cut+'|'+pos]);
   if (parts.length) {
     const pos = parts.includes(part) ? part : parts[0];
     return {word:index.forms[cut+'|'+pos],pos};
   }
-  const known = word => readings(index,word).length || verbRoot(index,word), word = cut.replace(/in'$/,'ing');
-  if (word !== cut && !known(cut.slice(0,-1)) && known(word)) return {word,pos:part};
 }
 
 // Derive an adverb only from attested adjective glosses, using the target language's endings.
