@@ -63,6 +63,9 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['Remind them why he is here.', 'indirect-object', 'them'],
     ['The tide carried it all to the reef.', 'object', 'it all'],
     ['They all vanished.', 'subject', 'They all'],
+    ['Nobody raised cattle that size.', 'object', 'cattle that size'],
+    ['Is a sailor half his age stronger?', 'subject', 'a sailor half his age'],
+    ['The oxygen in cabin two is low.', 'prepositional-phrase', 'in cabin two'],
     ['She told us all about the wreck.', 'prepositional-phrase', 'all about the wreck'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
@@ -81,6 +84,7 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['The blinds are up to let the light in.', 'to let'],
     ['I have a package I need delivered.', 'delivered'],
     ['Pull together the last six pounds.', 'the last'],
+    ['He told the tailor her size.', 'her size'],
   ]) {
     const { boundary } = await analyze(source), at = source.indexOf(after);
     assert.ok(boundary.includes(`/@${at}:${at}`), JSON.stringify({source, boundary}));

@@ -131,6 +131,28 @@ function settleAll(tokens, text) {
   }
 }
 
+// In room four, a tumor that size, nobody your age: a number or a measure right behind a noun tells which one or how big.
+// A noun measured so is not known yet: told the man his age, in the photo the size of it shows.
+const measures = /^(?:size|age|height|length|weight|width|depth|shape|colou?r)$/;
+function settleMeasure(tokens, text) {
+  for (const t of tokens) {
+    let first = t.id - 1;
+    while (first && tokens[first - 1].head === t.id && /^(?:that|this|the|half|twice|my|your|his|her|its|our|their)$/.test(surface(tokens[first - 1]))) first--;
+    const noun = tokens[first - 1], own = tokens.slice(first, t.id - 1), verb = tokens[t.head - 1];
+    if (!noun || !(noun.upos === 'NOUN' || /^(?:some|any|no|every)(?:body|one|thing)$/.test(surface(noun))) || !tokens.slice(first, t.id).every(d => spaced(text, tokens[d.id - 2], d)) ||
+        noun.head === t.id) continue;
+    if (t.upos === 'NUM' && !own.length && /^(?:flat|nmod|obl)/.test(t.deprel) && !tokens.some(d => d.head === t.id && d.upos !== 'PUNCT') &&
+        (base(t) === 'flat' || !tokens.some(d => d.head === noun.id && /^(?:det|nmod:poss)/.test(d.deprel)))) Object.assign(t, {head: noun.id, deprel: 'flat'});
+    else if (t.upos === 'NOUN' && own.length && measures.test(surface(t)) && (verb === noun || t.head === noun.head || verb?.head === noun.id) && !/^(?:iobj|case|compound)$/.test(base(noun)) &&
+        !tokens.some(d => d.head === noun.id && d.id < noun.id && (/^(?:the|this|that|these|those)$/.test(surface(d)) || d.deprel === 'nmod:poss')) &&
+        (base(t) !== 'nsubj' || base(noun) === 'nsubj') && !(verb && verb !== noun && tells.test(surface(verb))) &&
+        !tokens.some(d => d.head === t.id && /^(?:cop|nsubj|case|mark)$/.test(base(d)) && !own.includes(d))) {
+      for (const d of own) if (d.deprel !== 'nmod:poss') d.deprel = 'det';
+      Object.assign(t, {head: noun.id, deprel: 'flat'});
+    }
+  }
+}
+
 // Get 'em, 'tis: the parser takes the mark of a left-out sound for a word. It belongs to the word behind it.
 function settleElision(tokens) {
   for (const t of tokens) {
@@ -382,6 +404,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     }
     settleThere(tokens);
     settleAll(tokens, text);
+    settleMeasure(tokens, text);
     settleAdjacent(tokens, text, listedParticle);
     settleFixed(tokens, text, listedParticle);
     const children = new Map();
