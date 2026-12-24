@@ -491,6 +491,9 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
           !/^(?:I|you|he|she|it|we|they)$/i.test(tokens[i+1]?.surface)) Object.assign(item,{pos:'other',senses:[lexical.context.thereIs,...senses]});
       else if (part) item.pos = shownAs(part);
     }
+    // I'm gonna go, It's gonna rain: the parser calls one of these an auxiliary and the other a verb. Their meanings wait
+    // for a click in both, like those of every auxiliary.
+    for (const item of singles) if (api.helping.test(item.word)) item.uncertain = true;
     const words = joinWords(text,tokens,singles,index || {entries:{},forms:{}},dictionary).concat(groups);
     // prepareUtterances masks captions for syntax. Resolve them separately for
     // click/Shift+click without creating automatic candidates for metadata.

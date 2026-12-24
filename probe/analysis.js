@@ -917,6 +917,9 @@
   // He's gone now and She's gone forever tell since when somebody is gone, not where to somebody went.
   const since = /^(?:now|already|again|forever|too|anyway|though|either)$/;
 
+  // Gonna, gotta, lemme: a word that helps the verb behind it, written as one with what stood between them.
+  const helping = /^(?:gonna|wanna|gotta|hafta|oughta|tryna|imma|lemme)$/;
+
   // Hang a word below another one. If that one hung below it, the two change places, so that no two words hang from each other.
   function hang(tokens, t, head) {
     for (let up = tokens[head.head - 1]; up; up = tokens[up.head - 1]) if (up === t) {
@@ -1994,7 +1997,7 @@
     return form;
   }
 
-  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, beside, settleParticles, settleEcho, settleParse, tagWords, categories, captions};
+  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, beside, settleParticles, settleEcho, settleParse, tagWords, categories, captions, helping};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();
