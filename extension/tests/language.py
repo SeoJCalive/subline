@@ -1343,6 +1343,14 @@ def check_toggles(ui,worker):
         if width in (1000,700):
             ui.evaluate(f'() => ({CHECK_SIZES})(document)')
     ui.locator('#revert').click()
+    # The slash has an example to change at every width.
+    ui.locator('nav button').nth(1).click()
+    for width in (360,400,459,460,900):
+        ui.set_viewport_size({'width':width,'height':viewport['height']})
+        ui.locator('#sample').select_option(label='커피 끊기')
+        for shown in (False, True):
+            ui.locator('#slash').set_checked(shown)
+            expect(ui.locator('#preview .sl-slash').first).to_be_visible(visible=shown)
     # Even at the level that hides the most words, each kind has a meaning to turn off.
     ui.locator('nav button').first.click()
     ui.locator('#levels input[value="3"]').check()

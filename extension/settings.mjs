@@ -67,6 +67,8 @@ const demoActions = {
   },
 };
 const usualVideo = {width:1366,height:768};
+// Only a window as narrow as a narrow video previews one. The small box of the popup takes no mark away.
+const narrow = () => !popup && innerWidth < narrowVideo;
 function preview() {
   if (!cue) return;
   // Every tab previews the same draft. Only the last one marks saved words.
@@ -81,8 +83,7 @@ function preview() {
   // In the popup, leave space for both positions even when two rows fill the preview.
   const width = area.clientWidth-2, height = popup ? parseFloat(getComputedStyle(area).minHeight)-22 : innerHeight;
   Object.assign(data,practice);
-  // The small box takes no mark away. Only a window as narrow as a narrow video previews one.
-  const video = popup || innerWidth >= narrowVideo ? usualVideo : {width:innerWidth,height:innerHeight};
+  const video = narrow() ? {width:innerWidth,height:innerHeight} : usualVideo;
   const show = (data, scale) => draw(area,cue,data,video.width-24,locale,demoActions,video.height,{width,height,scale});
   let scale = 1;
   // Where the sizes are chosen, one scale with room for the largest English shows every step up to it, unless the
@@ -284,7 +285,8 @@ for (const input of fields) {
     updateControls();
     // The look of a mark stays in the example at hand while that has one.
     const mark = key.match(/^(?:top|verb|below)(?=[A-Z])/)?.[0];
-    const sample = !mark ? fieldSamples[key] : area.querySelector(mark === 'below' ? '.below' : '.above') ? null : 0;
+    // A narrow video drops the slashes of a line that does not fit, so there the shortest one shows them.
+    const sample = key === 'slash' && narrow() ? 2 : !mark ? fieldSamples[key] : area.querySelector(mark === 'below' ? '.below' : '.above') ? null : 0;
     if (sample != null && $('#sample').selectedIndex !== sample) example(sample);
   };
 }
