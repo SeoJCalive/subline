@@ -1440,7 +1440,9 @@ def check_readings(ui):
          'They burned down the barn.','The barn burned down.','How did your sister make out?','They made out.',"C'mon!",'Everybody look out!',"They went up 'n' down.",
          'Thanks for calling me.','He cried, for he had lost it.','We got home at noon.','What have you got here?','It got dark.','I got a letter.',"What's it called?",'He called me.','Tom said he could cover.','They covered the hole.',
          "I'm telling you, her brother's right.",'He sat right there.','Police have sealed off the street.','That story sounds made up to me.',"I'll make it up to you.",'I got a B-minus.','Ring-a-ling-ling!','She has a five-year-old son.',
-         'I did it for you.','You know what I mean?','Do you know what that was?','You know what? Never mind.','Give that back.'])
+         'I did it for you.','You know what I mean?','Do you know what that was?','You know what? Never mind.','Give that back.',
+         'Give me that back.','She gave the coat back.','Give me back my hat.','They sent him back.','He hurt his back.','Sit down.','Keep the dog away.',
+         'He lied, which hurt.','The boat which he built sank.','Which is yours?','Ask her which is hers.'])
     # What the words of an expression say decides its setting, not its grammar or the preposition after it.
     for kind, lines in {'pair':['Pay attention.','Pay attention to the road.','He took a shower.','The police officer left.'],
                         'idiom':['Of course.','He made fun of her.','He broke her heart.'],'phrasal':['Keep out of my room.','Get back up!']}.items():
@@ -1498,6 +1500,13 @@ def check_readings(ui):
     # You know what calls for attention by itself, not in front of its own clause.
     assert words['You know what I mean?']['groups'] == [] and words['Do you know what that was?']['groups'] == []
     assert 'you know what' in words['You know what? Never mind.']['groups'] and words['Give that back.|back']['senses'][0] == '뒤로'
+    # A verb and a particle that can mean one thing are marked wherever the object stands. Sit down still moves.
+    for line, groups in {'Give me that back.':['give back'],'She gave the coat back.':['give back'],'Give me back my hat.':['give back'],'They sent him back.':['send back'],'He hurt his back.':[],'Sit down.':[]}.items():
+        assert words[line]['groups'] == groups, (line,words[line]['groups'])
+    assert words['Keep the dog away.']['phrases']['keep away'] == '멀리 두다'
+    # Which asks, or takes up what was said. The one that belongs to a noun has no word of its own.
+    for key, sense, quiet in [('He lied, which hurt.|which','그것',False),('The boat which he built sank.|which','그것',True),('Which is yours?|which','어느 것',False),('Ask her which is hers.|which','어느 것',False)]:
+        assert words[key]['senses'][0] == sense and bool(words[key].get('lookupOnly')) == quiet, (key,words[key])
     # What only sounds made up is made up to nobody.
     assert words['Police have sealed off the street.']['groups'] == ['seal off'] and words['That story sounds made up to me.']['groups'] == ['make up']
     assert 'make it up to' in words["I'll make it up to you."]['groups']

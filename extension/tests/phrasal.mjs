@@ -24,6 +24,12 @@ assert.deepEqual(detect('give up', [particle], {start:4,prefix:0}),
 dictionary.heads.set('put',new Map([['away',[{words:['put','away'],frame:'particle'}]]]));
 assert.deepEqual(detect('put away', [particle]), [{word:'put away',ranges:[[0,8]],candidate:true}]);
 assert.deepEqual(detect('put it away', [['PRON','obj'],particle]), [{word:'put away',ranges:[[0,3],[7,11]],candidate:true}]);
+// With a single sense and no literal use there is nothing to doubt, unless the verb still moves whoever does it.
+const sole = (verb, valency, literal = false) => {
+  dictionary.heads.set(verb,new Map([['back',[{words:[verb,'back'],frame:'particle',valency,literal}]]]));
+  return !detect(verb+' it back', [['PRON','obj'],particle], undefined, {[verb+' back|verb']:['sense']})[0].candidate;
+};
+assert.deepEqual([sole('hand','both'),sole('hand','both',true),sole('come','no-object'),sole('send','object')], [true,false,false,true]);
 // She looked up at the sky and looked nothing up.
 assert.deepEqual(detect('look up', [['ADV','advmod']]), [{word:'look up',ranges:[[0,7]],candidate:true}]);
 assert.deepEqual(detect('look it up', [['PRON','obj'],particle]), [{word:'look up',ranges:[[0,4],[8,10]]}]);
