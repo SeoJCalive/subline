@@ -1282,10 +1282,12 @@ def check_readings(ui):
          'She let her guard down.',"Wasn't that Kevin?",'I know that he lied.','Mr. Raikes is here.','The computer charged me twice.','He served in Iraq.','Dinner is served in the hall.',
          'Turn the lamp out.','It turned out a disaster.','They hid the map.','They hid in the barn.','Ugh, gross!','Oh, sweet.','Oh, honey.','His Majesty left.',
          'Look out!','Look out at the sea.',"They play rock 'n' roll.",'Cheer her up.','We are lost.','They lost.','Have you seen it?','They have a car.',
-         'Pay attention.','He took a shower.','The police officer left.','Of course.','He made fun of her.','Keep out of my room.'])
+         'Pay attention.','He took a shower.','The police officer left.','Of course.','He made fun of her.','Keep out of my room.','He broke her heart.','Get back up!',
+         'This is how it is done.','The battle was lost.','Nothing is lost.',"My son's gone, my wife's gone.",'The kids are done with lunch.','Line up!',
+         'They burned down the barn.','The barn burned down.','How did your sister make out?','They made out.',"C'mon!",'Everybody look out!',"They went up 'n' down."])
     # What the words of an expression say decides its setting, not its grammar or the preposition after it.
     for kind, lines in {'pair':['Pay attention.','Pay attention to the road.','He took a shower.','The police officer left.'],
-                        'idiom':['Of course.','He made fun of her.'],'phrasal':['Keep out of my room.']}.items():
+                        'idiom':['Of course.','He made fun of her.','He broke her heart.'],'phrasal':['Keep out of my room.','Get back up!']}.items():
         for line in lines:
             assert words[line]['families'] == [kind], line
     # A noun is no reading of a verb that lacks one.
@@ -1320,9 +1322,17 @@ def check_readings(ui):
     assert words['Boys, come on.']['groups'] == ['come on'] and words['The boys come on at six.']['groups'] == []
     assert words['Look out!']['phrases']['look out'] == '조심해' and words['Look out!']['groups'] == ['look out'] and words['Look out at the sea.']['phrases']['look out'] == '내다보다'
     assert words["They play rock 'n' roll."]['groups'] == ['rock and roll'] and words['Cheer her up.']['phrases']['cheer up'] == '기운을 북돋다'
+    assert words["They went up 'n' down."]['groups'] == ['up and down'] and words['Line up!']['groups'] == ['line up']
+    # Everybody can be called too. An object burns, and how somebody made out asks no kiss.
+    for line, word, sense in [('Everybody look out!','look out','조심해'),('They burned down the barn.','burn down','불태우다'),('The barn burned down.','burn down','불타다'),
+                              ('How did your sister make out?','make out','해 나가다'),('They made out.','make out','진하게 키스하다')]:
+        assert words[line]['phrases'][word] == sense, line
+    assert words["C'mon!|c'mon"]['pos'] == 'other' and not words["C'mon!|c'mon"].get('uncertain')
     # The meaning reads a word behind be as the name above it does, and a have that helps owns nothing.
-    for key, sense in {'We are lost.|lost':'길을 잃은','They lost.|lose':'잃다','Have you seen it?|have':'했다','They have a car.|have':'가지고 있다'}.items():
+    for key, sense in {'We are lost.|lost':'길을 잃은','They lost.|lose':'잃다','Have you seen it?|have':'했다','They have a car.|have':'가지고 있다','The battle was lost.|lost':'진',
+                       'Nothing is lost.|lost':'잃어버린','This is how it is done.|do':'하다','The kids are done with lunch.|done':'끝난'}.items():
         assert words[key]['senses'][0] == sense, (key,words[key]['senses'])
+    assert "My son's gone, my wife's gone.|gone" in words and "My son's gone, my wife's gone.|go" not in words
     assert words['This place brings back memories.']['phrases']['bring back'] == '떠올리게 하다'
     assert words['What are you looking for?']['groups'] == ['look for'] and words['This place brings back memories.']['groups'] == ['bring back']
     assert words['The bill went through.']['groups'] == words['He brought back a map.']['groups'] == []

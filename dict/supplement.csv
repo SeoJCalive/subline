@@ -181,7 +181,7 @@ adj,loaded,잔뜩 실은,돈이 많은,술 취한
 adj,lonely,외로운,,
 adj,long-term,장기적인,,
 adj,loose,헐거운,풀린,
-adj,lost,길을 잃은,잃어버린,
+adj,lost,길을 잃은,잃어버린,진
 adj,loyal,충성스러운,,
 adj,magnificent,훌륭한,장엄한,
 adj,malignant,악성의,,
@@ -1567,7 +1567,7 @@ verb,head,향하다,이끌다,
 verb,hear from,연락을 받다,소식을 듣다,
 verb,hear of,들어 보다,소식을 듣다,
 verb,help out,돕다,,
-verb,hide away,숨어 지내다,,
+verb,hide away,숨어 지내다,숨다,숨기다
 verb,hire,고용하다,빌리다,
 verb,hit back,맞받아치다,,
 verb,hit on,작업을 걸다,생각해 내다,
@@ -1577,7 +1577,7 @@ verb,home in,좁혀 가다,접근하다,
 verb,honour,존경하다,지키다,
 verb,hook up with,만나다,관계를 갖다,
 verb,hook up,만나다,연결하다,
-verb,hurry up,서두르다,,
+verb,hurry up,서두르다,재촉하다,
 verb,hurt,아프다,다치다,상처를 주다
 verb,illustrate,설명하다,삽화를 그리다,
 verb,imply,암시하다,뜻하다,
@@ -1637,7 +1637,7 @@ verb,lie in,늦잠 자다,,
 verb,lift,들다,해제하다,
 verb,light,불을 붙이다,밝히다,불을 켜다
 verb,light up,밝아지다,불을 붙이다,밝히다
-verb,line up,줄을 서다,줄을 세우다,
+verb,line up,줄을 서다,줄을 세우다,마련하다
 verb,link,연결하다,,
 verb,listen up,잘 듣다,,
 verb,live in,살다,입주해 살다,
@@ -1663,7 +1663,7 @@ verb,major in,전공하다,,
 verb,make a decision,결정하다,,
 verb,make a move,움직이다,행동에 나서다,다가가다
 verb,make out with,진하게 키스하다,,
-verb,make out,알아보다,진하게 키스하다,
+verb,make out,알아보다,진하게 키스하다,해 나가다
 verb,make up for,만회하다,보충하다,
 verb,make up to,보상하다,아부하다,
 verb,make up with,화해하다,,
@@ -1695,7 +1695,7 @@ verb,pass off as,인 척하다,속여 넘기다,으로 가장하다
 verb,pass out,기절하다,나눠 주다,
 verb,pass through,통과하다,,
 verb,pay back,갚다,복수하다,보복하다
-verb,pay off,성과를 내다,다 갚다,
+verb,pay off,성과를 내다,다 갚다,매수하다
 verb,peak,절정에 이르다,,
 verb,phone in,전화로 알리다,,
 verb,pick on,괴롭히다,트집 잡다,
@@ -1715,7 +1715,7 @@ verb,prevent,막다,예방하다,방해하다
 verb,proceed,진행하다,계속하다,
 verb,promote,홍보하다,승진시키다,
 verb,pull away,멀어지다,출발하다,
-verb,pull back,물러나다,끌어당기다,
+verb,pull back,물러나다,끌어당기다,물러나게 하다
 verb,pull off,해내다,떼어 내다,
 verb,pull over,차를 세우다,,
 verb,purchase,구입하다,사다,
@@ -1728,7 +1728,7 @@ verb,put together,조립하다,마련하다,
 verb,put up with,참다,견디다,
 verb,put up,올리다,재워 주다,
 verb,qualify,자격을 얻다,자격을 주다,
-verb,quiet down,조용해지다,,
+verb,quiet down,조용해지다,조용히 시키다,
 verb,reach for,손을 뻗다,,
 verb,reach out to,연락하다,손을 내밀다,
 verb,reach out,연락하다,손을 내밀다,

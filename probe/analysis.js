@@ -1457,16 +1457,17 @@
     const possessive = w => /^(?:my|your|his|her|its|our|their)$/.test(w) ||
       /['’]s$/.test(w) && !/^(?:it|he|she|that|there|here|what|who|where|how|let)['’]s$/.test(w);
     const fits = (name, form, related) => {
-      const w = word(form).replace(/'(?:re|ll|ve|m)$/,''), noun = w.replace(/['’]s$/,'');
+      const w = word(form).replace(/'(?:re|ll|ve|m|d)$/,''), noun = w.replace(/['’]s$/,'');
       if (name === "one's") return possessive(w);
       if (name === '[number]') return /^\d/.test(w) || quantity.test(w);
       const object = related && form === t.object;
       if (name === '[object]' || name === '[none]') return name === '[object]' && object;
       if (name === '[thing]') return object && /^(?:NOUN|PROPN)$/.test(t.objectPos) && (!!t.objectDet || /s$/.test(w)) &&
         !personObject(t,index) && !ofKind('time',form);
+      // Nothing is lost: a pronoun is no name for the capital of its sentence.
       const person = object ? personObject(t,index) : personObject({object:noun},index) ||
-        /^\p{Lu}/u.test(form) && !index.entries[noun+'|noun'] && !index.forms[noun+'|noun'];
-      if (name === '[person]') return person || /^(?:i|he|she|we|they)$/.test(w);
+        /^\p{Lu}/u.test(form) && ['noun','pron','det'].every(pos => !index.entries[noun+'|'+pos]) && !index.forms[noun+'|noun'];
+      if (name === '[person]') return person || /^(?:i|he|she|we|they|who)$/.test(w);
       if (name[0] === '[') return !(object && person) && ofKind(name.slice(1,-1),noun);
       return [w,noun,singular(w),index.forms[w+'|noun'],index.forms[w+'|verb'],index.forms[w+'|adj']].includes(name) || name === 'not' && /n['’]t$/.test(w);
     };
@@ -1483,6 +1484,8 @@
         // An article or an adjective may come before the noun.
         const describes = w => determiner.test(w) || quantity.test(w) || !!index.entries[w+'|adj'];
         if (name[0] === '[') while (at < words.length && !fits(name,words[at]) && describes(word(words[at]))) at++;
+        // Read backwards they come behind it: how did your brother make out.
+        else if (words === left && names[i-1]?.[0] === '[') while (at < words.length && !fits(name,words[at]) && describes(word(words[at]))) at++;
         return at < words.length && fits(name,words[at++]);
       });
     };
