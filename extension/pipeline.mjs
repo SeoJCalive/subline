@@ -222,7 +222,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         const undergoes = upos === 'VERB' && !/in[g'’]?$/i.test(t.form) && (t.deprel === 'acl' && !subject && !kids.some(child => child.deprel === 'mark') ||
           be && (/^(?:it|this|that|what|which)$/i.test(subject) || kids.some(child => child.deprel === 'aux:pass' || /^(?:aux|cop)/.test(child.deprel) && !/^['’]s$/i.test(child.form) && !/^ha(?:ve|s|d)$/i.test(child.form))));
         const surface = !full ? text.slice(a,b) : capital.test(t.form) ? full.word[0].toUpperCase()+full.word.slice(1) : full.word;
-        const token = {surface,cut:!!full,pos:pos[upos] || 'other',ranges:[[a,b]],upos,deprel:t.deprel,parent:head,literal:t.literal,
+        const token = {surface,cut:!!full,pos:pos[upos] || 'other',ranges:[[a,b]],upos,deprel:t.deprel,parent:head,literal:t.literal,employed:t.employed,
           namePart:(head?.upos === 'PROPN' && t.deprel === 'compound') ||
             (next?.upos === 'PROPN' && next.head === t.id && next.deprel === 'flat'),
           proper:capital.test(t.form) && (globalThis.nlp(t.form).has('(#Demonym|#Date)') || proper.has(t.form.toLowerCase()) && !globalThis.nlp('I told '+t.form+' about it').has('#Person') ||
@@ -331,7 +331,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       const hit = hits.find(h => h.ranges === ranges);
       const root = !hit && !name && inflected(surface,pos);
       const word = hit?.word || root || (name ? surfaceKey(token) : lemma || api.headword(surface,pos)), part = hit?.pos || root && 'verb' || pos;
-      return {word,pos:part,ranges,senses:hit?.senses || [],focus:hit?.focus,open:hit?.open,reviewed:reviewed.has(word+'|'+part),
+      return {word,pos:part,ranges,senses:hit?.senses || [],focus:hit?.focus,open:hit?.open,uncertain:token.employed,reviewed:reviewed.has(word+'|'+part),
         interjection:interjections.has(surface.toLowerCase())};
     });
     if (usable) markMeanings(text,tokens,singles,index.entries,names,index.fixed,index.units,groups,index.variants,dictionary,lexical);

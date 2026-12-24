@@ -16,7 +16,7 @@
 - 예전 버전에서 담거나 뜻을 숨긴 단어가 새 이름으로 이어집니다. `Your Majesty`의 `majesty`는 `His Majesty`에서도 같은 단어이고, `loads of`에서 담은 `load`, `ex-wife`에서 담은 `ex`, `I'm`에서 담은 `i`는 문장에 그 말뿐일 때 `loads of`, `ex-wife`, `i'm`으로 옮겨집니다. 문장, 담은 때, 줄 수는 그대로입니다.
 - 목적어가 있으면 `turn out the lights`는 `끄다`, `hid the letter`는 `숨기다`, `burn it`은 `태우다`가 먼저 나옵니다. `Ugh, gross!`와 `Oh, sweet.`처럼 외치는 형용사의 뜻도 나옵니다.
 - 구동사의 뜻도 목적어가 있는지에 따라 맞는 것부터 나옵니다. `Warm up the soup.`은 `데우다`, `The sky cleared up.`은 `개다`입니다. `We are done.`의 `done`은 `끝난`, `Have you seen him?`의 `have`는 `했다`, `rock 'n' roll`은 `로큰롤`로 나오고, `Come on!`과 `Look out!`에도 밑줄과 뜻이 붙습니다. `must`의 뜻은 `해야 한다`로 다듬었습니다.
-- 시제 이름: `Pay attention.`, `Play music.`, `Back off!`에 `명령`이 붙습니다. `She's gone.`은 `She is gone.`과 이름과 뜻이 같고, 그 뜻은 물건에도 맞는 `없어짐`입니다. `All he does is watch TV.`는 `is`와 `watch`를 따로 끊고, `You're mean.`의 `mean`은 `못된`으로 나옵니다.
+- 시제 이름: `Pay attention.`, `Play music.`, `Back off!`에 `명령`이 붙습니다. `She's gone.`은 `She is gone.`과 이름이 같습니다. `All he does is watch TV.`는 `is`와 `watch`를 따로 끊고, `You're mean.`의 `mean`은 `못된`으로 나옵니다.
 - 시제 이름: `Line up!`, `Back the car up.`, `And call security.`에 `명령`이 붙고, `She's gone, man.`과 `She's gone but I'm here.`의 `gone`도 보어입니다.
 - 뜻: `The war was lost.`의 `lost`는 `진`, `They burned down the barn.`은 `불태우다`, `Get her up.`은 `일으키다`가 먼저 나옵니다. `Everybody look out!`에도 밑줄과 뜻이 붙습니다.
 - 시제 이름: `Come on, let's go, okay?`와 `Sit down, okay?`에도 `명령`이 붙습니다. `You know what?`과 `Look, he's here.`의 `Look`처럼 말을 꺼내는 말에는 이름을 붙이지 않습니다.
@@ -24,6 +24,7 @@
 - 뜻: `I got home.`의 `got`은 `도착하다`, `It got dark.`는 `되다`, `What's it called?`의 `called`는 `부르다`, `Give that back.`의 `back`은 `뒤로`, `Sorry for the mess.`의 `for`는 `때문에`가 먼저 나옵니다. `They sealed off the road.`에 밑줄과 뜻이 붙고, `C-minus`와 `Ring-a-ding-ding`에는 조각의 뜻이 붙지 않습니다.
 - 문장 구조의 이름: `That's it.`의 `it`은 보어, `Who do you think would win?`의 `Who`는 주어, `Who do you think you are?`의 `Who`는 보어입니다. `He's worried Dad's gonna be mad.`의 `worried`와 `Dad`를 나누고, `Head straight back.`에 `명령`이 붙습니다.
 - 뜻: `She gave the money back.`, `They handed out flyers.`, `Send him back.`처럼 뜻이 하나뿐인 구동사에 밑줄과 뜻이 붙습니다. `Keep the kids away.`의 뜻은 `멀리 두다`입니다. `They won, which is great.`의 `which`는 `그것`으로 나오고, `the house which he built`의 `which`에는 뜻이 저절로 붙지 않습니다.
+- 시제 이름과 뜻: 습관인지 도구인지 가릴 수 없는 `the knife he used to cut it`에는 `과거 습관`을, 일어나지 않은 일인 `If I had known`에는 `그보다 더 전에`를 붙이지 않습니다. `be gone`에도 뜻을 붙이지 않습니다. `They come in from Rockford to play.`의 `to play`에 `to부정사`가 붙습니다.
 - 업데이트한 뒤 `is`와 함께 담아 둔 `was`, `were`가 뜻 없이 남던 것을 고쳤습니다.
 - 다음 화로 넘어가면 앞 화에서 연 단어 창이 닫힙니다.
 - `construct`나 `constructor`를 검색하면 검색이 멈추고 앞 검색의 결과가 남던 것을 고쳤습니다.
@@ -80,7 +81,7 @@
 - `짝꿍 표현`과 `관용구`를 뜻으로 나눕니다. `take a shower`, `police officer`처럼 낱말을 이으면 알 수 있으면 짝꿍 표현, `of course`, `make fun of`처럼 통째로 외워야 하면 관용구입니다. `pay attention`과 `pay attention to`처럼 뒤에 전치사가 붙어도 종류가 같습니다. 꺼 둔 설정은 그대로이고, 그 설정을 따르는 표현이 바뀝니다.
 - 짝꿍 표현의 밑줄과 뜻을 처음부터 보여 줍니다. 스스로 켜거나 꺼서 저장한 설정은 그대로입니다. `All right`는 대답(`좋아`), 확인하는 말(`알겠지`), 강조(`정말로`), 상태(`괜찮은`)를 가려 보여 주고, 칭찬하는 `Well done`에는 `완전히 익힌`을 붙이지 않습니다.
 - 외울 단어 내보내기(CSV·Anki)를 외울 단어 목록 창의 맨 아래로 옮겼습니다. 나가는 단어 수가 단추 옆에 보이고, 담은 단어가 없으면 단추가 꺼집니다.
-- 시제 이름 옆의 뜻이 예문 한 문장이 아니라 모든 자막에 나옵니다. 완료·진행·수동이 든 이름마다 뜻이 하나씩 있고(`현재완료 · 지금과 이어진 일`), `used to`(`예전엔 그랬음`), `have been to`(`가 본 적 있음`)처럼 제 뜻이 있는 표현에는 그 뜻이 붙습니다. 이름은 `시제 뜻`이고 `시제·문법 이름`에 딸린 설정입니다. 꺼 둔 설정은 그대로입니다.
+- 시제 이름 옆의 뜻이 예문 한 문장이 아니라 모든 자막에 나옵니다. 완료·진행·수동이 든 이름마다 뜻이 하나씩 있고(`현재완료 · 지금과 이어진 일`), `used to`(`예전엔 그랬음`), `have been to`(`갔다 옴`)처럼 제 뜻이 있는 표현에는 그 뜻이 붙습니다. 이름은 `시제 뜻`이고 `시제·문법 이름`에 딸린 설정입니다. 꺼 둔 설정은 그대로입니다.
 - 자막에 뜻을 얼마나 띄울지를 `단어 수준` 한 줄(`모두`·`초급`·`중급`·`고급`·`원어민`·`안 띄움`)에서 고릅니다. `단어 뜻`에 따로 있던 뜻 켜고 끄기와 쉬운 낱말 켜기는 `안 띄움`과 `모두`가 되었고, 쓰던 설정은 업데이트할 때 옮겨집니다. `항상 뜻 보기`로 정한 단어는 `안 띄움`에서도 나옵니다.
 
 - `시스템 설정` → `데이터` → `전체 초기화`: 확인 후 설정은 기본값으로, 외울 단어·단어 예외는 모두 삭제. 되돌릴 수 없습니다.

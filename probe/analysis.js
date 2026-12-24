@@ -534,6 +534,7 @@
       }
       // It's made up is, but she's broken up has.
       if (single && word(t.form) === "'s" && t.deprel === 'aux' && kids(tokens, head).some(v => v.deprel === 'compound:prt')) return null;
+      if (label === 'habitual-past' && t.employed) return null;
       if (single && t.deprel === 'discourse') return;
       if (single && prev && /^(?:you know|i mean)$/.test(word(prev.form + ' ' + t.form)) && text[end] === ',') return;
       if (single && t.upos === 'VERB') {
@@ -1082,6 +1083,28 @@
     Object.assign(t, {head: clause.id, deprel: own ? 'obj' : 'nsubj'});
   }
 
+  // The man I used to work for tells a habit, and the knife he used to kill her names a tool: where the verb behind to has its
+  // own object, or says itself where one gets, it leaves no place for the thing in front. The names she used to call me
+  // looks the same, so neither is told. People are no tools, and days pass anyway.
+  function employed(tokens, t, isTime) {
+    const kids = v => tokens.filter(d => d.head === v.id), to = tokens[t.id];
+    const verb = tokens.slice(t.id + 1).find(v => v.upos !== 'ADV');
+    const who = kids(t).find(v => /^nsubj/.test(v.deprel) && v.id < t.id);
+    if (word(to?.form ?? '') !== 'to' || !verb || !who || /^(?:who|that|which)$/.test(word(who.form))) return false;
+    const before = tokens.filter(v => v.id < who.id && (v.head === t.id || v.head === verb.id));
+    if (before.some(v => /^(?:where|when|why|how)$/.test(word(v.form)))) return false;
+    const asked = before.find(v => /^(?:what|which)(?:ever)?$/.test(word(v.form)) || kids(v).some(d => /^(?:what|which)(?:ever)?$/.test(word(d.form))));
+    const front = /^acl/.test(t.deprel) ? tokens[t.head - 1] : asked;
+    if (!front || isPerson(front) || isTime(front)) return false;
+    // Used to try to open it.
+    const verbs = [t, verb];
+    for (const v of tokens) if (v.id > verb.id && v.deprel === 'xcomp' && verbs.some(d => d.id === v.head)) verbs.push(v);
+    const behind = tokens.filter(v => v.id > verb.id && verbs.some(d => d.id === v.head));
+    if (behind.some(v => v.upos === 'ADP' && /^(?:about|at|by|for|from|into|of|to|upon|with|without)$/.test(word(v.form)))) return false;
+    return behind.some(v => /^(?:obj|ccomp)$/.test(v.deprel) || v.head === verb.id && travels.test(word(verb.form)) &&
+      (particle.test(word(v.form)) || v.deprel === 'obl' && kids(v).some(d => d.deprel === 'case')));
+  }
+
   // On the TV may be a place, and so the parser wavers between Turn on / the TV and Turn / on the TV, and between
   // turned / down a road and turned down / a road. The dictionary says which particles a verb takes, and the verb and
   // the kind of the noun whether this is one.
@@ -1121,6 +1144,7 @@
       // Be broke and be lost have a sense of their own in the dictionary, and are what somebody or something is.
       if (index.choices?.[form + '|adj']?.some(([beside]) => /(?:^| )be ~$/.test(beside))) t.state = true;
       if (t.upos === 'NOUN' && ofKind(t, 'family')) t.kin = true;
+      if (form === 'used' && t.upos === 'VERB') t.employed = employed(tokens, t, noun => ofKind(noun, 'time'));
       settleFelt(tokens, t);
       settleAsked(tokens, t);
       settleState(tokens, t, index);

@@ -180,6 +180,10 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   const usedTo = (...rows) => settle(['It','PRON','nsubj',3],['is','AUX','aux',3],['used','VERB','root',0],['to','PART','mark',5],...rows)[2].upos;
   assert.deepEqual([usedTo(['noise','NOUN','obl',3]),usedTo(['waiting','VERB','xcomp',3]),usedTo(['open','VERB','xcomp',3])], ['ADJ','ADJ','VERB']);
   assert.equal(settle(['I','PRON','nsubj',2],['used','VERB','root',0],['to','PART','xcomp',2],['.','PUNCT','punct',2])[1].upos, 'VERB');
+  // The rope he used to open crates may be a tool. The rope he used to hold, the man he used to help and the bar where he sold drinks are none.
+  const employed = (front, more, object) => !!settle([front,'NOUN','root',0],...more ? [[more,'ADV','advmod',4]] : [],['he','PRON','nsubj',more ? 4 : 3],['used','VERB','acl:relcl',1],
+    ['to','PART','mark',more ? 6 : 5],['open','VERB','xcomp',more ? 4 : 3],...object ? [['crates','NOUN','obj',more ? 6 : 5]] : []).find(t => t.form === 'used').employed;
+  assert.deepEqual([employed('rope','',true),employed('rope','',false),employed('man','',true),employed('bar','where',true)], [true,false,false,false]);
   // Next door is one place behind a noun and behind a particle.
   const nextDoor = (...rows) => settle(...rows,['next','ADJ','amod',rows.length === 2 ? 2 : 5],['door','NOUN',rows.length === 2 ? 'nmod' : 'obl',2]).map(t => t.deprel).slice(-3);
   assert.deepEqual(nextDoor(['The','DET','det',2],['man','NOUN','root',0]), ['root','amod','flat']);

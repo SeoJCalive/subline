@@ -44,6 +44,10 @@ export function tenseMeaning({label,ranges}, text, tokens, {form, expression}) {
   const own = Object.keys(expression).filter(name => phrase.startsWith(name+' ')).sort((a,b) => b.length-a.length)[0];
   // Passive and progressive glosses assert an event or state. An ordinary perfect only relates it to a time.
   if (!own) {
+    // Had I known, if you had asked and I wish you had tell of what did not happen, not of what happened before.
+    const before = text.slice(0,ranges[0][0]).match(/[^.,!?;:…—]*$/)[0];
+    if (label.includes('past-perfect') && (/\b(?:if|wish(?:es|ed)?|rather)\b/i.test(before) ||
+        ranges.length > 1 && !/[a-z]/i.test(before) && !/^[^.,!…]*\?/.test(text.slice(groupEnd)))) return;
     const asserts = /^passive-/.test(label) || label.endsWith('-progressive');
     const negated = asserts && ranges.some(([a,b]) => split(text.slice(a,b)).some((word,i,words) =>
       negative.test(word) && !(/^(?:not|n't)$/.test(word) && /^(?:only|just|merely)$/.test(words[i+1]))));

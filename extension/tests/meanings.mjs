@@ -721,6 +721,9 @@ for (const [text,verb,label = 'present-perfect'] of [["I haven't been to Oslo.",
   ['She could have been to Oslo.','could have been','modal-perfect'],["I'd have been to Oslo.","'d have been",'modal-perfect'],['I never used to smoke.','used to smoke','habitual-past']])
   assert.equal(tense(label,text,verb,label === 'habitual-past' ? 'PART' : 'ADP'),undefined,text);
 assert.equal(tense('present-perfect',"I haven't seen it.","haven't seen"),'이름');
+// What did not happen came before nothing.
+for (const [text,verb,shown] of [['If you had asked me, I would go.','had asked'],['I wish they had asked.','had asked'],['Had I known, I would go.','Had…known'],['Had you met before?','Had…met','이름'],['They had asked if I knew.','had asked','이름']])
+  assert.equal(tense('past-perfect',text,verb),shown,text);
 assert.equal(tense('passive-present',"It's not only surrounded by sea.","'s not only surrounded"),'이름');
 for (const [label,yes,no] of [['passive-present-perfect','has been fixed',"hasn't been fixed"],
   ['present-progressive','is taking','is not taking']]) {
