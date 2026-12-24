@@ -20,8 +20,8 @@
   const particle = /^(?:up|down|out|off|on|over|away|back|around|through|along|apart|aside|in|by|together)$/;
   // What these make or see somebody do is a plain verb.
   const causes = /^(?:let(?:s|ting)?|mak(?:es?|ing)|made|help(?:s|ed|ing)?|see(?:s|n|ing)?|saw|hear(?:s|d|ing)?|watch(?:es|ed|ing)?|feel(?:s|ing)?|felt|ha(?:ve|s|d|ving))$/;
-  // Go see, come help: a plain verb stands right behind these.
-  const follows = /^(?:go(?:es|ing|ne)?|went|c[oa]me|help(?:s|ed|ing)?)$/;
+  // Go see, come help, wanna dance: a plain verb stands right behind these.
+  const follows = /^(?:go(?:es|ing|ne)?|went|c[oa]me|help(?:s|ed|ing)?|wanna)$/;
   // What these make or want done to something is a participle.
   const undergoes = /^(?:get(?:s|ting)?|got(?:ten)?|ha(?:ve|s|d|ving)|keep(?:s|ing)?|kept|like|want(?:s|ed|ing)?|need(?:s|ed|ing)?)$/;
   // I'm here begging you: these belong to be and not to the verb behind them, and so does the like of It's like flying.
@@ -584,7 +584,7 @@
         const suffers = inflected || samePast.test(form) && !(causes.test(cause) && (taken || /^(?:let|ma[dk]|help)/.test(cause) || object && isPerson(object) || /^(?:me|him|her|us|them)$/.test(word(object?.form ?? ''))));
         if (suffers && (t.deprel === 'acl' ? inflected && head.id < t.id && !(head.deprel === 'root' && taken) || samePast.test(form) && !taken : t.deprel === 'xcomp' && (inflected || object || undergoes.test(cause)))) return 'participle';
       }
-      if (single && label === 'simple-present' && t.upos === 'VERB' && prev && word(prev.form) === 'wanna') return 'bare-infinitive';
+      if (!nonfiniteForm.test(label) && word(prev?.form ?? '') === 'wanna' && headword(t.form, 'verb') === word(t.form)) return 'bare-infinitive';
       // I hear you like jazz, We see people try: whoever takes no -s does so, for all that the verb tells.
       const object = tokens.slice(0, t.id - 1).findLast(v => v.head === head?.id && v.deprel === 'obj');
       if (single && /^(?:simple-present|bare-infinitive)$/.test(label) && /^(?:hear|see)$/.test(word(head?.form ?? '')) && !kids(tokens, head).some(auxiliary) && object && !singular(object, t)
@@ -1598,10 +1598,10 @@
         Object.assign(done, {head: have.head, deprel: have.deprel});
         Object.assign(have, {upos: 'AUX', head: done.id, deprel: 'aux'});
       }
-      // A desk I want moved: want has the subject, and what one wants is a verb of its own.
+      // I wanna go is I want to go, and a desk I want moved: want has the subject, and what one wants is a verb of its own.
       for (const t of tokens) {
-        const verb = /^(?:want|need)$/.test(word(t.form)) && t.deprel === 'aux' && tokens[t.head - 1];
-        if (!verb || verb.id < t.id || !inflected(verb)) continue;
+        const verb = /^(?:wanna|want|need)$/.test(word(t.form)) && t.deprel === 'aux' && tokens[t.head - 1];
+        if (!verb || verb.id < t.id || word(t.form) !== 'wanna' && !inflected(verb)) continue;
         for (const v of kids(verb)) if (v !== t && v.id < t.id) v.head = t.id;
         Object.assign(t, {upos: 'VERB', head: verb.head, deprel: verb.deprel});
         Object.assign(verb, {head: t.id, deprel: 'xcomp'});

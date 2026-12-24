@@ -480,6 +480,9 @@ async function integration() {
     "He's got to tell / her / the truth.", ['modal-infinitive', "'s got to tell"], ['subject', 'He'], ['indirect-object', 'her'], ['object', 'the truth']);
   agree('She got to see the king.', [['She', 'PRON', 2, 'nsubj'], ['got', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'], ['see', 'VERB', 2, 'xcomp'], ['the', 'DET', 6, 'det'], ['king', 'NOUN', 4, 'obj'], ['.', 'PUNCT', 2, 'punct']],
     'She / got / to see / the king.', ['simple-past', 'got'], ['to-infinitive', 'to see'], ['subject', 'She'], ['object', 'the king']);
+  // Wanna is want to, and what one wants is a verb of its own.
+  agree('I wanna see the ocean.', [['I', 'PRON', 3, 'nsubj'], ['wanna', 'AUX', 3, 'aux'], ['see', 'VERB', 0, 'root'], ['the', 'DET', 5, 'det'], ['ocean', 'NOUN', 3, 'obj'], ['.', 'PUNCT', 3, 'punct']],
+    'I / wanna / see / the ocean.', ['simple-present', 'wanna'], ['bare-infinitive', 'see'], ['subject', 'I'], ['object', 'the ocean']);
   agree('Are they not staying?', [['Are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['not', 'PART', 4, 'advmod'], ['staying', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
     'Are / they / not staying?', ['present-progressive', 'Are'], ['present-progressive', 'not staying'], ['subject', 'they']);
   agree("I'm here asking you.", [['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'cop'], ['here', 'ADV', 0, 'root'], ['asking', 'VERB', 3, 'advcl'], ['you', 'PRON', 4, 'obj']],
