@@ -1,5 +1,5 @@
 import {appearance, complete, forget, groups, levels, separator, settings, setRule, setSaved, serialize, sortRows} from './preferences.mjs';
-import {draw, glossed, legible, narrowVideo, readings, rulePicker} from './overlay.mjs';
+import {draw, glossed, legible, narrowVideo, readings, listPicker} from './overlay.mjs';
 import {resolve} from './meanings.mjs';
 import {prepare, wordSearch, wordSenses} from './pipeline.mjs';
 import {chooseLanguage, format, loadCopy, loadMeanings, packURL, readAsset, readLanguages} from './locale.mjs';
@@ -391,7 +391,7 @@ const listed = {language:tag,sensesOf:word => dictionarySenses(word)};
 const meaningless = word => dictionary !== null && !dictionarySenses(word).length;
 const resultLimit = 40, arrowRoom = 28;
 const control = line => line?.querySelector('input,select,.add,.remove');
-const bulk = $('#bulk'), all = $('#chooseAll'), changeRule = rulePicker(options($('#changeRule'),ruleOptions));
+const bulk = $('#bulk'), all = $('#chooseAll'), changeRule = options($('#changeRule'),ruleOptions);
 const selected = new Set();
 function selectionState() {
   const total = list.querySelectorAll('input').length;
@@ -506,7 +506,7 @@ function renderList() {
       };
       if (editingRules) line.append(el('span',rules[store['rule:'+word]]));
     } else if (editingRules) {
-      const select = rulePicker(options(el('select'),mine ? ruleOptions : Object.entries(rules)));
+      const select = listPicker(options(el('select'),mine ? ruleOptions : Object.entries(rules)));
       select.value = store['rule:'+word] || '';
       select.querySelector('[value=show]').disabled = meaningless(word);
       select.setAttribute('aria-label',format(copy.ruleAria,{word}));
@@ -720,6 +720,7 @@ function reloadLanguage() {
 // A different settings view can change the selection while the markup loads.
 store = await local.get();
 draft = Object.assign(Object.create(store),restored?.draft);
+for (const select of document.querySelectorAll('select')) listPicker(select);
 tab(restored?.tab ?? 0);
 if (restored) $('#sample').selectedIndex = restored.sample;
 if (restored?.system) {

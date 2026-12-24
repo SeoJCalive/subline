@@ -459,7 +459,22 @@ def check_keyboard(ui,player,worker):
     ui.keyboard.press('Alt+ArrowDown')
     ui.keyboard.press('Enter')
     expect(ui.locator('#list .line > span')).to_have_text(['항상 뜻 보기'])
+    # Every other select of the settings opens a list of the same kind.
+    ui.locator('#stopChoosing').click()
+    ui.locator('#search').fill('')
+    ui.locator('#sort').click()
+    ui.get_by_role('listbox').get_by_role('option',name='최신순',exact=True).click()
+    expect(ui.locator('#sort')).to_have_value('new')
+    ui.locator('#sort').press('Enter')
+    ui.keyboard.press('Home')
+    ui.keyboard.press('Enter')
+    expect(ui.locator('#sort')).to_have_value('word')
     ui.locator('#closeList').click()
+    for select in ui.locator('select').all():
+        if not select.is_visible(): continue
+        select.press('Enter')
+        expect(ui.get_by_role('listbox').get_by_role('option')).to_have_text(select.locator('option').all_text_contents())
+        ui.keyboard.press('Escape')
 
     player.bring_to_front()
     player.evaluate("show('He carried a lantern.')")

@@ -107,7 +107,7 @@ function pick(select, settle) {
   const list = node('ul','','sl-rules');
   list.popover = 'manual';
   list.setAttribute('role','listbox');
-  list.setAttribute('aria-label',select.getAttribute('aria-label'));
+  list.setAttribute('aria-label',select.getAttribute('aria-label') || select.labels[0].textContent);
   const close = (row, pressed) => {
     picking = null;
     select.focus({preventScroll:true});
@@ -135,6 +135,7 @@ function pick(select, settle) {
         state.row?.classList.remove('on');
         row.classList.add('on');
         state.row = row;
+        row.scrollIntoView({block:'nearest'});
       };
       row.onpointermove = () => row.focus({preventScroll:true});
       row.onclick = () => close(row);
@@ -142,10 +143,10 @@ function pick(select, settle) {
     }
     list.append(row);
   }
-  list.onwheel = e => e.preventDefault();
+  list.onwheel = e => { if (list.scrollHeight <= list.clientHeight) e.preventDefault(); };
   list.style.minWidth = select.offsetWidth+'px';
   list.style.fontSize = getComputedStyle(select).fontSize;
-  select.after(list);
+  select.before(list);
   list.showPopover();
   const up = settle?.(list);
   select.scrollIntoView({block:'nearest'});
@@ -158,8 +159,8 @@ function pick(select, settle) {
   picking = state;
   (state.rows.find(row => row.option.selected) || state.rows[0]).focus({preventScroll:true});
 }
-// Only a choice from the list writes a rule. A closed select in Chrome would write one on every arrow and letter.
-export function rulePicker(select, settle) {
+// Only a choice from the list changes the value. A closed select in Chrome would change it on every arrow and letter.
+export function listPicker(select, settle) {
   select.onmousedown = e => {
     if (e.button) return;
     e.preventDefault();
@@ -234,7 +235,7 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   box.onclick = e => e.stopPropagation();
   let up;
   // Between the meaning and the buttons the list covers neither those nor the subtitle, if the lookup can grow by it.
-  const select = rulePicker(node('select'),list => {
+  const select = listPicker(node('select'),list => {
     controls.style.marginTop = list && up ? list.offsetHeight+14+'px' : '';
     box.place();
     if (list && box.scrollHeight > box.clientHeight) {
