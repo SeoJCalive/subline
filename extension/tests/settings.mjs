@@ -48,10 +48,14 @@ assert.deepEqual([{},{level:3},{'option:auto':true},{'option:extraMeanings':fals
 assert.ok(!showMeaning(noun,400,preset,'hide'));
 assert.ok(showMeaning(noun,1,changed,'show'));
 assert.ok(!showMeaning(noun,9999,changed));
-const pronoun = {pos:'other',senses:['우리']};
-assert.ok(!showMeaning(pronoun,1,settings({})));
-assert.ok(showMeaning(pronoun,1,settings({'option:other':true})));
-assert.ok(!showMeaning(pronoun,1,settings({'option:other':true}),'hide'));
+// Prepositions and the other small words are among the most common, so once chosen they show at every level but none.
+for (const pos of ['other','prep']) {
+  const small = {pos,senses:['우리']}, chosen = {['option:'+pos]:true};
+  assert.ok(!showMeaning(small,1,settings({level:'all'})));
+  for (const level of ['all',0,1,2,3]) assert.ok(showMeaning(small,1,settings({level,...chosen})),pos+' '+level);
+  assert.ok(!showMeaning(small,1,settings({level:'none',...chosen})));
+  assert.ok(!showMeaning(small,1,settings(chosen),'hide'));
+}
 assert.ok(!showMeaning({pos:'other',senses:[]},1,settings({'option:other':true})));
 const idiom = {family:'idiom'};
 assert.ok(showMeaning(idiom,0,settings({})));

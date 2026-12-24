@@ -1672,7 +1672,7 @@ def check_readings(ui):
          'He lied, which hurt.','The boat which he built sank.','Which is yours?','Ask her which is hers.',
          'The twins were born in May.',"She's used to the noise.",'The rope was used to tie him.','The rope he used to climb the wall broke.','He used to climb.','Did you get my e-mail?',
          'He left without paying the bill.','She cried instead of calling him.','He was hit with his eyes shining.','Get back here!','Get over here!','Did you get your bag back?','Get him back on his feet.','I have a way in.',
-         '- Have you met him?\n- I have not.','- Do you have a pen?\n- I have not.'])
+         '- Have you met him?\n- I have not.','- Do you have a pen?\n- I have not.',"I'm gonna go.","It's gonna rain.",'I gotta... I gotta go.','He oughta know.'])
     # What the words of an expression say decides its setting, not its grammar or the preposition after it.
     for kind, lines in {'pair':['Pay attention.','Pay attention to the road.','He took a shower.','The police officer left.'],
                         'idiom':['Of course.','He made fun of her.','He broke her heart.'],'phrasal':['Keep out of my room.','Get back up!']}.items():
@@ -1790,6 +1790,9 @@ def check_readings(ui):
                 'Three owls flew over my house.|my']:
         assert words[key]['senses'], key
     assert words['It is a glass.|be']['uncertain']
+    # Whether the parser calls it an auxiliary or a verb, the meaning of gonna waits for a click.
+    for key in ["I'm gonna go.|gonna","It's gonna rain.|gonna",'I gotta... I gotta go.|gotta','He oughta know.|oughta']:
+        assert words[key]['senses'] and words[key]['uncertain'], key
     # Readings of several parts of speech carry no single label.
     assert words['[sighs]|sigh']['mixed'] and words['Honey, wait!|honey']['pos'] == 'noun'
     # Every other noun has an article, and every other verb a to: their meanings wait for a click.

@@ -917,6 +917,32 @@
   // He's gone now and She's gone forever tell since when somebody is gone, not where to somebody went.
   const since = /^(?:now|already|again|forever|too|anyway|though|either)$/;
 
+  // Gonna, gotta, lemme: a word that helps the verb behind it, written as one with what stood between them.
+  const helping = /^(?:gonna|wanna|gotta|hafta|oughta|tryna|imma|lemme)$/;
+  // Thank you, Excuse me, See you, Nice to meet you: said whole, as hello is.
+  const greeting = /^(?:(?:god )?bless you|(?:thank|see|catch|talk to|speak to) you|(?:'?scuse|excuse|pardon) (?:me|us)|(?:nice|good|great|lovely|wonderful|glad|pleased|happy|delighted|honou?red|(?:a )?pleasure) (?:to (?:finally )?(?:meet|see|talk to)|meeting|seeing|talking to) you)(?= |$)/;
+  // I want to thank you, Did he excuse me? and Come and see you say who does it or what is done, word by word.
+  function settleGreetings(tokens) {
+    for (const t of tokens) {
+      const said = t.deprel !== 'flat' && tokens.slice(t.id - 1, t.id + 6).map(v => word(v.form)).join(' ').match(greeting)?.[0];
+      if (!said) continue;
+      const span = tokens.slice(t.id - 1, t.id - 1 + said.split(' ').length), last = span.at(-1);
+      const top = span.filter(v => !span.includes(tokens[v.head - 1])), [{head, deprel}] = top, lead = tokens[head - 1];
+      const around = tokens.filter(v => !span.includes(v) && span.includes(tokens[v.head - 1])), before = tokens[t.id - 2], next = tokens[last.id];
+      const joins = deprel === 'conj' && lead?.upos === 'VERB' && tokens[(around.find(v => v.deprel === 'cc')?.id ?? 0) - 2]?.form !== ',';
+      if (top.length > 1 || joins || /^(?:xcomp|csubj|acl|amod|compound|i?obj|obl|nmod)/.test(deprel) || helping.test(word(before?.form ?? '')) ||
+          next?.start === last.end && /^['’]\p{L}/u.test(next.form) ||
+          around.some(v => /^(?:nsubj|expl|aux|cop|mark)/.test(v.deprel) || /^[xc]comp/.test(v.deprel) && next?.form !== ',' ||
+            v.id < t.id && /^(?:never|always|often|sometimes|rarely|hardly|barely|only|not)$/.test(word(v.form)))) continue;
+      const finite = parsedPredicate(top[0], tokens);
+      // Thank you all: what belongs to the one who is greeted stays there.
+      for (const v of around) if (v.head !== last.id) v.head = t.id;
+      for (const v of span) Object.assign(v, {head: t.id, deprel: 'flat'}, v.upos === 'VERB' && {upos: 'INTJ'});
+      // Tell her thank you: what she is told stands where a clause does.
+      Object.assign(t, {head, upos: 'INTJ', deprel: /^(?:ccomp|parataxis)$/.test(deprel) ? deprel : 'discourse', greeting: true, finite});
+    }
+  }
+
   // Hang a word below another one. If that one hung below it, the two change places, so that no two words hang from each other.
   function hang(tokens, t, head) {
     for (let up = tokens[head.head - 1]; up; up = tokens[up.head - 1]) if (up === t) {
@@ -1412,6 +1438,7 @@
         if (what) for (const v of who === 'you' ? [before, next] : [next]) Object.assign(v, {head: t.id, deprel: 'flat'});
         if (what || t.upos === 'VERB' && word(t.form) === 'look' && next?.form === ',' && (!before || before.upos === 'PUNCT')) Object.assign(t, {upos: 'INTJ', deprel: 'discourse'});
       }
+      settleGreetings(tokens);
       // Look, boy his age, he's fine: nothing is done to anybody by a cry.
       for (const t of tokens) if (t.deprel === 'obj' && tokens[t.head - 1]?.upos === 'INTJ') t.deprel = 'dep';
       for (const t of tokens) {
@@ -1485,7 +1512,7 @@
       const evidence = analyzeUtterance(raw, dictionary && !singing.test(source) ? dictionary : undefined, collect, target, parsed, source, prefix, recordPredicate, dictionary?.roots);
       if (parsed) {
         for (const {tokens} of parsed) for (const token of tokens) {
-          if (sentenceAt(token.start)?.reason === 'no-predicate' && parsedPredicate(token, tokens)) recordPredicate(token.start);
+          if (sentenceAt(token.start)?.reason === 'no-predicate' && (token.finite || parsedPredicate(token, tokens))) recordPredicate(token.start);
         }
       }
       // Keep the lexical context unchanged; only structure treats earlier ellipses as pauses.
@@ -1994,7 +2021,7 @@
     return form;
   }
 
-  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, beside, settleParticles, settleEcho, settleParse, tagWords, categories, captions};
+  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, beside, settleParticles, settleEcho, settleParse, tagWords, categories, captions, helping};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();
