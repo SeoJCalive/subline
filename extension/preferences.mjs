@@ -38,7 +38,7 @@ export function showMeaning(item, rank, options, rule) {
   if (options.level === 'none') return false;
   if (item.family) return options[item.family];
   // Nearly all of these are among the most common words, so a level would hide the whole group.
-  if (item.pos === 'other') return options.other && item.senses.length > 0;
+  if (item.pos === 'other' || item.pos === 'prep') return options[item.pos] && item.senses.length > 0;
   return (rank ?? Infinity) > options.threshold && options[parts.has(item.pos) ? item.pos : 'other'];
 }
 
