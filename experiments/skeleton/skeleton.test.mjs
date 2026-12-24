@@ -69,6 +69,9 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['In which red barn did you hide?', 'prepositional-phrase', 'In which red barn'],
     ['Out of the boats, which one did the captain choose?', 'object', 'which one'],
     ['There are caves in which bats sleep.', 'subject', 'bats'],
+    ['The fox has a thin, but warm, coat.', 'object', 'a thin, but warm, coat'],
+    ['A tall, thin, angry nurse shouted.', 'subject', 'A tall, thin, angry nurse'],
+    ['They slept in small, yet comfortable, tents.', 'prepositional-phrase', 'in small, yet comfortable, tents'],
     ['She told us all about the wreck.', 'prepositional-phrase', 'all about the wreck'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
@@ -88,6 +91,7 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['I have a package I need delivered.', 'delivered'],
     ['Pull together the last six pounds.', 'the last'],
     ['He told the tailor her size.', 'her size'],
+    ['The tea is weak, but hot, Father.', 'but'],
   ]) {
     const { boundary } = await analyze(source), at = source.indexOf(after);
     assert.ok(boundary.includes(`/@${at}:${at}`), JSON.stringify({source, boundary}));

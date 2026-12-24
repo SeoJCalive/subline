@@ -188,6 +188,37 @@ function settleWhich(tokens) {
   }
 }
 
+// A slow, but steady, pulse: what stands between commas describes the noun behind them as well. An article in front needs that
+// noun, and so does a verb that takes one. But She was poor, but proud, Father calls him.
+function settleInserted(tokens) {
+  for (const close of tokens) {
+    const noun = tokens[close.id], last = tokens[close.id - 2], lead = tokens[last?.head - 1];
+    // A tall, thin, angry woman: each of a row describes her.
+    if (close.form === ',' && last?.upos === 'ADJ' && last.deprel === 'conj' && lead?.upos === 'ADJ' && lead.deprel === 'amod' && lead.head > close.id &&
+        !tokens.slice(close.id, lead.head - 1).some(d => /^(?:nsubj|expl|cop|aux|det|case|mark)$/.test(base(d)))) Object.assign(last, {head: lead.head, deprel: 'amod'});
+    if (close.form !== ',' || noun?.upos !== 'NOUN' || !/^(?:ADJ|VERB)$/.test(last?.upos) || tokens.some(d => d.head === noun.id && d.id > close.id && /^(?:case|det|nmod:poss|amod)$/.test(d.deprel))) continue;
+    let open = last.id - 1;
+    while (/^(?:ADV|CCONJ|SCONJ)$/.test(tokens[open - 1]?.upos)) open--;
+    const between = tokens.slice(open, last.id - 1), first = tokens[open - 2];
+    if (tokens[open - 1]?.form !== ',' || first?.upos !== 'ADJ') continue;
+    let start = first.id - 1;
+    while (tokens[start - 1]?.upos === 'ADV' && tokens[start - 1].head === first.id) start--;
+    const before = tokens[start - 1], verb = tokens[first.head - 1], owned = before && (before.upos === 'DET' || before.deprel === 'nmod:poss');
+    const joined = between.some(d => /^(?:CCONJ|SCONJ)$/.test(d.upos) || /^(?:yet|though)$/.test(surface(d)));
+    const taken = joined && (base(first) === 'obj' || base(first) === 'xcomp' && verb?.upos === 'VERB' &&
+      !/^(?:be|bec[ao]m|get|got|look|seem|feel|felt|sound|smell|taste|stay|remain|gr[eo]w|turn|go)/.test(surface(verb)));
+    const placed = before && base(before) === 'case' && before.head === first.id && joined;
+    if (!owned && !taken && !placed) continue;
+    if (first.head !== noun.id) {
+      for (const d of tokens) if (d.head === first.id && d !== noun && d !== last && !between.includes(d) && (d.id < start || d.id > first.id)) d.head = noun.id;
+      if (!/^(?:nsubj|i?obj|obl|nmod)$/.test(base(noun)) || [first, last].includes(tokens[noun.head - 1])) Object.assign(noun, {head: first.head, deprel: base(first) === 'xcomp' ? 'obj' : first.deprel});
+    }
+    if (owned) Object.assign(before, {head: noun.id}, before.upos === 'DET' && {deprel: 'det'});
+    for (const d of between) Object.assign(d, {head: last.id, deprel: d.upos === 'ADV' ? 'advmod' : 'cc'});
+    for (const d of [first, last]) Object.assign(d, {head: noun.id, deprel: 'amod', upos: 'ADJ', separateVerb: true});
+  }
+}
+
 // Get 'em, 'tis: the parser takes the mark of a left-out sound for a word. It belongs to the word behind it.
 function settleElision(tokens) {
   for (const t of tokens) {
@@ -439,6 +470,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     }
     settleThere(tokens);
     settleAll(tokens, text);
+    settleInserted(tokens);
     settleMeasure(tokens, text);
     settleWhich(tokens);
     settleAdjacent(tokens, text, listedParticle);
