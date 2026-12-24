@@ -829,6 +829,22 @@ def check_player(context,url,worker):
         page.evaluate(follow,[episode,*lines])
         assert worker.evaluate(status) == expected, (episode,lines)
     page.close()
+    # A tab that has just opened knows no language before its first words. The second one is ready no sooner than the first.
+    fresh = [context.new_page() for _ in range(2)]
+    for tab in fresh:
+        tab.route(url,lambda route: route.fulfill(content_type='text/html; charset=utf-8',
+            body=re.sub('<div data-uia="subtitle-menu".*?</div>','',(ROOT / 'probe-tests/player.html').read_text(),flags=re.S)))
+        tab.goto(url)
+    fresh[1].evaluate("show('We are waiting.')")
+    expect(fresh[1].locator('.sl-layer')).to_be_visible()
+    said = status.replace('at(-1)','at(-2)')
+    assert worker.evaluate(said) == 'preparing'
+    for line, expected in [('그 사람은 등불을 들었다.','nonEnglish'),('','nonEnglish'),('We are waiting for him.','showing'),('','waitingEnglish')]:
+        fresh[0].evaluate('line => show(line)',line)
+        if expected == 'showing': expect(fresh[0].locator('.sl-layer')).to_be_visible()
+        assert worker.evaluate(said) == expected, line
+    for tab in fresh:
+        tab.close()
     added = [key for key in worker.evaluate('chrome.storage.local.get()') if key not in before]
     worker.evaluate('keys => chrome.storage.local.remove(keys)',added)
 
