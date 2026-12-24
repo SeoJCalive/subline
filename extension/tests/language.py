@@ -1484,6 +1484,7 @@ def check_readings(ui):
         for (const w of words) if (!w.family) out[line+'|'+w.word] = w;
         out[line] = {subjects:items.filter(i => i.kind === 'chunk' && i.label === 'subject').map(i => i.ranges.map(r => line.slice(...r))),
           conjunctions:items.filter(i => i.kind === 'chunk' && i.label === 'conjunction').map(i => line.slice(...i.ranges[0])),
+          forms:items.filter(i => i.kind === 'form').map(i => i.label+' '+i.ranges.map(r => line.slice(...r)).join('…')),
           groups:words.filter(w => w.family && !w.registeredOnly).map(w => w.word),
           phrases:Object.fromEntries(words.filter(w => w.family).map(w => [w.word,w.senses[0]])),
           families:words.filter(w => w.family && !w.registeredOnly).map(w => w.family)};
@@ -1515,7 +1516,10 @@ def check_readings(ui):
          "I'm telling you, her brother's right.",'He sat right there.','Police have sealed off the street.','That story sounds made up to me.',"I'll make it up to you.",'I got a B-minus.','Ring-a-ling-ling!','She has a five-year-old son.',
          'I did it for you.','You know what I mean?','Do you know what that was?','You know what? Never mind.','Give that back.',
          'Give me that back.','She gave the coat back.','Give me back my hat.','They sent him back.','He hurt his back.','Sit down.','Keep the dog away.',
-         'He lied, which hurt.','The boat which he built sank.','Which is yours?','Ask her which is hers.'])
+         'He lied, which hurt.','The boat which he built sank.','Which is yours?','Ask her which is hers.',
+         'The twins were born in May.',"She's used to the noise.",'The rope was used to tie him.','The rope he used to climb the wall broke.','He used to climb.','Did you get my e-mail?',
+         'He left without paying the bill.','She cried instead of calling him.','He was hit with his eyes shining.','Get back here!','Did you get your bag back?','Get him back on his feet.','I have a way in.',
+         '- Have you met him?\n- I have not.','- Do you have a pen?\n- I have not.'])
     # What the words of an expression say decides its setting, not its grammar or the preposition after it.
     for kind, lines in {'pair':['Pay attention.','Pay attention to the road.','He took a shower.','The police officer left.'],
                         'idiom':['Of course.','He made fun of her.','He broke her heart.'],'phrasal':['Keep out of my room.','Get back up!']}.items():
@@ -1580,6 +1584,18 @@ def check_readings(ui):
     # Which asks, or takes up what was said. The one that belongs to a noun has no word of its own.
     for key, sense, quiet in [('He lied, which hurt.|which','그것',False),('The boat which he built sank.|which','그것',True),('Which is yours?|which','어느 것',False),('Ask her which is hers.|which','어느 것',False)]:
         assert words[key]['senses'][0] == sense and bool(words[key].get('lookupOnly')) == quiet, (key,words[key])
+    # Nobody bears the born, and what one is used to is used for nothing. Whether the rope was a tool or a habit is not told.
+    for key, sense in {'The twins were born in May.|born':'태어난',"She's used to the noise.|used":'익숙한','The rope was used to tie him.|use':'쓰다','He used to climb.|use':'하곤 했다','Did you get my e-mail?|email':'이메일'}.items():
+        assert words[key]['senses'][0] == sense and not words[key].get('uncertain'), (key,words[key]['senses'])
+    assert words['The rope he used to climb the wall broke.|use']['uncertain']
+    # A preposition stays with what somebody does, and the name is that of a gerund. What shining eyes do is none.
+    for line, form in {'He left without paying the bill.':'gerund-phrase without paying','She cried instead of calling him.':'gerund-phrase instead of calling','He was hit with his eyes shining.':'participle shining',
+                       '- Have you met him?\n- I have not.':'present-perfect have not','- Do you have a pen?\n- I have not.':'simple-present have not'}.items():
+        assert words[line]['forms'][-1] == form, (line,words[line]['forms'])
+    # Without a literal use the object tells what get back means. Whoever gets somebody back on his feet gets nobody back.
+    assert words['Get back here!']['groups'] == ['get back'] and words['Get back here!']['phrases']['get back'] == '돌아오다'
+    assert words['Did you get your bag back?']['groups'] == ['get back'] and words['Did you get your bag back?']['phrases']['get back'] == '되찾다'
+    assert words['Get him back on his feet.']['groups'] == words['I have a way in.']['groups'] == []
     # What only sounds made up is made up to nobody.
     assert words['Police have sealed off the street.']['groups'] == ['seal off'] and words['That story sounds made up to me.']['groups'] == ['make up']
     assert 'make it up to' in words["I'll make it up to you."]['groups']
