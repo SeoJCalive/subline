@@ -33,6 +33,7 @@ adj,late,one's ~ [family],작고한
 adj,late,the ~ king,작고한
 adj,late,the ~ president,작고한
 adj,late,the ~ queen,작고한
+adj,lost,[contest] be ~,진|잃어버린
 adj,lost,[person] be ~,길을 잃은
 adj,lost,be ~,잃어버린
 adj,married,be ~,결혼한
@@ -43,7 +44,7 @@ adj,retired,be ~,은퇴한
 adj,screwed,[person] be ~,큰일 난
 adj,sick,~ of,질린
 adj,tired,~ of,싫증 난
-adj,wasted,[person] be ~,만취한
+adj,wasted,[person] be ~,만취한|낭비된
 adv,barely,~ any,거의 없는
 adv,just,not ~ when,그냥
 adv,just,~ as,딱
@@ -220,15 +221,21 @@ noun,young,feed one's ~,새끼
 noun,young,raise one's ~,새끼
 verb,add up,~ [object],더하다
 verb,back up,~ [none],물러서다|후진하다
+verb,back up,~ [vehicle],후진하다
+verb,back up,~ car,후진하다
+verb,back up,~ truck,후진하다
+verb,back up,~ van,후진하다
 verb,bail out,~ [none],빠져나오다
 verb,blow,[person] ~ it .,망치다
 verb,blow,not ~ it .,망치다
+verb,break down,~ [barrier],부수다
 verb,break in,~ [object],길들이다
-verb,break up,~ [object],해산하다
+verb,break up,~ [object],해산하다|갈라놓다
 verb,break up,~ [person],갈라놓다
 verb,bring back,~ memory,떠올리게 하다
 verb,build up,~ [object],키우다
-verb,burn up,[person] ~ [none],열이 오르다
+verb,burn up,[person] ~ [none],열이 오르다|타 버리다
+verb,burn up,~ [none],타 버리다
 verb,call in,~ [none],전화하다
 verb,cast,~ [person] as,배역을 맡기다
 verb,cast,~ [person] in [event],배역을 맡기다
@@ -252,7 +259,7 @@ verb,charge,~ [person] for [crime],기소하다
 verb,charge,~ [person] with,기소하다
 verb,charge,~ [thing],충전하다
 verb,charge,~ with [crime],기소하다
-verb,check out,[person] ~ [none],퇴실하다
+verb,check out,[person] ~ [none],퇴실하다|확인하다
 verb,cheer up,~ [object],기운을 북돋다
 verb,clear out,~ [none],나가다
 verb,clear up,~ [none],개다|맑아지다
@@ -280,21 +287,27 @@ verb,fight back,~ tear,참다
 verb,fill up,~ [none],가득 차다
 verb,fill up,[person] ~ [none],가득 채우다
 verb,fuck up,~ [none],실수하다
+verb,get out,~ [person],데리고 나가다
 verb,get together,~ [object],모으다
+verb,get up,~ [person],일으키다
 verb,give out,~ [none],다하다
 verb,hang up,~ [object],걸어 두다
 verb,hang up,~ call,전화를 끊다
 verb,hang up,~ phone,전화를 끊다
+verb,hang up,~ receiver,전화를 끊다
 verb,have,~ [meal],먹다
 verb,have,~ [meal] ready,가지고 있다
 verb,head off,~ [object],막다
+verb,hide away,~ [object],숨기다
 verb,hold up,~ [none],버티다
 verb,hook up,~ [object],연결하다
+verb,hurry up,~ [object],재촉하다
 verb,hurt,~ [body],다치다
 verb,hurt,~ [person],상처를 주다
 verb,hurt,~ feeling,상처를 주다
 verb,keep out,~ [none],들어가지 않다
 verb,keep up,~ [object],유지하다
+verb,keep up,~ [person],못 자게 하다|유지하다
 verb,kick around,~ [person],함부로 대하다
 verb,kick around,~ [thing],이리저리 차다
 verb,kick in,~ [object],걷어차다
@@ -307,17 +320,18 @@ verb,lie,~ on the bed,누워 있다
 verb,lie,~ on the floor,누워 있다
 verb,lie,~ on the ground,누워 있다
 verb,lie,~ there,누워 있다
-verb,light up,~ [object],밝히다
+verb,light up,~ [object],밝히다|불을 붙이다
 verb,light up,~ cigar,불을 붙이다
 verb,light up,~ cigarette,불을 붙이다
 verb,light up,~ joint,불을 붙이다
-verb,line up,~ [object],줄을 세우다
+verb,line up,~ [object],줄을 세우다|마련하다
 verb,lock up,~ [none],잠그다
 verb,look out,~ across,내다보다
 verb,look out,~ at,내다보다
 verb,look out,~ from,내다보다
 verb,look out,~ over,내다보다
 verb,look out,~ there,내다보다
+verb,look up,thing ~ [none],나아지다
 verb,look up,~ [none],올려다보다
 verb,make,~ $,벌다
 verb,make,~ buck,벌다
@@ -327,7 +341,15 @@ verb,make,~ fortune,벌다
 verb,make,~ living,벌다
 verb,make,~ money,벌다
 verb,make,~ profit,벌다
-verb,make out,~ [none],진하게 키스하다
+verb,make out,how be [person] ~ [none],해 나가다
+verb,make out,how do [person] ~ [none],해 나가다
+verb,make out,how [person] ~ [none],해 나가다
+verb,make out,~ [none],진하게 키스하다|해 나가다
+verb,make out,~ all right,해 나가다
+verb,make out,~ fine,해 나가다
+verb,make out,~ just fine,해 나가다
+verb,make out,~ okay,해 나가다
+verb,make out,~ well,해 나가다
 verb,make up,~ [none],화해하다
 verb,mess up,~ [none],실수하다
 verb,miss,~ [number] [vehicle],놓치다
@@ -340,12 +362,14 @@ verb,pass,~ inspection,통과하다
 verb,pass,~ test,통과하다
 verb,pass,~ [thing] to [person],건네다
 verb,pass,~ [thing] to the front,건네다
-verb,pass out,~ [thing],나눠 주다
+verb,pass out,~ [object],나눠 주다
 verb,pay off,~ [object],다 갚다
+verb,pay off,~ [person],매수하다|다 갚다
 verb,pick up,~ [family],데리러 가다
 verb,pick up,~ [thing],집어 들다
 verb,pick up,~ it,집어 들다
 verb,pick up,[person] ~ [none],받다
+verb,pick up,~ after [person],집어 들다
 verb,piss off,~ [object],화나게 하다
 verb,play,[instrument] ~,연주하다
 verb,play,band ~,연주하다
@@ -358,10 +382,12 @@ verb,play,~ song,연주하다
 verb,pop,~ hood,열다
 verb,pop,~ trunk,열다
 verb,pull back,~ [object],끌어당기다
+verb,pull back,~ [person],끌어당기다|물러나게 하다
 verb,pull together,~ [none],힘을 합치다
 verb,pull up,~ [wear],끌어올리다
 verb,put on,~ [machine],켜다
 verb,put on,~ silent,설정하다
+verb,quiet down,~ [object],조용히 시키다
 verb,run,~ [business],운영하다
 verb,run,~ [race],달리다
 verb,run,~ place,운영하다
@@ -391,14 +417,16 @@ verb,shut down,~ [none],멈추다
 verb,shut up,~ [object],조용히 시키다
 verb,snap,~ of a finger,손가락을 튕기다
 verb,snap,~ of one's finger,손가락을 튕기다
+verb,sober up,~ [object],술을 깨게 하다
 verb,spark,lighter ~,불꽃을 튀기다
 verb,spend,~ [time],보내다
 verb,split up,~ [person],갈라놓다
 verb,stagger,~ [thing],시차를 두다
-verb,stand up,~ [person],바람맞히다
+verb,stand up,~ [person],바람맞히다|세우다
 verb,stand up,~ [thing],세우다
 verb,stand up,~ it,세우다
 verb,step up,~ [object],강화하다
+verb,stress out,~ [object],스트레스를 주다
 verb,suppose,~ to,하기로 되어 있다
 verb,switch off,[person] ~ [none],관심을 끊다
 verb,take,it ~ [time],걸리다

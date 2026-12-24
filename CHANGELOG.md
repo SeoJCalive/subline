@@ -13,6 +13,8 @@
 - 목적어가 있으면 `turn out the lights`는 `끄다`, `hid the letter`는 `숨기다`, `burn it`은 `태우다`가 먼저 나옵니다. `Ugh, gross!`와 `Oh, sweet.`처럼 외치는 형용사의 뜻도 나옵니다.
 - 구동사의 뜻도 목적어가 있는지에 따라 맞는 것부터 나옵니다. `Warm up the soup.`은 `데우다`, `The sky cleared up.`은 `개다`입니다. `We are done.`의 `done`은 `끝난`, `Have you seen him?`의 `have`는 `했다`, `rock 'n' roll`은 `로큰롤`로 나오고, `Come on!`과 `Look out!`에도 밑줄과 뜻이 붙습니다. `must`의 뜻은 `해야 한다`로 다듬었습니다.
 - 시제 이름: `Pay attention.`, `Play music.`, `Back off!`에 `명령`이 붙습니다. `She's gone.`은 `She is gone.`과 이름과 뜻이 같고, 그 뜻은 물건에도 맞는 `없어짐`입니다. `All he does is watch TV.`는 `is`와 `watch`를 따로 끊고, `You're mean.`의 `mean`은 `못된`으로 나옵니다.
+- 시제 이름: `Line up!`, `Back the car up.`, `And call security.`에 `명령`이 붙고, `She's gone, man.`과 `She's gone but I'm here.`의 `gone`도 보어입니다.
+- 뜻: `The war was lost.`의 `lost`는 `진`, `They burned down the barn.`은 `불태우다`, `Get her up.`은 `일으키다`가 먼저 나옵니다. `Everybody look out!`에도 밑줄과 뜻이 붙습니다.
 - 업데이트한 뒤 `is`와 함께 담아 둔 `was`, `were`가 뜻 없이 남던 것을 고쳤습니다.
 - 다음 화로 넘어가면 앞 화에서 연 단어 창이 닫힙니다.
 - `construct`나 `constructor`를 검색하면 검색이 멈추고 앞 검색의 결과가 남던 것을 고쳤습니다.

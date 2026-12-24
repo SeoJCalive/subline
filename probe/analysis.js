@@ -227,7 +227,8 @@
   function matchExpressions(terms, text, prefix, dictionary, add, target, covered, syntax) {
     if (!dictionary) return;
     const {heads, roots} = dictionary;
-    const cleanGap = (left, right) => !text.slice(left.end, right.start).trim();
+    // Up 'n' down is up and down, marks and all.
+    const cleanGap = (left, right) => (left.joint || right.joint ? /^\s*['’‘]?\s*$/ : /^\s*$/).test(text.slice(left.end, right.start));
     const candidates = [];
     for (let i = 0; i < terms.length - 1; i++) {
       const first = terms[i];
@@ -426,9 +427,9 @@
       // Stand up and fight: a verb behind another one that opens the sentence is one, although compromise knows a noun.
       const joined = t.deprel === 'conj' && verb.upos === 'VERB' && /^(?:root|parataxis)$/.test(verb.deprel) && !kids(tokens, verb).some(v => /^(?:nsubj|mark|aux)/.test(v.deprel)) &&
         !kids(tokens, t).some(v => /^(?:nsubj|mark|aux)/.test(v.deprel)) && !progressive(t) && headword(t.form, 'verb') === form;
-      // Play music. and Call security. begin with one for the same reason, while Play music? offers some.
+      // Play music. and Quick, call security! begin with one for the same reason, while Play music? offers some.
       const opens = /^(?:root|parataxis)$/.test(t.deprel) && kids(tokens, t).some(v => /^i?obj$/.test(v.deprel)) && !kids(tokens, t).some(v => /^(?:nsubj|mark|aux)/.test(v.deprel)) &&
-        tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|ADV)$/.test(v.upos) || v.deprel === 'vocative') && tokens.at(-1).form !== '?' && !progressive(t) &&
+        tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|ADV|ADJ)$/.test(v.upos) || v.upos === 'CCONJ' && /^(?:And|But)$/.test(v.form) || v.deprel === 'vocative') && tokens.at(-1).form !== '?' && !progressive(t) &&
         headword(t.form, 'verb') === form && !roots?.get(form)?.some(root => root !== form);
       return (samePast.test(form) || joined || opens) && !tag(term, 'Verb') ? {...term, tags: ['Verb', 'Infinitive']} : term;
     };
@@ -470,6 +471,8 @@
       const form = word(t.form), behind = kids(tokens, t).filter(v => v.start > t.start), object = behind.find(v => v.deprel === 'obj');
       const somebody = object && (/^(?:me|you|him|her|us|them|other|your(?:self|selves))$/.test(word(object.form)) || isPerson(object));
       if (/^(?:want|need|prefer|wonder)$/.test(form)) return true;
+      // Hope to see you, but Think big.
+      if (/^(?:hope|wish)$/.test(form) && behind.some(v => v.deprel === 'xcomp' && kids(tokens, v).some(c => c.deprel === 'mark'))) return true;
       if (/^(?:hope|wish|think|guess|figure)$/.test(form)) return behind.some(v => v.deprel === 'ccomp' || word(v.form) === 'so') && !/^(?:,|how|what|who|which|why|when|where)$/.test(word(tokens[t.id].form));
       if (/^(?:love|like|hate)$/.test(form)) return object ? !somebody : behind.some(v => v.deprel === 'xcomp');
       // Just feel free to ask.
@@ -540,6 +543,7 @@
           && kids(tokens, t).some(v => v.end <= start && !(be.test(word(v.form)) && inverted(tokens, v, t) && !text.includes('?')) && (v.deprel === 'aux:pass' || v.deprel === 'aux'
             && (/^(?:did|having|'.+)$/.test(word(v.form)) || modal.test(word(v.form)) || be.test(word(v.form)) || have.test(word(v.form)))))) return;
       // Adverbs can open a command (Just call, Never do that, Just be quiet, Just don't touch it), without supplying a subject.
+      // So can And and But, unless the verb is all that is left (All we can do is wait. And pray.). What stands behind Or may be what happens otherwise.
       const denied = t.deprel === 'aux' && word(t.form) === 'do' && /^(?:n't|not)$/.test(word(next?.form ?? ''));
       const verb = denied || t.deprel === 'cop' && word(t.form) === 'be' ? head : t;
       if ((label === 'simple-present' || label === 'simple-past' && samePast.test(word(t.form))) && (verb !== t || t.upos === 'VERB') && mainClause(verb) &&
@@ -547,7 +551,7 @@
           !kids(tokens, verb).some(v => /^nsubj/.test(v.deprel) || v !== t && auxiliary(v) && !(denied && /^(?:be|get)$/.test(word(v.form)))) && !(denied ? lacks : states)(verb, tokens)) {
         const leading = tokens.slice(0, t.id - 1);
         // Uncapitalized fragments can be continuations; aspectual still and stance adverbs also introduce omitted subjects.
-        if (leading.some(v => v.deprel === 'advmod' && v.head === verb.id && !/(?:ly$|^still$)/i.test(v.form)) &&
+        if (leading.some(v => v.deprel === 'advmod' && v.head === verb.id && !/(?:ly$|^still$)/i.test(v.form) || v.upos === 'CCONJ' && word(v.form) !== 'or' && tokens.slice(t.id).some(d => d.upos !== 'PUNCT')) &&
             /^\p{Lu}/u.test(leading.find(v => /^\p{L}/u.test(v.form))?.form ?? '') &&
             leading.every(v => /^(?:ADV|PUNCT|INTJ|CCONJ)$/.test(v.upos) || v.deprel === 'vocative')) return 'imperative';
       }
@@ -577,12 +581,20 @@
       }
       return label;
     };
+    // Talk to you later and Get back to you on Monday, but Look behind you! names a place, and Take it with you takes something.
+    const toYou = (t, tokens) => {
+      let next = tokens[t.id];
+      while (/^(?:advmod|compound:prt)$/.test(next?.deprel)) next = tokens[next.id];
+      return next?.deprel === 'case' && /^(?:to|with|for|from|about|of)$/.test(word(next.form)) && word(tokens[next.id]?.form ?? '') === 'you' &&
+        !kids(tokens, t).some(v => v.deprel === 'obj');
+    };
     const label = (name, ranges) => {
       const [[start]] = ranges, {token: t, tokens} = at.get(start) ?? {};
       let form = settle(name, ranges);
       // Nobody is told to do something to you: Thank you and Love you leave out I, See you tomorrow I'll and Bless you God.
       // But Come here, you and Stay away, you fink call somebody.
-      if (form === 'imperative' && t && kids(tokens, t).some(v => /^i?obj$/.test(v.deprel) && v.id === t.id + 1 && word(v.form) === 'you'))
+      if (form === 'imperative' && t && toYou(t, tokens)) form = null;
+      else if (form === 'imperative' && t && kids(tokens, t).some(v => /^i?obj$/.test(v.deprel) && v.id === t.id + 1 && word(v.form) === 'you'))
         form = /^(?:believe|hate|know|like|love|miss|need|thank|trust|want)$/.test(word(t.form)) ? 'simple-present' : null;
       // Need money. and Hope so. leave out I as well.
       else if (form === 'imperative' && t?.upos === 'VERB' && word(t.form) !== 'feel' && !/^(?:please|then|do)$/.test(word(tokens[t.id - 2]?.form ?? '')) && states(t, tokens)) form = 'simple-present';
@@ -743,10 +755,16 @@
   // unless it only holds the sentence together (I-I love you, the-the doctor).
   const stammer = /(?<![\p{L}\d'’-])(?:(?:(i|you|he|she|it|we|they|my|your|his|her|our|their|this|that|there|a|the|and|but|if|to|in|of|is|are|was|were|do|did|can|what|who|where|when|why|how|just)-(?=\1(?:-\1|['’]\p{L}|\s+\p{L})))+|(?:(\p{L}|[^\P{L}aeiou]{2,3})-(?=\2(?:\p{L}|-\2)))+)/giu;
   // Rock 'n' roll: neither the parser nor Compromise knows what is left of and, but both know its sign. A bare N is one
-  // only between two names, for vitamin N is a letter.
+  // only between two names, for vitamin N is a letter. So is a bare n, unless it stands between two words of a kind: the n word, If n is ten.
+  const grammatical = /^(?:and|or|but|if|than|as|not|let|it|for|of|to|from|with|at|into|per|when|where|what|which|who|how|why)$/;
+  const letter = (at, text) => {
+    const [left, right] = [text.slice(0, at).match(/[\p{L}\d'’]+(?=\s*$)/u), text.slice(at + 1).match(/[\p{L}\d'’]+/u)].map(([w]) => word(w));
+    return [left, right].some(w => [grammatical, be, have, support, modal, determiner].some(kind => kind.test(w))) ||
+      [particle, person].some(kind => kind.test(left) !== kind.test(right));
+  };
   const joining = /(?<=[\p{L}\d]\s+)(?:['’‘][nN]['’‘]?|[nN]['’‘]|n)(?=\s+[\p{L}\d])|(?<=\p{Lu}\p{L}+\s+)N(?=\s+\p{Lu})/gu;
   const mask = text => text.replace(speaker, match => ' '.repeat(match.length))
-    .replace(captions, match => ' '.repeat(match.length)).replace(/[♩♪♫♬]/g, ' ').replace(joining, match => match.replace(/n/i, '&').replace(/[^&]/g, ' '))
+    .replace(captions, match => ' '.repeat(match.length)).replace(/[♩♪♫♬]/g, ' ').replace(joining, (match, at, line) => match === 'n' && letter(at, line) ? match : match.replace(/n/i, '&').replace(/[^&]/g, ' '))
     .replace(stammer, (match, repeated, onset, at) => !repeated && /\p{Lu}/u.test(text[at]) && /\p{Lu}/u.test(text[at + match.length])
       && /[\p{L}\d,][ \t]+$/u.test(text.slice(0, at)) ? match : ' '.repeat(match.length));
 
@@ -838,7 +856,7 @@
   const clitic = /^'(?:s|m|re)$/;
   const degree = /^(?:so|too|very|quite|pretty|rather|super|how|as|more|most|less|that)$/;
   const personal = /^(?:i|you|he|she|we|they|who)$/;
-  const isPerson = t => personal.test(word(t.form)) || t.upos === 'PROPN' || t.upos === 'NOUN' && nlp('the ' + t.form).has('(#Person|#Actor)');
+  const isPerson = t => personal.test(word(t.form)) || t.upos === 'PROPN' || t.upos === 'NOUN' && (!!t.kin || nlp('the ' + t.form).has('(#Person|#Actor)'));
   const isThing = t => t.upos === 'PRON' ? /^(?:it|this|that|these|those|what|which|(?:some|any|every|no)thing)$/.test(word(t.form)) : !isPerson(t);
   const animal = /^(?:(?:cat|kitten|dog|horse|pony|rabbit|hamster|cow|pig|goat|bird|duck|lion|tiger|bear|monkey|ape|wolf|elephant|animal|pet)s?|pupp(?:y|ies)|ponies|wolves|sheep|geese|goose|fish)$/;
   const isAnimate = t => isPerson(t) || /^(?:me|him|her|us|them|(?:some|any|every|no)(?:one|body))$/.test(word(t.form)) ||
@@ -916,9 +934,14 @@
         // Are you lost? say how someone is, and so does The job is finished. with nothing behind it.
         // But He's gone home is short for He has gone home. He's gone. is not.
         const clipped = word(aux.form) === "'s", lone = intransitive.test(form), stops = !next || next.upos === 'PUNCT';
-        const absent = form === 'gone' && !!subject && subject.start < aux.start && (stops || next.deprel === 'advmod' && next.head === t.id && since.test(word(next.form)))
-          && !own.some(v => /^(?:obl|obj|ccomp|xcomp|advcl|conj)$/.test(v.deprel) && !(v.deprel === 'conj' && kids(v).some(d => /^nsubj/.test(d.deprel))));
-        const state = lone ? !clipped || absent : t.state && !own.some(v => /^(?:obj|obl:agent|ccomp)$/.test(v.deprel) && !(stops && v.id > t.id) || word(v.form) === 'how')
+        // Another clause, a reason and whoever is told of it say nothing of where to: She's gone but I'm here. He's gone because of you. She's gone, man.
+        const apart = v => /^(?:conj|advcl)$/.test(v.deprel) && kids(v).some(d => /^nsubj/.test(d.deprel)) && (v.deprel === 'conj' || kids(v).some(d => d.deprel === 'mark')) ||
+          v.deprel === 'conj' && /^(?:NOUN|PROPN)$/.test(v.upos) && !kids(v).some(d => d.deprel === 'cc') || kids(v).some(d => d.deprel === 'case' && word(d.form) === 'because');
+        const ends = stops || next.deprel === 'advmod' && next.head === t.id && since.test(word(next.form)) || /^(?:cc|mark|case)$/.test(next.deprel) && apart(tokens[next.head - 1]);
+        const absent = form === 'gone' && !!subject && subject.start < aux.start && ends && !own.some(v => /^(?:obl|obj|ccomp|xcomp|advcl|conj)$/.test(v.deprel) && !apart(v));
+        // This is how it is done tells how.
+        const manner = own.some(v => word(v.form) === 'how') || /:relcl$/.test(t.deprel) && word(head.form) === 'how';
+        const state = lone ? !clipped || absent : t.state && !manner && !own.some(v => /^(?:obj|obl:agent|ccomp)$/.test(v.deprel) && !(stops && v.id > t.id))
           && (aux.deprel === 'cop' || (!!subject && isPerson(subject) ? stops || !clipped || aux.deprel !== 'aux' : stops && !own.some(v => v.deprel === 'mark' || helps.test(word(v.form)))));
         if (state) t.upos = 'ADJ';
         if (state) aux.deprel = 'cop';
@@ -961,13 +984,25 @@
     const ofKind = (noun, ...names) => names.some(name => isKind(noun.form, index, ...index.kinds[name]));
     for (const t of tokens) {
       const next = tokens[t.id], after = next && tokens[next.id], noun = next && tokens[next.head - 1];
+      const listed = next && (index.entries[word(t.form) + ' ' + word(next.form) + '|verb'] ||
+        dictionary.heads.get(word(t.form))?.get(word(next.form))?.some(e => e.words.length === 2 && hasParticle(e.frame)));
+      // Line up! names no up.
+      if (listed && t.head === next.id && t.deprel === 'compound' && next.deprel === 'root' && particle.test(word(next.form)) && (t.id === 1 || tokens[t.id - 2].upos === 'PUNCT')) {
+        Object.assign(t, {upos: 'VERB', head: 0, deprel: 'root'});
+        for (const v of tokens) if (v.head === next.id) v.head = t.id;
+        Object.assign(next, {upos: 'ADP', head: t.id, deprel: 'compound:prt'});
+      }
       // Back off! What the dictionary lists with the particle that belongs to it is that verb.
-      if (t.upos !== 'VERB' && t.deprel === 'root' && next?.head === t.id && (next.deprel === 'compound:prt' || t.upos === 'ADV' && next.deprel === 'advmod') && index.entries[word(t.form) + ' ' + word(next.form) + '|verb']) t.upos = 'VERB';
+      if (t.upos !== 'VERB' && t.deprel === 'root' && next?.head === t.id && (next.deprel === 'compound:prt' || t.upos === 'ADV' && next.deprel === 'advmod') && listed) t.upos = 'VERB';
+      // Back the car up. Whatever takes an object is a verb.
+      if (/^(?:ADV|ADJ)$/.test(t.upos) && t.deprel === 'root' && index.entries[word(t.form) + '|verb'] && tokens.some(v => v.head === t.id && v.deprel === 'obj' && v.id > t.id)) t.upos = 'VERB';
       // Table the motion. Hand over the money: nothing but a verb stands right before an article at the start.
       if (t.upos !== 'NOUN' || t.deprel !== 'root' || t.id > 1 && tokens[t.id - 2].upos !== 'PUNCT' || !index.entries[word(t.form) + '|verb']) continue;
       const bare = /^(?:DET|PRON)$/.test(next?.upos) && noun?.head === t.id;
       const over = next?.deprel === 'case' && noun?.head === t.id && takesObject.test(word(t.form)) && /^(?:DET|PRON)$/.test(after?.upos);
       if (bare && noun.id > next.id || over) Object.assign(t, {upos: 'VERB'}), noun.deprel = 'obj';
+      // Dance with me. invites, War with them. does not, and Lunch with me? offers some.
+      else if (noun?.head === t.id && noun.deprel === 'obl' && /^with (?:me|us)$/.test(word(next.form + ' ' + noun.form)) && tokens.at(-1).form !== '?') t.upos = 'VERB';
       // Head home. Turn left here. Head for the hills. But Ride home? offers one.
       else if (travels.test(word(t.form)) && tokens.at(-1).form !== '?') {
         const to = next?.deprel === 'case' && noun?.head === t.id && /^(?:for|into|to|towards?)$/.test(word(next.form));
@@ -979,6 +1014,7 @@
       const form = word(t.form), before = tokens[t.id - 2];
       // Be broke and be lost have a sense of their own in the dictionary, and are what somebody or something is.
       if (index.choices?.[form + '|adj']?.some(([beside]) => /(?:^| )be ~$/.test(beside))) t.state = true;
+      if (t.upos === 'NOUN' && ofKind(t, 'family')) t.kin = true;
       // It doesn't matter: what do or a modal stands before is a verb.
       if (/^(?:NOUN|ADJ)$/.test(t.upos) && index.entries[form + '|verb']) {
         const aux = !tokens.some(v => v.head === t.id && v.deprel === 'cop') && tokens.find(v => v.head === t.id && v.deprel === 'aux' && v.id < t.id);
@@ -1275,7 +1311,7 @@
           const start = term.offset.start, end = start + term.offset.length;
           if (term.text) {
             const token = {word: word(term.text), tags: term.tags, start, end};
-            if (dictionary) visible.push({...token, id: term.id});
+            if (dictionary) visible.push({...token, id: term.id, ...token.word === '&' && {word: 'and', joint: true}});
             grammar.push({...token, word: term.implicit && tag(term, 'Verb') && token.word !== "let's" && token.word !== 'gonna' ? term.implicit : token.word,
               index: grammar.length});
           } else if (tag(term, 'Verb')) {
@@ -1421,16 +1457,17 @@
     const possessive = w => /^(?:my|your|his|her|its|our|their)$/.test(w) ||
       /['’]s$/.test(w) && !/^(?:it|he|she|that|there|here|what|who|where|how|let)['’]s$/.test(w);
     const fits = (name, form, related) => {
-      const w = word(form).replace(/'(?:re|ll|ve|m)$/,''), noun = w.replace(/['’]s$/,'');
+      const w = word(form).replace(/'(?:re|ll|ve|m|d)$/,''), noun = w.replace(/['’]s$/,'');
       if (name === "one's") return possessive(w);
       if (name === '[number]') return /^\d/.test(w) || quantity.test(w);
       const object = related && form === t.object;
       if (name === '[object]' || name === '[none]') return name === '[object]' && object;
       if (name === '[thing]') return object && /^(?:NOUN|PROPN)$/.test(t.objectPos) && (!!t.objectDet || /s$/.test(w)) &&
         !personObject(t,index) && !ofKind('time',form);
+      // Nothing is lost: a pronoun is no name for the capital of its sentence.
       const person = object ? personObject(t,index) : personObject({object:noun},index) ||
-        /^\p{Lu}/u.test(form) && !index.entries[noun+'|noun'] && !index.forms[noun+'|noun'];
-      if (name === '[person]') return person || /^(?:i|he|she|we|they)$/.test(w);
+        /^\p{Lu}/u.test(form) && ['noun','pron','det'].every(pos => !index.entries[noun+'|'+pos]) && !index.forms[noun+'|noun'];
+      if (name === '[person]') return person || /^(?:i|he|she|we|they|who)$/.test(w);
       if (name[0] === '[') return !(object && person) && ofKind(name.slice(1,-1),noun);
       return [w,noun,singular(w),index.forms[w+'|noun'],index.forms[w+'|verb'],index.forms[w+'|adj']].includes(name) || name === 'not' && /n['’]t$/.test(w);
     };
@@ -1447,6 +1484,8 @@
         // An article or an adjective may come before the noun.
         const describes = w => determiner.test(w) || quantity.test(w) || !!index.entries[w+'|adj'];
         if (name[0] === '[') while (at < words.length && !fits(name,words[at]) && describes(word(words[at]))) at++;
+        // Read backwards they come behind it: how did your brother make out.
+        else if (words === left && names[i-1]?.[0] === '[') while (at < words.length && !fits(name,words[at]) && describes(word(words[at]))) at++;
         return at < words.length && fits(name,words[at++]);
       });
     };

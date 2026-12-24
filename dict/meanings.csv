@@ -428,7 +428,7 @@ verb,begin,시작하다,,
 verb,believe,믿다,생각하다,
 verb,blame,탓하다,비난하다,
 verb,bother,귀찮게 하다,애쓰다,
-verb,break down,고장 나다,무너지다,
+verb,break down,고장 나다,무너지다,부수다
 verb,break up,헤어지다,해체하다,
 verb,break,깨뜨리다,어기다,
 verb,bring up,꺼내다,키우다,
@@ -501,10 +501,10 @@ verb,freak out,기겁하다,당황하다,기겁하게 하다
 verb,get back,돌아오다,되찾다,
 verb,get in,들어가다,타다,
 verb,get off,내리다,퇴근하다,
-verb,get out,나가다,벗어나다,
+verb,get out,나가다,벗어나다,데리고 나가다
 verb,get over,극복하다,잊다,
 verb,get rid of,없애다,벗어나다,
-verb,get up,일어나다,,
+verb,get up,일어나다,일어서다,일으키다
 verb,get,받다,되다,얻다
 verb,give back,돌려주다,,
 verb,give in,굴복하다,양보하다,
@@ -536,7 +536,7 @@ verb,hug,껴안다,,
 verb,hurt,다치다,상처를 주다,
 verb,imagine,상상하다,생각하다,
 verb,join,합류하다,참여하다,
-verb,keep up,따라가다,유지하다,
+verb,keep up,따라가다,유지하다,못 자게 하다
 verb,keep,계속하다,간직하다,지키다
 verb,kill,죽이다,끝장내다,
 verb,kiss,입 맞추다,키스하다,
@@ -556,7 +556,7 @@ verb,look after,돌보다,챙기다,
 verb,look at,보다,살펴보다,
 verb,look for,찾다,구하다,
 verb,look forward to,기대하다,,
-verb,look up,찾아보다,올려다보다,
+verb,look up,찾아보다,올려다보다,나아지다
 verb,look,보다,보이다,
 verb,lose,잃다,지다,
 verb,love,사랑하다,아주 좋아하다,

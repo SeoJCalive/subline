@@ -135,7 +135,8 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   const {settleParticles} = require('../probe/analysis.js');
   const index = {schemaVersion:1, forms:{}, kinds:conversation.kinds, entries:{'head|verb':['향하다'],'head|noun':['머리'],'matter|verb':['중요하다'],'leave|noun':['휴가'],'leave|verb':['떠나다'],
     'put on|verb':['입다'],'coat|noun':['외투'],'table|noun':['테이블'],'weight|noun':['무게'],'come on|verb':['시작되다'],'come on|intj':['어서'],'hold on|verb':['기다리다'],
-    'minute|noun':['분'],'rope|noun':['밧줄'],'end up|verb':['결국 되다'],'turn out|verb':['판명되다'],'move in|verb':['이사 오다'],'back off|verb':['물러서다']},
+    'minute|noun':['분'],'rope|noun':['밧줄'],'end up|verb':['결국 되다'],'turn out|verb':['판명되다'],'move in|verb':['이사 오다'],'back off|verb':['물러서다'],
+    'back|verb':['후진하다'],'line up|verb':['줄을 서다'],'dance|verb':['춤추다'],'war|verb':['전쟁하다']},
     choices:{'lost|adj':[['be ~','잃어버린']],'paid|adj':[['~ leave','유급']]}};
   const settle = (...rows) => {
     const tokens = rows.map(([form,upos,deprel,head], i) => ({id:i+1,form,upos,deprel,head}));
@@ -147,6 +148,11 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   // Back off! is what the dictionary lists, and the dictionary tells what be makes a state of.
   assert.deepEqual([['off','compound:prt'],['home','advmod']].map(([form,deprel]) => settle(['Back','ADV','root',0],[form,'ADV',deprel,1])[0].upos), ['VERB','ADV']);
   assert.deepEqual(settle(['lost','VERB','root',0],['paid','VERB','conj',1]).map(t => !!t.state), [true,false]);
+  // Back the car up. Line up! Dance with me. begin with a verb, whatever the parser calls it. War with them. does not.
+  assert.equal(settle(['Back','ADV','root',0],['the','DET','det',3],['car','NOUN','obj',1],['up','ADV','compound:prt',1])[0].upos, 'VERB');
+  assert.deepEqual(settle(['Line','NOUN','compound',2],['up','NOUN','root',0]).map(t => t.upos + t.deprel), ['VERBroot','ADPcompound:prt']);
+  const together = (noun, who) => settle([noun,'NOUN','root',0],['with','ADP','case',3],[who,'PRON','obl',1])[0].upos;
+  assert.deepEqual([together('Dance','me'),together('War','them')], ['VERB','NOUN']);
   assert.equal(settle(['It','PRON','nsubj',4],['does','AUX','aux',4],["n't",'PART','advmod',4],['matter','NOUN','root',0])[3].upos, 'VERB');
   assert.equal(settle(['It','PRON','nsubj',4],['will','AUX','aux',4],['be','AUX','cop',4],['matter','NOUN','root',0])[3].upos, 'NOUN');
   assert.equal(settle(['He','PRON','nsubj',2],["'s",'AUX','root',0],['on','PART','case',4],['leave','VERB','xcomp',2])[3].upos, 'NOUN');
@@ -425,6 +431,9 @@ async function integration() {
   const gone = (...more) => [['Nora', 'PROPN', 3, 'nsubj'], ["'s", 'AUX', 3, 'aux'], ['gone', 'VERB', 0, 'root'], ...more];
   agree("Nora's gone.", gone(), "Nora's / gone.", ['simple-present', "'s"], ['subject', 'Nora'], ['complement', 'gone']);
   agree("Nora's gone home.", gone(['home', 'ADV', 3, 'advmod']), "Nora's gone / home.", ['present-perfect', "'s gone"], ['subject', 'Nora']);
+  agree("Nora's gone but I waited.", gone(['but', 'CCONJ', 6, 'cc'], ['I', 'PRON', 6, 'nsubj'], ['waited', 'VERB', 3, 'conj']), "Nora's / gone / but / I / waited.",
+    ['simple-present', "'s"], ['simple-past', 'waited'], ['subject', 'Nora'], ['complement', 'gone'], ['subject', 'I']);
+  agree("Nora's gone and quit.", gone(['and', 'CCONJ', 5, 'cc'], ['quit', 'VERB', 3, 'conj']), "Nora's gone / and / quit.", ['present-perfect', "'s gone"], ['subject', 'Nora']);
   agree('She is outnumbered.', said('outnumbered', 'VERB'), 'She / is outnumbered.', ['passive-present', 'is outnumbered'], ['subject', 'She']);
   // What stands behind this is has no tense of its own.
   agree('Her job is guard them.', [['Her', 'PRON', 2, 'nmod:poss'], ['job', 'NOUN', 4, 'nsubj'], ['is', 'AUX', 4, 'aux'], ['guard', 'VERB', 0, 'root'], ['them', 'PRON', 4, 'obj']],
@@ -442,6 +451,13 @@ async function integration() {
   assert.deepEqual([bare('Answer', 'letters'), bare('Play', 'chess'), bare('Need', 'money'), bare('Found', 'letters')], [['imperative'], ['imperative'], ['simple-present'], ['simple-past']]);
   assert.deepEqual(only('See you tomorrow.', toYou('See', [['tomorrow', 'NOUN', 1, 'obl:tmod']]), 'form'), []);
   assert.deepEqual(only('Thank him.', [['Thank', 'VERB', 0, 'root'], ['him', 'PRON', 1, 'obj']], 'form'), [['imperative', [[0, 5]]]]);
+  const near = (verb, case_, who) => only(`${verb} ${case_} ${who}.`, [[verb, 'VERB', 0, 'root'], [case_, 'ADP', 3, 'case'], [who, 'PRON', 1, 'obl']], 'form').map(([name]) => name);
+  assert.deepEqual([near('Talk', 'to', 'you'), near('Talk', 'to', 'him'), near('Look', 'behind', 'you')], [[], ['imperative'], ['imperative']]);
+  assert.deepEqual(only('Hope to win.', [['Hope', 'VERB', 0, 'root'], ['to', 'PART', 3, 'mark'], ['win', 'VERB', 1, 'xcomp']], 'form')[0], ['simple-present', [[0, 4]]]);
+  // And goes on to tell somebody, while Or can say what happens otherwise and And pray. what else one can do.
+  const onward = cc => only(`${cc} lock doors.`, [[cc, 'CCONJ', 2, 'cc'], ['lock', 'VERB', 0, 'root'], ['doors', 'NOUN', 2, 'obj']], 'form').map(([name]) => name);
+  assert.deepEqual([onward('And'), onward('Or').includes('imperative')], [['imperative'], false]);
+  assert.deepEqual(only('And pray.', [['And', 'CCONJ', 2, 'cc'], ['pray', 'VERB', 0, 'root'], ['.', 'PUNCT', 2, 'punct']], 'form').map(([name]) => name), ['simple-present']);
   // Somebody relaxes, and a thing is relaxing.
   agree('She is relaxing.', said('relaxing', 'VERB'), 'She / is relaxing.', ['present-progressive', 'is relaxing'], ['subject', 'She']);
   agree('It is worrying me.', [['It', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], ['worrying', 'ADJ', 0, 'root'], ['me', 'PRON', 3, 'iobj']],
