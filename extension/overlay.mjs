@@ -127,7 +127,7 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   close.title = copy.close;
   close.setAttribute('aria-label',copy.close);
   lookupRoot = root;
-  const opener = root.getRootNode().activeElement, keyboard = opener?.matches(':focus-visible');
+  const opener = root.getRootNode().activeElement, keyboard = box.keyboard = opener?.matches(':focus-visible');
   close.onclick = e => {
     box.remove();
     const layer = root.querySelector('.sl-layer');
@@ -136,11 +136,12 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
     if (keyboard && !e.detail) {
       target = opener.isConnected && !opener.disabled ? opener : layer?.text === cue.text && again(layer,anchor);
     }
+    target ||= root.host?.parentElement?.closest('[tabindex]');
     if (!target && layer) {
       target = layer;
       target.tabIndex = -1;
     }
-    // Between subtitles nothing is left to focus. On the host, a tabindex would skip every later word.
+    // Between subtitles nothing else is left to focus. On the host, a tabindex would skip every later word.
     if (target) target.focus({preventScroll:true});
   };
   box.onkeydown = e => e.stopPropagation();
@@ -194,6 +195,11 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   }
   box.append(controls);
   root.append(box);
+  // Over a video, menus outside the player would cover it. The top layer stands above them all.
+  if (root.host) {
+    box.popover = 'manual';
+    box.showPopover();
+  }
   let center = .5, top = 1, bottom = 1;
   box.place = () => {
     const bounds = root.querySelector('.sl-layer')?.getBoundingClientRect();
@@ -406,8 +412,9 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
   root.host?.setAttribute('data-theme',o.theme);
   const layer = node('div','','sl-layer');
   layer.text = cue.text;
-  // Space belongs to the player even on a focused word.
+  // Space belongs to the player even on a focused word. Enter presses the word and must not play the video too.
   layer.onkeyup = e => { if (e.key === ' ') e.preventDefault(); };
+  layer.onkeydown = e => { if (e.key === 'Enter') e.stopPropagation(); };
   if (o.position === 'up') layer.classList.add('sl-raised');
   if (o.background) layer.classList.add('sl-backdrop');
   const open = (el,item) => {

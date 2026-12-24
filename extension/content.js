@@ -3,16 +3,92 @@
   const url = chrome.runtime.getURL.bind(chrome.runtime);
   let status = 'preparing', store, draw, analyze, current, result, running, last = '', episodeId, paused = false;
   let selectLanguage, activeTag, languageChange, initializationFailed = false;
-  let track, recent, foreign, doubt = false;
+  let track, recent, foreign, doubt = false, choice = null;
   const host = document.createElement('subline-view');
-  host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483646;pointer-events:none;display:block';
+  host.style.cssText = 'all:initial;inset:0;pointer-events:none;user-select:text;display:block';
   const root = host.attachShadow({mode:'closed'});
   const sheet = new CSSStyleSheet();
   root.adoptedStyleSheets = [sheet];
   const covered = new Set();
-  function restore() {
+  // Right after the picture inside the player, the controls, menus and ads that cover the player's own subtitle cover
+  // this one too, and keys reach the player. The picture is a stacking context of its own. Out of it and without
+  // another, the word under the pointer can still rise above all of them.
+  let picture;
+  function mount() {
+    const subtitle = document.querySelector('.player-timedtext'), player = subtitle?.closest('[tabindex]');
+    picture = player && [...player.children].find(e => e.contains(subtitle));
+    const parent = player || document.fullscreenElement || document.body;
+    if (picture ? host.previousSibling === picture : host.parentNode === parent) return;
+    host.style.position = picture ? 'absolute' : 'fixed';
+    host.style.zIndex = picture ? 'auto' : 2147483646;
+    if (picture) picture.after(host);
+    else parent.append(host);
+    // Moving the host closed it.
+    root.querySelector('.sl-lookup')?.showPopover();
+  }
+  // How much of the picture the controls take. An open menu makes them shorter for a while.
+  let controls = {height:0};
+  function measureControls() {
+    const box = document.querySelector('[data-uia="controls-standard"]')?.getBoundingClientRect();
+    if (!box?.height) return false;
+    const size = innerWidth+'x'+innerHeight, height = innerHeight-box.top+1;
+    if (size === controls.size && height <= controls.height) return false;
+    controls = {size,height};
+    return true;
+  }
+  // While the controls show, clear boxes across the whole picture take every press, for the player's own subtitle has
+  // nothing to press. Raise the word under the pointer above them, unless something is drawn or can be pressed there.
+  let pointer = [-1,-1];
+  function solid(node) {
+    const {backgroundColor,backgroundImage} = getComputedStyle(node);
+    return node.matches('a,button,input,select,img,svg,video,canvas,[role],[tabindex]') ||
+      backgroundColor !== 'rgba(0, 0, 0, 0)' || backgroundImage.includes('url(');
+  }
+  function raise() {
+    const layer = root.querySelector('.sl-layer');
+    if (!layer || !picture) return;
+    let word = root.elementsFromPoint(...pointer).find(e => root.contains(e))?.closest('.sl-layer button');
+    if (word) for (const node of document.elementsFromPoint(...pointer)) {
+      if (node === host) continue;
+      if (picture.contains(node)) break;
+      if (solid(node)) { word = null; break; }
+    }
+    const old = layer.querySelector('.sl-over');
+    if (old === (word || null)) return;
+    old?.classList.remove('sl-over');
+    word?.classList.add('sl-over');
+  }
+  for (const type of ['pointermove','pointerdown']) addEventListener(type,e => {
+    pointer = [e.clientX,e.clientY];
+    raise();
+  },true);
+  // Keys belong to the player after a press on a word, and once a focused word is gone.
+  let releasing = false;
+  const player = () => host.parentElement?.closest('[tabindex]');
+  function release() {
+    releasing = true;
+    player()?.focus({preventScroll:true});
+    releasing = false;
+  }
+  root.addEventListener('mousedown',e => {
+    if (!player() || !e.target.closest('.sl-layer')) return;
+    e.preventDefault();
+    release();
+  });
+  // The player also takes focus by itself whenever its controls hide. Only a key or a press may move a reader off a word
+  // or out of a lookup opened from the keyboard.
+  root.addEventListener('focusout',({target,relatedTarget,sourceCapabilities}) => {
+    if (releasing || sourceCapabilities || !relatedTarget?.contains(host)) return;
+    if (!target.matches('.sl-layer button') && !target.closest('.sl-lookup')?.keyboard) return;
+    queueMicrotask(() => target.focus({preventScroll:true}));
+  });
+  function uncover() {
     for (const node of covered) node.removeAttribute('data-subline-covered');
     covered.clear();
+  }
+  function restore() {
+    uncover();
+    if (root.activeElement?.closest('.sl-layer')) release();
     root.querySelector('.sl-layer')?.remove();
   }
   function clearCue(message) {
@@ -33,8 +109,7 @@
   }
   function paint() {
     const {nodes} = current;
-    const parent = document.fullscreenElement || document.body;
-    if (host.parentNode !== parent) parent.append(host);
+    mount();
     const rects = nodes.map(node => node.getBoundingClientRect());
     const left = Math.min(...rects.map(r => r.left)), right = Math.max(...rects.map(r => r.right));
     const top = Math.min(...rects.map(r => r.top)), bottom = Math.max(...rects.map(r => r.bottom));
@@ -46,7 +121,10 @@
     const frame = host.getBoundingClientRect();
     const x = Math.max(0,Math.min(innerWidth-width,(left+right-width)/2));
     const lift = layer.classList.contains('sl-raised') ? innerHeight * .1 : 0;
-    const y = Math.max(0,Math.min(innerHeight-height,(top+bottom-height)/2-lift));
+    // The player lifts its subtitle above the controls while they show. Stand above their place all along, or a word
+    // moves away from the pointer that comes for it.
+    const floor = innerHeight-controls.height;
+    const y = Math.max(0,Math.min(floor,Math.min(floor,bottom)-(bottom-top-height)/2)-height-lift);
     // zoom affects CSS offsets too; position in the unscaled parent's coordinates.
     layer.style.left = (x-frame.left)/Number(layer.style.zoom)+'px';
     layer.style.top = (y-frame.top)/Number(layer.style.zoom)+'px';
@@ -55,6 +133,7 @@
       node.setAttribute('data-subline-covered','');
       covered.add(node);
     }
+    raise();
     status = result.unavailable ? 'dictionaryFailed' : 'showing';
   }
   // At most one in flight and the newest pending cue. Identity also guards A → B → A.
@@ -77,6 +156,14 @@
         }
       }
     } finally { running = false; }
+  }
+  // The menu marks the chosen subtitle only in the name of its row, and tells the language only by its label.
+  function readMenu() {
+    const row = document.querySelector('[data-uia^="subtitle-item-selected"]'), label = row?.textContent.trim();
+    if (!label || label === choice?.label) return;
+    const english = new Intl.DisplayNames([document.documentElement.lang || 'en'],{type:'language'}).of('en');
+    const language = label.toLowerCase().includes(english.toLowerCase()) ? 'en' : null;
+    choice = {label, language, off:!language && row.matches(':first-child')};
   }
   // The player does not always tell which language is on. One caption is weak evidence: Korean ones
   // have English letters (FBI가 왔어요) and English ones quote 김치. Judge by the last ten as well.
@@ -118,39 +205,42 @@
         clearCue(analyze ? 'waitingEnglish' : 'preparing');
         root.querySelector('.sl-lookup')?.remove();
         episodeId = next.episode.id;
-        track = null;
+        track = choice = null;
       }
+      readMenu();
+      const shifted = measureControls();
       if (next.status === 'seeking') return clearCue(next.status);
       if (next.status) {
         if (next.status === 'nonEnglish') doubt = true;
         return reset(next.status);
       }
       const {visibleText:text, nodes} = next;
-      if (track !== next.track) {
-        ({track} = next);
+      const language = next.language || choice?.language, chosen = next.track || choice?.label;
+      if (track !== chosen) {
+        track = chosen;
         recent = [];
         foreign = false;
       }
       if (text && text !== recent.at(-1)) {
         recent = [...recent.slice(-19),text];
-        if (!next.language && recent.length > 9) detect();
+        if (!language && recent.length > 9) detect();
       }
-      if (!/[a-z]/i.test(text) || !next.language && !english(text)) {
+      if (!/[a-z]/i.test(text) || !language && !english(text)) {
         if (current) { current = result = null; restore(); }
-        status = /\p{L}/u.test(text) ? 'nonEnglish' : analyze ? 'waitingEnglish' : 'preparing';
+        status = /\p{L}/u.test(text) ? 'nonEnglish' : choice?.off ? 'subtitlesOff' : analyze ? 'waitingEnglish' : 'preparing';
         if (status === 'nonEnglish') doubt = true;
         return;
       }
       doubt = false;
       if (current && text === current.visibleText) {
-        // Netflix can replace the subtitle DOM without advancing the cue.
-        // Keep its analysis and previous-cue context; only move the overlay.
+        // Netflix can replace the subtitle DOM without advancing the cue, as it does whenever its controls hide.
+        // Keep its analysis, previous-cue context and focused word; only move the overlay.
         const moved = nodes.length !== current.nodes.length || nodes.some((n,i) => n !== current.nodes[i]);
         if (moved) {
-          restore();
+          uncover();
           current.nodes = nodes;
         }
-        if (result && (redraw || moved)) paint();
+        if (result && (redraw || moved || shifted)) paint();
         return;
       }
       restore();
@@ -158,7 +248,7 @@
       last = text;
       result = null;
       run();
-    } catch (error) { failed(error); }
+    } catch (error) { failed(error); } finally { raise(); }
   }
   const observer = new MutationObserver(records => {
     if (records.every(r => r.type === 'childList' && (r.addedNodes[0] === host || r.removedNodes[0] === host))) return;
@@ -170,13 +260,18 @@
   function reposition() {
     sample(true);
     if (!result && host.isConnected) {
-      const parent = document.fullscreenElement || document.body;
-      if (host.parentNode !== parent) parent.append(host);
+      mount();
       root.querySelector('.sl-lookup')?.place();
     }
   }
   addEventListener('resize',reposition);
-  document.addEventListener('fullscreenchange',reposition);
+  document.addEventListener('fullscreenchange',() => {
+    // What enters the top layer last stands in front, and now that is the video.
+    const box = root.querySelector('.sl-lookup');
+    box?.hidePopover();
+    box?.showPopover();
+    reposition();
+  });
   for (const event of ['seeking','seeked','ended']) document.addEventListener(event,() => sample(),true);
   // A script that outlived its extension cannot send messages. A page of the extension in a frame reports for it.
   const reporter = url('report.html');
