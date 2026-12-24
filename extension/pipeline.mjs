@@ -263,7 +263,8 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     verbRoot(index,surface.toLowerCase());
   const analyze = async (text, previousCue = '') => {
     const parse = [], tokens = [], phrasals = [], nodes = new Map();
-    for (const turn of api.prepareUtterances(text, previousCue)) {
+    const turns = api.prepareUtterances(text, previousCue);
+    for (const turn of turns) {
       const sentences = await parser.parse(turn.text);
       if (usable) for (const {tokens} of sentences) api.settleParticles(tokens,dictionary,index);
       if (!turn.prefix) api.settleEcho(sentences,turn.start ? text.slice(0,turn.start) : previousCue);
@@ -501,10 +502,14 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     // prepareUtterances masks captions for syntax. Resolve them separately for
     // click/Shift+click without creating automatic candidates for metadata.
     // Explicit rules apply inside either kind of bracket.
-    if (usable) for (const caption of text.matchAll(api.captions)) {
-      const inner = caption[0].slice(1,-1);
+    // Nor does the parser see what is said twice (I was... I was only asking), which stands as U+2028.
+    const unheard = [...text.matchAll(api.captions)].map(({0:caption, index}) => [index+1,index+caption.length-1]);
+    for (const {text:heard, start, prefix} of turns) for (const {index, 0:part} of heard.matchAll(/\u2028+/g))
+      if (index >= prefix) unheard.push([index-prefix+start,index-prefix+start+part.length]);
+    if (usable) for (const [from,to] of unheard) {
+      const inner = text.slice(from,to);
       const label = inner.trim();
-      const start = caption.index + 1 + (inner.length - inner.trimStart().length);
+      const start = from + (inner.length - inner.trimStart().length);
       const tagged = api.tagWords(label), posAt = at => tagged.find(t => t.start <= at && at < t.end)?.pos || 'other';
       // Who speaks has a capital, but so has any first word: [Drew], [Manning groans] and [Creaking].
       const speaker = word => capital.test(word) && names.has(word.toLowerCase());

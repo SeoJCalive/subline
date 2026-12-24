@@ -616,6 +616,12 @@ async function integration() {
   const broken = [['She', 'PRON', 2, 'nsubj'], ['is', 'VERB', 0, 'root'], ['not', 'PART', 2, 'advmod'], ['Is', 'AUX', 6, 'cop'], ['it', 'PRON', 6, 'nsubj'], ['over', 'ADJ', 0, 'root'], ['?', 'PUNCT', 6, 'punct']];
   assert.deepEqual(only('She is not... Is it over?', broken, 'role'), [['subject', [[17, 19]]], ['complement', [[20, 24]]]]);
   assert.deepEqual(only('Is it over...?', [['Is', 'AUX', 3, 'cop'], ['it', 'PRON', 3, 'nsubj'], ['over', 'ADJ', 0, 'root']], 'chunk'), []);
+  // What is said twice, or taken back, is not heard the first time.
+  const heard = text => prepareUtterances(text)[0].text.replace(/\u2028+/g, '_');
+  assert.deepEqual(["I was... I was asleep.", 'Who, who did it?', 'My cat is... is ill.', 'The thing-- the thing moved.', 'Ten-- I mean, twenty.', 'Two... no, three men.'].map(heard),
+    ['_    I was asleep.', '_who did it?', 'My cat _    is ill.', '_ the thing moved.', '_twenty.', '_three men.']);
+  assert.deepEqual(['I love it... it is new.', 'I know you, you know me.', 'If it snows, it snows.', 'There, there, sir.', 'Four cats, no dogs.'].map(heard),
+    ['I love it    it is new.', 'I know you, you know me.', 'If it snows, it snows.', 'There, there, sir.', 'Four cats, no dogs.']);
   const drop = [['Drop', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['kids', 'NOUN', 1, 'obj'], ['off', 'ADP', 1, 'compound:prt']];
   assert.deepEqual(only('Drop the kids off.', drop, 'form'), [['imperative', [[0, 4]]]]);
   assert.deepEqual(only('Drop the kids off.', drop, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[0, 4]]]]);

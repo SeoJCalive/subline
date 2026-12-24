@@ -827,7 +827,18 @@
     }
   }
 
-  // It's... complicated. goes on behind its dots. What has a capital behind them begins anew and leaves the words before unsaid, but for I and names: But... I can't, The winner is... Ann.
+  // Who, who won? The, the door: said again behind a comma where a clause begins, or before any noun.
+  const opening = "(?:i|you|he|she|it|we|they|my|your|his|her|our|their|this|that|there|a|the|and|but|if|to|in|is|are|was|were|do|did|can|what|who|where|when|why|how)";
+  const again = new RegExp("(?:(?<=^\\s*|[.!?…,;:]\\s*|(?<![\\p{L}'’])(?:and|but|or|so|well|oh|uh|um)\\s+)(?!there,\\s+there,)(?:(" + opening + "(?:\\s+[\\p{L}'’]+){1,2}),\\s+(?=\\1(?:['’]\\p{L}|\\s+\\p{L}))|(" + opening + "),\\s+(?=\\2(?:['’]\\p{L}|,?\\s+\\p{L})))" +
+    "|(?<![\\p{L}'’])(the|an?|my|your|our|their|and|but|if),\\s+(?=\\3,?\\s+\\p{L}))", 'giu');
+  // Ten-- I mean, twenty minutes. Two... no, three.
+  const mended = /([\p{L}\d]+)(\s*(?:(?:-{2,}|—|\.{2,}|…)\s+(?:(?:I mean|or rather|make that),?|(?:no|sorry),)|,\s+(?:I mean|or rather),)\s+)(?=([\p{L}\d]+)([^.!?…]*))/giu;
+  const mend = (match, first, between, second, rest) => ['#Value', '#Noun'].some(kind => tagged(first, kind) && tagged(second, kind)) &&
+    !tagged(first + ' ' + second, '(#Pronoun|#Possessive)') && !tagged(second + rest, '#Verb') ? skip(match) : match;
+  // What is said twice keeps its place in the line, but neither the parser nor the phrase around it sees the first time.
+  const twice = '\u2028', skip = text => text.replace(/[^\r\n]/g, twice);
+  // It's... complicated. goes on behind its dots, and I was... I was scared. only says its first words again. What has a
+  // capital behind them begins anew and leaves the words before unsaid, but for I and names: But... I can't, The winner is... Ann.
   const pause = /(\.{2,}|…|-{2,}|—)([ \t]*\r?\n?[ \t]*)(?=[\s"“‘']*([\p{L}\d]))/gu;
   const goesOn = /^(?:and|but|or|so|because|'cause|if|when|while|although|though|that|think|thought|know|knew|mean|say|said|guess|hope|swear|feel|believe|suppose|wish|bet)$/;
   const spokenWords = text => [...text.matchAll(/[\p{L}\p{M}\d]+(?:['’]\p{L}+)*/gu)];
@@ -838,6 +849,16 @@
       const left = spokenWords(text.slice(from, index)), right = spokenWords(text.slice(index + whole.length).split(/[.!?…]/)[0]);
       const said = left.map(m => word(m[0])), next = right.map(m => word(m[0]));
       if (!said.length || !next.length) continue;
+      let n = Math.min(5, said.length, next.length);
+      const repeats = () => said.slice(-n).every((w, i) => w === next[i] || i === n - 1 && (next[i].startsWith(w + "'") || said.length === 1 && next[i].startsWith(w)));
+      while (n && !repeats()) n--;
+      // I love it... it is perfect.
+      if (n === 1 && /^(?:it|you)$/.test(said.at(-1)) && said.length > 1 && !goesOn.test(said.at(-2)) && !begins(said.at(-2)) && tagged(said.at(-2), '#Verb')) n = 0;
+      if (n) {
+        const at = from + left.at(-n).index, anew = /\p{Lu}/u.test(first) && !/\p{Lu}/u.test(text[at]) && n < said.length;
+        text = text.slice(0, at) + skip(text.slice(at, index)) + (/^[.…]/.test(dots) ? dots.replace(/./g, ' ') : skip(dots)) + (anew ? '\u2029' : text[end]) + text.slice(end + 1);
+        continue;
+      }
       // Okay, yeah-- wait: a cry needs nothing behind it.
       if (/^[-—]/.test(dots) && left.every(m => tagged(m[0], '#Expression'))) continue;
       const lead = left.map(m => m[0]).join(' '), rest = right.map(m => m[0]).join(' '), noun = !begins(next[0]) && tagged(right[0][0], '#Noun');
@@ -851,7 +872,7 @@
   const mask = text => settlePauses(markDots(text.replace(speaker, match => ' '.repeat(match.length))
     .replace(captions, match => ' '.repeat(match.length)).replace(/[♩♪♫♬]/g, ' ').replace(joining, (match, at, line) => match === 'n' && letter(at, line) ? match : match.replace(/n/i, '&').replace(/[^&]/g, ' '))
     .replace(stammer, (match, repeated, onset, at) => !repeated && /\p{Lu}/u.test(text[at]) && /\p{Lu}/u.test(text[at + match.length])
-      && /[\p{L}\d,][ \t]+$/u.test(text.slice(0, at)) ? match : ' '.repeat(match.length))));
+      && /[\p{L}\d,][ \t]+$/u.test(text.slice(0, at)) ? match : ' '.repeat(match.length)).replace(mended, mend).replace(again, skip)));
 
   function* speakerTurns(text) {
     let start = 0;
@@ -906,7 +927,7 @@
 
   const structureKinds = new Set(['role', 'chunk', 'boundary']);
   // The dot of Mr. parts nothing, so that Mr. Lee stays one piece.
-  const unmark = text => text.replace(/\u0307(?=\p{L})/gu, '.').replaceAll(dot, ' ');
+  const unmark = text => text.replace(/\u0307(?=\p{L})/gu, '.').replace(/[\u0307\u2028]/g, ' ');
   // Did you find the...? breaks off as Did you find the... does.
   const completeEnding = punctuation => /^(?:\.(?![.…])|[!?])/.test(punctuation);
   const nonfiniteForm = /^(?:to-infinitive|bare-infinitive|participle|gerund-phrase)$/;
@@ -1559,7 +1580,7 @@
       };
       const spaced = unmark(raw);
       const original = (raw.slice(0, prefix) + text.slice(start, start + raw.length - prefix)).split('')
-        .map((c, i) => raw[i] === dot ? spaced[i] : c).join('');
+        .map((c, i) => raw[i] === dot || raw[i] === twice ? spaced[i] : c).join('');
       const source = parsed || dictionary ? original : raw;
       const sentences = structureSentences(raw, original, prefix);
       const sentenceAt = a => sentences.find(sentence => a >= sentence.start && a < sentence.end);
@@ -1622,7 +1643,7 @@
   function analyzeUtterance(text, dictionary, add, target, parsed, source, prefix, finite, roots) {
       // Compromise treats newlines as sentence breaks; preserve offsets across visual wrapping. It has its own mind about
       // Call Al. Tell him., so every sentence that ends here gets one.
-      const whole = text.replace(/[\r\n]/g, ' ').replace(/\u2029|(?<=(?<![.…])[.!?]["”’')\]]*) /g, '\n').replaceAll(dot, '.');
+      const whole = text.replace(/[\r\n\u2028]/g, ' ').replace(/\u2029|(?<=(?<![.…])[.!?]["”’')\]]*) /g, '\n').replaceAll(dot, '.');
       text = unmark(text);
       const doc = nlp(whole);
       const bounds = term => {
