@@ -702,6 +702,8 @@ async function integration() {
     assert.equal(prepareUtterances(text)[0].text.trimStart(), 'Breathe slowly.');
   }
   assert.equal(prepareUtterances('(I disagree.)')[0].text, '(I disagree.)');
+  // Whatever a second speaker's line opens with, it is a line of its own.
+  assert.deepEqual(prepareUtterances('-Is it...\n-[Ada] It is.\n-"No."').map(({text}) => text.trim()), ['Is it...', 'It is.', '"No."']);
   // The dot of a shortened word is a mark on it, unless the next word begins a sentence.
   assert.equal(prepareUtterances('Is Dr. Osei in? We open at 9 a.m. on Sundays.')[0].text, 'Is Dr\u0307 Osei in? We open at 9 a\u0307m\u0307 on Sundays.');
   assert.equal(prepareUtterances('Call Al. He left at 7 p.m. Nobody saw him.')[0].text, 'Call Al. He left at 7 p\u0307m. Nobody saw him.');

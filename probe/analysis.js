@@ -887,7 +887,7 @@
     }
   }
 
-  const speaker = /^[ \t]*[-–—](?=[ \t]|\p{L})/u;
+  const speaker = /^[ \t]*[-–—](?=[ \t]|[\p{L}[("“'‘.…♪¿])/u;
   const singing = /[♩♪♫♬]/;
   const terminal = /[.!?…]+["”’')\]]*(?=\s|$)/g;
   // (Dr. Lee) has a period inside, (I disagree.) ends in one.
@@ -995,7 +995,7 @@
 
   function* speakerTurns(text) {
     let start = 0;
-    for (const split of text.matchAll(/\r?\n(?=[ \t]*[-–—](?:[ \t]|\p{L}))/gu)) {
+    for (const split of text.matchAll(/\r?\n(?=[ \t]*[-–—](?:[ \t]|[\p{L}[("“'‘.…♪¿]))/gu)) {
       yield {text: text.slice(start, split.index), start};
       start = split.index + split[0].length;
     }
