@@ -542,6 +542,31 @@ def check_keyboard(ui,player,worker):
     box.locator('.save').click()
     expect(box.locator('.save')).to_have_text('+')
     box.locator('.close').click()
+    # The expression told below a word is saved from its own line as the word is. Whoever came to over by Tab finds it in there.
+    player.evaluate("show('They came over last night.')")
+    over, whole = [layer.get_by_role('button',name=name,exact=True) for name in ('over','came over')]
+    layer.evaluate('e => { e.tabIndex = -1; e.focus(); }')
+    while not over.evaluate(ring):
+        player.keyboard.press('Tab')
+    player.keyboard.press('Shift+Enter')
+    word_save, phrase_save = box.locator('.actions .save'), box.locator('.also .save')
+    phrase_save.press('Enter')
+    expect(whole).to_have_attribute('aria-pressed','true')
+    expect(phrase_save).to_be_focused()
+    expect(phrase_save).to_have_text('−')
+    expect(word_save).to_have_text('+')
+    word_save.press('Enter')
+    expect(word_save).to_have_text('−')
+    first, second = [worker.evaluate('key => chrome.storage.local.get(key).then(rows => rows[key])','saved:'+word) for word in ('come over','over')]
+    assert first['word'] == 'come over' and '놀러 오다' in first['meaning'] and first['addedAt'] > 0
+    assert [first[key] for key in ('sentence','title','language')] == [second[key] for key in ('sentence','title','language')]
+    player.keyboard.press('Escape')
+    expect(whole).to_be_focused()
+    player.keyboard.press('Shift+Enter')
+    expect(box.locator('.save')).to_have_text('−')
+    box.locator('.save').press('Enter')
+    expect(whole).to_have_count(0)
+    player.keyboard.press('Escape')
     player.evaluate("show('We saw a ferry.')")
     expect(ferry).to_be_visible()
 

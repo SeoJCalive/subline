@@ -82,9 +82,11 @@ async function apply(root, run, message) {
   }
 }
 
-// A redraw replaces every button. A word and its gloss keep their place in the subtitle.
+// A redraw replaces every button. A word and its gloss keep their place in the subtitle, and a word that has
+// become part of an expression is found in it.
 function again(layer, el) {
-  return [...layer.querySelectorAll(`[data-at="${el.dataset.at}"]`)].at(el.matches('.below') ? -1 : 0);
+  const at = Math.max(...Array.from(layer.querySelectorAll('[data-at]'),e => +e.dataset.at).filter(at => at <= el.dataset.at));
+  return [...layer.querySelectorAll(`[data-at="${at}"]`)].at(el.matches('.below') ? -1 : 0);
 }
 
 // Two lines of meanings above the buttons, at the spacing of a low picture.
@@ -247,7 +249,22 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   select.setAttribute('aria-label',copy.rule);
   for (const [key,value] of Object.entries(rules)) select.add(new Option(value,key));
   select.onchange = () => apply(root,() => actions.setRule(store,item.word,select.value),settingsText.saveError);
-  const save = node('button','','save');
+  // The word and the expression told with it are saved alike.
+  const saves = [item,item.also].filter(Boolean).map(target => {
+    const button = node('button','','save');
+    button.refresh = () => {
+      const saved = !!store['saved:'+target.word], action = saved ? copy.unsave : copy.save;
+      button.textContent = saved ? '−' : '+';
+      button.title = item.also ? format(settingsText.actionAria,{word:cue.spell(target.word),action}) : action;
+      button.setAttribute('aria-label',button.title);
+      button.onclick = e => {
+        // The second half of a double click would undo the first.
+        if (e.detail < 2) apply(root,() => actions.setSaved(store,target,cue,!saved),
+          saved ? settingsText.removeError : settingsText.saveError);
+      };
+    };
+    return button;
+  });
   const reason = node('small');
   const promised = item.senses.length > 0;
   select.querySelector('[value=show]').disabled = !promised && !cue.unavailable;
@@ -261,15 +278,7 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
     const helps = promised && !select.value && change &&
       glossed(cue,{...options,...change},store).some(w => w.word === item.word && overlaps(w,item));
     reason.textContent = !helps ? '' : none ? settingsText.allOff : format(settingsText.fieldOff,{field:fields[field]});
-    const saved = !!store['saved:'+item.word];
-    save.textContent = saved ? '−' : '+';
-    save.title = saved ? copy.unsave : copy.save;
-    save.setAttribute('aria-label',save.title);
-    save.onclick = e => {
-      // The second half of a double click would undo the first.
-      if (e.detail < 2) apply(root,() => actions.setSaved(store,item,cue,!saved),
-        saved ? settingsText.removeError : settingsText.saveError);
-    };
+    for (const button of saves) button.refresh();
   };
   box.refresh();
   // Show what saving keeps: the reading of this sentence, then every other sense. The part of speech stands with
@@ -281,13 +290,14 @@ function lookup(root, anchor, item, cue, store, {lookupText:copy, preferencesTex
   meaning.ontoggle = () => box.place();
   meaning.classList.add('meaning');
   const controls = node('div','','actions');
-  controls.append(select,save,reason);
+  controls.append(select,saves[0],reason);
   box.append(close,node('strong',cue.spell(item.word)));
   if (actions.note) box.append(node('span',actions.note,'practice'));
   box.append(meaning);
   if (item.also) {
-    const phrase = node('p',' '+item.also.senses.join(separator),'also');
-    phrase.prepend(node('b',cue.spell(item.also.word)));
+    const phrase = node('div','','also'), told = node('p');
+    told.append(node('b',cue.spell(item.also.word)),' '+item.also.senses.join(separator));
+    phrase.append(told,saves[1]);
     box.append(phrase);
   }
   box.append(controls);
