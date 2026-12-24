@@ -387,6 +387,7 @@
       const row = at.get(term.start);
       if (!row) return term;
       const {token: t, tokens} = row, form = word(t.form);
+      if (t.heard) return {...term, tags: ['Expression'], verbal: false};
       // Nobody has born: The baby's born.
       if (term.suffix === "'s" && t.deprel === 'aux' && word(tokens[t.head - 1].form) === 'born') return {...term, word: 'is'};
       // As with 'd below, what comes next decides first: only has stands before been.
@@ -1438,6 +1439,22 @@
     }
   }
 
+  // Now, who's next? Why, that's mine! Wait, you knew him? Set apart in front of a clause, these only ask to be heard. Now we
+  // leave, Why did you go? and Wait here, Tom do not. Why, sir, did you go? asks why.
+  function calls(tokens, t) {
+    const form = word(t.form), next = tokens[t.id], before = tokens[t.id - 2], rest = tokens.slice(t.id + 1).filter(v => v.upos !== 'PUNCT');
+    if (!/^(?:now|right|why|see|say|wait|listen)$/.test(form) || !/^[,—–-]$/.test(next?.form) || !rest.length) return false;
+    const front = tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT)$/.test(v.upos) || /^(?:discourse|vocative)$/.test(v.deprel) || word(v.form) === 'so') && word(before?.form ?? '') !== 'not';
+    const asks = tokens.at(-1).form === '?', acts = rest.some(v => /^(?:VERB|AUX)$/.test(v.upos) && !/^(?:amod|compound)$/.test(v.deprel) && word(v.form) !== form);
+    // Wait, what? But Please listen, right? and Wait, Tom. ask for it.
+    if (/^(?:wait|listen)$/.test(form)) return (front || before.upos === 'CCONJ' || before.form === ',') && word(before?.form ?? '') !== 'please' &&
+      (acts || asks && /^(?:what|who|where|when|why|how|really|seriously)$/.test(word(rest[0].form)));
+    if (!front || !acts) return false;
+    if (/^(?:see|say)$/.test(form)) return asks || rest.some(v => /^(?:nsubj|expl)/.test(v.deprel));
+    const first = rest.find(v => v.deprel !== 'vocative' && v.upos !== 'INTJ');
+    return form !== 'why' || !asks || first === rest[0] || first?.upos !== 'AUX';
+  }
+
   // It rained, so we left. So who won?: in front of a clause so joins it to what was said before. So tired and so many
   // measure, So did I and So I see stand for something said, and so does what ends a sentence: I think so.
   function settleSo(tokens) {
@@ -1575,6 +1592,16 @@
         const what = opens && word(next?.form ?? '') === 'what' && (!after || after.upos === 'PUNCT') && (word(t.form) === 'know' && who === 'you' || word(t.form) === 'guess' && who !== 'you');
         if (what) for (const v of who === 'you' ? [before, next] : [next]) Object.assign(v, {head: t.id, deprel: 'flat'});
         if (what || t.upos === 'VERB' && word(t.form) === 'look' && next?.form === ',' && (!before || before.upos === 'PUNCT')) Object.assign(t, {upos: 'INTJ', deprel: 'discourse'});
+        else if (calls(tokens, t)) {
+          // See, the trick is in the wrist: what the parser hangs from such a word stands by itself.
+          const clause = !t.head && (kids(t).findLast(v => v.id > t.id && subject(v)) ?? kids(t).find(v => v.id > t.id && /^(?:VERB|AUX)$/.test(v.upos)));
+          if (clause) {
+            for (const v of kids(t)) if (v !== clause) Object.assign(v, {head: clause.id}, v.deprel === 'ccomp' && v.id < clause.id && {upos: 'AUX', deprel: 'cop'});
+            Object.assign(clause, {head: 0, deprel: 'root'});
+            t.head = clause.id;
+          }
+          Object.assign(t, {upos: 'INTJ', deprel: 'discourse', heard: true});
+        }
       }
       settleGreetings(tokens);
       settleSo(tokens);

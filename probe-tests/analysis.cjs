@@ -633,6 +633,14 @@ async function integration() {
   assert.deepEqual(soIs('So am I.', [['So', 'ADV', 0, 'root'], ['am', 'AUX', 1, 'cop'], ['I', 'PRON', 1, 'nsubj']]), ['adverbial']);
   assert.deepEqual(soIs('So they say.', [['So', 'ADV', 3, 'advmod'], ['they', 'PRON', 3, 'nsubj'], ['say', 'VERB', 0, 'root']]), ['adverbial']);
   assert.deepEqual(soIs('So many rowed.', [['So', 'ADV', 2, 'advmod'], ['many', 'ADJ', 3, 'nsubj'], ['rowed', 'VERB', 0, 'root']]), ['subject']);
+  // Set apart in front of a clause, Now, Why, See and Wait only ask to be heard. Now we rest and Why, sir, did you go? do not.
+  const crew = (first, upos, comma = true) => [[first, upos, comma ? 4 : 3, 'advmod'], ...comma ? [[',', 'PUNCT', 1, 'punct']] : [], ['we', 'PRON', comma ? 4 : 3, 'nsubj'], ['row', 'VERB', 0, 'root']];
+  const chunks = (text, tree) => only(text, tree, 'chunk').map(([label]) => label);
+  for (const [first, upos] of [['Now', 'ADV'], ['Why', 'ADV'], ['Wait', 'VERB'], ['Listen', 'VERB'], ['See', 'VERB']])
+    assert.deepEqual(chunks(first + ', we row.', crew(first, upos)), ['subject', 'verb'], first);
+  assert.deepEqual(chunks('Now we row.', crew('Now', 'ADV', false)), ['adverbial', 'subject', 'verb']);
+  assert.equal(chunks('Why, sir, did you row?', [['Why', 'ADV', 7, 'advmod'], [',', 'PUNCT', 1, 'punct'], ['sir', 'NOUN', 7, 'vocative'], [',', 'PUNCT', 3, 'punct'], ['did', 'AUX', 7, 'aux'], ['you', 'PRON', 7, 'nsubj'], ['row', 'VERB', 0, 'root'], ['?', 'PUNCT', 7, 'punct']])[0], 'adverbial');
+  assert.deepEqual(only('Wait, Tom.', [['Wait', 'VERB', 0, 'root'], [',', 'PUNCT', 1, 'punct'], ['Tom', 'PROPN', 1, 'vocative']], 'form'), [['imperative', [[0, 4]]]]);
   const drop = [['Drop', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['kids', 'NOUN', 1, 'obj'], ['off', 'ADP', 1, 'compound:prt']];
   assert.deepEqual(only('Drop the kids off.', drop, 'form'), [['imperative', [[0, 4]]]]);
   assert.deepEqual(only('Drop the kids off.', drop, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[0, 4]]]]);
