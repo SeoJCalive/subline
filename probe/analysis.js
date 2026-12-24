@@ -502,7 +502,7 @@
         (/^(?:VERB|AUX)$/.test(behind.upos) || /^(?:who|what|which|where|when|why|how)$/.test(word(behind.form)) || tokens.slice(comma.id).some(v => v.deprel === 'nsubj' && v.head > comma.id));
     };
     // My son, never forget this.
-    const aside = (v, tokens) => v.deprel === 'vocative' || tokens[v.head - 1]?.deprel === 'vocative';
+    const aside = (v, tokens) => /^(?:vocative|discourse)$/.test(v.deprel) || tokens[v.head - 1]?.deprel === 'vocative';
     // He lied, so just go. If he asks, never tell him. Behind so, and behind a clause with its own subject, a command begins
     // as it does in front of a sentence.
     const ahead = (t, verb, tokens) => {
@@ -1660,7 +1660,7 @@
       // Mother, never speak of him: one comma parts nobody from what he does, so she is told to.
       for (const t of tokens) {
         const comma = tokens[t.id], verb = tokens[t.head - 1], between = tokens.slice(t.id + 1, t.head - 1);
-        if (t.deprel === 'nsubj' && /^(?:NOUN|PROPN)$/.test(t.upos) && comma?.form === ',' && verb?.upos === 'VERB' && verb.id > comma.id && headword(verb.form, 'verb') === word(verb.form) && !samePast.test(word(verb.form)) &&
+        if (t.deprel === 'nsubj' && (/^(?:NOUN|PROPN)$/.test(t.upos) || /^(?:you|every(?:one|body))$/.test(word(t.form))) && comma?.form === ',' && verb?.upos === 'VERB' && verb.id > comma.id && headword(verb.form, 'verb') === word(verb.form) && !samePast.test(word(verb.form)) &&
             between.length && between.every(v => v.head === verb.id && (v.upos === 'ADV' || /^(?:do|n['’]t|not)$/i.test(v.form))) && tokens.at(-1).form !== '?' &&
             tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT)$/.test(v.upos) || v.head === t.id && v.deprel === 'nmod:poss') && !kids(t).some(v => v.id > t.id && v.upos !== 'PUNCT')) t.deprel = 'vocative';
       }
