@@ -1633,6 +1633,16 @@
         // Who's Captain Finch? The parser hangs him from who, but be has both.
         const asked = head?.deprel === 'nsubj' && /^(?:who|what)$/i.test(head.form) && tokens[head.head - 1];
         if (t.deprel === 'nsubj' && asked && t.id > asked.id && (be.test(word(asked.form)) || clitic.test(word(asked.form)))) t.head = asked.id;
+        // Which is why the best thing is sleep: a second be has a subject of its own, and what follows it is said of that one.
+        const again = kids(t).filter(v => v.deprel === 'cop').slice(1).at(-1), own = again && again.id > t.id && kids(t).findLast(v => v.deprel === 'nsubj' && v.id > t.id && v.id < again.id);
+        const said = own && kids(t).find(v => v.id > again.id && /^(?:NOUN|PROPN|PRON|ADJ|NUM)$/.test(v.upos));
+        if (said) for (const v of [again, own]) v.head = said.id;
+        // He's not like... most.
+        const most = t.deprel === 'compound:prt' && word(t.form) === 'like' && kids(t).find(v => v.id > t.id && v.upos !== 'PUNCT');
+        if (most) {
+          Object.assign(most, {upos: 'PRON', head: t.head, deprel: 'obl'});
+          Object.assign(t, {upos: 'ADP', head: most.id, deprel: 'case'});
+        }
         // What's up? be tells what up says of what.
         if (t.deprel === 'compound:prt' && /^what$/i.test(head.form) && kids(t).some(v => v.deprel === 'cop')) {
           Object.assign(t, {upos: 'ADV', head: head.head, deprel: head.deprel});
