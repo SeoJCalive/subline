@@ -624,6 +624,11 @@ const attested = lookupIndex();
 attested.entries['urgently|adv'] = ['급히'];
 addAdverb(attested,'urgently');
 assert.deepEqual(attested.entries['urgently|adv'],['급히']);
+// Tragically and visibly come from tragic and visible, and lively is an adjective, not live with an ending.
+const derived = lookupIndex();
+Object.assign(derived.entries,{'tragic|adj':['비극적인'],'visible|adj':['선명한'],'live|adj':['생생한'],'lively|adj':['활기찬']});
+for (const [word,senses] of [['tragically',['비극적으로']],['visibly',['선명하게']],['lively',['활기찬']]])
+  assert.deepEqual(headwordSenses(derived,word,new Set(),new Set()),senses,word);
 // Every inflection of a verb without a meaning leads to one root, including those the spelling leaves open.
 for (const [root,forms] of [['yodel','yodels yodeled yodelled yodeling'],['mope','mopes moped moping'],['mop','mops mopped mopping'],
   ['frolic','frolics frolicked frolicking'],['schmooze','schmoozes schmoozed schmoozing'],['teethe','teethes teething'],
