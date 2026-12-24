@@ -1,4 +1,4 @@
-.sl-layer { position:relative; display:grid; justify-items:center; width:max-content; pointer-events:none; font:14px/1.4 sans-serif; color:white; direction:ltr; }
+.sl-layer { position:relative; display:grid; justify-items:center; width:max-content; pointer-events:none; user-select:none; font:14px/1.4 sans-serif; color:white; direction:ltr; }
 .sl-layer:focus { outline:none; }
 .sl-row { position:relative; width:max-content; white-space:pre; padding-inline:12px; padding-block:var(--top) var(--below); text-align:left;
   text-shadow:-1px -1px 1px #000, 1px -1px 1px #000, -1px 1px 1px #000, 1px 1px 1px #000, 0 2px 3px #000;
