@@ -192,6 +192,9 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   // Got elected captain, but got stolen goods.
   const got = (done, noun) => settle(['He','PRON','nsubj',2],['got','VERB','root',0],[done,'VERB','amod',4],[noun,'NOUN','obj',2]).slice(2).map(t => t.deprel + t.head);
   assert.deepEqual([got('elected','captain'),got('fried','chicken')], [['xcomp2','xcomp2'],['amod4','obj2']]);
+  // Will this head forged? has no other verb for will, and Will this head stop? has one.
+  const asked = (...rows) => settle(['Will','AUX','aux',3],['this','DET','det',3],['head','NOUN','root',0],...rows)[2].upos;
+  assert.deepEqual([asked(['forged','VERB','acl',3],['?','PUNCT','punct',3]),asked(['stop','VERB','acl',3],['?','PUNCT','punct',3])], ['VERB','NOUN']);
   // The rope he used to open crates may be a tool. The rope he used to hold, the man he used to help and the bar where he sold drinks are none.
   const employed = (front, more, object) => !!settle([front,'NOUN','root',0],...more ? [[more,'ADV','advmod',4]] : [],['he','PRON','nsubj',more ? 4 : 3],['used','VERB','acl:relcl',1],
     ['to','PART','mark',more ? 6 : 5],['open','VERB','xcomp',more ? 4 : 3],...object ? [['crates','NOUN','obj',more ? 6 : 5]] : []).find(t => t.form === 'used').employed;

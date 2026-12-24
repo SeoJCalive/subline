@@ -450,10 +450,10 @@
       const opens = /^(?:root|parataxis)$/.test(t.deprel) && kids(tokens, t).some(v => /^i?obj$/.test(v.deprel) || v.id > t.id && /^(?:ccomp|advcl|conj)$/.test(v.deprel) || v.deprel === 'advmod' && v.id > t.id && (particle.test(word(v.form)) || direction.test(word(v.form)))) && !kids(tokens, t).some(v => /^(?:nsubj|mark|aux)/.test(v.deprel)) &&
         tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|ADV|ADJ)$/.test(v.upos) || word(v.form) === 'all' || v.upos === 'CCONJ' && /^(?:And|But)$/.test(v.form) || v.deprel === 'vocative' || v.upos === 'VERB' && tokens[v.id].form === ',') && tokens.at(-1).form !== '?' && !progressive(t) &&
         headword(t.form, 'verb') === form && !roots?.get(form)?.some(root => root !== form);
-      // Made out a bit is no command.
+      // Won't that sound strange? has a plain verb, whatever tense Compromise gives it. Made out a bit is no command.
       if (tag(term, 'Verb') && !tag(term, 'Particle')) {
-        const told = !aux && !before && !/Tense|Participle/.test(term.tags) && inflects(form, roots);
-        return told ? {...term, tags: ['Verb', 'PastTense']} : term;
+        const whole = headword(t.form, 'verb') === form, told = !aux && !before && !/Tense|Participle/.test(term.tags) && inflects(form, roots);
+        return aux && helps.test(w) && !tag(term, 'Infinitive') && whole ? {...term, tags: ['Verb', 'Infinitive']} : told ? {...term, tags: ['Verb', 'PastTense']} : term;
       }
       // They fear the king, made him stand, a man waiting outside: a verb by its own words is one, although compromise knows
       // a noun. But a singular subject takes no plain verb (That look between the two of you), and no name is one.
@@ -1396,6 +1396,21 @@
           t.upos = 'VERB';
           Object.assign(before, {upos: 'PRON', deprel: 'nsubj'});
           Object.assign(said, {head: t.id, deprel: 'xcomp'});
+        }
+      }
+      // Won't this look staged?: behind a modal or do one verb has to be a plain one. But Does this work pay well? has pay.
+      if (t.upos === 'NOUN' && before?.head === t.id && before.deprel === 'det' && /^(?:this|that)$/.test(word(before.form)) && index.entries[form + '|verb']) {
+        const no = /^(?:n't|not)$/.test(word(tokens[t.id - 3]?.form ?? '')) ? tokens[t.id - 3] : undefined, aux = tokens[(no ?? before).id - 2], lead = tokens[aux?.id - 2];
+        const verb = tokens.slice(t.id).find(v => /^(?:VERB|AUX|SCONJ|CCONJ|PUNCT)$/.test(v.upos)), state = verb && verb === after && verb.upos === 'VERB' && headword(verb.form, 'verb') !== word(verb.form) ? verb : after?.upos === 'ADJ' ? after : undefined;
+        if (aux?.upos === 'AUX' && helps.test(word(aux.form)) && lead?.upos !== 'PRON' && (state || after?.upos === 'PUNCT')) {
+          const own = [aux, no, before, t, state].filter(Boolean), top = own.find(v => !own.includes(tokens[v.head - 1]));
+          const {head: above, deprel} = top;
+          for (const v of tokens) if (!own.includes(v) && own.includes(tokens[v.head - 1]) && tokens[v.head - 1] !== state) v.head = t.id;
+          Object.assign(t, {upos: 'VERB', head: above, deprel});
+          Object.assign(aux, {head: t.id, deprel: 'aux'});
+          if (no) Object.assign(no, {head: t.id, deprel: 'advmod'});
+          Object.assign(before, {upos: 'PRON', head: t.id, deprel: 'nsubj'});
+          if (state) Object.assign(state, {upos: 'ADJ', head: t.id, deprel: 'xcomp'});
         }
       }
       // It sounds made up to me: so it seems to me, and nobody makes up to anybody.
