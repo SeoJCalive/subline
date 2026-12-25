@@ -1909,6 +1909,7 @@ def check_grammar(ui):
         ('Marcus come here!', '', [('form', 'imperative', 'come', None)]),
         ("Don't lie to me buddy.", '', [('form', 'imperative', "Don't lie", None)]),
         ('They made him captain.', '', [('role', 'subject', 'They', None), ('form', 'simple-past', 'made', None), ('role', 'object', 'him', None), ('role', 'complement', 'captain', None)]),
+        ('Get away from her you creep!', '', [('form', 'imperative', 'Get away', None)]),
         ('Climb right up!', 'Okay, listen,', [('form', 'imperative', 'Climb right up', None)]),
         ('Are you glad you came out?', 'I like it', [('form', 'simple-present', 'Are', None), ('role', 'subject', 'you', None), ('role', 'complement', 'glad', None), ('role', 'subject', 'you', None), ('form', 'simple-past', 'came out', None)]),
     ]

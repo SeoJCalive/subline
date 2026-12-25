@@ -1891,8 +1891,10 @@
 
   // You fool, the door was open! Come here, you little thief. You cowards ran away.: a noun beside you says who you are.
   // Nobody but he and she has a verb in -s, and what the dictionary has only as a noun is no verb either. You run, I walk.
-  // These are both, but as verbs they ask for somebody.
-  const insults = /^(?:baby|bully|butcher|clown|fool|goof|jerk|rat|tease)$/;
+  // These are both, but as verbs they ask for somebody. Behind a command you need no comma to be called something, Get away from me
+  // you creep!, unless the command asks for a clause: Trust me you win.
+  const insults = /^(?:baby|bully|butcher|clown|creep|fool|freak|goof|jerk|rat|tease)$/;
+  const asksClause = /^(?:believe|bet|call|feel|guess|hear|hope|imagine|know|make|mean|promise|remember|say|see|show|suppose|swear|tell|think|trust|wish)$/;
   function settleYou(tokens, index) {
     const kids = v => tokens.filter(d => d.head === v.id);
     for (const you of tokens) {
@@ -1901,9 +1903,12 @@
       while ((noun.upos === 'ADJ' || noun.deprel === 'amod') && /^(?:ADJ|NOUN|VERB|PROPN)$/.test(tokens[noun.id]?.upos)) noun = tokens[noun.id];
       const form = word(noun.form), before = tokens[you.id - 2], next = tokens[noun.id], described = noun.id > you.id + 1;
       const known = pos => !!index.entries[form + '|' + pos] || !!index.forms[form + '|' + pos], many = /^(?:people|folks|men|women|children|lot)$/.test(form) || !!index.forms[form + '|noun'] && /s$/.test(form);
-      if (!/^(?:NOUN|VERB|PROPN)$/.test(noun.upos) || noun.upos === 'PROPN' && /^\p{Lu}/u.test(noun.form) || noun.upos === 'VERB' && (/ing$/.test(form) || /(?:ed|in)$/.test(form) && !known('noun')) || !known('noun') && (known('verb') || known('adj') || known('adv'))) continue;
+      if (!/^(?:NOUN|VERB|PROPN)$/.test(noun.upos) && !(noun.upos === 'ADJ' && known('noun') && !known('adj')) || noun.upos === 'PROPN' && /^\p{Lu}/u.test(noun.form) || noun.upos === 'VERB' && (/ing$/.test(form) || /(?:ed|in)$/.test(form) && !known('noun')) || !known('noun') && (known('verb') || known('adj') || known('adv'))) continue;
       const opens = !before || /^(?:PUNCT|INTJ|CCONJ)$/.test(before.upos), ends = !next || next.upos === 'PUNCT';
-      const called = opens && ends && before?.upos !== 'CCONJ' && (described && noun.upos !== 'VERB' || many || !known('verb') || insults.test(form));
+      const main = !opens && ends && !/^(?:wh|how)/.test(word(before.form)) && !(before.head === noun.id && before.deprel === 'obj' && known('verb')) && !/^(?:VERB|AUX|ADP|SCONJ|DET|PART)$/.test(before.deprel === 'compound:prt' || before.deprel === 'case' && before.head > you.id ? '' : before.upos) && tokens.slice(0, you.id - 1).find(v => /^(?:VERB|AUX)$/.test(v.upos));
+      const ordered = main && headword(main.form, 'verb') === word(main.form) && !asksClause.test(word(main.form)) && !kids(main).some(v => /^(?:nsubj|expl|mark)/.test(v.deprel) && v.id < main.id);
+      const behind = main && !tokens.slice(0, you.id - 1).some(v => v.deprel === 'mark' && v.upos === 'SCONJ') && (many || !known('verb') || described && noun.upos === 'NOUN' || insults.test(form) && before.upos !== 'NOUN' || (ordered || tokens[noun.id]?.form === '!') && (insults.test(form) || isPerson({...noun, upos: 'NOUN'})));
+      const called = behind || opens && ends && before?.upos !== 'CCONJ' && (described && noun.upos !== 'VERB' || many || !known('verb') || insults.test(form));
       const joined = !ends && many && noun.upos === 'NOUN' && /^nsubj|^(?:det|nmod)/.test(you.deprel) && (you.head === noun.id || you.head === noun.head);
       if (!called && !joined) continue;
       const run = tokens.slice(you.id - 1, noun.id);
@@ -1912,11 +1917,14 @@
         Object.assign(you, {head: noun.id, deprel: 'det'});
         continue;
       }
-      const top = topOf(tokens, run) ?? noun, above = tokens[top.head - 1], {head, deprel} = top;
+      const top = topOf(tokens, run) ?? noun, {head, deprel} = top;
       const rest = tokens.filter(v => !run.includes(v) && run.includes(tokens[v.head - 1]));
-      const clause = above ?? rest.find(v => v.upos !== 'PUNCT' && v.upos !== 'INTJ' && v.id > noun.id);
+      let above = tokens[head - 1], steps = 0;
+      while (behind && above && !/^(?:VERB|AUX)$/.test(above.upos) && above.head && steps++ < tokens.length) above = tokens[above.head - 1];
+      const clause = above ?? rest.find(v => v.upos !== 'PUNCT' && v.upos !== 'INTJ' && (behind || v.id > noun.id));
       if (!above && clause) Object.assign(clause, {head: 0, deprel: 'root'});
-      for (const v of rest) if (v !== clause && clause) v.head = clause.id;
+      for (const v of rest) if (v !== clause && clause) Object.assign(v, {head: clause.id}, v === before && v.deprel === 'case' && {deprel: 'compound:prt'});
+      for (const v of behind && clause ? kids(clause) : []) if (v.deprel === 'iobj' && !kids(clause).some(d => d.deprel === 'obj' && !run.includes(d))) v.deprel = 'obj';
       Object.assign(noun, {upos: 'NOUN'}, clause ? {head: clause.id, deprel: 'vocative'} : {head, deprel});
       for (const v of run) if (v !== noun) Object.assign(v, {head: noun.id, deprel: v === you ? 'det' : 'amod'});
     }
