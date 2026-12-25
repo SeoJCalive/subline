@@ -270,7 +270,7 @@ async function integration() {
   ], 'role'), [['subject', [[6, 9]]]]);
   assert.deepEqual(only('Who is there?', [
     ['Who', 'PRON', 2, 'nsubj'], ['is', 'VERB', 0, 'root'], ['there', 'PRON', 2, 'expl'],
-  ], 'role'), [['subject', [[0, 3]]]]);
+  ], 'role'), [['subject', [[0, 3]]], ['complement', [[7, 12]]]]);
   assert.deepEqual(only("Who's she?", [
     ['Who', 'PRON', 2, 'nsubj'], ["'s", 'VERB', 0, 'root'], ['she', 'PRON', 2, 'nsubj'],
   ], 'role'), [['complement', [[0, 3]]], ['subject', [[6, 9]]]]);

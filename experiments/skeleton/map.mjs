@@ -1114,8 +1114,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         add(null, [t, next]);
       }
       if (base(t) === 'expl' && surface(t) === 'there' && kids(t).some(d => d.deprel === 'nsubj')) {
-        // Was she there?: the parser hangs her on there, which is the place she was.
-        add('adverbial', [t]);
+        // Was she there?, Who was there with you?: the parser hangs her on there, which is the place she was.
+        add(be.test(surface(tokens[t.id - 2] ?? t)) ? 'complement' : 'adverbial', [t]);
       } else if (base(t) === 'expl' && surface(t) === 'there') {
         const [head, nsubj] = postponed(tokens[t.head - 1]);
         // There exists no cure, Down in the valley there lies a village: with somebody or something not known yet, other verbs
@@ -1130,7 +1130,9 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         const placed = subject && subject.start < t.start;
         // In "there she stood" and "there goes the bus", there denotes a place. In There's a bug and Is there a bug?
         // it only holds the place of the subject, which is the noun that be agrees with.
-        add(!t.holds && subject && (!existential || placed || subject.start < head.start) ? 'adverbial' : null, [t]);
+        // Who was there? asks who was at that place, but How many are there? and What's there to see? how much or what there is.
+        const present = !t.holds && placed && be.test(surface(head)) && head.id < t.id;
+        add(present ? /^(?:how|what)$/.test(surface(phrase(subject)[0])) ? null : 'complement' : !t.holds && subject && (!existential || placed || subject.start < head.start) ? 'adverbial' : null, [t]);
         if (subject) add('subject', phrase(subject));
       }
       // What I need is a drink, That's what I mean: what is named by its place in its own clause.
@@ -1233,6 +1235,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     // Play it safe, However cold it gets: an adjective on a verb tells how somebody or something is, or gets. But You sure look fine.
     const describes = t => {
       const verb = tokens[t.head - 1], word = surface(verb ?? t);
+      // Stay where you are, but where it rains: with a be of its own and nothing else said, where is what somebody is.
+      if (surface(t) === 'where') return [verb, ...kids(t)].some(d => d && be.test(surface(d)) && d.id > t.id && /^(?:VERB|AUX)$/.test(d.upos) && !/^(?:aux|cop)/.test(d.deprel) && tokens.slice(t.id, d.id - 1).some(s => /^nsubj/.test(s.deprel)));
       return t.upos === 'ADJ' && verb?.upos === 'VERB' && (t.id > verb.id || /^(?:how|however)$/.test(surface(phrase(t)[0]))) &&
         (linking.test(word) && !/^go/.test(word) ? !kids(verb).some(d => base(d) === 'obl' && d.id > verb.id && d.id < t.id) : !flat.test(surface(t)));
     };
