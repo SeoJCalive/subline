@@ -1167,6 +1167,9 @@ async function integration() {
     [['subject', 'She'], ['indirect-object', 'the neighbors'], ['object', 'a pie']]);
   assert.deepEqual(spoken('They call him Bob.', [['They', 'PRON', 2, 'nsubj'], ['call', 'VERB', 0, 'root'], ['him', 'PRON', 2, 'obj'], ['Bob', 'PROPN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']]),
     [['subject', 'They'], ['object', 'him'], ['complement', 'Bob']]);
+  // For him to say takes the one who says it as a preposition does.
+  assert.deepEqual(only('It is hard for him to say no.', [['It', 'PRON', 3, 'expl'], ['is', 'AUX', 3, 'cop'], ['hard', 'ADJ', 0, 'root'], ['for', 'SCONJ', 7, 'mark'], ['him', 'PRON', 7, 'nsubj'],
+    ['to', 'PART', 7, 'mark'], ['say', 'VERB', 3, 'csubj'], ['no', 'INTJ', 7, 'obj']], 'chunk').filter(([name]) => name === 'prepositional-phrase'), [['prepositional-phrase', [[11, 18]]]]);
 }
 
 integration().then(() => console.log('Verb, expression, and dependency integration rules passed.')).catch(error => {

@@ -494,6 +494,18 @@ function settleGive(tokens, text) {
   }
 }
 
+// It's hard for him to say no, a chance for her to win: for takes the one who does it, as any preposition does, and to says what is done.
+function settleFor(tokens) {
+  for (const f of tokens) {
+    const verb = tokens[f.head - 1], to = verb && tokens.find(d => d.head === verb.id && d.id > f.id && d.id < verb.id && base(d) === 'mark' && surface(d) === 'to');
+    if (surface(f) !== 'for' || base(f) !== 'mark' || verb?.upos !== 'VERB' || !to) continue;
+    const between = tokens.slice(f.id, to.id - 1), who = between.find(d => between.every(c => c === d || under(tokens, c, d)));
+    if (!who || !nominal.test(who.upos) || /^(?:expl|nsubj:pass)$/.test(who.deprel) || !/^(?:nsubj|nmod|obl|obj|iobj)/.test(who.deprel)) continue;
+    Object.assign(f, {head: who.id, deprel: 'case', upos: 'ADP'});
+    if (base(who) === 'nsubj') who.deprel = 'obl';
+  }
+}
+
 // What are you talking about?, Who do these boots belong to?: what is asked is the object of the preposition left at the end.
 function settleLeft(tokens) {
   for (const t of tokens) {
@@ -993,6 +1005,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     settleLeft(tokens);
     settleSpan(tokens);
     settleGive(tokens, text);
+    settleFor(tokens);
     // No two words may hang from each other below, where phrases are gathered from the top down.
     for (const t of tokens) if (under(tokens, t, t)) {
       const root = tokens.find(d => !d.head);
