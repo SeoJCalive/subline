@@ -601,6 +601,10 @@
       return consent.test(rest) || !lacks(t, tokens) && !/,\s*(?:i|(?:do|does|did|have|has|am|are|is|was|were)(?:n['’]t)?)\s+\w+\s*\?$/i.test(rest) &&
         (/^(?:VERB|AUX)$/.test(behind.upos) || /^(?:who|what|which|where|when|why|how)$/.test(word(behind.form)) || tokens.slice(comma.id).some(v => v.deprel === 'nsubj' && v.head > comma.id));
     };
+    // Pass me the salt? and Run those prints again? are asked of somebody: a verb with nobody to give to or a definite thing to do
+    // it to. Want some salt? and See her? only leave out Do you, and so does any verb of liking or knowing.
+    const requests = (t, tokens) => !lacks(t, tokens) && !feels.test(word(t.form)) && kids(tokens, t).some(v => v.id > t.id && (v.deprel === 'iobj' || /^(?:obj|obl)$/.test(v.deprel) && /^(?:me|us)$/.test(word(v.form)) || v.deprel === 'obj' &&
+      kids(tokens, v).some(d => d.deprel === 'nummod' || d.deprel === 'nmod:poss' || d.deprel === 'det' && !/^(?:an?|some|any|no)$/.test(word(d.form)))));
     // My son, never forget this.
     const aside = (v, tokens) => /^(?:vocative|discourse)$/.test(v.deprel) || tokens[v.head - 1]?.deprel === 'vocative';
     // He lied, so just go. If he asks, never tell him. Behind so, and behind a clause with its own subject, a command begins
@@ -714,7 +718,7 @@
           && !tokens.some(v => v.head === t.id && /^(?:nsubj|aux)/.test(v.deprel)) && text.endsWith('?')) return 'imperative';
       const asked = ahead(t, t, tokens);
       if ((label === 'simple-present' || label === 'simple-past' && samePast.test(word(t.form))) && t.upos === 'VERB' && (asked.behind || mainClause(t)) && headword(t.form, 'verb') === word(t.form) &&
-          (t.cry || word(prev?.form ?? '') === 'please' || tokens.at(-1).form === '?' && urges(t, tokens)) && !kids(tokens, t).some(v => v.id < t.id && (/^nsubj/.test(v.deprel) || auxiliary(v))) &&
+          (t.cry || word(prev?.form ?? '') === 'please' || tokens.at(-1).form === '?' && (urges(t, tokens) || requests(t, tokens))) && !kids(tokens, t).some(v => v.id < t.id && (/^nsubj/.test(v.deprel) || auxiliary(v))) &&
           (asked.behind || /^\p{Lu}/u.test(tokens.find(v => /^\p{L}/u.test(v.form)).form)) && asked.leading.every(v => /^(?:ADV|PUNCT|INTJ|CCONJ)$/.test(v.upos) || aside(v, tokens))) return 'imperative';
       // Are laid in spring and guarded by the male, has eaten and left, can sing and dance: a verb that is joined to another one
       // shares what stands before it. So does one that is joined behind did, to or let: Did he stop and ask?, to sit and think.
