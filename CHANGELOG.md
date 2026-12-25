@@ -34,7 +34,7 @@
 - 뜻: `He was born here.`의 `born`은 `태어난`, `I'm used to it.`과 `She's used to working late.`의 `used`는 `익숙한`으로 나옵니다. `e-mail`은 `email`, `make-up`은 `makeup`처럼 붙여 쓰는 단어로 읽고 담습니다.
 - 시제 이름과 뜻: 습관인지 도구인지 가릴 수 없는 `the knife he used to cut it`에는 `과거 습관`을, 일어나지 않은 일인 `If I had known`에는 `그보다 더 전에`를 붙이지 않습니다. `be gone`에도 뜻을 붙이지 않습니다. `They come in from Rockford to play.`의 `to play`에 `to부정사`가 붙습니다.
 - 뜻: `Get over here!`, `Come up here.`처럼 어디로 오라는 말에 `극복하다`, `생기다` 같은 구동사 뜻을 붙이지 않습니다.
-- 끊어 읽기와 이름: `Thanks for joining us.`의 `for`와 `joining`을 끊지 않고 `for joining`을 `동명사구`로 부릅니다. `Have you ever heard of it?`에 `I have not.`이라고 답하면 `have not`은 `현재완료`입니다. `Get back here!`와 `Did you get your bag back?`에 밑줄과 `돌아오다`, `되찾다`가 붙습니다.
+- 끊어 읽기와 이름: `Thanks for joining us.`의 `for`와 `joining`을 끊지 않고 `for joining`을 `동명사구`로 부릅니다. `Have you ever heard of it?`에 `I have not.`이라고 답하면 `have not`은 `현재완료`입니다. `Did you get your bag back?`에 밑줄과 `되찾다`가 붙습니다.
 - 문장 구조의 이름: `There's a bug in my soup.`, `Is there a bug?`처럼 무엇이 있다고 말하는 문장에서는 `there`가 아니라 `a bug`에 `주어`가 붙습니다. `Is there going to be a problem?`의 시제는 `미래`로 묶이고, `There were only three left.`의 `left`에는 `주어`가 붙지 않습니다.
 - 끊어 읽기: `Thank you`, `Excuse me`, `See you`, `Nice to meet you` 같은 인사말은 `/`와 이름 없이 한 덩어리로 둡니다. `I / love / you`나 `I / want / to thank / you`는 그대로 나눕니다.
 - 끊어 읽기와 이름: `I made it all up.`의 `it all`, `in room four`, `a fish that size`, `which one`, `a slow, but steady, pulse`, `down in the cellar`, `all the way to the station`을 저마다 한 덩어리로 둡니다. `Why is the boat here?`의 `here`와 `You're supposed to be asleep.`의 `asleep`은 보어이고, `What are you talking about?`의 `What`에 `목적어`가 붙습니다.
@@ -163,6 +163,9 @@
 - `Come here buddy.`, `Marcus wait!`, `Get away from her you creep!`처럼 쉼표 없이 부른 말을 주어나 목적어로 부르지 않고 따로 끊습니다.
 - `with the window open`의 `with the window`는 `전치사구`이고, `Somebody, I guess, left.`의 `Somebody`와 `Did the girl with the broken arm dance?`의 `the girl`은 `주어`입니다.
 - `What made you change?`의 `you`는 `목적어`, `change`는 `원형부정사`입니다. `Is that blackmail?`의 `that`과 `Nobody's on guard.`의 `Nobody`는 `주어`이고, `We thought the bishop insane.`은 `the bishop`과 `insane`을 나눕니다.
+- `We heard her sneezing.`의 `her`와 `Hugo finds it odd that they lied.`의 `it`은 `목적어`이고, `There they are!`의 `There`는 `부사어`입니다. `There are six days left.`의 `left`는 앞말과 나누어 `분사`로 부릅니다.
+- `Who's finished the test?`에 답한 `Two girls have.`의 `have`는 `현재완료`, `Don't you dare open it!`은 `명령`, `Thought you had left.`의 `Thought`와 `Whoever hit my truck drove off.`의 `hit`은 `과거`입니다.
+- `My only regret is leaving her.`는 `is`와 `leaving`을 나누고, `The catch is, Lionel, you pay.`의 `is`는 뒤의 말과 묶지 않습니다. `on her way up`, `the kids next door`, `nowhere near the river`는 한 덩어리입니다.
 
 ## 0.1.0
 
