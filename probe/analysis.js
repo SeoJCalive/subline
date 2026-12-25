@@ -1309,7 +1309,7 @@
   const clauseMarker = /^that\s+(?=(?:the|a|an|my|your|his|her|its|our|their|this|that|these|those)\b)/i;
   const withoutMarker = (text, [a, b]) => [a + (text.slice(a, b).match(clauseMarker)?.[0].length ?? 0), b];
 
-  function structureSentences(raw, source, prefix) {
+  function structureSentences(raw, source, prefix, last) {
     const sentences = [];
     const notes = [...source.matchAll(/[♩♪♫♬]/g)];
     const speech = (start, end) => {
@@ -1324,7 +1324,8 @@
         }
         from = to;
       }
-      if (end > prefix && part.slice(from).trim()) sentences.push({start: start + from, end, reason: 'unfinished'});
+      // The end of the last turn that is cut off by the cue goes on in the next cue; an earlier turn was broken off by the other speaker.
+      if (end > prefix && part.slice(from).trim()) sentences.push({start: start + from, end, reason: last ? 'no-predicate' : 'unfinished'});
     };
     let start = 0;
     for (let i = 0; i < notes.length; i += 2) {
@@ -2471,7 +2472,7 @@
       const original = (raw.slice(0, prefix) + text.slice(start, start + raw.length - prefix)).split('')
         .map((c, i) => raw[i] === dot || raw[i] === twice ? spaced[i] : c).join('');
       const source = parsed || dictionary ? original : raw;
-      const sentences = structureSentences(raw, original, prefix);
+      const sentences = structureSentences(raw, original, prefix, i === turns.length - 1);
       const sentenceAt = a => sentences.find(sentence => a >= sentence.start && a < sentence.end);
       const pending = [];
       const recordPredicate = a => {

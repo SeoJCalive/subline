@@ -896,8 +896,8 @@ async function integration() {
     'The gate / is / still / wet.', ['simple-present', 'is'], ['subject', 'The gate'], ['complement', 'wet']);
   agree('They gave us both a map.', [['They', 'PRON', 2, 'nsubj'], ['gave', 'VERB', 0, 'root'], ['us', 'PRON', 2, 'iobj'], ['both', 'DET', 3, 'nmod:unmarked'], ['a', 'DET', 6, 'det'], ['map', 'NOUN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']],
     'They / gave / us both / a map.', ['simple-past', 'gave'], ['subject', 'They'], ['indirect-object', 'us both'], ['object', 'a map']);
-  // A line can stop at be, with nothing behind it.
-  assert.deepEqual(only('That is', [['That', 'PRON', 2, 'nsubj'], ['is', 'AUX', 0, 'root']], 'role'), []);
+  // A line can stop at be, with nothing behind it, and still names what it has.
+  assert.deepEqual(only('That is', [['That', 'PRON', 2, 'nsubj'], ['is', 'AUX', 0, 'root']], 'role'), [['subject', [[0, 4]]]]);
   for (const [verb, whole, slashed] of [['go', 'go under', 'They / go under.'], ['row', 'row', 'They / row / under.']])
     agree(`They ${verb} under.`, [['They', 'PRON', 2, 'nsubj'], [verb, 'VERB', 0, 'root'], ['under', 'ADV', 2, 'advmod'], ['.', 'PUNCT', 2, 'punct']], slashed, ['simple-present', whole], ['subject', 'They']);
   // Guess what is a cry, and still a sentence: whoever is called behind it stands apart.
@@ -1090,11 +1090,11 @@ async function integration() {
     ['Slow down.'], ["Let's get him back on his feet."], ['He is... close.'],
     ['[door closes] He is nearby.”'], ['upstairs with the doctors.', 'He is...'],
     ['♪ I need a sex education right away ♪ He is upstairs.'],
+    ["As I'm sure you all know,"], ['I guess that...'], ['I was there—'], ['I was there…'],
   ]) assert.ok(shown(text, {previousCue}).length, text);
   for (const text of [
     'Very good.', 'No vulnerability.', 'A malignant tumor.', '-How often?\n-All the time.',
-    "As I'm sure you all know,", 'I guess that...', 'lawfully begotten,\nthe dignities of Baron Greenwich,',
-    '♪ I need a sex education right away ♪', '[crowd cheering outside]', 'I was there—', 'I was there…',
+    'lawfully begotten,\nthe dignities of Baron Greenwich,', '♪ I need a sex education right away ♪', '[crowd cheering outside]',
     'Painting the wall.', 'To leave now.', 'Gone home.',
   ]) assert.deepEqual(shown(text), [], text);
 
@@ -1114,7 +1114,7 @@ async function integration() {
   const previous = "I'm happy to say the procedure went well,";
   const current = "and that His Majesty's immediate\npost-operative condition is satisfactory.";
   const subject = "His Majesty's immediate\npost-operative condition";
-  assert.deepEqual(shown(previous), []);
+  assert.ok(shown(previous).length);
   const carried = prepareUtterances(current, previous)[0].text;
   const carriedParse = parse(carried, [
     ['I', 'PRON', 3, 'nsubj'], ["'m", 'AUX', 3, 'cop'], ['happy', 'ADJ', 0, 'root'],
@@ -1136,7 +1136,7 @@ async function integration() {
   const mixed = `${noPredicate} Slow down.`;
   const tree = parse(mixed, [...fragment, ...command]).map(({tokens}) => ({tokens}));
   assert.deepEqual(shown(noPredicate, {parse: [parse(noPredicate, fragment)], mapDependencies}), []);
-  assert.deepEqual(shown('Slow down...', {parse: [parse('Slow down...', command)], mapDependencies}), []);
+  assert.ok(shown('Slow down...', {parse: [parse('Slow down...', command)], mapDependencies}).length);
   assert.ok(shown(mixed, {parse: [tree], mapDependencies}).every(({ranges}) => ranges[0][0] > noPredicate.length));
   assert.ok(shown(mixed, {parse: [tree], mapDependencies}).some(({kind}) => kind === 'chunk'));
   // Survive and have take a stretch of time, give in one morning says when, and a ship flies itself.
