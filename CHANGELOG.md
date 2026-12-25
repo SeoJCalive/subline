@@ -167,6 +167,9 @@
 - `We heard her sneezing.`의 `her`와 `Hugo finds it odd that they lied.`의 `it`은 `목적어`이고, `There they are!`의 `There`는 `부사어`입니다. `There are six days left.`의 `left`는 앞말과 나누어 `분사`로 부릅니다.
 - `Who's finished the test?`에 답한 `Two girls have.`의 `have`는 `현재완료`, `Don't you dare open it!`은 `명령`, `Thought you had left.`의 `Thought`와 `Whoever hit my truck drove off.`의 `hit`은 `과거`입니다.
 - `My only regret is leaving her.`는 `is`와 `leaving`을 나누고, `The catch is, Lionel, you pay.`의 `is`는 뒤의 말과 묶지 않습니다. `on her way up`, `the kids next door`, `nowhere near the river`는 한 덩어리입니다.
+- `Who is?`의 `Who`는 `주어`이고, `Where's Will?`과 `What did Will say?`의 `Will`도 `주어`입니다. `Leave it where it is.`의 `where`, `Who was there?`의 `there`, `The bear got closer.`의 `closer`는 `보어`입니다. `I'd tell you if I knew.`의 `you`는 `목적어`, `Tell me if it hurts.`의 `me`는 `간접목적어`입니다.
+- `We are to leave.`는 `are`와 `to leave`를 나누고, `She's, like, following me.`의 `'s`와 `following`은 함께 `현재진행`입니다. `the best of the wine`, `instead of running`, `a do-it-yourself kit`, `Goddamn it`, `Martha dear`는 한 덩어리입니다.
+- `Long before he came`은 `Long`과 `before`를 나누고, `for there to be snow`의 `for there`는 한 덩어리입니다. `Not to mention the cost.`의 `the cost`는 `목적어`, `next to impossible`은 `보어`, `What is it you want?`의 `What`은 `보어`입니다.
 
 ## 0.1.0
 

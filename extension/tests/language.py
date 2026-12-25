@@ -1990,8 +1990,10 @@ def check_grammar(ui):
         .filter(n => n.nodeType === 3 || n.matches('[aria-pressed],.sl-slash')).map(n => n.textContent).join(''));
       root.remove();
       return out;
-    }""", ['She said, "We won."',"Leave 'em outside.",'She closed the gate.','Is he "dead"?','But I-I tried.'])
-    assert drawn == ['She /said, /"We /won."',"Leave /'em /outside.",'She /closed /the gate.','Is /he /"dead"?','But /I-I /tried.'], drawn
+    }""", ['She said, "We won."',"Leave 'em outside.",'She closed the gate.','Is he "dead"?','But I-I tried.',
+      'Goddamn it, we lost.','Martha dear, sit down.',"It's rare for there to be snow."])
+    assert drawn == ['She /said, /"We /won."',"Leave /'em /outside.",'She /closed /the gate.','Is /he /"dead"?','But /I-I /tried.',
+      'Goddamn it, /we /lost.','Martha dear, /sit down.',"It's /rare /for there /to be /snow."], drawn
     # Without a dictionary the structure and the slashes stay, and only the meanings are missing.
     bare = ui.evaluate("""async lines => {
       const locale = await import('./locales/ko.mjs');
