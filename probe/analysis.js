@@ -927,6 +927,8 @@
         if (/^(?:now|then)$/.test(word(a.form)) && /^(?:PUNCT|CCONJ|INTJ)$/.test(lead) && !(word(a.form) === 'now' && lead === 'CCONJ' && tokens.slice(0, a.id - 1).some(d => d.upos === 'VERB'))) return false;
         // Rarely does she ask: ahead of an auxiliary and of whoever asks, it stands by itself. This alone will do.
         if (auxiliary(v) && inverted(tokens, v, tokens[v.head - 1])) return false;
+        // You are not to speak: this not belongs to are.
+        if (word(a.form) === 'not' && be.test(word(tokens[a.id - 2]?.form ?? ''))) return false;
         if (a.head === v.id || auxiliary(v) && a.head === v.head) return !/^(?:so|neither|nor|most|alone)$/.test(word(a.form));
         a = tokens[a.head - 1];
       }
@@ -2167,6 +2169,13 @@
           for (const v of kids(t)) if (v.deprel === 'cc') v.head = head.id;
           t.deprel = 'nsubj';
         }
+        // We are to leave: this be helps no other verb, as in Are we to leave? I am to be his heir has two of them, each with a place of its own.
+        const to = /^(?:aux|cop)$/.test(t.deprel) && (be.test(word(t.form)) || clitic.test(word(t.form))) && kids(head).find(v => v.deprel === 'mark' && word(v.form) === 'to' && v.id > t.id);
+        if (to && kids(head).some(v => v.deprel === 'cop' && v.id > to.id) && !kids(head).some(v => v.deprel === 'expl')) {
+          for (const v of kids(head)) if (v.id < to.id && !(v.deprel === 'advmod' && v.id > t.id)) v.head = t.id;
+          Object.assign(t, {upos: 'VERB', head: head.head, deprel: head.deprel});
+          Object.assign(head, {head: t.id, deprel: 'xcomp'});
+        } else if (to) t.deprel = 'cop';
         // Lars finds it odd that they lied: what holds the place of a clause behind the verb is what the verb takes.
         if (t.deprel === 'expl' && word(t.form) === 'it' && head.id < t.id && head.upos === 'VERB') t.deprel = 'obj';
         // Don't you dare jump: dare is what nobody may do, and jump follows it.
