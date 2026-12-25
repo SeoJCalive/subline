@@ -2,6 +2,7 @@
 
 ## 미출시
 
+- `That's so messed up.`, `I was so fucked up.`, `He's all fucked up.`처럼 `so`, `too`, `very`, `really`나 `all`이 앞에 붙은 `messed up`, `fucked up` 같은 말은 be가 제 시제로 나오고 분사 쪽이 `보어`입니다. 전에는 `수동`으로 나왔습니다. `He was beaten up by them.`처럼 한 사람이 한 일이면 `수동`이 그대로입니다. 앞에 아무 말도 없는 `It's fucked up.`은 일로도 상태로도 읽혀 가르지 못해 `수동`으로 둡니다.
 - `Tell me why.`, `Show me how.`, `She told us when.`처럼 받는 사람 뒤에 의문부사 하나만 오면 받는 사람이 `간접목적어`입니다. 전에는 `목적어`로 나왔습니다. `Tell me.`와 `Call me later.`의 받는 사람은 그대로 `목적어`입니다.
 - 마침표 없이 다음 자막으로 이어지거나 말이 끊긴 줄에도 동사가 있으면 문장 구조와 `/`가 나옵니다. 전에는 `She has two sons in the Navy`처럼 끝부호가 없는 줄이 비어 있었습니다.
 - 학습 자막이 넷플릭스의 이동 막대와 단추를 덮지 않고, 조작부가 나와도 자리를 옮기지 않습니다. 음성·자막 메뉴, 회차 목록, 일시정지 광고가 뜨면 원래 자막처럼 그 뒤로 갑니다.
