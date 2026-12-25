@@ -83,6 +83,21 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['Shortly after midnight, the bell rang.', 'prepositional-phrase', 'Shortly after midnight'],
     ['It was an old, but not useless, trick.', 'complement', 'an old, but not useless, trick'],
     ['She told us all about the wreck.', 'prepositional-phrase', 'all about the wreck'],
+    ['How come nobody told the pilot?', 'adverbial', 'How come'],
+    ['How come the gate is still open?', 'subject', 'the gate'],
+    ['Why not just paint the fence?', 'adverbial', 'Why not'],
+    ['By the time the ferry left, it was dark.', 'conjunction', 'By the time'],
+    ['She sneezes every time the cat walks in.', 'conjunction', 'every time'],
+    ['She remembers the moment her son left.', 'object', 'the moment'],
+    ['According to the baker, the oven is broken.', 'prepositional-phrase', 'According to the baker'],
+    ['Eat the soup or something bad will happen.', 'object', 'the soup'],
+    ['Read chapters 3 through 8.', 'object', 'chapters 3 through 8'],
+    ['The museum is open Monday through Friday.', 'adverbial', 'Monday through Friday'],
+    ['The trip takes two to three weeks.', 'object', 'two to three weeks'],
+    ['The storm will pass, one way or another.', 'adverbial', 'one way or another'],
+    ['The bakery ran out of flour.', 'verb', 'ran out'],
+    ['The thief ran out of the bakery.', 'prepositional-phrase', 'out of the bakery'],
+    ['See those two over there?', 'adverbial', 'over there'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
     const annotation = tag(name ?? '', phrase, source);
@@ -104,8 +119,20 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['The tea is weak, but hot, Father.', 'but'],
     ['He grew up in the attic.', 'in the attic'],
     ['The war is over in Europe.', 'in Europe'],
+    ['How did the guests come here?', 'come'],
+    ['The boxer counted ten through the window.', 'through'],
+    ['Did the choir sing or something?', 'or something'],
+    ['The rope is strong, but what about the ladder?', 'what about'],
   ]) {
     const { boundary } = await analyze(source), at = source.indexOf(after);
     assert.ok(boundary.includes(`/@${at}:${at}`), JSON.stringify({source, boundary}));
+  }
+  // What only trails off or asks along has no name, and no slash inside.
+  for (const [source, phrase] of [
+    ['Did the choir sing or something?', 'or something'],
+    ['The rope is strong, but what about the ladder?', 'what about the ladder'],
+  ]) {
+    const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase), end = start + phrase.length;
+    assert.ok(![...chunk, ...boundary].some(c => c.split('@')[1].split('+').some(r => r.split(':').some(at => start < at && at <= end))), JSON.stringify({source, chunk, boundary}));
   }
 });

@@ -9,6 +9,9 @@ const subjectPronoun = /^(?:i|you|he|she|it|we|they|this|that|these|those|there)
 const direction = /^(?:up|out|off|on|in|away|back|over|around|down|along|by|through|together|apart|aside|ahead|forward)$/;
 const limit = /^(?:just|only|even|not|almost|nearly|about|exactly|precisely|quite|merely|roughly|hardly|barely|right|straight|halfway|midway|far|deep|high|way|all|more)$/;
 const localDirection = /^(?:up|down|in|out|over|back|around)$/;
+const day = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december)$/;
+// Places that take no article: somebody runs out of them, but nobody has none left.
+const bare = /^(?:town|school|church|bed|class|court|jail|prison|camp|bounds|range|reach|sight|control|hiding)$/;
 // What one tells or asks can follow as a sentence in place of a second object. Him in tell him to go is an object, as in want him to go.
 const tells = /^(?:tell|told|ask|promis|show|teach|taught)/;
 const title = /^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Rev|St|Sgt|Cpl|Pvt|Lt|Capt|Cmdr|Maj|Col|Gen|Adm|Gov|Sen|Rep|Det|Sir|Dame|Lord|Lady|Captain|Colonel|General|President|King|Queen)$/;
@@ -495,7 +498,87 @@ function settleFixed(tokens, text, listedParticle) {
     const word = surface(t), after = tokens[next.id], head = tokens[t.head - 1];
     const third = form => after && surface(after) === form && spaced(text, next, after);
     const nextTo = surface(next);
-    if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
+    const kids = d => tokens.filter(c => c.head === d.id);
+    if (word === 'how' && nextTo === 'come') {
+      // How come nobody told me?: come asks why, and whatever the parser hangs from it belongs to the clause behind it.
+      const verbal = d => /^(?:VERB|AUX)$/.test(d.upos) && !/^(?:aux|cop)/.test(d.deprel) || kids(d).some(c => base(c) === 'cop');
+      const own = tokens.filter(d => d.id > next.id && (d.head === t.id || d.head === next.id) && d.upos !== 'PUNCT');
+      const clause = next.head > next.id ? tokens[next.head - 1] : own.find(verbal) ?? own.find(d => be.test(surface(d)));
+      const {head: outer, deprel} = next.head === t.id ? t : next;
+      if (clause && clause !== tokens[outer - 1]) Object.assign(clause, {head: outer, deprel}, clause.upos === 'AUX' && base(clause) === 'cop' && {upos: 'VERB'});
+      for (const d of tokens) if (clause && d !== t && d !== next && d !== clause && (d.head === t.id || d.head === next.id))
+        Object.assign(d, {head: clause.id}, surface(d) === 'there' && be.test(surface(clause)) && {upos: 'PRON', deprel: 'expl'});
+      // How come?
+      const above = clause?.id ?? outer;
+      Object.assign(t, {head: above, deprel: above ? 'advmod' : 'root', upos: above ? 'ADV' : 'INTJ'});
+      attach(t, next);
+      next.upos = 'ADV';
+    } else if (word === 'why' && nextTo === 'not' && head?.id > next.id && next.head === head.id && !kids(head).some(d => /^(?:nsubj|expl|csubj)/.test(d.deprel))) {
+      // Why not ask her? But I know why not everyone came.
+      attach(t, next);
+    } else if (/^(?:what|how)$/.test(word) && nextTo === 'about' && base(next) === 'case' && next.head > next.id && (t.head < t.id || under(tokens, t, tokens[next.head - 1])) &&
+        /^(?:PUNCT|CCONJ|ADV)$/.test(tokens[t.id - 2]?.upos ?? 'PUNCT')) {
+      // He's safe, but what about the money in the car?: without a verb, all of it is one question.
+      const noun = tokens[next.head - 1], so = tokens[t.id - 2];
+      const inside = d => d === noun || !!d && /^(?:det|amod|nummod|compound|flat|fixed|nmod|case|cc|conj|advmod|appos)$/.test(base(d)) && !(base(d) === 'conj' && !nominal.test(d.upos)) && inside(tokens[d.head - 1]);
+      if (t.head > t.id || !noun.head) t.head = noun.head;
+      let end = noun.id;
+      while (tokens[end] && inside(tokens[end])) end++;
+      if (surface(so ?? t) === 'so') Object.assign(so, {upos: 'CCONJ', deprel: 'cc'});
+      Object.assign(t, {upos: 'INTJ', deprel: 'discourse'});
+      for (const d of tokens) if (d.id < t.id && d.head === noun.id) d.head = t.id;
+      attach(t, ...tokens.slice(t.id, end));
+    } else if (word === 'or' && /^(?:something|anything|whatever|what)$/.test(nextTo) && next.deprel === 'conj' && (!after || /^(?:PUNCT|CCONJ|SCONJ)$/.test(after.upos)) &&
+        (tokens[next.head - 1]?.upos === 'VERB' || base(tokens[next.head - 1] ?? t) === 'xcomp' && /ing$/i.test(tokens[next.head - 1].form))) {
+      // Did you fall or something? But Eat or something bad will happen.
+      // Go dancing or something: with the rest behind it, the parser takes the dancing for a thing.
+      tokens[next.head - 1].upos = 'VERB';
+      Object.assign(next, {upos: 'INTJ', deprel: 'discourse'});
+      attach(next, t);
+    } else if (/^(?:time|moment|minute|second|instant)$/.test(word) && next.upos !== 'PUNCT') {
+      // By the time we got there, The moment he saw her, Every time it rains: with a clause right behind it, such a time opens
+      // the clause as when does. But I remember the moment he was born, and She waited for the moment he left.
+      const lead = tokens[t.id - (/^(?:very|exact|single)$/.test(surface(tokens[t.id - 2] ?? t)) ? 3 : 2)], by = lead && tokens[lead.id - 2];
+      const each = word === 'time' && lead && /^(?:every|each|any|next)$/.test(surface(lead));
+      const until = word === 'time' && lead && surface(lead) === 'the' && by && surface(by) === 'by';
+      // Whoever stands right behind the time does something in that clause, wherever the parser hangs it.
+      const who = tokens.find(d => d.id > t.id && /^(?:nsubj|expl)/.test(d.deprel) && (d === next || under(tokens, next, d))), clause = who && tokens[who.head - 1];
+      if (!clause || clause.id < who.id || !until && clause === head && base(head) !== 'advcl' || surface(next) === 'that' && base(next) !== 'det' || !(each || until || word !== 'time' && lead && surface(lead) === 'the') ||
+          !until && kids(t).some(d => base(d) === 'case') || !each && !until && !/^(?:obl|advmod|nmod:unmarked)/.test(t.deprel)) continue;
+      const opens = until ? by : lead;
+      if (clause.head === t.id) Object.assign(clause, {head: t.head, deprel: t.head ? 'advcl' : 'root'});
+      for (const d of kids(t)) if (d.id > t.id) d.head = clause.id;
+      Object.assign(opens, {head: clause.id, deprel: 'mark', upos: 'SCONJ'});
+      attach(opens, ...tokens.slice(opens.id, t.id));
+    } else if (t.upos === 'VERB' && base(t) === 'case' && t.head > t.id && !/(?:en|ed)$|^depending$/.test(word)) {
+      // According to the map, including you: the parser knows that it is a preposition here, but calls it a verb. Based on her
+      // answers and depending on them still tell of something.
+      Object.assign(t, {upos: 'ADP', separateVerb: true});
+    } else if (/^(?:through|to)$/.test(nextTo) && after && surface(tokens[t.id - 2] ?? t) !== 'from' && (day.test(word) && day.test(surface(after)) || t.upos === 'NUM' && after.upos === 'NUM') &&
+        // Lead one through two doors, prefer one to two.
+        (after.deprel !== 'nummod' || t.deprel === 'nummod' && t.head === after.head) && (nextTo === 'through' || t.upos !== 'NUM' || after.head === t.id || t.deprel === 'nummod')) {
+      // Chapters 3 through 8, Monday to Friday, two to three weeks: the range is one number.
+      const noun = t.deprel === 'nummod' && head?.id > after.id ? head : null;
+      // The parser may take that to for a preposition of the weeks.
+      if (noun?.deprel === 'obl' && !kids(noun).some(d => d !== next && base(d) === 'case'))
+        noun.deprel = noun.head > noun.id && !kids(tokens[noun.head - 1]).some(d => /^(?:nsubj|expl)/.test(d.deprel)) ? 'nsubj' : (noun.time || noun.head > noun.id) && !/^(?:tak|took|spen|need|ha[ds]|have|want)/.test(surface(tokens[noun.head - 1])) ? 'obl:unmarked' : 'obj';
+      for (const d of [next, after]) Object.assign(d, {head: t.id, deprel: 'flat'});
+      const things = tokens[t.id - 2];
+      if (t.upos === 'NUM' && t.deprel !== 'nummod' && things?.upos === 'NOUN') Object.assign(t, {head: things.id, deprel: 'flat'});
+    } else if (word === 'one' && nextTo === 'way' && third('or')) {
+      // Pick one way or the other way.
+      const last = tokens.slice(after.id).find(d => surface(d) !== 'the');
+      if (!last || !/^(?:an)?other$/.test(surface(last)) || last.head > last.id) continue;
+      next.deprel = next.head ? 'obl:unmarked' : 'root';
+      attach(next, ...tokens.slice(next.id, last.id));
+    } else if (/^(?:run|runs|ran|running)$/.test(word) && nextTo === 'out' && third('of') && base(next) === 'case' && next.head === after.head && next.head > after.id) {
+      // We ran out of milk, but He ran out of the house and out of town.
+      const noun = tokens[next.head - 1];
+      if (!bare.test(surface(noun)) && noun.upos !== 'PROPN' && !kids(noun).some(d => d.id < noun.id && (d.deprel === 'nmod:poss' || /^(?:an?|the|this|that|these|those)$/.test(surface(d))))) Object.assign(next, {head: t.id, deprel: 'compound:prt'});
+    } else if (/^(?:here|there)$/.test(nextTo) && next.upos === 'ADV' && localDirection.test(word) && word !== 'in' && base(t) === 'case' && t.head === next.id) {
+      // Put it over there. In there may be called either.
+      Object.assign(t, {upos: 'ADV', deprel: 'advmod'});
+    } else if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
       const object = tokens[next.head - 1];
       if (object?.upos === 'ADJ' && object.head === t.id) {
         // Next to impossible: almost impossible, not a place.
@@ -629,7 +712,8 @@ function emit(out, chunks, text, allChunks = true, named = []) {
       const [start, end] = spans[0];
       const clustered = name === 'adverbial' && !(tokens.length === 1 && (apart.test(surface(tokens[0])) || /^(?:how|why|when|where)$/.test(surface(tokens[0])))) && (/(?:ly|\bnot|\bstill|\byet)\s+$/i.test(text.slice(0, start))
         || /^\s+(?:not|just|yet|enough|\w+ly)\b/i.test(text.slice(end)));
-      if (!clustered) out.chunk.push(annotation);
+      // Why not / just ask?: a fixed unit keeps its name whatever stands behind it.
+      if (!clustered || tokens.some(t => t.fixedRepair)) out.chunk.push(annotation);
     }
     if (Object.values(roles).includes(name) || name === 'complement') out.role.push(annotation);
   }

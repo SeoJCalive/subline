@@ -38,6 +38,7 @@
 - 문장 구조의 이름: `There's a bug in my soup.`, `Is there a bug?`처럼 무엇이 있다고 말하는 문장에서는 `there`가 아니라 `a bug`에 `주어`가 붙습니다. `Is there going to be a problem?`의 시제는 `미래`로 묶이고, `There were only three left.`의 `left`에는 `주어`가 붙지 않습니다.
 - 끊어 읽기: `Thank you`, `Excuse me`, `See you`, `Nice to meet you` 같은 인사말은 `/`와 이름 없이 한 덩어리로 둡니다. `I / love / you`나 `I / want / to thank / you`는 그대로 나눕니다.
 - 끊어 읽기와 이름: `I made it all up.`의 `it all`, `in room four`, `a fish that size`, `which one`, `a slow, but steady, pulse`, `down in the cellar`, `all the way to the station`을 저마다 한 덩어리로 둡니다. `Why is the boat here?`의 `here`와 `You're supposed to be asleep.`의 `asleep`은 보어이고, `What are you talking about?`의 `What`에 `목적어`가 붙습니다.
+- 끊어 읽기와 이름: `How come`, `Why not`, `By the time he left`의 `By the time`, `according to the map`, `chapters 3 through 8`, `one way or another`를 저마다 한 덩어리로 둡니다. `Did you fall or something?`의 `or something`과 `He's safe, but what about the money?`의 `what about the money`에는 이름을 붙이지 않습니다. `We / ran out / of milk.`는 `He / ran / out of the house.`와 다르게 끊습니다.
 - 시제 이름: `The villagers fear the king.`의 `fear`, `Does that matter?`의 `matter`처럼 명사로도 쓰는 동사에 비어 있던 시제가 붙습니다. `They made her wait outside.`의 `wait`는 `원형부정사`, `Is there a man waiting outside?`의 `waiting`은 `분사`입니다.
 - 시제 이름: `Has the lock on the back gate been changed?`처럼 주어가 길어 동사가 멀리 떨어진 물음도 앞뒤가 `수동 · 현재완료`로 묶입니다. `Are you sure he left?`의 `Are`에 `left`의 시제가 붙지 않습니다.
 - 시제 이름: `has to be fixed`는 `수동 · 조동사`, `is going to be read`는 `수동 · 미래`, `is going to be working`은 `미래진행`입니다.
