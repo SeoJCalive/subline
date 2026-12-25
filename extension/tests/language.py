@@ -408,7 +408,7 @@ def check_preview(ui,worker):
     ui.locator('nav button').nth(1).click()
     ui.locator('#idiom').uncheck()
     expect(ui.locator('#sample option:checked')).to_have_text('관용구')
-    for pressed in [['made','fun of'],[]]*2:
+    for pressed in [['made','fun','of'],[]]*2:
         ui.locator('#demoSave').click()
         expect(ui.locator('.sl-row [aria-pressed=true]')).to_have_text(pressed)
     ui.locator('#revert').click()
@@ -1797,9 +1797,8 @@ def check_readings(ui):
     for line, form in {'He left without paying the bill.':'gerund-phrase without paying','She cried instead of calling him.':'gerund-phrase instead of calling','He was hit with his eyes shining.':'participle shining',
                        '- Have you met him?\n- I have not.':'present-perfect have not','- Do you have a pen?\n- I have not.':'simple-present have not'}.items():
         assert words[line]['forms'][-1] == form, (line,words[line]['forms'])
-    # Without a literal use the object tells what get back means. Whoever gets somebody back on his feet gets nobody back.
-    assert words['Get over here!']['groups'] == []
-    assert words['Get back here!']['groups'] == ['get back'] and words['Get back here!']['phrases']['get back'] == '돌아오다'
+    # Get back here and get over here mean what their words do. Whoever gets somebody back on his feet gets nobody back.
+    assert words['Get over here!']['groups'] == words['Get back here!']['groups'] == []
     assert words['Did you get your bag back?']['groups'] == ['get back'] and words['Did you get your bag back?']['phrases']['get back'] == '되찾다'
     assert words['Get him back on his feet.']['groups'] == words['I have a way in.']['groups'] == []
     # What only sounds made up is made up to nobody.
