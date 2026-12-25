@@ -87,6 +87,9 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['He signed it right away.', 'adverbial', 'right away'],
     ['However salty it tastes, eat it.', 'complement', 'However salty'],
     ['The tunnel is seldom safe.', 'complement', 'safe'],
+    ['We sold the boat, the nets and the oars.', 'object', 'the nets and the oars'],
+    ['The sailor, the cook and the priest prayed.', 'subject', 'the cook and the priest'],
+    ['Last winter, I sold a boat.', 'adverbial', 'Last winter'],
     ['Who else might it be?', 'complement', 'Who else'],
     ['What does the boy hope to be?', 'complement', 'What'],
     ['Who would be there?', 'subject', 'Who'],
@@ -119,6 +122,8 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
   for (const [source, phrase] of [
     ['The duke wants his sword back.', 'back'],
     ['She begged for the letter back.', 'back'],
+    ['The oars, we left in the boat.', 'The oars'],
+    ['Everything he wrote, she burned.', 'Everything'],
   ]) {
     const { chunk } = await analyze(source), start = source.indexOf(phrase);
     assert.ok(!chunk.some(c => c.endsWith(`@${start}:${start + phrase.length}`)), JSON.stringify({source, chunk}));

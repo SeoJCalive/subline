@@ -144,6 +144,7 @@
 - `That's what a gun's for, isn't it?`, `This is why I came.`, `What a voice she has!`에서 `what`과 `why`를 저마다 그 절에서 맡은 일로 부릅니다: `보어`, `부사어`, `목적어`.
 - `I want my money back.`의 `back`처럼 목적어 뒤로 떨어진 말에 `부사어`를 붙이지 않고, `Walk right in.`과 `The bank went under.`는 동사를 한 덩어리로 둡니다.
 - `He played it safe.`, `However cold it gets`, `Who could it be?`에서 어떤지, 누구인지 말하는 말을 `보어`로 부릅니다.
+- `We need flour, eggs and butter.`처럼 쉼표로 늘어놓은 말이 모두 같은 이름을 받고, `The money, I gave to Frank.`처럼 앞으로 꺼낸 말에는 이름을 붙이지 않습니다.
 - `The road is still wet.`, `He's probably hungry.`처럼 be 뒤의 `still`, `always`, `already`, `probably`를 뒤의 말과 나누고 `부사어`로 부릅니다. `more than six of them`, `the people upstairs`, `the dog next door`, `twice a day`는 한 덩어리입니다.
 
 ## 0.1.0

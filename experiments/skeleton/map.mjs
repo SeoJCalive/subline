@@ -23,6 +23,7 @@ const apart = /^(?:still|already|always|never|ever|probably|also|maybe|perhaps|n
 const linking = /^(?:be|bec[ao]m|get|got|look|seem|feel|felt|sound|smell|taste|stay|remain|gr[eo]w|turn|go)/;
 // Adjectives that tell how something is done as often as adverbs do: do it better, drive slow, hold me tight.
 const flat = /^(?:better|best|worse|worst|right|wrong|tight|slow|slower|fast|faster|quick|quicker|hard|harder|loud|louder|good|great|close|closer|easy|easier|straight|deep|deeper|high|higher|low|lower|long|longer|sure|real|much|more|most|less|last|first|different)$/;
+const speaks = /^(?:sa(?:y|id)|tell|told|ask|answer|repl[yi]|whisper|shout|yell|scream|cr(?:y|ied)|writ|wrote|typ(?:e|ing)|spell|read|mutter|mumble|repeat|mean)/;
 const labels = () => ({ role: [], boundary: [], chunk: [], form: [] });
 
 // Correct the dependency before assigning ownership; preserve the noun's external role.
@@ -390,6 +391,20 @@ function settleWay(tokens, text, listedParticle) {
       if (noun.head === t.id) Object.assign(noun, {head: t.head, deprel: verb && nominal.test(verb.upos) ? 'nmod' : 'obl'});
     } else if (noun.head === t.id) Object.assign(noun, {head: t.head, deprel: t.head ? 'obl' : t.deprel});
     Object.assign(t, {head: noun.id, deprel: 'case'});
+  }
+}
+
+// We need flour, eggs and butter: the parser hangs all of a list from its first word. What and joins without a comma are the last two.
+function settleListed(tokens) {
+  for (const cc of tokens) {
+    const last = tokens[cc.head - 1], first = tokens[last?.head - 1];
+    if (base(cc) !== 'cc' || cc.id > last.id || base(last) !== 'conj' || !(nominal.test(last.upos) || last.upos === 'ADJ') || tokens.some(d => d.head === last.id && /^(?:case|cop|nsubj|mark)$/.test(base(d)) && !owner.test(d.form))) continue;
+    // My father, my uncle and my brother: the second can hang as another name of the first.
+    const near = tokens.slice(0, cc.id - 1).findLast(d => d === first || d.head === first.id && /^(?:conj|appos)$/.test(base(d)));
+    if (!near || near.id < first.id || base(near) !== 'conj' && base(near) !== 'appos' || !(nominal.test(near.upos) || near.upos === last.upos) || !tokens.slice(near.id, cc.id - 1).every(d => under(tokens, d, near)) ||
+        tokens.slice(near.id, cc.id - 1).some(d => d.form === ',')) continue;
+    near.deprel = 'conj';
+    last.head = near.id;
   }
 }
 
@@ -762,6 +777,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     }
     // At the gate last night: a time without a preposition is said of the verb, whatever noun stands before it.
     for (const t of tokens) if (t.deprel === 'nmod:unmarked' && t.time && t.upos === 'NOUN' && tokens[t.head - 1].id < t.id && tokens.some(d => d.head === t.id && d.id < t.id && /^(?:last|next|this|that|every|each|all|yesterday|tomorrow)$/.test(surface(d))) && !/^(?:PRON|PROPN|NUM)$/.test(tokens[t.head - 1].upos)) t.deprel = 'obl:unmarked';
+    settleListed(tokens);
     settleThere(tokens);
     settleAll(tokens, text);
     settleInserted(tokens);
@@ -888,10 +904,25 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       chunks.push([name, available]);
       for (const t of available) used.add(t);
     };
+    // The money, I gave to Frank; Everyone he met, he charmed: what goes ahead of a comma and of somebody else's clause has no
+    // name there. But Last night, I heard a noise tells when, and in What he did, I can't forgive the what has a place of its own.
+    const fronted = t => {
+      if (!(nominal.test(t.upos) || t.upos === 'DET' && t.head > t.id && !modifier.test(base(t)) || t.upos === 'ADJ' && kids(t).some(d => d.deprel === 'nmod')) || t.time && t.upos !== 'NUM' || kids(t).some(d => d.id < t.id && base(d) === 'case' && !owner.test(d.form))) return false;
+      const own = phrase(t), comma = tokens.slice(own.at(-1).id).find(d => d.form === ','), behind = comma && tokens.slice(own.at(-1).id, comma.id - 1);
+      if (!comma || !behind.every(d => under(tokens, d, t)) || behind.length && /^(?:what|who|which)(?:ever)?$/.test(surface(own[0])) || !tokens.slice(0, own[0].id - 1).every(d => /^(?:INTJ|PUNCT|CCONJ)$/.test(d.upos))) return false;
+      const who = tokens.slice(comma.id).find(d => /^nsubj/.test(d.deprel)), verb = who && tokens[who.head - 1];
+      if (!who || verb.id < who.id || phrase(who)[0].id !== comma.id + 1 || tokens[phrase(who).at(-1).id]?.form === ',' || speaks.test(surface(verb))) return false;
+      // Every single one, he naps: one what, or when, only the last line knows.
+      if (t.deprel === 'obl:unmarked') return t.upos === 'NOUN' && surface(t) !== 'one' && t.head === verb.id && kids(t).some(d => /^(?:det|nmod:poss)/.test(d.deprel)) && !kids(t).some(d => base(d) === 'nummod') && !/^(?:way|life|lives|place|thing|moment|distance)$/.test(surface(t)) && !kids(verb).some(d => /^(?:obj|ccomp|xcomp|cop)$/.test(base(d)));
+      return /^(?:obj|nsubj|dislocated)$/.test(base(t)) && t.head === verb.id || !t.head && under(tokens, verb, t);
+    };
+    // A list that and or or ends, whatever hangs from what.
+    const listed = first => kids(first).some(d => base(d) === 'conj' && (kids(d).some(c => base(c) === 'cc') || listed(d)));
     // Reserve addresses before a mistaken object or subject can claim them.
     // A carried-over clause need not have a comma before the new cue's address.
     for (const t of tokens) {
-      if (base(t) === 'vocative') add(null, phrase(t));
+      if (used.has(t)) continue;
+      if (base(t) === 'vocative' || fronted(t)) add(null, phrase(t));
       else if (surface(t) === 'you' && /^(?:NOUN|PROPN|VERB)$/.test(tokens[t.id]?.upos ?? '') &&
           /^(?:parataxis|vocative)$/.test(tokens[t.id].deprel) && /^[.!]$/.test(tokens[t.id + 1]?.form ?? '') &&
           verbs.some(v => v.name === 'imperative' && v.ranges.at(-1)[1] <= t.start) &&
@@ -904,7 +935,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         const start = parts[0].start, end = parts.at(-1).end;
         const carried = prefix && start >= prefix && !text.slice(prefix, start).trim() && /^[A-Z]/.test(t.form);
         const duplicate = t.deprel === 'nsubj' && kids(tokens[t.head - 1]).some(d => d !== t && d.deprel === 'nsubj');
-        const listed = kids(t).some(d => base(d) === 'conj' || carried && base(d) === 'appos');
+        const row = kids(t).some(d => base(d) === 'conj' || carried && base(d) === 'appos');
         const next = tokens[parts.at(-1).id], commaAfter = next?.form === ',', after = commaAfter ? tokens[next.id] : next;
         const subjectFollows = after?.deprel.startsWith('nsubj') && after.head > after.id && !parts.includes(tokens[after.head - 1]);
         const atOpening = start === tokens[0].start || carried;
@@ -914,11 +945,11 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
           (commaAfter && (t.upos === 'PROPN' || possessor || base(t) === 'dislocated') ||
             possessor && duplicate && /^(?:PRON|PROPN)$/.test(after.upos));
         const secondObject = commaAfter && subjectFollows && base(t) === 'obj' && kids(tokens[t.head - 1]).some(d => d.id < t.id && d.deprel === 'obj');
-        const initial = !listed && commaAfter && roles[base(t)] && (carried || duplicate && atOpening);
+        const initial = !row && commaAfter && roles[base(t)] && (carried || duplicate && atOpening);
         // No object follows a comma: I told her, Frank. Neither does a bare nominal complement after a complete verb.
         const final = (duplicate || base(t) !== 'nsubj') && text.slice(0, start).trimEnd().endsWith(',') &&
           /^\s*(?:[,.!?]|$)/.test(text.slice(end)) && (roles[base(t)] && t.upos !== 'ADJ' ||
-            /^(?:conj|xcomp)$/.test(base(t)) && !kids(t).some(d => /^(?:case|cc)$/.test(base(d))) &&
+            /^(?:conj|xcomp)$/.test(base(t)) && !(base(t) === 'conj' && joins(tokens[t.head - 1], t) && listed(tokens[t.head - 1])) && !kids(t).some(d => /^(?:case|cc)$/.test(base(d))) &&
             (t.upos === 'PROPN' || possessor || nominal.test(t.upos) && /^\s*[.!?]/.test(text.slice(end))));
         // MAN 1: on a line of its own names the speaker, even after an unfinished line.
         const cue = roles[base(t)] && /\n[ \t]*$/.test(text.slice(0, start)) && /^:(?=\s|$)/.test(text.slice(end));
@@ -1070,14 +1101,15 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
           d.id > t.id && base(d) === 'ccomp' && /^\s+(?:why|how|where|when|what|who|which|whether)\b/i.test(text.slice(t.end))) ? 'indirect-object' : name, phrase(t));
     }
     // Ships in the harbor and soldiers on the walls: what is joined from afar has the name of what it is joined to.
-    for (const t of tokens) {
+    const echo = () => { for (const t of tokens) {
       if (used.has(t) || t.deprel !== 'conj' || !nominal.test(t.upos) || kids(t).some(d => /^(?:case|cop|nsubj|mark)$/.test(base(d)))) continue;
       const first = tokens[t.head - 1], role = chunks.find(([, parts]) => parts.includes(first))?.[0];
       // Five in my legs and my stomach, bid Philippa or Penelope farewell: who knows where these belong.
       if (!kids(t).some(d => d.id > t.id && /^(?:nmod|acl)/.test(d.deprel)) && tokens.slice(first.id, t.id - 1).some(d => base(d) === 'case' && !owner.test(d.form)) ||
           t.upos === 'PROPN' && kids(t).some(d => base(d) === 'flat' && !capital.test(d.form) && d.upos !== 'NUM')) continue;
-      if (nominal.test(first.upos) && /^(?:subject|object|complement)$/.test(role) && (kids(t).some(d => base(d) === 'cc') || kids(first).some(d => d.deprel === 'conj' && d.id > t.id && kids(d).some(c => base(c) === 'cc')))) add(role, phrase(t));
-    }
+      if ((nominal.test(first.upos) || roles[base(first)]) && /^(?:subject|object|complement)$/.test(role) && (kids(t).some(d => base(d) === 'cc') || listed(first))) add(role, phrase(t));
+    } };
+    echo();
     for (const t of tokens) {
       const dependents = kids(t);
       // The verb of a wanted man is a part of the noun phrase.
@@ -1126,6 +1158,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         } else add('verb', group);
       }
     }
+    echo();
     // Play it safe, However cold it gets: an adjective on a verb tells how somebody or something is, or gets. But You sure look fine.
     const describes = t => {
       const verb = tokens[t.head - 1], word = surface(verb ?? t);
