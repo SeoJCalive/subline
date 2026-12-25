@@ -3,7 +3,7 @@ const {createRequire} = require('node:module');
 const {basename} = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {parseArgs} = require('node:util');
-const {analyze, categories, indexExpressions, prepareUtterances} = require('./analysis.js');
+const {analyze, categories, indexExpressions, parseTurn, prepareUtterances} = require('./analysis.js');
 const csv = values => values.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(',');
 const predicted = (items, category) => items.filter(item => item.kind === category)
   .map(item => item.label + '@' + item.ranges.map(range => range.join(':')).join('+')).join(';') || '-';
@@ -67,7 +67,7 @@ async function main() {
   const mapDependencies = values['all-chunks'] ? (sentences, text) => map(sentences, text, {allChunks: true}) : map;
   const parseCue = async (text, previousCue) => {
     const parse = [];
-    for (const turn of prepareUtterances(text, previousCue)) parse.push(await parser.parse(turn.text));
+    for (const turn of prepareUtterances(text, previousCue)) parse.push(await parseTurn(parser, turn));
     return parse;
   };
   if (parser) {

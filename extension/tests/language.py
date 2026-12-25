@@ -1935,6 +1935,8 @@ def check_grammar(ui):
         ('He was really arrested.', '', [('role', 'subject', 'He', None), ('form', 'passive-past', 'was really arrested', '되거나 당함')]),
         ('It was all sold.', '', [('role', 'subject', 'It', None), ('form', 'passive-past', 'was all sold', '되거나 당함')]),
         ('Tell me if it hurts.', '', [('form', 'imperative', 'Tell', None), ('role', 'indirect-object', 'me', None), ('role', 'subject', 'it', None), ('form', 'simple-present', 'hurts', None)]),
+        ('The, uh, harbor is closed.', '', [('role', 'subject', 'The, uh, harbor', None), ('form', 'simple-present', 'is', None), ('role', 'complement', 'closed', None)]),
+        ('He took a, um, shortcut.', '', [('role', 'subject', 'He', None), ('form', 'simple-past', 'took', None), ('role', 'object', 'a, um, shortcut', None)]),
         ("She's, like, following me.", '', [('role', 'subject', 'She', None), ('form', 'present-progressive', "'s…following", '하는 중'), ('role', 'object', 'me', None)]),
         ('Leave the lamp where it is.', '', [('form', 'imperative', 'Leave', None), ('role', 'object', 'the lamp', None), ('role', 'complement', 'where', None), ('role', 'subject', 'it', None), ('form', 'simple-present', 'is', None)]),
         ('When the bear got closer, we ran.', '', [('role', 'subject', 'the bear', None), ('form', 'simple-past', 'got', None), ('role', 'complement', 'closer', None), ('role', 'subject', 'we', None), ('form', 'simple-past', 'ran', None)]),
@@ -1999,9 +2001,11 @@ def check_grammar(ui):
       root.remove();
       return out;
     }""", ['She said, "We won."',"Leave 'em outside.",'She closed the gate.','Is he "dead"?','But I-I tried.',
-      'Goddamn it, we lost.','Martha dear, sit down.',"It's rare for there to be snow."])
+      'Goddamn it, we lost.','Martha dear, sit down.',"It's rare for there to be snow.",
+      'We drove for, like, nine hours.','He works in the ER.'])
     assert drawn == ['She /said, /"We /won."',"Leave /'em /outside.",'She /closed /the gate.','Is /he /"dead"?','But /I-I /tried.',
-      'Goddamn it, /we /lost.','Martha dear, /sit down.',"It's /rare /for there /to be /snow."], drawn
+      'Goddamn it, /we /lost.','Martha dear, /sit down.',"It's /rare /for there /to be /snow.",
+      'We /drove /for, like, nine hours.','He /works /in the ER.'], drawn
     # Without a dictionary the structure and the slashes stay, and only the meanings are missing.
     bare = ui.evaluate("""async lines => {
       const locale = await import('./locales/ko.mjs');

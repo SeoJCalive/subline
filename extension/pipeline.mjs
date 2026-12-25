@@ -267,7 +267,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
     const parse = [], tokens = [], phrasals = [], nodes = new Map();
     const turns = api.prepareUtterances(text, previousCue);
     for (const turn of turns) {
-      const sentences = await parser.parse(turn.text);
+      const sentences = await api.parseTurn(parser, turn);
       if (usable) for (const {tokens} of sentences) api.settleParticles(tokens,dictionary,index);
       if (!turn.prefix) api.settleEcho(sentences,turn.start ? text.slice(0,turn.start) : previousCue);
       parse.push(sentences);

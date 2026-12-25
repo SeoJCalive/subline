@@ -1285,6 +1285,36 @@
     // Has exactly what he needs. goes on, and Has he? asks. Coach, we won. calls one.
     return cry || tag(first, 'Adjective') && /^\s*[,!?.]/.test(first.post) || tag(first, 'Verb') && !(/^\s*,/.test(first.post) && tagged('the ' + word(first.text), '(#Person|#Actor)')) && (asks || !/[^s]s$/i.test(first.text) && !/^(?:was|were)$/i.test(first.text));
   };
+  // With, like, nine people. The, uh, harbor is closed. Whoever gropes for words says nothing with these, and the parser takes them
+  // for words of the phrase that they break. like is such only between pauses: I like it and It looks like rain are meant. In the ER
+  // and Umm Qirfa are no such sounds. At the head of a sentence, behind So or No and right behind an auxiliary the parser copes.
+  const groping = /(,\s*)?(?<![\p{L}\p{M}\d'’\u2028]|\p{L}-)(u+h+|u+m+|e+rm*|like)(?![\p{L}\p{M}\d'’]|-\p{L})(\s*,)?/gu;
+  const copes = /^(?:and|but|or|so|well|now|look|listen|yeah|yes|no|okay|ok|right|hey|oh)$|(?:(?<![\p{L}'’])(?:am|are|is|was|were|be|been|do|does|did|have|has|had|can|could|will|would|shall|should|may|might|must)|n['’]t|['’](?:m|re|s|ve|d|ll))(?:\s+(?:\p{L}+ly|just|not|never|always|also|still|even))*$/iu;
+  // The parser reads the turn without them, and they go back into its tree as the cries they are.
+  async function parseTurn(parser, {text}) {
+    const gone = [];
+    const heard = text.replace(groping, (match, before = '', said, behind, at) => {
+      const clause = text.slice(0, at).split(/[.!?…,;:\u2029]|--|[–—]/).at(-1).replace(/[\u2028"“”‘]/g, ' ').trim(), rest = text.slice(at + match.length);
+      const pauses = !!behind || /^\s*(?:[.!?…–—]|--|$)/.test(rest);
+      if (!clause || copes.test(clause) || pauses !== !!before || said === 'like' && !before) return match;
+      // Can you, uh, can you come? The pause still parts what is said again.
+      const from = before && rest.trimStart().toLowerCase().startsWith(clause.toLowerCase() + ' ') ? at + before.length : at, out = text.slice(from, at + match.length);
+      for (const {0: form, index} of out.matchAll(/\p{L}+|,/gu)) gone.push({form, start: from + index, end: from + index + form.length});
+      return match.slice(0, from - at) + out.replace(/[^\r\n]/g, ' ');
+    });
+    const sentences = await parser.parse(heard);
+    for (const {form, start, end} of gone) {
+      const {tokens} = sentences.findLast(({tokens}) => tokens[0]?.start < start), at = tokens.filter(t => t.end <= start).length;
+      for (const t of tokens) {
+        if (t.id > at) t.id++;
+        if (t.head > at) t.head++;
+      }
+      const [upos, deprel] = form === ',' ? ['PUNCT', 'punct'] : ['INTJ', 'discourse'];
+      tokens.splice(at, 0, {id: at + 1, form, lemma: form, upos, head: tokens.find(t => !t.head).id, deprel, start, end, groped: true});
+    }
+    return sentences;
+  }
+
   // UTF-16 offsets in parser results are relative to each returned text, including its masked spaces.
   function prepareUtterances(text, previousCue = '') {
     const turns = [];
@@ -3105,7 +3135,7 @@
     return form;
   }
 
-  const api = {analyze, prepareUtterances, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, beside, settleParticles, settleEcho, settleParse, tagWords, categories, captions, helping};
+  const api = {analyze, prepareUtterances, parseTurn, indexExpressions, lookup, headword, isKind, isPerson:personObject, withObject, beside, settleParticles, settleEcho, settleParse, tagWords, categories, captions, helping};
   if (typeof module === 'object') module.exports = api;
   else globalThis.SubLineAnalysis = api;
 })();

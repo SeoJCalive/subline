@@ -894,10 +894,12 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const within = t => !/^(?:nsubj|expl|aux|cop|mark|obj|iobj|obl|advcl|ccomp|parataxis|discourse|vocative)(?!:unmarked)/.test(t.deprel) &&
         (parts.has(tokens[t.head - 1]) || !!t.head && within(tokens[t.head - 1]));
       let first = root.id, last = root.id;
-      // Two and a half hand jobs, a cold, wet day: whatever stands between a phrase and its own first word is inside it.
+      // Two and a half hand jobs, a cold, wet day: whatever stands between a phrase and its own first word is inside it. So is
+      // what is only groped for: with, like, nine people.
       for (let id = root.id - 1; id; id--) {
         const t = tokens[id - 1];
         if (parts.has(t)) first = id;
+        else if (t.groped) continue;
         else if (t.upos === 'PUNCT' ? !(/^["“”'‘’‐‑-]$/.test(t.form) || t.form === ',' && base(tokens[id - 2] ?? t) === 'amod')
           : !within(t)) break;
       }

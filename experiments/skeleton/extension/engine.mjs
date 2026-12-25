@@ -61,7 +61,7 @@ export async function analyze(text, previousCue) {
   if (fullAnalysis) {
     const api = globalThis.SubLineAnalysis;
     const parse = [];
-    for (const turn of api.prepareUtterances(text, previousCue)) parse.push(await parser.parse(turn.text));
+    for (const turn of api.prepareUtterances(text, previousCue)) parse.push(await api.parseTurn(parser, turn));
     const { items } = api.analyze(text, dictionary, { previousCue, parse, mapDependencies });
     return { items, analysisMs: performance.now() - start };
   }
