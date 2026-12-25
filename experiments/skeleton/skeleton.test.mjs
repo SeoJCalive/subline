@@ -95,6 +95,8 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['The museum is open Monday through Friday.', 'adverbial', 'Monday through Friday'],
     ['The trip takes two to three weeks.', 'object', 'two to three weeks'],
     ['The storm will pass, one way or another.', 'adverbial', 'one way or another'],
+    ['The bakery ran out of flour.', 'verb', 'ran out'],
+    ['The thief ran out of the bakery.', 'prepositional-phrase', 'out of the bakery'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
     const annotation = tag(name ?? '', phrase, source);

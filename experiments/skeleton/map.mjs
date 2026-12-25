@@ -10,6 +10,8 @@ const direction = /^(?:up|out|off|on|in|away|back|over|around|down|along|by|thro
 const limit = /^(?:just|only|even|not|almost|nearly|about|exactly|precisely|quite|merely|roughly|hardly|barely|right|straight|halfway|midway|far|deep|high|way|all|more)$/;
 const localDirection = /^(?:up|down|in|out|over|back|around)$/;
 const day = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december)$/;
+// Places that take no article: somebody runs out of them, but nobody has none left.
+const bare = /^(?:town|school|church|bed|class|court|jail|prison|camp|bounds|range|reach|sight|control|hiding)$/;
 // What one tells or asks can follow as a sentence in place of a second object. Him in tell him to go is an object, as in want him to go.
 const tells = /^(?:tell|told|ask|promis|show|teach|taught)/;
 const title = /^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Rev|St|Sgt|Cpl|Pvt|Lt|Capt|Cmdr|Maj|Col|Gen|Adm|Gov|Sen|Rep|Det|Sir|Dame|Lord|Lady|Captain|Colonel|General|President|King|Queen)$/;
@@ -569,6 +571,10 @@ function settleFixed(tokens, text, listedParticle) {
       if (!last || !/^(?:an)?other$/.test(surface(last)) || last.head > last.id) continue;
       next.deprel = next.head ? 'obl:unmarked' : 'root';
       attach(next, ...tokens.slice(next.id, last.id));
+    } else if (/^(?:run|runs|ran|running)$/.test(word) && nextTo === 'out' && third('of') && base(next) === 'case' && next.head === after.head && next.head > after.id) {
+      // We ran out of milk, but He ran out of the house and out of town.
+      const noun = tokens[next.head - 1];
+      if (!bare.test(surface(noun)) && noun.upos !== 'PROPN' && !kids(noun).some(d => d.id < noun.id && (d.deprel === 'nmod:poss' || /^(?:an?|the|this|that|these|those)$/.test(surface(d))))) Object.assign(next, {head: t.id, deprel: 'compound:prt'});
     } else if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
       const object = tokens[next.head - 1];
       if (object?.upos === 'ADJ' && object.head === t.id) {
