@@ -495,7 +495,22 @@ function settleFixed(tokens, text, listedParticle) {
     const word = surface(t), after = tokens[next.id], head = tokens[t.head - 1];
     const third = form => after && surface(after) === form && spaced(text, next, after);
     const nextTo = surface(next);
-    if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
+    const kids = d => tokens.filter(c => c.head === d.id);
+    if (word === 'how' && nextTo === 'come') {
+      // How come nobody told me?: come asks why, and whatever the parser hangs from it belongs to the clause behind it.
+      const verbal = d => /^(?:VERB|AUX)$/.test(d.upos) && !/^(?:aux|cop)/.test(d.deprel) || kids(d).some(c => base(c) === 'cop');
+      const own = tokens.filter(d => d.id > next.id && (d.head === t.id || d.head === next.id) && d.upos !== 'PUNCT');
+      const clause = next.head > next.id ? tokens[next.head - 1] : own.find(verbal) ?? own.find(d => be.test(surface(d)));
+      const {head: outer, deprel} = next.head === t.id ? t : next;
+      if (clause && clause !== tokens[outer - 1]) Object.assign(clause, {head: outer, deprel}, clause.upos === 'AUX' && base(clause) === 'cop' && {upos: 'VERB'});
+      for (const d of tokens) if (clause && d !== t && d !== next && d !== clause && (d.head === t.id || d.head === next.id))
+        Object.assign(d, {head: clause.id}, surface(d) === 'there' && be.test(surface(clause)) && {upos: 'PRON', deprel: 'expl'});
+      // How come?
+      const above = clause?.id ?? outer;
+      Object.assign(t, {head: above, deprel: above ? 'advmod' : 'root', upos: above ? 'ADV' : 'INTJ'});
+      attach(t, next);
+      next.upos = 'ADV';
+    } else if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
       const object = tokens[next.head - 1];
       if (object?.upos === 'ADJ' && object.head === t.id) {
         // Next to impossible: almost impossible, not a place.

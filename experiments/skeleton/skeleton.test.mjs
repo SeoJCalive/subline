@@ -83,6 +83,8 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['Shortly after midnight, the bell rang.', 'prepositional-phrase', 'Shortly after midnight'],
     ['It was an old, but not useless, trick.', 'complement', 'an old, but not useless, trick'],
     ['She told us all about the wreck.', 'prepositional-phrase', 'all about the wreck'],
+    ['How come nobody told the pilot?', 'adverbial', 'How come'],
+    ['How come the gate is still open?', 'subject', 'the gate'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
     const annotation = tag(name ?? '', phrase, source);
@@ -104,6 +106,7 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['The tea is weak, but hot, Father.', 'but'],
     ['He grew up in the attic.', 'in the attic'],
     ['The war is over in Europe.', 'in Europe'],
+    ['How did the guests come here?', 'come'],
   ]) {
     const { boundary } = await analyze(source), at = source.indexOf(after);
     assert.ok(boundary.includes(`/@${at}:${at}`), JSON.stringify({source, boundary}));
