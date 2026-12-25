@@ -893,6 +893,8 @@
         if (subject && next && gap(terms[k - 1], next) && (resume || !evidence || evidence.linked(first, next))) {
           // In colloquial wh-questions 's can stand for do-support.
           if (first.suffix === "'s" && base(next) && !participle(next)) first.word = 'does';
+          // What'd you rather have?
+          if (first.suffix === "'d" && terms[k - 1].word === 'rather') first.word = 'would';
           if (follows(first.word, next) || be.test(first.word) && next.word === 'going' && terms[k + 1]?.word === 'to' && base(terms[k + 2])) {
             chain.push(next);
             // Are / you / not coming?: only the subject stands apart.
