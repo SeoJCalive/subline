@@ -2301,6 +2301,25 @@
       }
       // Building a nest takes weeks: what one builds has no place behind a noun.
       for (const t of tokens) if (t.upos === 'NOUN' && t.deprel === 'csubj' && /ing$/i.test(t.form)) t.upos = 'VERB';
+      // The point is, he lied, The trouble is, Omar, who will pay?: with a comma behind it, this be has a clause for what it says.
+      for (const is of tokens) {
+        const comma = tokens[is.id], said = tokens[is.head - 1], who = /^(?:aux|cop)/.test(is.deprel) && be.test(word(is.form)) && comma?.form === ',' && said?.id > comma.id && kids(said).findLast(v => /^nsubj/.test(v.deprel) && v.id < is.id);
+        const clause = who && (kids(said).some(v => /^(?:nsubj|expl)/.test(v.deprel) && v.id > comma.id) ? said : said.id === comma.id + 1 && tokens[said.id]?.form === ',' && kids(said).find(v => /^(?:acl:relcl|parataxis|ccomp|conj)$/.test(v.deprel) && v.id > said.id));
+        if (!clause) continue;
+        const {head, deprel} = said;
+        for (const v of kids(said)) if (v !== clause && (v.id < is.id || clause !== said && v.id > said.id)) v.head = is.id;
+        Object.assign(is, {upos: 'VERB', head, deprel});
+        if (clause !== said) Object.assign(said, {head: is.id, deprel: 'vocative'});
+        Object.assign(clause, {head: is.id, deprel: 'ccomp'});
+      }
+      // She's like, "Who broke it?": what is said in quotes is no part of the be before it.
+      for (const like of tokens) {
+        const is = tokens[like.id - 2], said = tokens[is?.head - 1];
+        if (word(like.form) !== 'like' || tokens[like.id]?.form !== ',' || !/^["“]$/.test(tokens[like.id + 1]?.form ?? '') || !/^(?:aux|cop)/.test(is?.deprel) || !(said?.id > like.id + 1)) continue;
+        for (const v of kids(said)) if (v.id < like.id + 2) v.head = is.id;
+        Object.assign(is, {upos: 'VERB', head: said.head, deprel: said.deprel});
+        Object.assign(said, {head: is.id, deprel: 'parataxis'});
+      }
       // Is something growing in there?: an -ing right behind something is what it does.
       for (const t of tokens) {
         const who = tokens[t.id - 2], is = tokens[who?.id - 2];
