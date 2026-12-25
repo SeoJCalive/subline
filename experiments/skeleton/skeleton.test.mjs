@@ -151,6 +151,7 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['The rope is strong, but what about the ladder?', 'what about the ladder'],
     ['The clock is our compass, so to speak.', 'so to speak'],
     ['Did the cook add salt or not?', 'or not'],
+    ['She was like, "Get out."', 'like'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase), end = start + phrase.length;
     assert.ok(![...chunk, ...boundary].some(c => c.split('@')[1].split('+').some(r => r.split(':').some(at => start < at && at <= end))), JSON.stringify({source, chunk, boundary}));

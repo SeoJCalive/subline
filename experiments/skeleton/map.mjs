@@ -414,6 +414,18 @@ function settleListed(tokens) {
 // There's like ten people, It took like two weeks: before a number, like means about. But It's like two worlds and He fights like two men compare.
 function settleLike(tokens) {
   for (const t of tokens) {
+    // She was like, "Get out.": like opens what somebody said, and names no part of the clause.
+    if (surface(t) === 'like' && tokens[t.id]?.form === ',' && /^["“]$/.test(tokens[t.id + 1]?.form ?? '')) {
+      const cop = tokens.find(d => d.head === t.id && base(d) === 'cop'), place = cop && base(t) === 'case' ? tokens[t.head - 1] : t;
+      if (cop && place) {
+        for (const d of tokens) if (d.head === t.id && d !== cop) d.head = cop.id;
+        Object.assign(cop, {head: place.head, deprel: place.deprel, upos: 'VERB'});
+        if (place !== t) Object.assign(place, {head: cop.id, deprel: 'parataxis'});
+        t.head = cop.id;
+      }
+      Object.assign(t, {upos: 'INTJ', deprel: t.head ? 'discourse' : 'root'});
+      continue;
+    }
     let number = tokens[t.id];
     if (surface(t) !== 'like' || !/^(?:case|advmod|discourse|compound:prt|mark)$/.test(t.deprel) || !number) continue;
     if (/^an?$/.test(surface(number))) number = tokens[number.id];
