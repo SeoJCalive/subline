@@ -14,8 +14,9 @@ function bytes(dir) {
 
 export async function load(candidate) {
   if (candidate === 'slopsift') {
-    const { OnnxParser, bundledModelDirectory } = await import('writinglint-parser-node/onnx');
-    const dir = bundledModelDirectory();
+    const { OnnxParser } = await import('writinglint-parser-node/onnx');
+    // The parser that the extension ships, and not the one inside the package. fetch-extension.sh puts it there.
+    const dir = fileURLToPath(new URL('./extension/assets/model', import.meta.url));
     const parser = await OnnxParser.load({ modelDir: dir, intraOpNumThreads: 1 });
     return { modelBytes: bytes(dir), analyze: async text => mapDependencies(await parser.parse(mask(text)), text) };
   }

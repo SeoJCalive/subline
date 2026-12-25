@@ -298,8 +298,10 @@ function settleWay(tokens, text, listedParticle) {
       Object.assign(t, {head: noun.id, deprel: 'advmod', upos: 'ADV'});
       continue;
     }
-    // Long before the war, soon after lunch. The preposition takes them along.
-    if (t.deprel === 'advmod' && bare && /^(?:long|shortly|soon|immediately|directly|well)$/.test(word) && /^(?:before|after)$/.test(how) && (verb === noun || noun.head === t.head)) {
+    // Long before the war, soon after lunch, once upon a time, once in a while. The preposition takes them along.
+    if (t.deprel === 'advmod' && bare && (/^(?:long|shortly|soon|immediately|directly|well)$/.test(word) && /^(?:before|after)$/.test(how) || word === 'once' && (how === 'upon' || how === 'in' && surface(noun) === 'while')) &&
+        (verb === noun || noun.head === t.head || noun.head === t.id)) {
+      if (noun.head === t.id) Object.assign(noun, {head: t.head, deprel: 'obl'});
       t.head = next.id;
       continue;
     }
@@ -449,8 +451,8 @@ function settleDegree(tokens) {
 function settleLeft(tokens) {
   for (const t of tokens) {
     // So where did the money come from?: where is still a place, and from says that it is where it began.
-    const from = surface(t) === 'where' && t.deprel === 'advmod' && tokens.find(d => d.id > t.head && d.head === t.id && base(d) === 'case');
-    if (from) Object.assign(from, {head: t.head, deprel: 'dep'});
+    const from = surface(t) === 'where' && /^(?:advmod|obl)$/.test(t.deprel) && tokens.find(d => d.id > t.id && d.head === t.id && base(d) === 'case');
+    if (from) Object.assign(from, {head: t.head, deprel: 'dep'}), t.deprel = 'advmod';
     const own = tokens.find(d => d.head === t.id && d.id < t.id && /^(?:what|which|whose)$/.test(surface(d)));
     if (!/^(?:what|who|whom|which)$/.test(surface(t)) && !(own && t.upos === 'NOUN')) continue;
     const verb = tokens[t.head - 1], next = d => tokens[d.id];
@@ -654,12 +656,15 @@ function settleFixed(tokens, text, listedParticle) {
         (t.deprel !== 'compound:prt' || listedParticle && !listedParticle(surface(head), word))) {
       // Sibling location modifiers belong together, but not a verb particle: wound up / here.
       attach(next, t);
-    } else if (nextTo === 'the' && after && /^(?:hell|heck|fuck)$/.test(surface(after)) && /^(?:obj|compound)$/.test(base(after))) {
+    } else if (nextTo === 'the' && after && /^(?:hell|heck|fuck)$/.test(surface(after)) && /^(?:obj|compound|obl)$/.test(base(after))) {
       // Get the hell out, Sit the fuck down: it only swears between a verb and where to. But one can scare the hell out of somebody.
       const part = tokens[after.id], verb = tokens[(after.head === part?.id ? part : after).head - 1];
       if (!part || verb?.upos !== 'VERB' || !spaced(text, next, after) || !spaced(text, after, part) || !(/^(?:ADV|ADP)$/.test(part.upos) || direction.test(surface(part))) ||
           surface(tokens[part.id] ?? part) === 'of' && !/^(?:get|gets|getting|got|go|goes|going|went|gone|come|came|coming|stay|move)$/.test(surface(verb))) continue;
-      if (verb === t) attach(t, next, after);
+      if (verb === t) {
+        if (part.head === t.id && direction.test(surface(part))) part.deprel = 'compound:prt';
+        attach(t, next, after);
+      } else if (t.head === verb.id && part.head === verb.id) attach(part, next, after);
     }
   }
 }
@@ -1058,7 +1063,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       // Remind me why I'm here: an adverb with a subject of its own is a clause.
       if (/^g[ia]v/.test(surface(verb)) || kids(verb).some(d => other(d) && (/^i?obj$/.test(base(d)) || d.id > t.id && (base(d) === 'ccomp' || base(d) === 'advmod' && kids(d).some(c => c.deprel === 'nsubj') ||
           (base(d) === 'parataxis' || /^(?:yes|no)$/.test(surface(d))) && !comma(d) ||
-          base(d) === 'advcl' && told && /^\s+(?:if|whether|why)\b/i.test(text.slice(t.end)))))) return true;
+          base(d) === 'advcl' && (told ? /^\s+(?:if|whether|why)\b/i : /^\s+why\b/i).test(text.slice(t.end)))))) return true;
       for (let up = verb; told && up; up = base(up) === 'xcomp' ? tokens[up.head - 1] : null) {
         // I'll tell them to go, all right? asks and tells nothing.
         if (kids(up).some(d => d.id > t.id && (base(d) === 'ccomp' || base(d) === 'parataxis' && (/^(?:VERB|AUX)$/.test(d.upos) || kids(d).some(c => /^(?:nsubj|expl|cop)/.test(c.deprel)))))) return true;

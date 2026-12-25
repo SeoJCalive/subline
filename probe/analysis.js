@@ -1210,7 +1210,7 @@
     return done || !helps ? letters.replace(/\d/g, 'b') + 'ed' : match;
   };
   const mask = text => settlePauses(markDots(hideCues(text.replace(speaker, match => ' '.repeat(match.length)))
-    .replace(captions, match => ' '.repeat(match.length)).replace(initials, spellOut).replace(/[♩♪♫♬]/g, ' ').replace(joining, (match, at, line) => match === 'n' && letter(at, line) ? match : match.replace(/n/i, '&').replace(/[^&]/g, ' '))
+    .replace(captions, match => ' '.repeat(match.length)).replace(initials, spellOut).replace(/[♩♪♫♬]|\p{Extended_Pictographic}/gu, match => ' '.repeat(match.length)).replace(joining, (match, at, line) => match === 'n' && letter(at, line) ? match : match.replace(/n/i, '&').replace(/[^&]/g, ' '))
     .replace(stammer, (match, repeated, onset, at) => !repeated && /\p{Lu}/u.test(text[at]) && /\p{Lu}/u.test(text[at + match.length])
       && /[\p{L}\d,][ \t]+$/u.test(text.slice(0, at)) ? match : ' '.repeat(match.length)).replace(mended, mend).replace(again, skip)));
 
