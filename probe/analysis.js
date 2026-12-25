@@ -2179,6 +2179,20 @@
         // The worst of the storm, very few of those: what is counted or measured stands for a noun, and of goes with it.
         if (t.deprel === 'obl' && head.upos === 'ADJ' && head.id < t.id && word(tokens[head.id].form) === 'of' && tokens[head.id].head === t.id &&
             (/^(?:nsubj|obj)$/.test(head.deprel) || kids(head).some(v => v.id < head.id && word(v.form) === 'the'))) t.deprel = 'nmod';
+        // Goddamn it, where are my keys?: it is only sworn at, and has no part in what follows.
+        const swears = word(t.form) === 'it' && (tokens[t.id]?.upos ?? 'PUNCT') === 'PUNCT' && tokens[t.id - 2];
+        if (swears && swears.upos === 'INTJ' && swears.head === t.id) {
+          Object.assign(swears, {head: t.head, deprel: t.head ? 'discourse' : 'root'});
+          for (const v of kids(t)) v.head = swears.id;
+          Object.assign(t, {head: swears.id, deprel: 'flat'});
+          if (tokens[swears.id - 2]?.head === swears.id && tokens[swears.id - 2].upos === 'INTJ') Object.assign(hang(tokens, swears, tokens[swears.id - 2]), {deprel: 'flat'});
+        }
+        // Oh, my God, the baby is awake: one cry, and nobody is called.
+        if (/^(?:god|gosh|goodness|jesus|christ|lord)$/.test(word(t.form)) && /^(?:discourse|vocative)$/.test(t.deprel) && kids(t).some(v => /^(?:my|dear|good|sweet)$/.test(word(v.form)) && v.id < t.id) && (tokens[t.id]?.upos ?? 'PUNCT') === 'PUNCT') {
+          Object.assign(t, {upos: 'INTJ', deprel: 'discourse'});
+          const oh = kids(t).find(v => v.upos === 'INTJ' && v.deprel === 'discourse' && v.id < t.id);
+          if (oh) oh.head = t.head;
+        }
         // Lars finds it odd that they lied: what holds the place of a clause behind the verb is what the verb takes.
         if (t.deprel === 'expl' && word(t.form) === 'it' && head.id < t.id && head.upos === 'VERB') t.deprel = 'obj';
         // Don't you dare jump: dare is what nobody may do, and jump follows it.

@@ -864,7 +864,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       // Either tea or milk, but both what they did and how.
       // She knows both where he went and why: a clause stands between the two.
       if (t.deprel === 'cc:preconj') return before && kids(head).some(d => d.deprel === 'conj' && joins(head, d) && tokens.slice(head.id, d.id).every(v => under(tokens, v, head)));
-      if (t.deprel === 'nmod:desc') return before;
+      // Mr. Lee, and Martha dear.
+      if (t.deprel === 'nmod:desc') return before || t.id === head.id + 1 && /^(?:NOUN|PROPN)$/.test(head.upos);
       if (t.deprel === 'compound:prt') return !before && /^(?:ADJ|ADV)$/.test(head.upos);
       if (t.deprel === 'obl:unmarked') return before && /^(?:ADJ|ADV)$/.test(head.upos);
       // You guys, July 25th, my friend Eric.
