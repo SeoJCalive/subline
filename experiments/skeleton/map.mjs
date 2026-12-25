@@ -1042,6 +1042,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         else if (/^(?:soon|long|far|much)$/.test(surface(before))) add('conjunction', [...lead, ...own]);
         else add('adverbial', lead), add('conjunction', own);
       }
+      // Long before he came tells how long, as two days before he came does.
+      else if (before.deprel === 'advmod' && (before.head === t.head || before.head === t.id) && /^(?:before|after)$/.test(surface(t)) && /^(?:long|shortly|soon|immediately|well)$/.test(surface(before))) add('adverbial', lead), add('conjunction', own);
       else if (before.deprel === 'advmod' && (before.head === t.head || before.head === t.id) && (surface(t) === 'that' || !/^(?:so|then|now)$/.test(surface(before))) ||
           surface(t) === 'if' && /^(?:PRON|DET)$/.test(before.upos) && (!roles[base(before)] || surface(before) === 'what') || surface(t) === 'as' && /^(?:long|soon)$/.test(surface(before)) && before.id > 1 && /^(?:as|so)$/.test(surface(tokens[before.id - 2])) &&
           surface(tokens[t.id] ?? t) !== 'to' && surface(tokens[before.id - 3] ?? t) !== 'just') add('conjunction', [...lead, ...own]);

@@ -1933,6 +1933,7 @@ def check_grammar(ui):
         ('But instead of running, she stayed.', '', [('form', 'gerund-phrase', 'instead of running', None), ('role', 'subject', 'she', None), ('form', 'simple-past', 'stayed', None)]),
         ('We bought a do-it-yourself kit.', '', [('role', 'subject', 'We', None), ('form', 'simple-past', 'bought', None), ('role', 'object', 'a do-it-yourself kit', None)]),
         ("I'm gonna get cleaned up, call my lawyer.", '', [('role', 'subject', 'I', None), ('form', 'simple-future', "'m gonna get cleaned up", None), ('form', 'simple-future', 'call', None), ('role', 'object', 'my lawyer', None)]),
+        ('She left shortly after the music stopped.', '', [('role', 'subject', 'She', None), ('form', 'simple-past', 'left', None), ('role', 'subject', 'the music', None), ('form', 'simple-past', 'stopped', None)]),
         ('He got fried chicken.', '', [('role', 'subject', 'He', None), ('form', 'simple-past', 'got', None), ('role', 'object', 'fried chicken', None)]),
         ('You coward, he left!', '', [('role', 'subject', 'he', None), ('form', 'simple-past', 'left', None)]),
         ('You cook, he left.', '', [('role', 'subject', 'You', None), ('form', 'simple-present', 'cook', None), ('role', 'subject', 'he', None), ('form', 'simple-past', 'left', None)]),
