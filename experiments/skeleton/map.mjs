@@ -955,7 +955,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     // A carried-over clause need not have a comma before the new cue's address.
     for (const t of tokens) {
       if (base(t) === 'vocative') add(null, phrase(t));
-      else if (surface(t) === 'you' && /^(?:NOUN|PROPN|VERB)$/.test(tokens[t.id]?.upos ?? '') &&
+      else if (surface(t) === 'you' && t.deprel !== 'det' && /^(?:NOUN|PROPN|VERB)$/.test(tokens[t.id]?.upos ?? '') &&
           /^(?:parataxis|vocative)$/.test(tokens[t.id].deprel) && /^[.!]$/.test(tokens[t.id + 1]?.form ?? '') &&
           verbs.some(v => v.name === 'imperative' && v.ranges.at(-1)[1] <= t.start) &&
           !kids(tokens[t.id]).some(d => d !== t && /^(?:nsubj|obj|aux|cop)$/.test(base(d)))) {

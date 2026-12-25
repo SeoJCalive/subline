@@ -204,6 +204,18 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   const nextDoor = (...rows) => settle(...rows,['next','ADJ','amod',rows.length === 2 ? 2 : 5],['door','NOUN',rows.length === 2 ? 'nmod' : 'obl',2]).map(t => t.deprel).slice(-3);
   assert.deepEqual(nextDoor(['The','DET','det',2],['man','NOUN','root',0]), ['root','amod','flat']);
   assert.deepEqual(nextDoor(['They','PRON','nsubj',2],['move','VERB','root',0],['in','ADV','case',5]), ['compound:prt','amod','obl:unmarked']);
+  // Snore a minute, but Take a minute. Kiss her a second time, but Give her a minute.
+  const lasting = (verb, det, noun, ...more) => settle([verb,'VERB','root',0],...more,[det,'DET','det',more.length+3],[noun,'NOUN','obj',1]).at(-1).deprel, her = ['her','PRON','obj',1];
+  assert.deepEqual([lasting('Snore','a','minute'),lasting('Take','a','minute'),lasting('Snore','the','minute'),lasting('Kiss','another','time',her),lasting('Give','a','minute',her)],
+    ['obl:unmarked','obj','obj','obl:unmarked','obj']);
+  // You coward, he left! calls somebody one. You cook, he left. tells what you do.
+  Object.assign(index.entries, {'coward|noun':['겁쟁이'],'cook|noun':['요리사'],'cook|verb':['요리하다'],'page|noun':['쪽'],'page|verb':['호출하다'],'cast|verb':['던지다'],'crack|noun':['금'],'crack|verb':['갈라지다']});
+  const calling = noun => settle(['You','PRON','nsubj',2],[noun,'VERB','root',0],[',','PUNCT','punct',5],['he','PRON','nsubj',5],['left','VERB','parataxis',2]).map(t => t.deprel + t.head);
+  assert.deepEqual([calling('coward'),calling('cook')], [['det2','vocative5','punct5','nsubj5','root0'],['nsubj2','root0','punct5','nsubj5','parataxis2']]);
+  // I'll page Rosa. They might have cast a net. Did the vase crack?
+  assert.deepEqual(settle(['I','PRON','nsubj',4],["'ll",'AUX','cop',4],['page','PROPN','compound',4],['Rosa','PROPN','root',0]).map(t => t.upos + t.deprel + t.head), ['PRONnsubj3','AUXaux3','VERBroot0','PROPNobj3']);
+  assert.deepEqual(settle(['They','PRON','nsubj',3],['might','AUX','aux',3],['have','VERB','root',0],['cast','VERB','amod',5],['nets','NOUN','obj',3]).map(t => t.deprel + t.head), ['nsubj4','aux4','aux4','root0','obj4']);
+  assert.deepEqual(settle(['Did','AUX','aux',4],['the','DET','det',4],['vase','NOUN','compound',4],['crack','NOUN','root',0],['?','PUNCT','punct',4]).map(t => t.deprel + t.head), ['aux4','det3','nsubj4','root0','punct4']);
 }
 Object.assign(conversation.entries, {'king|noun':['국왕'], 'duke|noun':['공작'], 'cabinet|noun':['내각'],
   'rose|noun':['장미'], 'minister|noun':['장관'], 'patient|adj':['참을성 있는'], 'urgent|adj':['긴급한'],
@@ -493,6 +505,15 @@ async function integration() {
   // How many they are belongs to the pronoun, and leaves the verb whole.
   agree('Are you two leaving?', [['Are', 'AUX', 4, 'aux'], ['you', 'PRON', 4, 'nsubj'], ['two', 'NUM', 4, 'nsubj'], ['leaving', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
     'Are / you two / leaving?', ['present-progressive', 'Are'], ['present-progressive', 'leaving'], ['subject', 'you two']);
+  agree('You two snore.', [['You', 'PRON', 3, 'nsubj'], ['two', 'NUM', 3, 'nummod'], ['snore', 'VERB', 0, 'root'], ['.', 'PUNCT', 3, 'punct']],
+    'You two / snore.', ['simple-present', 'snore'], ['subject', 'You two']);
+  // With nobody else to do it or to be there, what is asked for is the subject.
+  agree("What's chewing the rope?", [['What', 'PRON', 3, 'obj'], ["'s", 'AUX', 3, 'aux'], ['chewing', 'VERB', 0, 'root'], ['the', 'DET', 5, 'det'], ['rope', 'NOUN', 3, 'obj'], ['?', 'PUNCT', 3, 'punct']],
+    "What's chewing / the rope?", ['present-progressive', "'s chewing"], ['subject', 'What'], ['object', 'the rope']);
+  agree("What's in the crate?", [['What', 'PRON', 0, 'root'], ["'s", 'AUX', 1, 'cop'], ['in', 'ADP', 5, 'case'], ['the', 'DET', 5, 'det'], ['crate', 'NOUN', 2, 'obl'], ['?', 'PUNCT', 1, 'punct']],
+    "What's / in the crate?", ['simple-present', "'s"], ['subject', 'What']);
+  agree('What is Nora carving?', [['What', 'PRON', 0, 'root'], ['is', 'AUX', 1, 'cop'], ['Nora', 'PROPN', 4, 'compound'], ['carving', 'NOUN', 1, 'nsubj'], ['?', 'PUNCT', 1, 'punct']],
+    'What / is / Nora / carving?', ['present-progressive', 'is'], ['present-progressive', 'carving'], ['object', 'What'], ['subject', 'Nora']);
   // With be left out, whoever does it and the -ing make a sentence. What goes on from the last line may be anything.
   agree('You baking again?', [['You', 'PRON', 2, 'nsubj'], ['baking', 'VERB', 0, 'root'], ['again', 'ADV', 2, 'advmod'], ['?', 'PUNCT', 2, 'punct']],
     'You / baking / again?', ['participle', 'baking'], ['subject', 'You']);
