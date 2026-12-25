@@ -2569,7 +2569,7 @@
         const lead = who === 'you' ? tokens[before.id - 2] : before, opens = !lead || !/^(?:AUX|VERB|PART|ADP|DET)$/.test(lead.upos);
         const what = opens && word(next?.form ?? '') === 'what' && (!after || after.upos === 'PUNCT') && (word(t.form) === 'know' && who === 'you' || word(t.form) === 'guess' && who !== 'you');
         if (what) for (const v of who === 'you' ? [before, next] : [next]) Object.assign(v, {head: t.id, deprel: 'flat'});
-        if (what) Object.assign(t, {upos: 'INTJ', deprel: 'discourse'});
+        if (what) Object.assign(t, {upos: 'INTJ', deprel: 'discourse', finite: true});
         else if (t.upos === 'VERB' && word(t.form) === 'look' && next?.form === ',' && (!before || /^(?:PUNCT|CCONJ|INTJ)$/.test(before.upos)) || calls(tokens, t)) {
           // See, the trick is in the wrist: what the parser hangs from such a word stands by itself.
           const clause = !t.head && (kids(t).findLast(v => v.id > t.id && subject(v)) ?? kids(t).find(v => v.id > t.id && /^(?:VERB|AUX)$/.test(v.upos)));

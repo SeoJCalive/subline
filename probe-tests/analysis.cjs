@@ -533,10 +533,10 @@ async function integration() {
     ['Nice going.', [['Nice', 'ADJ', 2, 'compound'], ['going', 'VERB', 0, 'root'], ['.', 'PUNCT', 2, 'punct']]],
     ['Leaping lizards!', [['Leaping', 'VERB', 0, 'root'], ['lizards', 'NOUN', 1, 'obj'], ['!', 'PUNCT', 1, 'punct']]],
   ]) assert.deepEqual(labels(analyze(text, dictionary, {parse: [parse(text, tree)], mapDependencies}), 'chunk'), [], text);
-  // We gathered the ropes + Splendid.: a capital begins anew, unless it is that of a name.
+  // We gathered the + Ropes.: a capital begins anew, unless it is that of a name.
   const next = (previousCue, text, ...last) => labels(analyze(text, dictionary, {previousCue, mapDependencies, parse: [parse(previousCue + ' ' + text,
     [['We', 'PRON', 2, 'nsubj'], ['thanked', 'VERB', 0, 'root'], last, ['.', 'PUNCT', 2, 'punct']])]}), 'role');
-  assert.deepEqual(next('We thanked', 'Splendid.', 'Splendid', 'ADJ', 2, 'xcomp'), []);
+  assert.deepEqual(next('We thanked', 'Soldiers.', 'Soldiers', 'NOUN', 2, 'obj'), []);
   assert.deepEqual(next('We thanked', 'Olga.', 'Olga', 'PROPN', 2, 'obj'), [['object', [[0, 4]]]]);
   // The clerk OK'd it: letters read one by one take 'd as an ending, unless they name who would do it.
   for (const [text, read] of [["The clerk OK'd the permit.", 'The clerk OKed the permit.'], ["She's been cc'd", "She's been cced"], ["They 86'd the stew.", 'They bbed the stew.'],
@@ -878,6 +878,8 @@ async function integration() {
   assert.deepEqual(only('That is', [['That', 'PRON', 2, 'nsubj'], ['is', 'AUX', 0, 'root']], 'role'), []);
   for (const [verb, whole, slashed] of [['go', 'go under', 'They / go under.'], ['row', 'row', 'They / row / under.']])
     agree(`They ${verb} under.`, [['They', 'PRON', 2, 'nsubj'], [verb, 'VERB', 0, 'root'], ['under', 'ADV', 2, 'advmod'], ['.', 'PUNCT', 2, 'punct']], slashed, ['simple-present', whole], ['subject', 'They']);
+  // Guess what is a cry, and still a sentence: whoever is called behind it stands apart.
+  assert.deepEqual(only('Guess what, boys?', [['Guess', 'VERB', 0, 'root'], ['what', 'PRON', 1, 'obj'], [',', 'PUNCT', 4, 'punct'], ['boys', 'NOUN', 1, 'vocative'], ['?', 'PUNCT', 1, 'punct']], 'boundary'), [['/', [[12, 12]]]]);
   // Words that hang from themselves or from each other end as well.
   assert.ok(only('She has thinks broken.', [['She', 'PRON', 2, 'nsubj'], ['has', 'VERB', 0, 'root'], ['thinks', 'VERB', 3, 'obj'], ['broken', 'VERB', 3, 'xcomp']], 'chunk').length);
   assert.ok(only('Ducks swim and dive.', [['Ducks', 'NOUN', 2, 'nsubj'], ['swim', 'VERB', 4, 'conj'], ['and', 'CCONJ', 4, 'cc'], ['dive', 'VERB', 2, 'conj']], 'chunk').length);
