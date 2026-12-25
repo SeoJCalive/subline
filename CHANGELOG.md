@@ -136,6 +136,7 @@
 - 시제 이름: `The bridge is out, so take the old road.`, `If he asks, just smile.`, `My son, never forget this.`처럼 `so`, 절, 부르는 말 뒤에서 시키는 말에도 `명령`이 붙습니다.
 - `How many people were there at the wedding?`, `Weren't there two guards?`, `There exists no cure.`의 `there`에는 이름을 붙이지 않고 `How many people`, `two guards`, `no cure`를 `주어`로 부릅니다. `He'll be there tonight.`의 `there`는 그대로 `보어`입니다.
 - `The rugs were beaten and swept.`, `He can sing and dance.`처럼 앞의 조동사를 함께 쓰는 둘째 동사에도 앞과 같은 시제 이름이 붙습니다. `She was elected queen.`의 `queen`과 `I was thrilled.`의 `thrilled`는 `보어`이고, `Left alone, the dog howled.`의 `Left`는 `분사`입니다.
+- `That's what a gun's for, isn't it?`, `This is why I came.`, `What a voice she has!`에서 `what`과 `why`를 저마다 그 절에서 맡은 일로 부릅니다: `보어`, `부사어`, `목적어`.
 
 ## 0.1.0
 

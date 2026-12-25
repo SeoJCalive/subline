@@ -174,6 +174,20 @@ function settleMeasure(tokens, text) {
 function settleWhich(tokens) {
   for (const t of tokens) {
     if (!/^(?:which|what|whose)$/.test(surface(t))) continue;
+    // Do you know what love is?: the parser can hang both what and is from know.
+    const own = surface(t) === 'what' && tokens.find(d => d.head === t.id && d.id > t.id && /^nsubj/.test(d.deprel)), said = own && tokens[own.id];
+    if (/^(?:VERB|AUX)$/.test(said?.upos) && said.deprel === 'ccomp' && said.head === t.head && /^(?:ccomp|obj)$/.test(t.deprel)) {
+      own.head = said.id;
+      Object.assign(said, {head: t.id, deprel: 'acl:relcl'});
+      t.deprel = 'obj';
+    }
+    if (surface(t) === 'what' && /^an?$/.test(tokens[t.id] ? surface(tokens[t.id]) : '')) {
+      settleWhatA(tokens, t);
+      continue;
+    }
+    // What time does the show start?: a time is no object, but for what one has or needs of it.
+    const hour = tokens[t.id], does = hour && tokens[hour.head - 1];
+    if (surface(t) === 'what' && surface(hour ?? t) === 'time' && hour.deprel === 'obj' && does.id > hour.id && !/^(?:ha(?:ve|s|d)|got|gotten|get|need|want|say|said|make|made|prefer|set|tell|like)$/.test(surface(does))) hour.deprel = 'obl:unmarked';
     const noun = tokens.slice(t.id).find(d => d.head !== t.id && !(d.head > d.id && /^(?:amod|compound|nummod|advmod|det)$/.test(base(d)) && tokens.slice(d.id, d.head - 1).every(v => v.head === d.head || v.head > d.head)));
     if (!noun || !/^(?:NOUN|PROPN|NUM)$/.test(noun.upos) || t.head !== noun.id && t.head !== noun.head || !tokens.slice(t.id, noun.id - 1).every(d => d.head === noun.id || tokens[d.head - 1]?.head === noun.id)) continue;
     let end = noun.id;
@@ -201,6 +215,31 @@ function settleWhich(tokens) {
       Object.assign(t, {head: noun.id, deprel: 'det'});
       for (const d of cases) d.head = noun.id;
     }
+  }
+}
+
+// That's what a gun's for: no noun with an article is asked for by what, so the noun is the subject of the clause that what
+// opens. But What a day it's been! and What a lovely house you have! cry about the noun, and somebody else is the subject.
+function settleWhatA(tokens, t) {
+  const noun = tokens.slice(t.id + 1).find(d => /^(?:NOUN|PROPN)$/.test(d.upos) && d.deprel !== 'compound'), next = noun && tokens[noun.id];
+  if (!noun) return;
+  if (/^(?:VERB|AUX)$/.test(next?.upos)) {
+    if (t.head !== noun.id) return;
+    const verb = tokens[noun.head - 1];
+    if (!verb || verb.id < noun.id) return;
+    Object.assign(t, {head: verb.head, deprel: verb.deprel === 'ccomp' ? 'obj' : verb.deprel, upos: 'PRON'});
+    Object.assign(verb, {head: t.id, deprel: 'acl:relcl'});
+  } else if (next && /^nsubj/.test(next.deprel) || next?.upos === 'PRON') {
+    if (t.head !== noun.id) {
+      const verb = tokens.find(d => d.head === t.id && base(d) === 'cop' && d.id > next.id);
+      Object.assign(noun, {head: t.head, deprel: t.deprel});
+      Object.assign(t, {head: noun.id, deprel: 'det'});
+      if (verb) {
+        for (const d of tokens) if (d !== noun && d.id > noun.id && (d.head === t.id || d.head === noun.id)) d.head = verb.id;
+        Object.assign(verb, {head: noun.id, deprel: 'acl:relcl', upos: 'VERB'});
+      }
+    }
+    noun.cried = true;
   }
 }
 
@@ -574,6 +613,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       if (t.deprel === 'mark' && /^(?:PRON|PROPN)$/.test(t.upos) || t.deprel === 'nmod:poss' && t.head !== t.id + 1 && /^(?:i|you|he|she|it|we|they)$/.test(surface(t)) ||
           t.id === 2 && surface(t) === 'that' && be.test(surface(parsed[0])) && /^(?:mark|case)$/.test(t.deprel)) return { ...t, deprel: 'nsubj' };
       if (t.deprel === 'case' && /^(?:my|your|his|her|our|their)$/.test(surface(t))) return { ...t, deprel: 'nmod:poss' };
+      // Are those my shoes?: my needs no those before it, so those are what is asked about.
+      if (/^(?:this|that|these|those)$/.test(surface(t)) && /^det/.test(t.deprel) && /^(?:det|nmod:poss)$/.test(parsed[t.id]?.deprel) && parsed[t.id].head === t.head && be.test(surface(parsed[t.id - 2] ?? t))) return { ...t, upos: 'PRON', deprel: 'nsubj' };
       if (base(t) === 'nsubj' && surface(t) === 'there') return { ...t, deprel: 'expl' };
       // Who else knows: else is said of the word before it.
       if (surface(t) === 'else' && /^(?:PRON|ADV)$/.test(parsed[t.id - 2]?.upos) && parsed[t.id - 2].head !== t.id) return { ...t, head: t.id - 1, deprel: 'advmod' };
@@ -583,7 +624,12 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const noun = base(t) === 'cop' && parsed[t.head - 1];
       const said = noun && parsed.find(d => d.start > t.end && d.end < noun.start && text.slice(d.end, noun.start).trim() === ',' &&
         (noun.deprel === 'conj' && noun.head === d.id || d.deprel === 'parataxis' && d.head === noun.id));
-      return { ...t, head: said ? said.id : t.head };
+      // Is this your blood?: nothing but a verb has an auxiliary.
+      const asks = !t.head && be.test(surface(t)) && /^(?:this|that|these|those)$/.test(surface(parsed[t.id] ?? t)) && /^det/.test(parsed[t.id].deprel) && /^(?:det|nmod:poss)$/.test(parsed[t.id + 1]?.deprel) && parsed[parsed[t.id].head - 1];
+      if (asks?.head === t.id) return { ...t, head: asks.id, deprel: 'cop' };
+      if (t.head && !parsed[t.head - 1].head && be.test(surface(parsed[t.head - 1])) && /^(?:this|that|these|those)$/.test(surface(parsed[t.head] ?? t)) && parsed[t.head].head === t.id && /^det/.test(parsed[t.head].deprel) && /^(?:det|nmod:poss)$/.test(parsed[t.head + 1]?.deprel)) return { ...t, head: 0, deprel: 'root' };
+      const copular = t.deprel === 'aux' && be.test(surface(t)) && /^(?:NOUN|PROPN|PRON|ADJ|NUM)$/.test(parsed[t.head - 1]?.upos);
+      return { ...t, head: said ? said.id : t.head, deprel: copular ? 'cop' : t.deprel };
     });
     settleElision(tokens);
     // Inverted contracted auxiliaries leave their subject after n't, not in the preceding clause or predicate.
@@ -632,7 +678,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
           !tokens.some(d => d !== t && d !== question && d.head === t.head && d.deprel === 'nsubj')) {
         // With no other subject, the question word is the subject.
         Object.assign(question, { head: t.head, deprel: 'nsubj' });
-      } else if (!swears && !(verb?.upos === 'AUX' && subject && (subject.deprel === 'nsubj' || tokens[subject.head - 1]?.deprel === 'nsubj'))) continue;
+      } else if (!swears && !(verb?.upos === 'AUX' && subject && (subject.deprel === 'nsubj' || subject.head > t.id && tokens[subject.head - 1]?.deprel === 'nsubj'))) continue;
       if (question.head === t.id) Object.assign(question, { head: t.head, deprel: t.deprel });
       Object.assign(t, { head: question.id, deprel: 'flat' });
       // What the hell is this place? asks what the place is, as What is this place? does.
@@ -738,9 +784,22 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       return [...own, ...kids(t).filter(d => base(d) === 'case' && !own.includes(d))];
     };
     // He is at home and He's at home: a phrase that a preposition opens is named by its form, whatever its tree says of be.
-    const predicate = t => add(kids(t).some(d => base(d) === 'case' && d.id < t.id && !owner.test(d.form) && !(d.upos === 'ADV' && limit.test(surface(d))))
-      ? 'prepositional-phrase' : 'complement', withCases(t));
+    // What is it for?: a preposition left behind be is no part of what is asked.
+    // This is why I drink, That's how it was done: what such a word asks about belongs to the clause behind it. That's where he is.
+    // Nor is it where you need to be. That isn't why I called: the parser can hang why from that clause.
+    const opened = t => /^(?:why|how|where|when)$/.test(surface(t)) && !/^(?:VERB|AUX)$/.test(tokens[t.id]?.upos) && (base(t) === 'advmod' && t.head > t.id && tokens[t.head - 1].upos === 'VERB' && !be.test(surface(tokens[t.head - 1])) || kids(t).some(d => d.id > t.id && /^(?:acl|advcl|ccomp)$/.test(base(d)) && ![d, ...kids(d).filter(v => base(v) === 'xcomp')].some(v => be.test(surface(v)))));
+    const predicate = t => opened(t) ? add('adverbial', phrase(t)) : add(kids(t).some(d => base(d) === 'case' && d.id < t.id && !owner.test(d.form) && !(d.upos === 'ADV' && limit.test(surface(d))))
+      ? 'prepositional-phrase' : 'complement', /^(?:what|who|whom|which)$/.test(surface(t)) ? phrase(t, true) : withCases(t));
     // The word that this one belongs to names them both.
+    const relates = t => {
+      const before = tokens[t.id - 2], verb = tokens[t.head - 1];
+      if (!before) return false;
+      // Was that when you heard it?
+      if (/^(?:that|this|it)$/.test(surface(before)) && tokens[before.id - 2] && /^(?:is|was)$/.test(surface(tokens[before.id - 2])) && !/^(?:NOUN|PRON|PROPN)$/.test(tokens[before.id - 3]?.upos)) return true;
+      if (be.test(surface(before)) && surface(before) !== 'been' && base(before) !== 'aux') return tokens.some(d => base(d) === 'nsubj' && d.id < before.id && (d.head === before.id || d.head === before.head));
+      const noun = before.upos === 'NOUN' && before.time ? before : null;
+      return !!noun && noun.deprel !== 'obl:unmarked' && (base(noun) !== 'obl' || kids(noun).some(d => surface(d) === 'the')) && !tokens.some(d => surface(d) === 'it' && d.head === noun.id);
+    };
     const inside = t => tokens.some(d => d !== t && !used.has(d) && phrase(d).includes(t));
     const cry = t => base(t) === 'discourse' || t.upos === 'INTJ' && base(t) !== 'vocative';
     // Oh, / thank you stays apart from what is cried before it.
@@ -813,7 +872,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         // As soon as possible has no clause behind it.
         kids(clause).length === 1 ? add('adverbial', [...lead, ...own, clause]) : add('conjunction', [...lead, ...own]);
       else if (before.deprel === 'advmod' && (before.head === t.head || before.head === t.id) && (surface(t) === 'that' || !/^(?:so|then|now)$/.test(surface(before))) ||
-          surface(t) === 'if' && /^(?:PRON|DET)$/.test(before.upos) && !roles[base(before)]) add('conjunction', [...lead, ...own]);
+          surface(t) === 'if' && /^(?:PRON|DET)$/.test(before.upos) && (!roles[base(before)] || surface(before) === 'what') || surface(t) === 'as' && /^(?:long|soon)$/.test(surface(before)) && before.id > 1 && /^(?:as|so)$/.test(surface(tokens[before.id - 2])) &&
+          surface(tokens[t.id] ?? t) !== 'to' && surface(tokens[before.id - 3] ?? t) !== 'just') add('conjunction', [...lead, ...own]);
     }
     // Keep the words of one verb together before a role claims any of them: I don't mind, wouldn't be happy.
     const prenominalGerund = t => t.upos === 'VERB' && base(t) === 'compound' && t.head > t.id && /ing$/i.test(t.form) && nominal.test(tokens[t.head - 1].upos);
@@ -900,10 +960,15 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       }
       // What I need is a drink, That's what I mean: what is named by its place in its own clause.
       const who = /^what(?:ever)?$/.test(surface(t)) && tokens.slice(t.id).find(d => base(d) === 'nsubj'), clause = who && tokens[who.head - 1];
-      const own = clause && !kids(t).some(d => base(d) === 'case') && !(clause.head === t.id && kids(clause).some(d => base(d) === 'ccomp')) && clause.id >= who.id && who.id > t.id && phrase(who)[0].id === t.id + (owner.test(tokens[t.id].form) ? 2 : 1) && (clause.deprel === 'acl:relcl' && clause.head === t.id || base(t) === 'nsubj' && t.head > clause.id && !/^(?:aux|cop)/.test(clause.deprel)) && clause;
+      const own = clause && !kids(t).some(d => base(d) === 'case' && d.id < t.id) && !(clause.head === t.id && kids(clause).some(d => base(d) === 'ccomp')) && clause.id >= who.id && who.id > t.id && phrase(who)[0].id === t.id + (owner.test(tokens[t.id].form) ? 2 : 1) && (clause.deprel === 'acl:relcl' && clause.head === t.id || base(t) === 'nsubj' && t.head > clause.id && !/^(?:aux|cop)/.test(clause.deprel)) && clause;
       if (own) {
         const said = be.test(surface(own)) || kids(own).some(d => base(d) === 'cop' && d.id < own.id) && !kids(own).some(d => d.id > own.id && d.upos === 'ADP');
         add(said ? 'complement' : 'object', phrase(t));
+        continue;
+      }
+      const cries = t.cried && kids(t).find(d => base(d) === 'acl');
+      if (cries) {
+        add(be.test(surface(cries)) ? 'complement' : 'object', phrase(t));
         continue;
       }
       if (t.deprel === 'nsubj') {
