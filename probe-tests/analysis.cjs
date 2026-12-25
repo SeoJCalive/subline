@@ -1176,6 +1176,9 @@ async function integration() {
   // Get that down, okay?: the particle behind the object has no name, although the parser calls it a complement.
   assert.deepEqual(only('Get that down, okay?', [['Get', 'VERB', 0, 'root'], ['that', 'PRON', 1, 'obj'], ['down', 'ADV', 1, 'xcomp'], [',', 'PUNCT', 5, 'punct'], ['okay', 'INTJ', 1, 'discourse'], ['?', 'PUNCT', 1, 'punct']], 'chunk'),
     [['verb', [[0, 3]]], ['object', [[4, 8]]]]);
+  // Say "over" when you are done: when opens a clause of its own behind what is said.
+  assert.deepEqual(only('Say "over" when you are done.', [['Say', 'VERB', 0, 'root'], ['"', 'PUNCT', 3, 'punct'], ['over', 'ADV', 1, 'ccomp'], ['"', 'PUNCT', 3, 'punct'], ['when', 'ADV', 7, 'advmod'], ['you', 'PRON', 7, 'nsubj'],
+    ['are', 'AUX', 7, 'cop'], ['done', 'ADJ', 1, 'ccomp'], ['.', 'PUNCT', 1, 'punct']], 'chunk').filter(([name]) => name === 'conjunction'), [['conjunction', [[11, 15]]]]);
 }
 
 integration().then(() => console.log('Verb, expression, and dependency integration rules passed.')).catch(error => {

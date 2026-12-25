@@ -1463,6 +1463,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       else if (surface(t) === 'so' && /^\s*,/.test(text.slice(t.end)) && !/^(?:VERB|AUX|PART)$/.test(tokens[t.id - 2]?.upos)) add(null, [t]);
       // A time when we trusted him, That's when she screamed: such a when stands for the time. When he left, we slept.
       else if (surface(t) === 'when' && tokens[t.head - 1]?.deprel === 'advcl') add(relates(t) ? 'adverbial' : 'conjunction', [t]);
+      // Say "over" when you're done: behind what is said in quotes, when opens a clause of its own, not an answer to what is asked.
+      else if (surface(t) === 'when' && base(t) === 'advmod' && /["”]\s*$/.test(text.slice(0, t.start)) && tokens[t.head - 1]?.upos !== 'ADV' && tokens[tokens[t.head - 1]?.head - 1]) add('conjunction', [t]);
       else if (t.deprel === 'obl:unmarked' || /^(?:today|yesterday|tomorrow|tonight)$/.test(surface(t))) add('adverbial', phrase(t));
       else if (cry(t)) {
         // Oh, my God is one exclamation, with or without its commas. Uh, Sita calls somebody.
