@@ -511,7 +511,8 @@
       // That sounds like fun, He comes and naps: with its -s it can only be the present.
       if (t.upos === 'VERB' && /[^s]s$/.test(t.form) && (!/^\p{Lu}/u.test(t.form) || (!before || before.upos === 'PUNCT') && tokens[t.id]?.upos !== 'PART') && !tag(term, 'Verb') && headword(t.form, 'verb') !== form) return {...term, tags: ['Verb', 'PresentTense']};
       // Have a lot to learn: a lot is no adverb there, nor is the much of There's not much left.
-      const tags = tag(term, 'Particle') && !/^(?:ADP|ADV|PART)$/.test(t.upos) ? ['Noun'] : /^(?:DET|NOUN)$/.test(t.upos) && /^(?:a|lot)$/.test(form) || t.upos === 'PRON' && /^(?:much|more|little|enough)$/.test(form) ? term.tags.filter(name => name !== 'Adverb') : term.tags;
+      // So does mine: compromise knows a verb of that form.
+      const tags = tag(term, 'Particle') && !/^(?:ADP|ADV|PART)$/.test(t.upos) || t.upos === 'PRON' && form === 'mine' ? ['Noun'] : /^(?:DET|NOUN)$/.test(t.upos) && /^(?:a|lot)$/.test(form) || t.upos === 'PRON' && /^(?:much|more|little|enough)$/.test(form) ? term.tags.filter(name => name !== 'Adverb') : term.tags;
       if (!/^(?:VERB|AUX)$/.test(t.upos)) return tag(term, 'Auxiliary') ? term : {...term, tags, verbal: false, subject: /^nsubj/.test(t.deprel), adverbial: t.deprel === 'advmod' && !tag(term, 'Particle')};
       // There have been reported cases: the participle belongs to its noun.
       if (t.deprel === 'amod' && verb.start > t.start) return {...term, verbal: false};
@@ -924,7 +925,9 @@
         // Now turn the page and Then drink it, but He then left, I now know, I moved and now teach. The same line stands in map.mjs.
         const lead = tokens[a.id - 2]?.upos ?? 'PUNCT';
         if (/^(?:now|then)$/.test(word(a.form)) && /^(?:PUNCT|CCONJ|INTJ)$/.test(lead) && !(word(a.form) === 'now' && lead === 'CCONJ' && tokens.slice(0, a.id - 1).some(d => d.upos === 'VERB'))) return false;
-        if (a.head === v.id || auxiliary(v) && a.head === v.head) return !/^(?:so|neither|nor|most)$/.test(word(a.form));
+        // Rarely does she ask: ahead of an auxiliary and of whoever asks, it stands by itself. This alone will do.
+        if (auxiliary(v) && inverted(tokens, v, tokens[v.head - 1])) return false;
+        if (a.head === v.id || auxiliary(v) && a.head === v.head) return !/^(?:so|neither|nor|most|alone)$/.test(word(a.form));
         a = tokens[a.head - 1];
       }
       return false;
@@ -1796,8 +1799,14 @@
     }
     for (const t of tokens) {
       const form = word(t.form), before = tokens[t.id - 2];
-      // Step 3, you push: what a number names is no verb.
-      if (t.upos === 'VERB' && tokens[t.id]?.upos === 'NUM' && tokens[t.id].head === t.id && tokens[t.id].deprel === 'flat') t.upos = 'NOUN';
+      // Step 3, you push: what a number names is no verb, and in front of a comma it tells neither when nor how.
+      const number = tokens[t.id], listed = (number?.upos === 'NUM' || t.deprel === 'compound' && t.head === number?.id && word(number.form) === 'one') && index.entries[form + '|noun'];
+      if (t.upos === 'VERB' && number?.upos === 'NUM' && number.head === t.id && number.deprel === 'flat') t.upos = 'NOUN';
+      if (listed && !ofKind(t, 'time') && !clock.test(form) && (!before || before.upos === 'PUNCT') && tokens[number.id]?.form === ',' && (number.head === t.id || t.head === number.id) && !tokens.some(v => v.head === number.id && v !== t && v.upos !== 'PUNCT')) {
+        const {head, deprel} = t.head === number.id ? number : t;
+        Object.assign(t, {upos: 'NOUN', head, deprel: head ? 'parataxis' : deprel});
+        Object.assign(number, {head: t.id, deprel: 'flat'});
+      }
       // Be broke and be lost have a sense of their own in the dictionary, and are what somebody or something is.
       if (index.choices?.[form + '|adj']?.some(([beside]) => /(?:^| )be ~$/.test(beside))) t.state = true;
       // I was exhausted, She's engaged to him: so is a person whom the dictionary has a word for, unless others did it to him.
