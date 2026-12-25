@@ -193,6 +193,12 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   // out of any one thing: a supply that runs out is a mass or a plural (ran out of milk, of the pills).
   const {movement} = lexical.objectKinds, places = usable ? [index.kinds.place,index.kinds.way] : [];
   function literalMotion(word, senses, particle, tokens, verb) {
+    // She came down to eat, I'll come down to dinner: somebody who comes down goes there, and only a matter comes down to something. But it comes down to trust.
+    if (word === 'come down to') {
+      const who = tokens.find(t => t.parent === verb && /^nsubj/.test(t.deprel)), after = tokens.find(t => t.ranges[0][0] >= particle.ranges[0][1]);
+      if (who && (who.upos === 'PROPN' || /^(?:i|you|he|she|we|they|everyone|everybody|someone|somebody|anyone|anybody|nobody)$/i.test(who.surface) || usable && api.isKind(who.surface,index,...index.kinds.family)) ||
+          particle?.upos === 'PART' && after && !index.entries[after.surface.toLowerCase()+'|noun']) return new RegExp(movement);
+    }
     // The door he went through: the noun may have gone ahead.
     const noun = particle?.deprel === 'case' ? particle.parent : /^acl/.test(verb?.deprel) ? verb.parent
       : tokens.find(t => t.parent === verb && /^(?:obj|obl)$/.test(t.deprel) && t.ranges[0][0] < verb.ranges[0][0]);
@@ -414,6 +420,12 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       if (said) Object.assign(item,{said:true,senses:[...new Set([...cry,...item.senses])]});
       else if (beside) Object.assign(item,{senses:beside.senses,registeredOnly:registeredOnly && (!!maybe || beside.loose)});
       else if (verb?.object) item.senses = api.withObject(item.senses,lexical.context.causative);
+      // May didn't turn back has nothing to turn back: the senses that dict/choices.csv gives to an object alone wait for a sentence with one.
+      if (verb?.objectless && !said) {
+        const needs = new Set((index?.choices?.[word+'|verb'] ?? []).filter(([beside]) => beside.trim() === '~ [object]').flatMap(([,sense]) => sense.split('|')));
+        const left = item.senses.filter(sense => !needs.has(sense));
+        if (left.length) item.senses = left;
+      }
       if (!known) groups.push(item);
     }
     const singles = tokens.map(token => {

@@ -1715,7 +1715,7 @@ def check_readings(ui):
          'Look out!','Look out at the sea.',"They play rock 'n' roll.",'Cheer her up.','We are lost.','They lost.','Have you seen it?','They have a car.',
          'Pay attention.','He took a shower.','The police officer left.','Of course.','He made fun of her.','Keep out of my room.','He broke her heart.','Get back up!',
          'This is how it is done.','The battle was lost.','Nothing is lost.',"My son's gone, my wife's gone.",'The kids are done with lunch.','Line up!',
-         'They burned down the barn.','The barn burned down.','How did your sister make out?','They made out.',"C'mon!",'Everybody look out!',"They went up 'n' down.",
+         'They burned down the barn.','The barn burned down.','How did your sister make out?','They made out.','The pilgrims turned back at the border.','Nobody can turn back time.','She came down to eat.','It all comes down to money.','I will come down to dinner later.',"C'mon!",'Everybody look out!',"They went up 'n' down.",
          'Thanks for calling me.','He cried, for he had lost it.','We got home at noon.','What have you got here?','It got dark.','I got a letter.',"What's it called?",'He called me.','Tom said he could cover.','They covered the hole.',
          "I'm telling you, her brother's right.",'He sat right there.','Police have sealed off the street.','That story sounds made up to me.',"I'll make it up to you.",'I got a B-minus.','Ring-a-ling-ling!','She has a five-year-old son.',
          'I did it for you.','You know what I mean?','Do you know what that was?','You know what? Never mind.','Give that back.',
@@ -1820,6 +1820,9 @@ def check_readings(ui):
     assert words['Turn the lamp out.']['phrases']['turn out'] == '끄다' and words['It turned out a disaster.']['phrases']['turn out'] == '판명되다'
     assert words['His Majesty left.']['phrases'] == {'majesty':'폐하'}
     assert 'turn down' not in words['The car turned down a narrow road.']['phrases']
+    # Turning back with nothing to turn is going back, and somebody who comes down to eat or to dinner goes there.
+    assert words['The pilgrims turned back at the border.']['phrases']['turn back'] == '돌아가다' and words['Nobody can turn back time.']['phrases']['turn back'] == '되돌리다'
+    assert words['She came down to eat.']['groups'] == words['I will come down to dinner later.']['groups'] == [] and words['It all comes down to money.']['groups'] == ['come down to']
     assert words['Turn down the music.']['phrases']['turn down'] == '줄이다' and words['He turned down the offer.']['phrases']['turn down'] == '거절하다'
     assert words['Go over the plan.|go']['also']['word'] == 'go over'
     # A short form is its whole word. Without an entry for its part of speech, a word shows the closest one it has.
