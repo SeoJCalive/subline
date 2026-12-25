@@ -864,6 +864,11 @@ async function integration() {
   // What hangs from the mark at the end is no subject.
   agree('With a handful of coins to buy bread.', [['With', 'ADP', 3, 'case'], ['a', 'DET', 3, 'det'], ['handful', 'NOUN', 9, 'nsubj'], ['of', 'ADP', 5, 'case'], ['coins', 'NOUN', 3, 'nmod'], ['to', 'PART', 7, 'mark'], ['buy', 'VERB', 5, 'acl'], ['bread', 'NOUN', 7, 'obj'], ['.', 'PUNCT', 0, 'root']],
     'With a handful of coins / to buy / bread.', ['to-infinitive', 'to buy'], ['object', 'bread']);
+  // Ain't is a verb wherever the parser hears a cry, and has done something with an object behind it.
+  agree("Ain't no ghost.", [['Ai', 'INTJ', 4, 'discourse'], ["n't", 'PART', 1, 'advmod'], ['no', 'DET', 4, 'det'], ['ghost', 'NOUN', 0, 'root'], ['.', 'PUNCT', 4, 'punct']], "Ain't / no ghost.", ['simple-present', "Ain't"], ['complement', 'no ghost']);
+  const aint = (...rest) => [['I', 'PRON', 4, 'nsubj'], ['ai', 'AUX', 4, 'aux'], ["n't", 'PART', 4, 'advmod'], ['invited', 'VERB', 0, 'root'], ...rest, ['.', 'PUNCT', 4, 'punct']];
+  assert.equal(tenseOf("I ain't invited him.", aint(['him', 'PRON', 4, 'obj'])), 'present-perfect');
+  assert.equal(tenseOf("I ain't invited.", aint()), 'passive-present');
   // Messed-up tells how it is, and not what somebody did.
   assert.deepEqual(only('I know how messed-up it is.', [['I', 'PRON', 2, 'nsubj'], ['know', 'VERB', 0, 'root'], ['how', 'ADV', 4, 'advmod'], ['messed', 'VERB', 8, 'nsubj'], ['-', 'PUNCT', 6, 'punct'], ['up', 'ADP', 4, 'compound:prt'], ['it', 'PRON', 8, 'nsubj'], ['is', 'AUX', 2, 'ccomp'], ['.', 'PUNCT', 2, 'punct']], 'form').map(([label]) => label), ['simple-present', 'simple-present']);
   // What and why have a place in their own clause, however the parser hangs them.

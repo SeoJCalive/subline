@@ -417,6 +417,13 @@
       if (!row) return term;
       const {token: t, tokens} = row, form = word(t.form);
       if (t.heard) return {...term, tags: ['Expression'], verbal: false};
+      // I ain't seen him has an object, and He ain't invited none.
+      if (form === 'ai' && /^(?:aux|cop)/.test(t.deprel) && term.word !== 'not') {
+        const verb = tokens[t.head - 1], done = word(verb.form);
+        const has = kids(tokens, verb).some(v => word(v.form) === 'been') || verb.upos === 'VERB' && !progressive(verb) &&
+          (inflects(done, roots) || samePast.test(done)) && (happens.test(done) || intransitive.test(done) || kids(tokens, verb).some(v => /^i?obj$/.test(v.deprel) && v.id > verb.id));
+        return {...term, word: has ? 'has' : 'is', tags: ['Verb', 'Auxiliary']};
+      }
       // Nobody has born: The baby's born.
       if (term.suffix === "'s" && t.deprel === 'aux' && word(tokens[t.head - 1].form) === 'born') return {...term, word: 'is'};
       // As with 'd below, what comes next decides first: only has stands before been.
@@ -734,7 +741,7 @@
       if (/^simple-(?:present|past)$/.test(label) && samePast.test(word(t.form)) || label === 'simple-present' && pastOf(word(t.form))) return pastOrPresent(t, tokens);
       // Everybody get down!: a singular subject without -s takes no present.
       const clause = t.deprel === 'cop' ? head : t;
-      if (label === 'simple-present' && /^\w/.test(t.form) && mainClause(clause) && !/^\?/.test(tokens.at(-1).form) && headword(t.form, 'verb') === word(t.form)
+      if (label === 'simple-present' && /^\w/.test(t.form) && word(t.form) !== 'ai' && mainClause(clause) && !/^\?/.test(tokens.at(-1).form) && headword(t.form, 'verb') === word(t.form)
           && kids(tokens, clause).some(v => v.deprel === 'nsubj' && anyone(v, tokens)) && !kids(tokens, clause).some(v => v !== t && auxiliary(v))) return 'imperative';
       // How'd you like it? asks how you did or would, and nothing in it tells.
       if (label === 'simple-past' && word(t.form) === "'d" && word(head?.form ?? '') === 'like') return null;
@@ -2310,6 +2317,26 @@
         for (const v of kids(have)) if (v !== done) v.head = done.id;
         Object.assign(done, {head: have.head, deprel: have.deprel});
         Object.assign(have, {upos: 'AUX', head: done.id, deprel: 'aux'});
+      }
+      // Ain't no doctor.: the parser takes this be for a cry. What somebody ain't is said of him as behind is.
+      for (const ai of tokens) {
+        const not = tokens[ai.id];
+        if (word(ai.form) !== 'ai' || word(not?.form ?? '') !== "n't") continue;
+        const above = tokens[ai.head - 1], said = above ?? (/^(?:AUX|VERB)$/.test(ai.upos) ? undefined : kids(ai).find(v => v.id > not.id));
+        if (!said || said.id < not.id || !/^(?:NOUN|PROPN|PRON|ADJ|NUM)$/.test(said.upos) || kids(said).some(v => v.deprel === 'expl')) continue;
+        if (!above) {
+          for (const v of kids(ai)) v.head = said.id;
+          Object.assign(said, {head: 0, deprel: 'root'});
+        }
+        // Ain't nobody here: with a place or a state behind it, nobody is the one who is not there.
+        if (/^(?:no|any)(?:body|one|thing)$/.test(word(said.form)) && kids(said).some(v => v.id > said.id && v.upos !== 'PUNCT')) {
+          Object.assign(ai, {upos: 'AUX', head: said.head, deprel: said.deprel});
+          for (const v of kids(said)) if (v !== ai) v.head = ai.id;
+          Object.assign(said, {head: ai.id, deprel: 'nsubj'});
+          continue;
+        }
+        Object.assign(ai, {upos: 'AUX', head: said.id, deprel: 'cop'});
+        Object.assign(not, {head: said.id, deprel: 'advmod'});
       }
       // Why can't any of you?, Why do all of us?, Ain't nobody home: an auxiliary without its verb does nothing to anybody. What
       // stands behind it is its subject. But Why do all that work? has a verb.
