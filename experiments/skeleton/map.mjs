@@ -1237,6 +1237,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const verb = tokens[t.head - 1], word = surface(verb ?? t);
       // Stay where you are, but where it rains: with a be of its own and nothing else said, where is what somebody is.
       if (surface(t) === 'where') return [verb, ...kids(t)].some(d => d && be.test(surface(d)) && d.id > t.id && /^(?:VERB|AUX)$/.test(d.upos) && !/^(?:aux|cop)/.test(d.deprel) && tokens.slice(t.id, d.id - 1).some(s => /^nsubj/.test(s.deprel)));
+      // As the shark gets closer: right behind get, a comparative tells what somebody or something becomes. Got further and got together do not.
+      if (t.upos === 'ADV' && verb && /^g[eo]t/.test(word) && t.id === verb.id + 1 && /er$/.test(surface(t)) && !/^(?:further|farther|together|over|under|sooner|earlier)$/.test(surface(t))) return true;
       return t.upos === 'ADJ' && verb?.upos === 'VERB' && (t.id > verb.id || /^(?:how|however)$/.test(surface(phrase(t)[0]))) &&
         (linking.test(word) && !/^go/.test(word) ? !kids(verb).some(d => base(d) === 'obl' && d.id > verb.id && d.id < t.id) : !flat.test(surface(t)));
     };
