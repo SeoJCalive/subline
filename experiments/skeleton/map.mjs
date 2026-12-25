@@ -1330,7 +1330,9 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       // Five in my legs and my stomach, bid Philippa or Penelope farewell: who knows where these belong.
       if (!kids(t).some(d => d.id > t.id && /^(?:nmod|acl)/.test(d.deprel)) && tokens.slice(first.id, t.id - 1).some(d => base(d) === 'case' && !owner.test(d.form)) ||
           t.upos === 'PROPN' && kids(t).some(d => base(d) === 'flat' && !capital.test(d.form) && d.upos !== 'NUM')) continue;
-      if ((nominal.test(first.upos) || roles[base(first)]) && /^(?:subject|object|complement)$/.test(role) && (kids(t).some(d => base(d) === 'cc') || listed(first))) add(role, phrase(t));
+      // Short on food, water and medicine: a list in a preposition phrase names each of its words as the first one is.
+      const names = /^(?:subject|object|complement)$/.test(role) || role === 'prepositional-phrase' && kids(first).some(d => base(d) === 'case' && d.id < first.id && !owner.test(d.form));
+      if ((nominal.test(first.upos) || roles[base(first)]) && names && (kids(t).some(d => base(d) === 'cc') || listed(first))) add(role, phrase(t));
     } };
     echo();
     for (const t of tokens) {
@@ -1402,6 +1404,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const own = withCases(t);
       if (own.some(d => d !== t && base(d) === 'case' && !owner.test(d.form) && (d.head === t.id || d.id === own[0].id)) && !inside(t)) add('prepositional-phrase', own);
     }
+    echo();
     for (const t of tokens) {
       if (used.has(t) || /^(?:PUNCT|SYM)$/.test(t.upos)) continue;
       if (inside(t)) continue;
