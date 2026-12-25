@@ -2176,6 +2176,9 @@
           Object.assign(t, {upos: 'VERB', head: head.head, deprel: head.deprel});
           Object.assign(head, {head: t.id, deprel: 'xcomp'});
         } else if (to) t.deprel = 'cop';
+        // The worst of the storm, very few of those: what is counted or measured stands for a noun, and of goes with it.
+        if (t.deprel === 'obl' && head.upos === 'ADJ' && head.id < t.id && word(tokens[head.id].form) === 'of' && tokens[head.id].head === t.id &&
+            (/^(?:nsubj|obj)$/.test(head.deprel) || kids(head).some(v => v.id < head.id && word(v.form) === 'the'))) t.deprel = 'nmod';
         // Lars finds it odd that they lied: what holds the place of a clause behind the verb is what the verb takes.
         if (t.deprel === 'expl' && word(t.form) === 'it' && head.id < t.id && head.upos === 'VERB') t.deprel = 'obj';
         // Don't you dare jump: dare is what nobody may do, and jump follows it.
