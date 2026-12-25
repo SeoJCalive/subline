@@ -528,6 +528,10 @@ function settleFixed(tokens, text, listedParticle) {
       for (const d of kids(t)) if (d.id > t.id) d.head = clause.id;
       Object.assign(opens, {head: clause.id, deprel: 'mark', upos: 'SCONJ'});
       attach(opens, ...tokens.slice(opens.id, t.id));
+    } else if (t.upos === 'VERB' && base(t) === 'case' && t.head > t.id && !/(?:en|ed)$|^depending$/.test(word)) {
+      // According to the map, including you: the parser knows that it is a preposition here, but calls it a verb. Based on her
+      // answers and depending on them still tell of something.
+      Object.assign(t, {upos: 'ADP', separateVerb: true});
     } else if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
       const object = tokens[next.head - 1];
       if (object?.upos === 'ADJ' && object.head === t.id) {

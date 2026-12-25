@@ -89,6 +89,7 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['By the time the ferry left, it was dark.', 'conjunction', 'By the time'],
     ['She sneezes every time the cat walks in.', 'conjunction', 'every time'],
     ['She remembers the moment her son left.', 'object', 'the moment'],
+    ['According to the baker, the oven is broken.', 'prepositional-phrase', 'According to the baker'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
     const annotation = tag(name ?? '', phrase, source);
