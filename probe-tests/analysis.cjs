@@ -807,6 +807,11 @@ async function integration() {
   // Have to is whole without its verb, and Where are they going to? asks for a place.
   agree("We don't have to.", [['We', 'PRON', 4, 'nsubj'], ['do', 'AUX', 4, 'aux'], ["n't", 'PART', 4, 'advmod'], ['have', 'VERB', 0, 'root'], ['to', 'PART', 4, 'xcomp'], ['.', 'PUNCT', 4, 'punct']], "We / don't have to.", ['modal-infinitive', "don't have to"], ['subject', 'We']);
   assert.equal(tenseOf('Where are they going to?', [['Where', 'ADV', 4, 'advmod'], ['are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['going', 'VERB', 0, 'root'], ['to', 'ADP', 4, 'obl'], ['?', 'PUNCT', 4, 'punct']]), 'present-progressive');
+  // Why bother? names no time, and Why did you ask? does.
+  const bother = (...rest) => [['Why', 'ADV', 2 + rest.length, 'advmod'], ...rest, ['bother', 'VERB', 0, 'root'], ['?', 'PUNCT', 2 + rest.length, 'punct']];
+  assert.equal(tenseOf('Why bother?', bother()), 'bare-infinitive');
+  assert.equal(tenseOf('Why not bother?', bother(['not', 'PART', 3, 'advmod'])), 'bare-infinitive');
+  assert.equal(tenseOf('Why did he bother?', bother(['did', 'AUX', 4, 'aux'], ['he', 'PRON', 4, 'nsubj'])), 'simple-past');
   // What and why have a place in their own clause, however the parser hangs them.
   agree("That's what a ladder's for, isn't it?", [['That', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 0, 'root'], ['what', 'PRON', 5, 'nsubj'], ['a', 'DET', 5, 'det'], ['ladder', 'NOUN', 2, 'nsubj'], ["'s", 'PUNCT', 5, 'punct'], ['for', 'ADP', 3, 'case'],
     [',', 'PUNCT', 7, 'punct'], ['is', 'AUX', 3, 'cop'], ["n't", 'PART', 11, 'advmod'], ['it', 'PRON', 3, 'obj'], ['?', 'PUNCT', 2, 'punct']], "That's / what / a ladder's for, / isn't / it?",

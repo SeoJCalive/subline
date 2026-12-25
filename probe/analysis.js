@@ -624,6 +624,7 @@
         const ahead = head.deprel === 'acl:relcl' && subject && !/^(?:who|that|which)$/.test(who);
         if (!ahead && (thing ? !intransitive.test(done) && !happens.test(done) && !sameParticiple.test(done) : undergone.test(done))) return null;
       }
+      if (ranges.length === 1 && !/^(?:aux|flat)/.test(t.deprel) && whyDo(t, tokens)) return 'bare-infinitive';
       // It's made up is, but she's broken up has.
       if (single && word(t.form) === "'s" && t.deprel === 'aux' && kids(tokens, head).some(v => v.deprel === 'compound:prt')) return null;
       if (label === 'habitual-past' && t.employed) return null;
@@ -2203,8 +2204,8 @@
         }
         // Chapter three bored me: what stands right before a verb without a subject, and is no time, is its subject.
         if (t.deprel === 'obl:unmarked' && !t.time && kids(t).some(v => v.upos === 'NUM' && v.deprel === 'flat' && v.id === t.id + 1 && verb.id === v.id + 1) && verb.upos === 'VERB' && !subject(verb)) t.deprel = 'nsubj';
-        // What kind of man does that?
-        if (/^(?:it|this|that)$/.test(word(t.form)) && /^nsubj/.test(t.deprel) && /^(?:do|does|did)$/.test(word(verb.form)) && before === verb && !/^aux/.test(verb.deprel) && (!tokens[t.id] || tokens[t.id].upos === 'PUNCT') && kids(verb).some(v => /^nsubj/.test(v.deprel) && v.id < verb.id)) {
+        // What kind of man does that?, Why do it?
+        if (/^(?:it|this|that)$/.test(word(t.form)) && /^nsubj/.test(t.deprel) && /^(?:do|does|did)$/.test(word(verb.form)) && before === verb && !/^aux/.test(verb.deprel) && (!tokens[t.id] || tokens[t.id].upos === 'PUNCT') && (kids(verb).some(v => /^nsubj/.test(v.deprel) && v.id < verb.id) || /^(?:why|not)$/.test(word(tokens[verb.id - 2]?.form ?? '')))) {
           t.deprel = 'obj';
           verb.upos = 'VERB';
         }
