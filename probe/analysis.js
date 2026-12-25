@@ -662,7 +662,7 @@
     // The tense already settled for a verb, which can hang on a word before it: Don't, to, Be quiet.
     // The one of have to go and used to go stands on the verb before to.
     const named = (t, tokens) => {
-      const own = [t, ...kids(tokens, t).filter(v => auxiliary(v) || v.deprel === 'mark')], above = tokens[t.head - 1];
+      const own = [...kids(tokens, t).filter(v => auxiliary(v) || v.deprel === 'mark'), t], above = tokens[t.head - 1];
       return settled.get(own.find(v => settled.has(v)) ?? (t.deprel === 'xcomp' && own.some(v => word(v.form) === 'to') && [above, ...kids(tokens, above).filter(auxiliary)].find(v => settled.has(v))));
     };
     // The verb that another one is joined to. The parser can hang it from a noun of a command or from the talking of Stop talking
