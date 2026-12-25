@@ -1748,6 +1748,25 @@
         Object.assign(before, {upos: 'VERB', head: head.id, deprel: 'acl:relcl'});
         Object.assign(t, {head: before.id, deprel: 'xcomp'});
       }
+      // Isn't Walter sweet?, I found the count charming.
+      if (t.upos === 'PROPN' && /^\p{Ll}/u.test(t.form) && index.entries[form + '|adj'] && ends(t) && !kids(t).some(v => v.upos !== 'PUNCT')) {
+        const is = t.deprel === 'flat' && head.deprel === 'nsubj' && head.id < t.id && tokens[head.head - 1];
+        if (is && be.test(word(is.form)) && is.id < head.id && asks && !index.entries[word(head.form) + '|noun'] && !kids(is).some(v => v !== head && !/^(?:PUNCT|PART|INTJ|CCONJ)$/.test(v.upos))) {
+          Object.assign(t, {upos: 'ADJ', head: is.head, deprel: is.deprel});
+          for (const v of kids(is)) v.head = t.id;
+          Object.assign(is, {upos: 'AUX', head: t.id, deprel: 'cop'});
+        } else if (t.deprel === 'obj' && before.deprel === 'obj' && before.head === t.head && !index.entries[form + '|noun']) Object.assign(t, {upos: 'ADJ', deprel: 'xcomp'});
+      }
+      // Everyone found the duke insufferable.
+      if (t.upos === 'ADJ' && t.deprel === 'xcomp' && before?.deprel === 'compound' && before.head === t.id && isPerson(before) && /^(?:consider|deem|drive|find|leave|make|set|think)$/.test(headword(head.form, 'verb')) && !kids(head).some(v => v.deprel === 'obj')) {
+        for (const v of kids(t)) if (v.id < before.id) v.head = before.id;
+        Object.assign(before, {head: head.id, deprel: 'obj'});
+      }
+      // We thought the bishop insane.
+      const whom = t.upos === 'ADJ' && /^[xc]comp$/.test(t.deprel) && /^(?:consider|deem|find|think)$/.test(headword(head.form, 'verb')) && !kids(t).some(v => /^(?:cop|aux|mark)/.test(v.deprel)) && kids(t).find(v => /^nsubj/.test(v.deprel) && v.id > head.id && v.id < t.id);
+      if (whom) Object.assign(whom, {head: head.id, deprel: 'obj'}), t.deprel = 'xcomp';
+      // We can't leave with the baby asleep.
+      if (t.upos === 'NOUN' && t.deprel === 'advcl' && t.head && head.id < t.id && index.entries[form + '|adj'] && !known(form, 'noun') && !known(form, 'verb') && !kids(t).some(v => v.upos !== 'PUNCT')) Object.assign(t, {upos: 'ADJ', deprel: 'xcomp'});
     }
   }
 

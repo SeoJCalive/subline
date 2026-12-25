@@ -1900,6 +1900,7 @@ def check_grammar(ui):
         ("So the will didn't include me?", '', [('role', 'subject', 'the will', None), ('form', 'simple-past', "didn't include", None), ('role', 'object', 'me', None)]),
         ("Hasn't anyone seen my glasses?", '', [('form', 'present-perfect', "Hasn't…seen", '지금과 이어진 일'), ('role', 'subject', 'anyone', None), ('role', 'object', 'my glasses', None)]),
         ('Is that blackmail?', '', [('form', 'simple-present', 'Is', None), ('role', 'subject', 'that', None), ('role', 'complement', 'blackmail', None)]),
+        ('We thought the bishop insane.', '', [('role', 'subject', 'We', None), ('form', 'simple-past', 'thought', None), ('role', 'object', 'the bishop', None), ('role', 'complement', 'insane', None)]),
         ('Climb right up!', 'Okay, listen,', [('form', 'imperative', 'Climb right up', None)]),
         ('Are you glad you came out?', 'I like it', [('form', 'simple-present', 'Are', None), ('role', 'subject', 'you', None), ('role', 'complement', 'glad', None), ('role', 'subject', 'you', None), ('form', 'simple-past', 'came out', None)]),
     ]
