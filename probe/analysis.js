@@ -348,7 +348,8 @@
     if (infinitive) return 'to-infinitive';
     if (imperative) return 'imperative';
     if (bare) return 'bare-infinitive';
-    if (first === 'used' && chain[1]?.word === 'to') return 'habitual-past';
+    // There didn't use to be a fence.
+    if (first === 'used' && chain[1]?.word === 'to' || first === 'did' && chain[1]?.word === 'use' && chain[2]?.word === 'to') return 'habitual-past';
     const words = chain.map(term => term.word);
     // Is going to be seen, has to be done: what stands behind to tells the rest, as behind will and must.
     const going = words.some((word, i) => be.test(words[i - 1]) && (word === 'gonna' || word === 'going' && words[i + 1] === 'to'));
@@ -401,13 +402,14 @@
       // Nobody has born: The baby's born.
       if (term.suffix === "'s" && t.deprel === 'aux' && word(tokens[t.head - 1].form) === 'born') return {...term, word: 'is'};
       // As with 'd below, what comes next decides first: only has stands before been.
-      if (term.suffix === "'s" && (word(tokens[t.id]?.form ?? '') === 'been' || perfect(t, tokens))) return {...term, word: 'has'};
+      if (term.suffix === "'s" && (/^(?:been|got)$/.test(word(tokens[t.id]?.form ?? '')) || perfect(t, tokens))) return {...term, word: 'has'};
       // Where's he gone? asks where he went.
       if (term.suffix === "'s" && word(tokens[t.id - 2]?.form ?? '') === 'where' && word(tokens[t.head - 1]?.form ?? '') === 'gone') return {...term, word: 'has'};
       if (term.suffix === "'s" && t.deprel === 'aux:pass') return {...term, word: 'is'};
       // 'd before a plain verb is would; had needs a participle (You'd love it, but He'd seen it).
+      // Had better is a modal as well, whatever stands behind it: The wound had better be cleaned.
+      if (/^(?:had|'d)$/.test(form) && word(tokens[t.id]?.form ?? '') === 'better' && /^(?:VERB|AUX|ADV|PART)$/.test(tokens[t.id + 1]?.upos)) return {...term, word: 'would', tags: ['Verb', 'Modal'], main: false};
       if (term.suffix === "'d" && t.deprel === 'aux') {
-        if (word(tokens[t.id]?.form ?? '') === 'better') return {...term, word: 'would'};
         // Whatever comes next decides, and it need not be the main verb: I'd been waiting, I'd be waiting.
         const verb = kids(tokens, tokens[t.head - 1]).find(v => auxiliary(v) && v.start >= t.end) ?? tokens[t.head - 1];
         if (/^(?:VERB|AUX)$/.test(verb?.upos) && !inverted(tokens, t, verb) && !/PastTense|Participle/.test(at.get(verb.start).tags) && !/(?:ed|en|wn)$/.test(word(verb.form))
@@ -417,16 +419,16 @@
       if (term.suffix) return term;
       // I better go: with had left out, better is what makes it a modal.
       const verb = tokens[t.head - 1], before = tokens[t.id - 2];
-      if (form === 'better' && (t.deprel === 'aux' || t.deprel === 'advmod' && before?.deprel === 'nsubj' && before.head === t.head
-          && verb.upos === 'VERB' && headword(verb.form, 'verb') === word(verb.form))) return {...term, word: 'should', tags: ['Verb', 'Modal']};
+      if (form === 'better' && (t.deprel === 'aux' || t.deprel === 'advmod' && /^(?:nsubj|expl)$/.test(before?.deprel) && before.head === t.head
+          && (word(verb.form) === 'be' || verb.upos === 'VERB' && headword(verb.form, 'verb') === word(verb.form)))) return {...term, word: 'should', tags: ['Verb', 'Modal']};
       if (names.test(form) && t.upos === 'PROPN') return {...term, tags: ['Noun', 'ProperNoun'], verbal: false};
       if (t.start === prefix && t.upos === 'AUX' && t.deprel === 'aux' && names.test(form) && tag(term, 'ProperNoun')) {
         return {...term, tags: ['Verb', 'Modal']};
       }
       // That sounds like fun, He comes and naps: with its -s it can only be the present.
       if (t.upos === 'VERB' && /[^s]s$/.test(t.form) && (!/^\p{Lu}/u.test(t.form) || (!before || before.upos === 'PUNCT') && tokens[t.id]?.upos !== 'PART') && !tag(term, 'Verb') && headword(t.form, 'verb') !== form) return {...term, tags: ['Verb', 'PresentTense']};
-      // Have a lot to learn: a lot is no adverb there.
-      const tags = tag(term, 'Particle') && !/^(?:ADP|ADV|PART)$/.test(t.upos) ? ['Noun'] : /^(?:DET|NOUN)$/.test(t.upos) && /^(?:a|lot)$/.test(form) ? term.tags.filter(name => name !== 'Adverb') : term.tags;
+      // Have a lot to learn: a lot is no adverb there, nor is the much of There's not much left.
+      const tags = tag(term, 'Particle') && !/^(?:ADP|ADV|PART)$/.test(t.upos) ? ['Noun'] : /^(?:DET|NOUN)$/.test(t.upos) && /^(?:a|lot)$/.test(form) || t.upos === 'PRON' && /^(?:much|more|little|enough)$/.test(form) ? term.tags.filter(name => name !== 'Adverb') : term.tags;
       if (!/^(?:VERB|AUX)$/.test(t.upos)) return tag(term, 'Auxiliary') ? term : {...term, tags, verbal: false, subject: /^nsubj/.test(t.deprel), adverbial: t.deprel === 'advmod' && !tag(term, 'Particle')};
       // There have been reported cases: the participle belongs to its noun.
       if (t.deprel === 'amod' && verb.start > t.start) return {...term, verbal: false};
@@ -660,7 +662,7 @@
       if (label === 'simple-past' && word(t.form) === "'d" && word(head?.form ?? '') === 'like') return null;
       if (label === 'modal-infinitive' && word(t.form) === "'d" && !tokens.some(v => /^(?:rather|better)$/.test(word(v.form)))) {
         // I'd no idea had, by its object. I'd... breaks off before the verb that would tell.
-        if (!head) return kids(tokens, t).some(v => v.deprel === 'obj') ? 'simple-past' : null;
+        if (!head) return kids(tokens, t).some(v => v.deprel === 'obj') ? 'simple-past' : word(next?.form ?? '') === 'be' ? label : null;
         // 'd come is would come or had come. But He left before they'd cut the rope and She'd already come tell of an earlier time.
         const main = tokens[head.head - 1];
         const earlier = kids(tokens, head).some(v => word(v.form) === 'already' || v.deprel === 'mark' && /^(?:before|after|once)$/.test(word(v.form)) &&
@@ -842,7 +844,7 @@
         }
         // He used to smoke, but It is used to cut paper.
         if ((have.test(current) || current === 'used' && chain.length === 1 || current === 'ought'
-          || current === 'going' && be.test(chain.at(-2)?.word) || current === 'got' && have.test(chain.at(-2)?.word)) && next.word === 'to' && base(to) && gap(terms[t - 1], to)) {
+          || current === 'going' && be.test(chain.at(-2)?.word) || current === 'got' && have.test(chain.at(-2)?.word) || current === 'use' && support.test(chain.at(-2)?.word)) && next.word === 'to' && base(to) && gap(terms[t - 1], to)) {
           take(k, t);
           continue;
         }
@@ -1654,6 +1656,57 @@
     return form !== 'why' || !asks || first === rest[0] || first?.upos !== 'AUX';
   }
 
+  // Weren't there two guards at the gate? How many people were there at the funeral? Isn't there supposed to be a nurse?: be
+  // right before there says what there is, once what there is stands behind it or was asked for in front. The parser takes
+  // there for the place. Were you there? and Who was there? ask about one.
+  function settleThereIs(tokens) {
+    const kids = v => tokens.filter(d => d.head === v.id);
+    for (const there of tokens) {
+      const before = tokens[there.id - 2], be_ = /^(?:n['’]t|not)$/i.test(before?.form ?? '') ? tokens[there.id - 3] : before;
+      if (word(there.form) !== 'there' || !be_ || !be.test(word(be_.form)) || word(be_.form) === 'been') continue;
+      let behind = tokens[there.id];
+      while (behind?.upos === 'ADV' && !place.test(word(behind.form)) && !/^(?:when|where|why|how)$/.test(word(behind.form)) && !(behind.head > behind.id && tokens[behind.head - 1].upos !== 'VERB')) behind = tokens[behind.id];
+      if (!behind) continue;
+      if (behind.upos === 'VERB' && word(tokens[behind.id]?.form ?? '') === 'to' && there.head === behind.id && be_.head === behind.id) {
+        Object.assign(there, {upos: 'PRON', deprel: 'expl'});
+        continue;
+      }
+      let noun = behind;
+      while (noun.head > noun.id && /^(?:det|nmod:poss|amod|nummod|compound|advmod)/.test(noun.deprel)) noun = tokens[noun.head - 1];
+      // Why are there so many flies?: nothing else than a noun is so many.
+      if (noun.upos === 'VERB' && /[^s]s$/.test(word(noun.form)) && kids(noun).some(v => v.deprel === 'amod' && v.id < noun.id)) noun.upos = 'NOUN';
+      // Who else was there that night? He'll be there tomorrow.: no night was there.
+      const when = /^(?:yesterday|today|tonight|tomorrow)$/.test(word(noun.form)) || noun.time && (noun === behind && !/^times?$/.test(word(noun.form)) || /^(?:this|that|last|every|each|all)$/.test(word(behind.form)));
+      const asked = tokens.slice(0, be_.id - 1).findLast(v => /^(?:NOUN|PROPN|PRON)$/.test(v.upos)), first = asked && tokens.slice(0, asked.id).findLast(v => /^(?:how|what|which|who)$/.test(word(v.form)));
+      if (!when && /^(?:DET|ADJ|NUM|NOUN|PROPN|PRON|ADV)$/.test(behind.upos) && /^(?:NOUN|PROPN|PRON|DET|NUM)$/.test(noun.upos) && !/^(?:i|you|he|she|it|we|they|who|what|this|that)$/.test(word(noun.form)) && !kids(noun).some(v => v.deprel === 'case' && v.id < noun.id)) { /* what there is stands behind */ }
+      else if (first && (word(first.form) !== 'who' || word(tokens[first.id]?.form ?? '') === 'else') && !tokens.slice(asked.id, be_.id - 1).some(v => v.upos !== 'ADV') && (when || behind.deprel === 'mark' || behind.deprel === 'case')) noun = asked;
+      else continue;
+      // Sami was there: a be with somebody before it needs nobody behind.
+      if (noun !== asked && tokens.some(v => /^nsubj/.test(v.deprel) && v.id < be_.id && [there.id, be_.id].includes(v.head))) continue;
+      if (there.deprel === 'expl' && be_.head !== there.id) {
+        // Wasn't there anything you could do?
+        if (noun.head === there.id) noun.head = be_.id;
+        if (noun !== asked && be_.head === noun.id) Object.assign(hang(tokens, noun, be_), {deprel: 'nsubj'}), be_.upos = 'VERB';
+        if (noun.head === be_.id && !/^nsubj/.test(noun.deprel) && noun !== asked) noun.deprel = 'nsubj';
+        if (noun === asked) there.holds = true;
+        continue;
+      }
+      if (be_.head === there.id) {
+        const lead = tokens[there.head - 1];
+        // Why wasn't there a guard?
+        if (lead && /^(?:why|how|when|where)$/.test(word(lead.form)) && lead.id < be_.id) {
+          Object.assign(be_, {head: lead.head, deprel: lead.deprel});
+          for (const v of kids(lead)) if (v !== there) v.head = be_.id;
+          Object.assign(lead, {head: be_.id, deprel: 'advmod'});
+        } else Object.assign(be_, {head: there.head, deprel: there.deprel});
+        for (const v of kids(there)) v.head = be_.id;
+      }
+      be_.upos = 'VERB';
+      Object.assign(there, {upos: 'PRON', head: be_.id, deprel: 'expl', holds: true});
+      hang(tokens, noun, be_).deprel = 'nsubj';
+    }
+  }
+
   // There, there, don't cry. comforts and is said whole. There was a witness, wasn't there? asks again whether there was one.
   function settleThereSaid(tokens) {
     for (const t of tokens) {
@@ -1733,6 +1786,13 @@
       const kids = t => tokens.filter(v => v.head === t.id);
       const auxiliary = v => /^(?:aux|cop)/.test(v.deprel);
       const subject = t => kids(t).some(v => /^nsubj/.test(v.deprel));
+      for (const t of tokens) {
+        const head = tokens[t.head - 1], hyphen = tokens[t.id], last = tokens[t.id + 1];
+        // There's nothing left: what stands behind its noun is a verb of its own.
+        if (t.deprel === 'amod' && t.upos === 'VERB' && head.id < t.id) t.deprel = 'acl';
+        // A grown-up is one noun.
+        else if (t.upos === 'VERB' && /^(?:amod|compound)$/.test(t.deprel) && hyphen?.form === '-' && head === last && last?.upos === 'NOUN' && t.end === hyphen.start && hyphen.end === last.start) t.upos = 'ADJ';
+      }
       // My son-in-law is one noun, and so is a man-of-the-match.
       for (const t of tokens) {
         let end = t.id;
@@ -1986,6 +2046,7 @@
             tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT)$/.test(v.upos) || v.head === t.id && v.deprel === 'nmod:poss') && !kids(t).some(v => v.id > t.id && v.upos !== 'PUNCT')) t.deprel = 'vocative';
       }
       settleThereSaid(tokens);
+      settleThereIs(tokens);
       settleSo(tokens);
       // Look, boy his age, he's fine: nothing is done to anybody by a cry.
       for (const t of tokens) if (t.deprel === 'obj' && tokens[t.head - 1]?.upos === 'INTJ') t.deprel = 'dep';

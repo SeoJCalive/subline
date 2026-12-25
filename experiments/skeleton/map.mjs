@@ -16,6 +16,9 @@ const capital = /^\p{Lu}/u;
 const spaced = (text, a, b) => /^\s+$/.test(text.slice(a.end, b.start));
 const particle = token => token.deprel === 'compound:prt' || token.deprel === 'advmod' && surface(token) !== "n't";
 const spot = /^(?:here|there|home|nearby|up|down|in|out|over|back|away|off|on|around|outside|inside|(?:up|down)stairs)$/;
+const points = /^(?:go(?:es|ing)?|went|gone|(?:stand|sit|hang|run|walk|lie)s?|stood|sat|hung|ran|lay|walked)$/;
+const gives = /^(?:given|offered|shown|showed|taught|told|asked|paid|promised|handed|sent|lent|loaned|granted|awarded|denied|refused|allowed|permitted|charged|owed|sold|served|fed|brought|dealt|assigned|issued|forgiven|spared|left|thrown|tossed|passed|read|fined|bought|guaranteed|wished)$/;
+const apart = /^(?:still|already|always|never|ever|probably|also|maybe|perhaps|now|again|often|usually|sometimes|finally|certainly|definitely|obviously|apparently|clearly|actually|suddenly)$/;
 const labels = () => ({ role: [], boundary: [], chunk: [], form: [] });
 
 // Correct the dependency before assigning ownership; preserve the noun's external role.
@@ -23,7 +26,7 @@ const labels = () => ({ role: [], boundary: [], chunk: [], form: [] });
 // There were only three left: left is said of the three.
 function settleThere(tokens) {
   const helps = t => be.test(surface(t)) || /^(?:has|have|had|'ve|'d)$/.test(surface(t));
-  const light = t => helps(t) || /^(?:ADV|PART)$/.test(t.upos) && surface(t) !== 'to';
+  const light = t => helps(t) || /^(?:ADV|PART|AUX)$/.test(t.upos) && surface(t) !== 'to';
   for (const there of tokens) {
     if (surface(there) !== 'there' || base(there) !== 'expl') continue;
     const to = tokens.find(t => t.id > there.id && surface(t) === 'to' && tokens[t.id] && surface(tokens[t.id]) === 'be');
@@ -875,16 +878,19 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         add('adverbial', [t]);
       } else if (base(t) === 'expl' && surface(t) === 'there') {
         const [head, nsubj] = postponed(tokens[t.head - 1]);
-        const existential = be.test(surface(head));
+        // There exists no cure, Down in the valley there lies a village: with somebody or something not known yet, other verbs
+        // tell what there is as well, but for There goes a good man, which points.
+        const shown = nsubj ?? kids(head).find(d => d.deprel === 'obj'), known = shown && (shown.upos === 'PROPN' || /^(?:PRON|DET)$/.test(phrase(shown)[0].upos) && !/^(?:an?|no|some|any|another|many|much|every|each|(?:no|some|any|every)(?:body|thing|one)|one|nothing)$/.test(surface(phrase(shown)[0])));
+        const existential = be.test(surface(head)) || !!shown && !known && head.id > t.id && (!points.test(surface(head)) || kids(head).some(d => d.id < t.id && /^(?:obl|advmod)$/.test(base(d))));
         // There's always tomorrow, There's so much to do: with no other noun, what follows be is there.
         const subject = nsubj ?? kids(head).find(d => d.deprel === 'obj' || existential && t.id < d.id && head.id < d.id &&
-          (d.deprel === 'obl:unmarked' || d.deprel === 'advmod' && d.upos === 'ADJ') &&
+          (d.deprel === 'obl:unmarked' || d.deprel === 'advmod' && (d.upos === 'ADJ' || /^(?:much|many|little|more|less|enough)$/.test(surface(d)))) &&
           tokens.slice(Math.max(head.id, t.id), first(phrase(d)) - 1).every(b => /^(?:ADV|PART)$/.test(b.upos)));
         // Are you there?: a subject before there leaves there as the place.
         const placed = subject && subject.start < t.start;
         // In "there she stood" and "there goes the bus", there denotes a place. In There's a bug and Is there a bug?
         // it only holds the place of the subject, which is the noun that be agrees with.
-        add(subject && (!existential || placed || subject.start < head.start) ? 'adverbial' : null, [t]);
+        add(!t.holds && subject && (!existential || placed || subject.start < head.start) ? 'adverbial' : null, [t]);
         if (subject) add('subject', phrase(subject));
       }
       // What I need is a drink, That's what I mean: what is named by its place in its own clause.

@@ -733,6 +733,11 @@ async function integration() {
   assert.equal(tenseOf('My son, never go.', [['My', 'PRON', 2, 'nmod:poss'], ['son', 'NOUN', 5, 'nsubj'], [',', 'PUNCT', 2, 'punct'], ['never', 'ADV', 5, 'advmod'], ['go', 'VERB', 0, 'root'], ['.', 'PUNCT', 5, 'punct']]), 'imperative');
   assert.equal(tenseOf('Everybody, just go.', [['Everybody', 'PRON', 4, 'nsubj'], [',', 'PUNCT', 1, 'punct'], ['just', 'ADV', 4, 'advmod'], ['go', 'VERB', 0, 'root'], ['.', 'PUNCT', 4, 'punct']]), 'imperative');
   assert.equal(tenseOf('If he calls, they just go.', [['If', 'SCONJ', 3, 'mark'], ['he', 'PRON', 3, 'nsubj'], ['calls', 'VERB', 7, 'advcl'], [',', 'PUNCT', 3, 'punct'], ['they', 'PRON', 7, 'nsubj'], ['just', 'ADV', 7, 'advmod'], ['go', 'VERB', 0, 'root'], ['.', 'PUNCT', 7, 'punct']]), 'simple-present');
+  // Be right before there says what there is, asked for in front or named behind. He'll be there tells where he is.
+  const goats = (...more) => [['How', 'ADV', 2, 'advmod'], ['many', 'ADJ', 3, 'amod'], ['goats', 'NOUN', 5, 'nsubj'], ['were', 'AUX', 5, 'cop'], ['there', 'ADV', 0, 'root'], ...more, ['?', 'PUNCT', 5, 'punct']];
+  assert.deepEqual(only('How many goats were there on the hill?', goats(['on', 'ADP', 8, 'case'], ['the', 'DET', 8, 'det'], ['hill', 'NOUN', 5, 'obl']), 'chunk').map(([label]) => label), ['subject', 'verb', 'prepositional-phrase']);
+  agree("He'll be there tonight.", [['He', 'PRON', 4, 'nsubj'], ["'ll", 'AUX', 4, 'aux'], ['be', 'AUX', 4, 'cop'], ['there', 'ADV', 0, 'root'], ['tonight', 'NOUN', 4, 'obl:unmarked'], ['.', 'PUNCT', 4, 'punct']],
+    "He'll be / there / tonight.", ['simple-future', "'ll be"], ['subject', 'He'], ['complement', 'there']);
   // The parser can hang a word from itself, or two from each other. Both end.
   assert.ok(only('She has thinks broken.', [['She', 'PRON', 2, 'nsubj'], ['has', 'VERB', 0, 'root'], ['thinks', 'VERB', 3, 'obj'], ['broken', 'VERB', 3, 'xcomp']], 'chunk').length);
   assert.ok(only('Ducks swim and dive.', [['Ducks', 'NOUN', 2, 'nsubj'], ['swim', 'VERB', 4, 'conj'], ['and', 'CCONJ', 4, 'cc'], ['dive', 'VERB', 2, 'conj']], 'chunk').length);
