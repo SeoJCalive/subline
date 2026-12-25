@@ -1401,6 +1401,8 @@
         // All he does is watch TV: is stands by itself. What's he do? has a does in it, He's come home a has.
         if (between.every(v => v.upos === 'ADV') && !(sameParticiple.test(form) && (word(aux.form) === "'s" || aux.deprel === 'aux:pass'))) aux.deprel = 'cop';
         if ((aux.deprel === 'cop' || name) && (wished || subject && isPerson(subject)) && !own.some(v => v.deprel === 'obj')) Object.assign(t, {upos: name ? 'PROPN' : 'ADJ'}), aux.deprel = 'cop';
+        // It's still sabotage: a plain verb is nothing that it or that could be.
+        else if (aux.deprel === 'cop' && !sameParticiple.test(form) && /^(?:it|this|that)$/.test(word(subject?.form ?? '')) && !own.some(v => /^(?:obj|mark)$/.test(v.deprel))) t.upos = 'NOUN';
       } else if (t.upos === 'VERB') {
         // Nobody goes a person, and the dictionary marks what else be turns into a state: They were gone, I'm done and
         // Are you lost? say how someone is, and so does The job is finished. with nothing behind it.
@@ -1747,6 +1749,25 @@
         for (const v of kids(t)) v.head = before.id;
         Object.assign(before, {upos: 'VERB', head: head.id, deprel: 'acl:relcl'});
         Object.assign(t, {head: before.id, deprel: 'xcomp'});
+      }
+      // He was kind to Sita. I'd love to hit Mark. But Just Google it.
+      if (t.upos === 'VERB' && /^\p{Lu}\p{Ll}+$/u.test(t.form) && before && before.upos !== 'PUNCT' && !/^\p{Lu}\p{Ll}/u.test(before.form) && !kids(t).some(v => /^(?:aux|nsubj|obj)/.test(v.deprel)) && (nlp(t.form).has('#Person') || !known(form, 'verb') && !index.verbs?.has(headword(form, 'verb')) && nlp(t.form).has('#ProperNoun'))) {
+        t.upos = 'PROPN';
+        if (said === 'to' && before.head === t.id) Object.assign(before, {upos: 'ADP', deprel: 'case'}), t.deprel = 'obl';
+        else if (before.id === t.head && before.upos === 'VERB' && /^[xc]comp$/.test(t.deprel)) t.deprel = 'obj';
+        // To hit Mark myself.
+        const self = t.deprel === 'obj' && /sel(?:f|ves)$/.test(word(next?.form ?? '')) && next.head === t.head && next.deprel === 'obj' && !givesTime.test(headword(before.form, 'verb')) && next;
+        if (self) self.deprel = 'obl:unmarked';
+      }
+      // To the escape pods: nothing between an article and its noun is the verb.
+      if (t.upos === 'VERB' && t.deprel === 'compound' && head.id > t.id && /^(?:NOUN|PROPN)$/.test(head.upos) && !/(?:ing|ed)$/.test(form) && kids(head).some(v => v.id < t.id && /^(?:det|nmod:poss)$/.test(v.deprel))) t.upos = 'NOUN';
+      // Nothing but washed money.
+      const but = t.upos === 'VERB' && said === 'but' && /^(?:nothing|anything)$/.test(word(tokens[before.id - 2]?.form ?? '')) && headword(form, 'verb') !== form && !/(?:ing|s)$/.test(form) && tokens.slice(t.id).find(v => /^(?:NOUN|PROPN|PUNCT)$/.test(v.upos));
+      if (but && but.upos !== 'PUNCT' && [t.id, before.id - 1].includes(but.head) && before.head === t.id && kids(but).every(v => v.id > t.id && !/^(?:det|nmod:poss|punct)$/.test(v.deprel))) {
+        for (const v of kids(t)) if (v !== but) v.head = but.id;
+        Object.assign(before, {upos: 'ADP', deprel: 'case'});
+        Object.assign(but, {head: before.id - 1, deprel: 'nmod'});
+        Object.assign(t, {upos: 'ADJ', head: but.id, deprel: 'amod'});
       }
       // Isn't Walter sweet?, I found the count charming.
       if (t.upos === 'PROPN' && /^\p{Ll}/u.test(t.form) && index.entries[form + '|adj'] && ends(t) && !kids(t).some(v => v.upos !== 'PUNCT')) {
