@@ -1162,6 +1162,11 @@ async function integration() {
     [['subject', 'She']]);
   assert.deepEqual(spoken('The ship flies itself.', [['The', 'DET', 2, 'det'], ['ship', 'NOUN', 3, 'nsubj'], ['flies', 'VERB', 0, 'root'], ['itself', 'PRON', 3, 'obl:unmarked'], ['.', 'PUNCT', 3, 'punct']]),
     [['subject', 'The ship'], ['object', 'itself']]);
+  // Two objects side by side are who gets and what is given, but call him Bob makes the second of the first.
+  assert.deepEqual(spoken('She baked the neighbors a pie.', [['She', 'PRON', 2, 'nsubj'], ['baked', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['neighbors', 'NOUN', 2, 'obj'], ['a', 'DET', 6, 'det'], ['pie', 'NOUN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']]),
+    [['subject', 'She'], ['indirect-object', 'the neighbors'], ['object', 'a pie']]);
+  assert.deepEqual(spoken('They call him Bob.', [['They', 'PRON', 2, 'nsubj'], ['call', 'VERB', 0, 'root'], ['him', 'PRON', 2, 'obj'], ['Bob', 'PROPN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']]),
+    [['subject', 'They'], ['object', 'him'], ['complement', 'Bob']]);
 }
 
 integration().then(() => console.log('Verb, expression, and dependency integration rules passed.')).catch(error => {

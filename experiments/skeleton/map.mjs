@@ -456,6 +456,44 @@ function settleSpan(tokens) {
   }
 }
 
+// Baked the neighbors a pie, bade his knights farewell: two objects side by side are the one who gets and what is given,
+// unless the verb makes the first one something: call him Bob, make him king.
+const makes = /^(?:call(?:s|ed|ing)?|nam(?:e|es|ed|ing)|dub(?:s|bed|bing)?|christen(?:s|ed|ing)?|label(?:s|ed|ing)?|nicknam(?:e|es|ed|ing)|elect(?:s|ed|ing)?|appoint(?:s|ed|ing)?|crown(?:s|ed|ing)?|consider(?:s|ed|ing)?|declar(?:e|es|ed|ing)|proclaim(?:s|ed|ing)?|pronounc(?:e|es|ed|ing)|deem(?:s|ed|ing)?|renam(?:e|es|ed|ing)|vot(?:e|es|ed|ing)|select(?:s|ed|ing)?|anoint(?:s|ed|ing)?|ordain(?:s|ed|ing)?)$/;
+function settleGive(tokens, text) {
+  for (const verb of tokens) {
+    if (verb.upos !== 'VERB') continue;
+    // Bid him farewell, bade us goodnight: the parser takes these for adverbs, but they are what is given.
+    for (const d of tokens) if (d.head === verb.id && /^(?:xcomp|advmod|obl:unmarked)$/.test(d.deprel) && /^(?:farewell|goodbye|goodnight|adieu|welcome)$/.test(surface(d))) Object.assign(d, {deprel: 'obj', upos: 'NOUN'});
+    // Call me Ishmael: no comma, no address.
+    const named = tokens.find(d => d.head === verb.id && d.deprel === 'vocative' && d.id > verb.id && makes.test(surface(verb)) && tokens.some(o => o.head === verb.id && o.deprel === 'obj' && o.id < d.id) && !/[,;:]/.test(text.slice(tokens[d.id - 2].end, d.start)));
+    if (named) named.deprel = 'xcomp';
+    // Carved the general a throne: one noun phrase does not have two articles, so the second article opens the second noun phrase.
+    for (const n of tokens.filter(d => d.head === verb.id && d.deprel === 'obj' && d.id > verb.id)) {
+      const [d1, d2] = tokens.filter(d => d.head === n.id && base(d) === 'det' && /^(?:an?|the|some|any|every|each|no)$/.test(surface(d)));
+      const m = d2 && tokens[d2.id - 2];
+      if (!m || m.head !== n.id || m.id <= d1.id || !/^(?:compound|amod|nmod)$/.test(base(m)) || !/^(?:NOUN|ADJ|PROPN)$/.test(m.upos) || /[,;:]/.test(text.slice(m.end, d2.start))) continue;
+      for (const x of tokens) if (x.head === n.id && x.id < m.id) x.head = m.id;
+      Object.assign(m, {head: verb.id, deprel: 'obj', upos: 'NOUN'});
+    }
+    // Call me that: the parser can take the one who is called for who gets it.
+    if (makes.test(surface(verb))) {
+      const who = tokens.find(d => d.head === verb.id && d.deprel === 'iobj' && d.id > verb.id), what = who && tokens.find(d => d.head === verb.id && d.deprel === 'obj' && d.id > who.id && !tokens.some(c => c.head === d.id && /^(?:an?)$/.test(surface(c))));
+      if (what) Object.assign(who, {deprel: 'obj'}) && Object.assign(what, {deprel: 'xcomp'});
+    }
+    const objects = tokens.filter(d => d.head === verb.id && d.deprel === 'obj' && d.id > verb.id && nominal.test(d.upos));
+    for (let i = 1; i < objects.length; i++) {
+      const [one, two] = [objects[i - 1], objects[i]];
+      const between = tokens.slice(one.id, two.id - 1);
+      if (!between.length && two.id !== one.id + 1 || !between.every(d => under(tokens, d, one) || under(tokens, d, two)) || /[,;:]/.test(text.slice(one.end, two.start))) continue;
+      // A number is no one who gets (I'll bet 10-to-1 it), that Betty is an address, bug me none and call him names say how, taking me shopping is where.
+      if (one.upos === 'NUM' || /^(?:that|this|it|these|those|what|which)$/.test(surface(one)) && two.upos === 'PROPN' || /^(?:none|names)$/.test(surface(two)) ||
+          /ing$/.test(surface(two)) && !tokens.some(d => d.head === two.id && /^(?:det|amod|nmod:poss|nummod|compound)$/.test(base(d)))) continue;
+      if (makes.test(surface(verb))) two.deprel = 'xcomp';
+      else one.deprel = 'iobj';
+    }
+  }
+}
+
 // What are you talking about?, Who do these boots belong to?: what is asked is the object of the preposition left at the end.
 function settleLeft(tokens) {
   for (const t of tokens) {
@@ -954,6 +992,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     settlePlace(tokens);
     settleLeft(tokens);
     settleSpan(tokens);
+    settleGive(tokens, text);
     // No two words may hang from each other below, where phrases are gathered from the top down.
     for (const t of tokens) if (under(tokens, t, t)) {
       const root = tokens.find(d => !d.head);
