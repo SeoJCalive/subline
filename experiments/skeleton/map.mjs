@@ -530,6 +530,16 @@ function settleHyphen(tokens) {
   }
 }
 
+// I'll judge both how they sing and how they dance: with a question word behind it, both opens the two clauses that and joins.
+function settleBoth(tokens) {
+  for (const t of tokens) {
+    const next = tokens[t.id];
+    if (surface(t) !== 'both' || !next || !/^(?:who|whom|what|which|where|when|why|how|whether|if)$/.test(surface(next)) ||
+        !tokens.some(d => d.id > next.id && base(d) === 'cc' && surface(d) === 'and')) continue;
+    Object.assign(t, {head: next.id, upos: 'CCONJ', deprel: 'cc:preconj'});
+  }
+}
+
 // Right behind the victim: what says how close a preposition is stands with it, wherever the parser hangs it.
 function settleDegree(tokens) {
   for (const t of tokens) {
@@ -1039,6 +1049,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     settleSpan(tokens);
     settleGive(tokens, text);
     settleFor(tokens);
+    settleBoth(tokens);
     settleDegree(tokens);
     settleHyphen(tokens);
     // No two words may hang from each other below, where phrases are gathered from the top down.
@@ -1079,8 +1090,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
           !/^(?:here|there)$/.test(word) && kids(t).some(d => d.deprel === 'advmod');
       }
       // Either tea or milk, but both what they did and how.
-      if (t.deprel === 'cc:preconj') return before && (kids(head).some(d => d.deprel === 'conj' && joins(head, d)) ||
-        t.id + 1 === head.id && /^(?:what|who|which|how|where|when|why)$/.test(surface(head)));
+      if (t.deprel === 'cc:preconj') return before && kids(head).some(d => d.deprel === 'conj' && joins(head, d));
       if (t.deprel === 'nmod:desc') return before;
       if (t.deprel === 'compound:prt') return !before && /^(?:ADJ|ADV)$/.test(head.upos);
       if (t.deprel === 'obl:unmarked') return before && /^(?:ADJ|ADV)$/.test(head.upos);

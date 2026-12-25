@@ -1179,6 +1179,9 @@ async function integration() {
   // Say "over" when you are done: when opens a clause of its own behind what is said.
   assert.deepEqual(only('Say "over" when you are done.', [['Say', 'VERB', 0, 'root'], ['"', 'PUNCT', 3, 'punct'], ['over', 'ADV', 1, 'ccomp'], ['"', 'PUNCT', 3, 'punct'], ['when', 'ADV', 7, 'advmod'], ['you', 'PRON', 7, 'nsubj'],
     ['are', 'AUX', 7, 'cop'], ['done', 'ADJ', 1, 'ccomp'], ['.', 'PUNCT', 1, 'punct']], 'chunk').filter(([name]) => name === 'conjunction'), [['conjunction', [[11, 15]]]]);
+  // Both opens the two clauses that and joins.
+  assert.deepEqual(only('She knows both where he went and why.', [['She', 'PRON', 2, 'nsubj'], ['knows', 'VERB', 0, 'root'], ['both', 'DET', 4, 'cc:preconj'], ['where', 'ADV', 6, 'advmod'],
+    ['he', 'PRON', 6, 'nsubj'], ['went', 'VERB', 2, 'ccomp'], ['and', 'CCONJ', 8, 'cc'], ['why', 'ADV', 6, 'conj']], 'chunk').filter(([name]) => name === 'conjunction'), [['conjunction', [[10, 14]]], ['conjunction', [[29, 32]]]]);
 }
 
 integration().then(() => console.log('Verb, expression, and dependency integration rules passed.')).catch(error => {
