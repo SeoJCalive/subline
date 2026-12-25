@@ -1248,12 +1248,19 @@
   function settleEcho(sentences, earlier) {
     const before = [...speakerTurns(earlier)].map(turn => mask(turn.text).trim()).findLast(Boolean) ?? '';
     const tokens = sentences[0]?.tokens ?? [], t = tokens.find(v => have.test(word(v.form)));
-    if (!t || !/[.!?]["”’']?$/.test(before) || !tokens.some(v => /^nsubj/.test(v.deprel) || v.upos === 'PRON') || tokens.some(v => v !== t && !/^(?:PUNCT|INTJ|PRON|ADV|PART)$/.test(v.upos)) ||
-        tokens.filter(v => v.upos === 'PRON').length > 1) return;
+    // Lena has, Poor Benno hadn't: whoever it is stands with what belongs to him, and so does whoever is called.
+    const own = v => /^(?:nsubj|vocative|advmod|discourse)/.test(v.deprel) || /^(?:det|amod|nummod|compound|flat|nmod:poss|nmod:desc|case|fixed)$/.test(v.deprel) && v.head !== t.id && own(tokens[v.head - 1]);
+    if (!t || !/[.!?]["”’']?$/.test(before) || !tokens.some(v => /^nsubj/.test(v.deprel) || v.upos === 'PRON') || tokens.some(v => v !== t && !/^(?:PUNCT|INTJ|PRON|ADV|PART)$/.test(v.upos) && !own(v)) ||
+        tokens.filter(v => v.upos === 'PRON' && v.deprel !== 'nmod:poss').length > 1) return;
     const said = before.split(/[.!?…]+["”’')\]]*(?=\s)/).at(-1).trim(), forms = [], ignore = () => {};
     if (/\bgot\b/i.test(said)) return;
+    // Has anybody in this village seen it?: a have that opens a question waits for its participle, however far that is.
+    const [asks, ...rest] = said.split(/[^\p{L}'’]+/u).filter(Boolean).map(word);
+    const owned = rest.findIndex((form, i) => i && /^(?:an?|any|some)$/.test(form));
+    if (/\?["”’']?$/.test(said) && have.test(asks) && (asks === 'had') === (word(t.form) === 'had') &&
+        rest.slice(1, owned < 0 ? undefined : owned).some(form => /^(?:come|become|run)$/.test(form) || headword(form, 'verb') !== form && !/(?:ing|s)$/.test(form) && tag(nlp('has ' + form).json()[0]?.terms.at(-1), 'Verb'))) return void Object.assign(t, {upos: 'AUX', echo: true});
     analyzeUtterance(said, undefined, (kind, label) => kind === 'form' && forms.push(label), ignore, undefined, said, 0, ignore);
-    if (new RegExp('^(?:passive-)?' + (word(t.form) === 'had' ? 'past' : 'present') + '-perfect').test(forms[0])) Object.assign(t, {upos: 'AUX', echo: true});
+    if (forms.some(form => new RegExp('^(?:passive-)?' + (word(t.form) === 'had' ? 'past' : 'present') + '-perfect').test(form))) Object.assign(t, {upos: 'AUX', echo: true});
   }
 
   // There's nothing going on down there + Just get out!: a line with a capital that begins with a verb, a question or a cry

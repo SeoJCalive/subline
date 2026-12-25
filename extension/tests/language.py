@@ -1907,6 +1907,8 @@ def check_grammar(ui):
         ('Hugo finds it odd that they lied.', '', [('role', 'subject', 'Hugo', None), ('form', 'simple-present', 'finds', None), ('role', 'object', 'it', None), ('role', 'complement', 'odd', None), ('role', 'subject', 'they', None), ('form', 'simple-past', 'lied', None)]),
         ('We heard her sneezing.', '', [('role', 'subject', 'We', None), ('form', 'simple-past', 'heard', None), ('role', 'object', 'her', None), ('form', 'participle', 'sneezing', None)]),
         ('Whoever hit my truck drove off.', '', [('role', 'subject', 'Whoever', None), ('form', 'simple-past', 'hit', None), ('role', 'object', 'my truck', None), ('form', 'simple-past', 'drove off', None)]),
+        ('Two girls have.', "Who's finished the test?", [('role', 'subject', 'Two girls', None), ('form', 'present-perfect', 'have', '지금과 이어진 일')]),
+        ('Everyone has.', 'Has anybody in this house seen the cat?', [('role', 'subject', 'Everyone', None), ('form', 'present-perfect', 'has', '지금과 이어진 일')]),
         ("Where the hell'd my boots go?", '', [('form', 'simple-past', "'d…go", None), ('role', 'subject', 'my boots', None)]),
         ('Thought you had left.', '', [('form', 'simple-past', 'Thought', None), ('role', 'subject', 'you', None), ('form', 'past-perfect', 'had left', '그보다 더 전에')]),
         ('We should call Grandpa.', '', [('role', 'subject', 'We', None), ('form', 'modal-infinitive', 'should call', None), ('role', 'object', 'Grandpa', None)]),
