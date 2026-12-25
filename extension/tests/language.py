@@ -1908,6 +1908,7 @@ def check_grammar(ui):
         ('We heard her sneezing.', '', [('role', 'subject', 'We', None), ('form', 'simple-past', 'heard', None), ('role', 'object', 'her', None), ('form', 'participle', 'sneezing', None)]),
         ('Whoever hit my truck drove off.', '', [('role', 'subject', 'Whoever', None), ('form', 'simple-past', 'hit', None), ('role', 'object', 'my truck', None), ('form', 'simple-past', 'drove off', None)]),
         ('Two girls have.', "Who's finished the test?", [('role', 'subject', 'Two girls', None), ('form', 'present-perfect', 'have', '지금과 이어진 일')]),
+        ("You've met Ruth, haven't you?", '', [('role', 'subject', 'You', None), ('form', 'present-perfect', "'ve met", '지금과 이어진 일'), ('role', 'object', 'Ruth', None), ('form', 'present-perfect', "haven't", '지금과 이어진 일'), ('role', 'subject', 'you', None)]),
         ('Everyone has.', 'Has anybody in this house seen the cat?', [('role', 'subject', 'Everyone', None), ('form', 'present-perfect', 'has', '지금과 이어진 일')]),
         ("Where the hell'd my boots go?", '', [('form', 'simple-past', "'d…go", None), ('role', 'subject', 'my boots', None)]),
         ("Don't you dare run to him, Nora!", '', [('form', 'imperative', "Don't…dare run", None), ('role', 'subject', 'you', None)]),

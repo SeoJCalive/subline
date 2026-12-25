@@ -2301,6 +2301,12 @@
       }
       // Building a nest takes weeks: what one builds has no place behind a noun.
       for (const t of tokens) if (t.upos === 'NOUN' && t.deprel === 'csubj' && /ing$/i.test(t.form)) t.upos = 'VERB';
+      // You've met him, haven't you?: this have asks again with the verb in front of the comma. He has a car, hasn't he? has a have of its own.
+      for (const t of tokens) {
+        const main = tokens[t.head - 1], past = word(t.form) === 'had';
+        if (have.test(word(t.form)) && tokens.at(-1).form === '?' && tokens[t.id - 2]?.form === ',' && main?.id < t.id && word(main.form) !== 'got' && kids(t).some(v => v.deprel === 'nsubj' && v.id > t.id) &&
+            kids(main).some(v => v.id < main.id && /^(?:aux|cop)/.test(v.deprel) && (past ? /^(?:had|['’]d)$/i : /^(?:has|have|['’](?:s|ve))$/i).test(v.form))) t.echo = true;
+      }
       // The point is, he lied, The trouble is, Omar, who will pay?: with a comma behind it, this be has a clause for what it says.
       for (const is of tokens) {
         const comma = tokens[is.id], said = tokens[is.head - 1], who = /^(?:aux|cop)/.test(is.deprel) && be.test(word(is.form)) && comma?.form === ',' && said?.id > comma.id && kids(said).findLast(v => /^nsubj/.test(v.deprel) && v.id < is.id);
