@@ -455,11 +455,14 @@ function settleSpan(tokens) {
     const particle = kids(verb).some(d => d.deprel === 'compound:prt');
     const own = kids(t);
     if (t.deprel === 'obl:unmarked' && !others.length) {
-      // I'll go myself, This ship flies itself: a self behind a verb says who does it, or what is acted on, and nothing in the parse tells which. It stays as the parser has it.
+      // This ship flies itself: with nothing else to act on, a thing acts on itself. I'll go myself, He came himself: a person's self says as often who does it, and nothing in the parse tells which, so it stays as the parser has it.
+      if (/^itself$/.test(surface(t)) && !own.length) t.deprel = 'obj';
+      else {
       // Got back Monday, was killed Friday: a day or a month by name says when. So does any time word after a verb that has its place or its passive already.
       const point = [t, ...own].some(d => d.upos === 'PROPN' && /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|christmas|easter)$/i.test(surface(d))) && !own.some(d => /^(?:det|nmod:poss)$/.test(base(d)));
       const settled = kids(verb).some(d => /:pass$/.test(d.deprel) || d.id > verb.id && d.id < t.id && /^(?:advmod|compound:prt|obl|xcomp)/.test(d.deprel));
       if (t.time && !point && !settled && nominal.test(t.upos) && spans.test(surface(verb)) && !particle && !own.some(d => /^(?:det|amod)$/.test(base(d)) && /^(?:every|each|this|that|these|those|last|next|other|same|following|previous)$/.test(surface(d)) || base(d) === 'acl')) t.deprel = 'obj';
+      }
     // He'll give in one day, I hope one day to write: one day and some day say when, whatever the verb.
     } else if (base(t) === 'obj' && t.time && nominal.test(t.upos) && !others.length && (particle || !spans.test(surface(verb))) &&
         own.some(d => /^(?:nummod|det)$/.test(base(d)) && d.id < t.id && /^(?:one|some|any)$/.test(surface(d))) && !own.some(c => /^(?:amod|nmod|acl|appos|case|obl)/.test(c.deprel))) t.deprel = 'obl:unmarked';

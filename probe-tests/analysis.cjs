@@ -1160,7 +1160,9 @@ async function integration() {
     [['subject', 'it'], ['object', 'the morning']]);
   assert.deepEqual(timed("She'll give in one morning.", [['She', 'PRON', 4, 'nsubj'], ["'ll", 'AUX', 4, 'aux'], ['give', 'VERB', 0, 'root'], ['in', 'ADP', 3, 'compound:prt'], ['one', 'NUM', 6, 'nummod'], ['morning', 'NOUN', 3, 'obj'], ['.', 'PUNCT', 3, 'punct']], 5),
     [['subject', 'She']]);
-  // I'll go myself: a self behind a verb that the parse gives no object stays as the parser has it.
+  assert.deepEqual(spoken('The ship flies itself.', [['The', 'DET', 2, 'det'], ['ship', 'NOUN', 3, 'nsubj'], ['flies', 'VERB', 0, 'root'], ['itself', 'PRON', 3, 'obl:unmarked'], ['.', 'PUNCT', 3, 'punct']]),
+    [['subject', 'The ship'], ['object', 'itself']]);
+  // I'll go myself: a person's self behind a verb that the parse gives no object stays as the parser has it.
   assert.deepEqual(spoken('He came himself.', [['He', 'PRON', 2, 'nsubj'], ['came', 'VERB', 0, 'root'], ['himself', 'PRON', 2, 'obl:unmarked'], ['.', 'PUNCT', 2, 'punct']]),
     [['subject', 'He']]);
   // Got back Monday: a day by name says when, and a verb that has its place already takes no span of time.
