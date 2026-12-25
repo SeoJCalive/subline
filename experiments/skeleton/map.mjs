@@ -513,6 +513,13 @@ function settleFixed(tokens, text, listedParticle) {
     } else if (word === 'why' && nextTo === 'not' && head?.id > next.id && next.head === head.id && !kids(head).some(d => /^(?:nsubj|expl|csubj)/.test(d.deprel))) {
       // Why not ask her? But I know why not everyone came.
       attach(t, next);
+    } else if (word === 'or' && /^(?:something|anything|whatever|what)$/.test(nextTo) && next.deprel === 'conj' && (!after || /^(?:PUNCT|CCONJ|SCONJ)$/.test(after.upos)) &&
+        (tokens[next.head - 1]?.upos === 'VERB' || base(tokens[next.head - 1] ?? t) === 'xcomp' && /ing$/i.test(tokens[next.head - 1].form))) {
+      // Did you fall or something? But Eat or something bad will happen.
+      // Go dancing or something: with the rest behind it, the parser takes the dancing for a thing.
+      tokens[next.head - 1].upos = 'VERB';
+      Object.assign(next, {upos: 'INTJ', deprel: 'discourse'});
+      attach(next, t);
     } else if (/^(?:time|moment|minute|second|instant)$/.test(word) && next.upos !== 'PUNCT') {
       // By the time we got there, The moment he saw her, Every time it rains: with a clause right behind it, such a time opens
       // the clause as when does. But I remember the moment he was born, and She waited for the moment he left.

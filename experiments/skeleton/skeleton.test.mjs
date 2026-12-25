@@ -90,6 +90,7 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['She sneezes every time the cat walks in.', 'conjunction', 'every time'],
     ['She remembers the moment her son left.', 'object', 'the moment'],
     ['According to the baker, the oven is broken.', 'prepositional-phrase', 'According to the baker'],
+    ['Eat the soup or something bad will happen.', 'object', 'the soup'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
     const annotation = tag(name ?? '', phrase, source);
@@ -112,8 +113,16 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['He grew up in the attic.', 'in the attic'],
     ['The war is over in Europe.', 'in Europe'],
     ['How did the guests come here?', 'come'],
+    ['Did the choir sing or something?', 'or something'],
   ]) {
     const { boundary } = await analyze(source), at = source.indexOf(after);
     assert.ok(boundary.includes(`/@${at}:${at}`), JSON.stringify({source, boundary}));
+  }
+  // What only trails off or asks along has no name, and no slash inside.
+  for (const [source, phrase] of [
+    ['Did the choir sing or something?', 'or something'],
+  ]) {
+    const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase), end = start + phrase.length;
+    assert.ok(![...chunk, ...boundary].some(c => c.split('@')[1].split('+').some(r => r.split(':').some(at => start < at && at <= end))), JSON.stringify({source, chunk, boundary}));
   }
 });
