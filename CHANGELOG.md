@@ -50,6 +50,7 @@
 - 문장 구조의 이름: `What I want is peace.`와 `That's what I mean.`의 `what`은 그 절에서 맡은 대로 `목적어`입니다.
 - 시제 이름: `gotta`, `have got to`, `oughta`도 `have to`처럼 뒤의 동사까지 한 덩어리로 `조동사`입니다.
 - 시제 이름: `Did he stop and ask?`의 `ask`와 `I want to sit and think.`의 `think`는 앞 동사와 같은 이름입니다. `Hold it and don't move.`, `Don't you move!`의 `don't`는 `명령`이고 `Don't know why.`는 `현재`입니다. `What's she bought?`는 `현재완료`, `What'd you rather eat?`는 `조동사`, `Will the end of it be sad?`의 `be`는 `미래`입니다. `You don't have to.`처럼 `to`로 끝나도 `have to`가 한 덩어리이고, `Why bother?`의 `bother`는 `원형부정사`입니다. `how messed-up it is`의 `messed-up`에는 시제를 붙이지 않습니다.
+- 시제 이름: `She does nothing but complain.`의 `complain`은 `원형부정사`, `We could swim, hike, rest.`의 `hike`와 `rest`는 `조동사`입니다. `I ain't seen him.`과 `Whose car's he borrowed?`는 `현재완료`입니다. `I know he didn't steal it and feel bad.`의 `feel`처럼 누가 하는지 가릴 수 없는 동사에는 시제를 붙이지 않습니다.
 - 끊어 읽기와 이름: `Ain't / no ghost.`의 `Ain't`를 동사로 읽습니다. `Why can't any of them?`의 `any of them`은 `주어`입니다.
 - 끊어 읽기: `Now fold it.`의 `Now`를 동사와 나누고, 말버릇으로 쓴 `You see,`는 `You know,`처럼 이름 없이 둡니다. `As you know,`에는 이름을 붙입니다.
 - 마침표 없이 끝난 앞 자막 뒤에 새 문장이 대문자 동사나 물음으로 시작하면 앞 자막과 이어 읽지 않습니다. `Just get out!`은 앞 자막에 관계없이 `명령`입니다.

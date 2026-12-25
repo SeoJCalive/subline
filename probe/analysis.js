@@ -588,6 +588,7 @@
       return /^(?:think|believe|figure|guess)$/.test(form) && !asked && (behind.some(v => word(v.form) === 'so') ||
         !!clause && !kids(tokens, clause).some(v => /^nsubj/.test(v.deprel) && word(v.form) === 'you' || /^(?:n't|not)$/.test(word(v.form))));
     };
+    const feels = /^(?:admire|believe|blame|care|doubt|feel|forgive|guess|hate|hope|know|like|love|mean|need|pity|prefer|regret|resent|respect|suspect|trust|want|wish|wonder)$/;
     // Just don't know and Just don't get it say what I don't, but Just don't touch it and Just don't get caught are commands.
     const lacks = (t, tokens) => states(t, tokens) || unsure(t, tokens) || /^(?:see|feel|believe|trust)$/.test(word(t.form))
       || /^(?:get|think)$/.test(word(t.form)) && !kids(tokens, t).some(v => v.start > t.start && /^(?:xcomp|obl|ccomp|compound:prt|advcl)/.test(v.deprel));
@@ -725,6 +726,13 @@
       if (t.upos === 'VERB' && head?.upos === 'VERB' && (t.deprel === 'conj' && [t, ...kids(tokens, head).filter(v => v.deprel === 'conj' && v.id > t.id)].some(c => kids(tokens, c).some(v => v.deprel === 'cc' && /^(?:and|or|but)$/.test(word(v.form)))) || goesOn(t, tokens)) && !kids(tokens, t).some(v => /^(?:nsubj|expl|mark)/.test(v.deprel) || auxiliary(v))) {
         const shared = named(head, tokens), form = word(t.form), done = inflects(form, roots) && !onlyPast(form) || samePast.test(form) || sameParticiple.test(form);
         const passive = /^passive-/.test(shared) && !kids(tokens, t).some(v => v.deprel === 'obj') && !intransitive.test(form) && !happens.test(form);
+        // I know he didn't do it and feel awful: whoever knows can be the one who feels it as well, and nothing in the sentence tells.
+        // In I know you didn't mean it and forgive you nobody but the one who knows can forgive.
+        const outer = head.deprel === 'ccomp' && tokens[head.head - 1], mine = outer && kids(tokens, outer).find(v => /^nsubj/.test(v.deprel) && v.id < outer.id);
+        if (mine && outer.id < head.id && headword(form, 'verb') === form && !singular(mine, outer) && /^(?:simple-present$|present-)/.test(named(outer, tokens) ?? '')) {
+          if ({i: 'me', we: 'us', you: 'you'}[word(doer(head, tokens)?.form ?? '')] === (about(t, tokens) || 0)) return 'simple-present';
+          if (shared === 'simple-past' && (states(t, tokens) || feels.test(form))) return null;
+        }
         if (done && (passive || /^(?:present|past|future|modal)-perfect$/.test(shared)) || progressive(t) && /^(?:present|past|future|modal)-progressive$/.test(shared) ||
             headword(form, 'verb') === form && (/^(?:simple-future|modal-infinitive|habitual-past|(?:to|bare)-infinitive)$/.test(shared) || /^simple-/.test(shared) && kids(tokens, head).some(v => auxiliary(v) && support.test(word(v.form))))) return shared;
       }
