@@ -146,6 +146,7 @@
 - `Hold on a minute.`, `They marched ten days.`, `Knock one more time.`처럼 얼마 동안이나 몇 번을 말하는 명사를 `목적어`가 아니라 `부사어`로 부릅니다. `Take a minute.`의 `a minute`는 그대로 `목적어`입니다.
 - `What's chewing the rope?`, `What's in the crate?`에서 달리 주어가 없는 `What`을 `주어`로 부릅니다.
 - `You coward, he left!`의 `You coward`는 부르는 말이라 이름 없이 한 덩어리로 두고, `You two`와 `You soldiers`는 한 덩어리 `주어`입니다.
+- `I'll page Rosa.`, `You'd better scram.`, `They might have cast a net.`처럼 드물게 동사로 쓰는 말도 조동사 뒤에서는 동사에 묶고 시제 이름을 붙입니다.
 
 ## 0.1.0
 

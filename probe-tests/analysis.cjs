@@ -212,6 +212,10 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   Object.assign(index.entries, {'coward|noun':['겁쟁이'],'cook|noun':['요리사'],'cook|verb':['요리하다'],'page|noun':['쪽'],'page|verb':['호출하다'],'cast|verb':['던지다'],'crack|noun':['금'],'crack|verb':['갈라지다']});
   const calling = noun => settle(['You','PRON','nsubj',2],[noun,'VERB','root',0],[',','PUNCT','punct',5],['he','PRON','nsubj',5],['left','VERB','parataxis',2]).map(t => t.deprel + t.head);
   assert.deepEqual([calling('coward'),calling('cook')], [['det2','vocative5','punct5','nsubj5','root0'],['nsubj2','root0','punct5','nsubj5','parataxis2']]);
+  // I'll page Rosa. They might have cast a net. Did the vase crack?
+  assert.deepEqual(settle(['I','PRON','nsubj',4],["'ll",'AUX','cop',4],['page','PROPN','compound',4],['Rosa','PROPN','root',0]).map(t => t.upos + t.deprel + t.head), ['PRONnsubj3','AUXaux3','VERBroot0','PROPNobj3']);
+  assert.deepEqual(settle(['They','PRON','nsubj',3],['might','AUX','aux',3],['have','VERB','root',0],['cast','VERB','amod',5],['nets','NOUN','obj',3]).map(t => t.deprel + t.head), ['nsubj4','aux4','aux4','root0','obj4']);
+  assert.deepEqual(settle(['Did','AUX','aux',4],['the','DET','det',4],['vase','NOUN','compound',4],['crack','NOUN','root',0],['?','PUNCT','punct',4]).map(t => t.deprel + t.head), ['aux4','det3','nsubj4','root0','punct4']);
 }
 Object.assign(conversation.entries, {'king|noun':['국왕'], 'duke|noun':['공작'], 'cabinet|noun':['내각'],
   'rose|noun':['장미'], 'minister|noun':['장관'], 'patient|adj':['참을성 있는'], 'urgent|adj':['긴급한'],

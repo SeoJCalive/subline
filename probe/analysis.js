@@ -1491,6 +1491,61 @@
     }
   }
 
+  // We'll page Dr. Hines, It'd clot too fast, He could've cast a spell, Will the paint crack?: what a modal helps is a verb. The
+  // parser takes a rare one for a noun or a name, and the noun behind it for the head of both.
+  const modals = /^(?:'ll|'d|will|wo|would|can|ca|could|shall|sha|should|may|might|must)$/;
+  function settleHelped(tokens, index) {
+    const kids = v => tokens.filter(d => d.head === v.id);
+    for (const aux of tokens) {
+      const form = word(aux.form);
+      if (!modals.test(form) || !/^['’]/.test(aux.form) && aux.upos !== 'AUX') continue;
+      const nominal = v => /^(?:NOUN|PROPN|PRON|DET)$/.test(v?.upos) || /^(?:Will|May)$/.test(v?.form);
+      const subject = tokens.slice(0, aux.id - 1).findLast(v => v.upos !== 'ADV');
+      if (!nominal(subject) || /^(?:what|which|how|whose)$/.test(word(subject.form))) continue;
+      let at = aux.id;
+      const skip = () => { while (tokens[at] && (/^(?:n't|not|better|rather)$/.test(word(tokens[at].form)) || tokens[at].upos === 'ADV')) at++; };
+      skip();
+      const have = /^(?:have|'ve)$/.test(word(tokens[at]?.form ?? '')) ? tokens[at++] : undefined;
+      if (have) skip();
+      const t = tokens[at], said = word(t?.form ?? '');
+      if (!t || !/^\p{Ll}/u.test(t.form)) continue;
+      const listed = have ? index.forms[said + '|verb'] && !/ing$/.test(said) || samePast.test(said) : index.entries[said + '|verb'] && !index.forms[said + '|noun'] ||
+        // It'd curdle, You'd better scram: nor does the dictionary know these as anything else.
+        !['noun', 'adj', 'adv', 'prep'].some(pos => index.entries[said + '|' + pos]) && !index.forms[said + '|noun'] && !/ing$/.test(said);
+      const hidden = have && t.upos === 'VERB' && /^(?:amod|compound)$/.test(t.deprel) && t.head > t.id;
+      if (!listed || !hidden && !(/^(?:NOUN|PROPN|ADJ)$/.test(t.upos) || t.upos === 'ADP' && !index.entries[said + '|prep'] && !index.entries[said + '|adv']) || tokens.some(v => v.head === t.id && v.id < t.id && /^(?:det|case|nmod:poss)$/.test(v.deprel))) continue;
+      const between = tokens.slice(aux.id, t.id - 1), own = [subject, aux, ...between, t];
+      // The noun that took the verb for a part of itself is what is done to.
+      const under = t.head > t.id && /^(?:amod|compound|case|flat|nmod)/.test(t.deprel) && tokens[t.head - 1];
+      const object = under || tokens.find(v => v.id > t.id && /^(?:NOUN|PROPN|PRON)$/.test(v.upos) && own.includes(tokens[v.head - 1]) && /^(?:appos|flat|obj|nsubj|dep|nmod:unmarked)$/.test(v.deprel) &&
+        tokens.slice(t.id, v.id - 1).every(d => d.head === v.id && d.upos !== 'PUNCT'));
+      const group = object ? [...own, object] : own, top = topOf(tokens, group) ?? t;
+      const {head, deprel} = top;
+      for (const v of tokens) {
+        const up = tokens[v.head - 1];
+        if (group.includes(v) || !group.includes(up)) continue;
+        // The words of the subject and of the object stay there.
+        if (up === subject && v.id < aux.id || up === object && v.id > t.id && (v.id < object.id || /^(?:flat|nmod|acl|appos|compound)/.test(v.deprel))) continue;
+        v.head = t.id;
+      }
+      for (const v of between) Object.assign(v, {head: t.id, deprel: v === have ? 'aux' : 'advmod'});
+      Object.assign(aux, {upos: 'AUX', head: t.id, deprel: 'aux'});
+      if (have) have.upos = 'AUX';
+      Object.assign(subject, {head: t.id, deprel: 'nsubj'});
+      if (object) Object.assign(object, {head: t.id, deprel: 'obj'});
+      Object.assign(t, {upos: 'VERB', head, deprel: /^nsubj/.test(deprel) ? 'root' : deprel});
+    }
+    // With no verb in it at all, a question has one in its last noun.
+    const [aux, verb] = [tokens.find(v => !/^(?:INTJ|PUNCT|ADV|CCONJ)$/.test(v.upos)), tokens.findLast(v => v.upos !== 'PUNCT')], who = tokens[verb?.id - 2];
+    if (tokens.at(-1)?.form === '?' && aux?.upos === 'AUX' && (modals.test(word(aux.form)) || support.test(word(aux.form))) && verb.upos === 'NOUN' && index.entries[word(verb.form) + '|verb'] &&
+        who?.deprel === 'compound' && who.head === verb.id && who.id > aux.id && !tokens.some(v => v.upos === 'VERB' || v.upos === 'AUX' && v !== aux)) {
+      for (const v of kids(verb)) if (v.id > aux.id && v.id < who.id) v.head = who.id;
+      who.deprel = 'nsubj';
+      verb.upos = 'VERB';
+      Object.assign(aux, {head: verb.id, deprel: 'aux'});
+    }
+  }
+
   // On the TV may be a place, and so the parser wavers between Turn on / the TV and Turn / on the TV, and between
   // turned / down a road and turned down / a road. The dictionary says which particles a verb takes, and the verb and
   // the kind of the noun whether this is one.
@@ -1498,6 +1553,7 @@
     settleDots(tokens);
     settleTree(tokens);
     settleYou(tokens, index);
+    settleHelped(tokens, index);
     const ofKind = (noun, ...names) => names.some(name => isKind(noun.form, index, ...index.kinds[name]));
     for (const t of tokens) {
       const next = tokens[t.id], after = next && tokens[next.id], noun = next && tokens[next.head - 1];
