@@ -98,6 +98,22 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['The bakery ran out of flour.', 'verb', 'ran out'],
     ['The thief ran out of the bakery.', 'prepositional-phrase', 'out of the bakery'],
     ['See those two over there?', 'adverbial', 'over there'],
+    ['The clerk strolled right in.', 'verb', 'strolled right in'],
+    ['He signed it right away.', 'adverbial', 'right away'],
+    ['However salty it tastes, eat it.', 'complement', 'However salty'],
+    ['The tunnel is seldom safe.', 'complement', 'safe'],
+    ['We sold the boat, the nets and the oars.', 'object', 'the nets and the oars'],
+    ['The sailor, the cook and the priest prayed.', 'subject', 'the cook and the priest'],
+    ['Last winter, I sold a boat.', 'adverbial', 'Last winter'],
+    ['Who else might it be?', 'complement', 'Who else'],
+    ['What does the boy hope to be?', 'complement', 'What'],
+    ['Who would be there?', 'subject', 'Who'],
+    ['The clerk said "tomorrow."', 'object', 'tomorrow'],
+    ["Isn't that lamp broken?", 'subject', 'that lamp'],
+    ["Isn't that a lamp?", 'subject', 'that'],
+    ['Then where did the fog come from?', 'adverbial', 'where'],
+    ['They sold like nine boats.', 'object', 'like nine boats'],
+    ['He swims like a fish.', 'prepositional-phrase', 'like a fish'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
     const annotation = tag(name ?? '', phrase, source);
@@ -134,5 +150,15 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase), end = start + phrase.length;
     assert.ok(![...chunk, ...boundary].some(c => c.split('@')[1].split('+').some(r => r.split(':').some(at => start < at && at <= end))), JSON.stringify({source, chunk, boundary}));
+  }
+  // What stands apart from the verb, behind its object or ahead of a comma, has no name of its own.
+  for (const [source, phrase] of [
+    ['The duke wants his sword back.', 'back'],
+    ['She begged for the letter back.', 'back'],
+    ['The oars, we left in the boat.', 'The oars'],
+    ['Everything he wrote, she burned.', 'Everything'],
+  ]) {
+    const { chunk } = await analyze(source), start = source.indexOf(phrase);
+    assert.ok(!chunk.some(c => c.endsWith(`@${start}:${start + phrase.length}`)), JSON.stringify({source, chunk}));
   }
 });

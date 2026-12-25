@@ -146,6 +146,10 @@
 - `How many people were there at the wedding?`, `Weren't there two guards?`, `There exists no cure.`의 `there`에는 이름을 붙이지 않고 `How many people`, `two guards`, `no cure`를 `주어`로 부릅니다. `He'll be there tonight.`의 `there`는 그대로 `보어`입니다.
 - `The rugs were beaten and swept.`, `He can sing and dance.`처럼 앞의 조동사를 함께 쓰는 둘째 동사에도 앞과 같은 시제 이름이 붙습니다. `She was elected queen.`의 `queen`과 `I was thrilled.`의 `thrilled`는 `보어`이고, `Left alone, the dog howled.`의 `Left`는 `분사`입니다.
 - `That's what a gun's for, isn't it?`, `This is why I came.`, `What a voice she has!`에서 `what`과 `why`를 저마다 그 절에서 맡은 일로 부릅니다: `보어`, `부사어`, `목적어`.
+- `I want my money back.`의 `back`처럼 목적어 뒤로 떨어진 말에 `부사어`를 붙이지 않고, `Walk right in.`과 `The bank went under.`는 동사를 한 덩어리로 둡니다.
+- `He played it safe.`, `However cold it gets`, `Who could it be?`에서 어떤지, 누구인지 말하는 말을 `보어`로 부릅니다.
+- `We need flour, eggs and butter.`처럼 쉼표로 늘어놓은 말이 모두 같은 이름을 받고, `The money, I gave to Frank.`처럼 앞으로 꺼낸 말에는 이름을 붙이지 않습니다.
+- `He said "sorry."`의 `sorry`는 `목적어`, `Isn't that soup cold?`의 `that soup`은 `주어`, `Where did it come from?`의 `Where`는 `부사어`입니다. `There's like ten people outside.`의 `like ten people`은 한 덩어리입니다.
 - `The road is still wet.`, `He's probably hungry.`처럼 be 뒤의 `still`, `always`, `already`, `probably`를 뒤의 말과 나누고 `부사어`로 부릅니다. `more than six of them`, `the people upstairs`, `the dog next door`, `twice a day`는 한 덩어리입니다.
 - `Hold on a minute.`, `They marched ten days.`, `Knock one more time.`처럼 얼마 동안이나 몇 번을 말하는 명사를 `목적어`가 아니라 `부사어`로 부릅니다. `Take a minute.`의 `a minute`는 그대로 `목적어`입니다.
 - `What's chewing the rope?`, `What's in the crate?`에서 달리 주어가 없는 `What`을 `주어`로 부릅니다.

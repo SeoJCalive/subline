@@ -14,7 +14,7 @@ for (const [written,usual] of [["The barn is burnin'.",'The barn is burning.'],[
   ['THE GUARDS WATCH HESTER.','The guards watch Hester.'],["DON'T WATCH\nTHE DAWN.","Don't watch the dawn."],['HESTER: GET UP! I\'M COLD.','HESTER: Get up! I\'m cold.'],['NASA!','NASA!'],['watch it. burn it.','Watch it. Burn it.'],['and burn it.','and burn it.']])
   assert.equal(plain(written),usual,written);
 // Another word, a quotation, a name and a word of its own stay as they are.
-for (const text of ['The cause is cold.',"The guards' dawn.","He said, 'Burn it.'",'World War III.','Mmm, good.','She said "cold" twice.','A lemme-watch guard.',"Will-o'-the-wisp."]) assert.equal(plain(text),text,text);
+for (const text of ['The cause is cold.',"The guards' dawn.","He said, 'Burn it.'",'World War III.','Mmm, good.','She said "cold" twice.','She yelled "cold" twice.','A lemme-watch guard.',"Will-o'-the-wisp."]) assert.equal(plain(text),text,text);
 // A line in small letters goes on with the last one, unless that has no capitals either.
 assert.equal(plain('watch it.','The guards'),'watch it.');
 assert.equal(plain('watch it.','it is cold.'),'Watch it.');

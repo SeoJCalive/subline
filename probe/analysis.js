@@ -2615,7 +2615,8 @@
   function analyze(text, dictionary, {previousCue, parse, mapDependencies} = {}) {
     const items = [], targets = [];
     const listedParticle = dictionary && ((verb, part) => {
-      const takes = lemma => dictionary.heads.get(lemma)?.get(part)?.some(e => hasParticle(e.frame) || hasParticlePrefix(e));
+      // Go under is listed as a verb of two words.
+      const takes = lemma => dictionary.heads.get(lemma)?.get(part)?.some(e => hasParticle(e.frame) || hasParticlePrefix(e) || part === 'under' && e.pos === 'verb' && e.words.length === 2);
       return takes(verb) || dictionary.roots.get(verb)?.some(takes);
     });
     const turns = prepareUtterances(text, previousCue);
