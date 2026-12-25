@@ -48,6 +48,7 @@
 - 문장 구조의 이름: `Won't this look forged?`의 `this look`을 한 명사로 묶지 않고 `this`는 `주어`, `look`은 `동사`로 나눕니다.
 - 문장 구조의 이름: `What I want is peace.`와 `That's what I mean.`의 `what`은 그 절에서 맡은 대로 `목적어`입니다.
 - 시제 이름: `gotta`, `have got to`, `oughta`도 `have to`처럼 뒤의 동사까지 한 덩어리로 `조동사`입니다.
+- 마침표 없이 끝난 앞 자막 뒤에 새 문장이 대문자 동사나 물음으로 시작하면 앞 자막과 이어 읽지 않습니다. `Just get out!`은 앞 자막에 관계없이 `명령`입니다.
 - 끊어 읽기: `I / wanna / see / the ocean.`처럼 `wanna`를 `want`와 같이 뒤의 동사와 끊고, 뒤의 동사를 `원형부정사`로 부릅니다.
 - `goin'`, `'em`, `'cause`, `soooo`, `“no”`, 모두 대문자인 줄처럼 다르게 적은 말도 보통 철자로 적은 문장과 이름, `/`, 뜻이 같습니다. `Lemme`, `Gimme`, `Dunno`, `Whatcha`, `'Tis`처럼 여러 단어를 붙여 적은 말은 `동사` 한 덩어리이고, `hafta go`는 `조동사`, `coulda gone`은 `조동사완료`입니다.
 - 밑줄: `get rid`와 `of`처럼 두 줄에 걸친 표현과 `sorta`, `a lotta`, `get outta`, `Ohhh, my God`, `in the 1st place`에도 밑줄과 뜻이 나옵니다.

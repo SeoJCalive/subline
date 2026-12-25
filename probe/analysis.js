@@ -1069,6 +1069,19 @@
     if (new RegExp('^(?:passive-)?' + (word(t.form) === 'had' ? 'past' : 'present') + '-perfect').test(forms[0])) Object.assign(t, {upos: 'AUX', echo: true});
   }
 
+  // There's nothing going on down there + Just get out!: a line with a capital that begins with a verb, a question or a cry
+  // is a sentence of its own. A name or a noun can finish the last one, and what ends in to or will waits for a verb.
+  const waits = /^(?:to|will|would|can|could|shall|should|may|might|must|.+(?:'ll|n't)|not)$/;
+  const opensAnew = (text, context) => {
+    const terms = nlp(text).json()[0]?.terms ?? [], asks = /^[^.!…]*\?/.test(text);
+    if (!/^[^\p{L}\d]*\p{Lu}/u.test(text) || waits.test(word(context.match(/[\p{L}'’]+$/u)?.[0] ?? ''))) return false;
+    const cry = tag(terms[0], 'Expression'), first = terms.find(t => !/^(?:Expression|Adverb|Negative)$/.test(t.tags[0]));
+    if (!first) return true;
+    if (tag(first, 'QuestionWord')) return asks;
+    if (tag(first, 'Conjunction')) return false;
+    // Has exactly what he needs. goes on, and Has he? asks. Coach, we won. calls one.
+    return cry || tag(first, 'Adjective') && /^\s*[,!?.]/.test(first.post) || tag(first, 'Verb') && !(/^\s*,/.test(first.post) && tagged('the ' + word(first.text), '(#Person|#Actor)')) && (asks || !/[^s]s$/i.test(first.text) && !/^(?:was|were)$/i.test(first.text));
+  };
   // UTF-16 offsets in parser results are relative to each returned text, including its masked spaces.
   function prepareUtterances(text, previousCue = '') {
     const turns = [];
@@ -1078,7 +1091,7 @@
       if (!current.trim()) continue;
       // A capitalized subject pronoun with its verb opens a clause of its own. Spliced onto an open verb
       // it turns into an object (found + You look beautiful.), while a name or noun can finish the tail.
-      const continues = !/^[^\p{L}]*(?:I|You|He|She|It|We|They)(?:['’]\p{L}|\s+\p{L})/u.test(current);
+      const continues = !/^[^\p{L}]*(?:I|You|He|She|It|We|They)(?:['’]\p{L}|\s+\p{L})/u.test(current) && !opensAnew(current, context);
       const prefix = turn.start === 0 && context && continues && !/^\s*\u2028/.test(current) && !speaker.test(turn.text) && !singing.test(turn.text) ? context + ' ' : '';
       turns.push({text: prefix + current, start: turn.start, prefix: prefix.length});
     }

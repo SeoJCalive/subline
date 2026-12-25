@@ -966,6 +966,10 @@ async function integration() {
   assert.equal(prepareUtterances('You look beautiful.', 'They opened the door and found')[0].prefix, 0);
   assert.equal(prepareUtterances("I'm sure.", 'They opened the door and found')[0].prefix, 0);
   assert.equal(prepareUtterances('You, sir.', 'They opened the door and found')[0].prefix, 31);
+  // So does a verb with a capital, unless the last line waits for one.
+  assert.equal(prepareUtterances('Hide the map!', 'They rowed back to the pier')[0].prefix, 0);
+  assert.equal(prepareUtterances('hide the map!', 'They rowed back and')[0].prefix, 20);
+  assert.equal(prepareUtterances('Hide the map!', 'They wanted to')[0].prefix, 15);
   assert.deepEqual(labels(analyze('repaired the clock.', dictionary, {previousCue: 'Nora has'}), 'form'),
     [['present-perfect', [[0, 8]]]]);
 
