@@ -1876,7 +1876,7 @@
       // The man next door, They moved in next door: without an article before them the two words are one place.
       const door = tokens[t.id], host = tokens[t.id - 3];
       if (form !== 'next' || word(door?.form ?? '') !== 'door' || !before) continue;
-      if (/^(?:NOUN|PROPN)$/.test(before.upos) && (t.head === before.id || before.head === door.id || door.deprel === 'nsubj' && door.head === before.head)) {
+      if (/^(?:NOUN|PROPN)$/.test(before.upos) && (t.head === before.id || door.head === before.id || before.head === door.id || door.deprel === 'nsubj' && door.head === before.head)) {
         if (before.head === door.id) for (const v of tokens) if (v.head === door.id && v !== t && v !== before) v.head = before.id;
         hang(tokens, door, before).deprel = 'flat';
         hang(tokens, t, door).deprel = 'amod';
@@ -2060,8 +2060,9 @@
       const auxiliary = v => /^(?:aux|cop)/.test(v.deprel);
       const subject = t => kids(t).some(v => /^nsubj/.test(v.deprel));
       for (const t of tokens) {
-        // There's nothing left: what stands behind its noun is a verb of its own.
-        if (t.deprel === 'amod' && t.upos === 'VERB' && t.head < t.id) t.deprel = 'acl';
+        // There's nothing left, ten minutes left: what stands behind its noun is a verb of its own.
+        if (/^(?:amod|advmod)$/.test(t.deprel) && t.head === t.id - 1 && word(t.form) === 'left' && tokens[t.head - 1].upos === 'NOUN') t.upos = 'VERB';
+        if (/^(?:amod|advmod)$/.test(t.deprel) && t.upos === 'VERB' && t.head < t.id) t.deprel = 'acl';
       }
       // My son-in-law is one noun, and so is a man-of-the-match.
       for (const t of tokens) {
@@ -2151,6 +2152,8 @@
           Object.assign(that, {upos: 'PRON', head: t.head, deprel: kids(that).some(v => v.deprel === 'case') ? 'obl' : 'obj'});
           t.deprel = 'vocative';
         }
+        // I hope not: not stands for the clause that is hoped for.
+        if (word(t.form) === 'not' && t.id === head?.id + 1 && (!tokens[t.id] || tokens[t.id].upos === 'PUNCT') && /^(?:hope|guess|suppose|think|believe|imagine|expect|fear|say|afraid)s?$/.test(word(head.form))) Object.assign(t, {upos: 'ADV', deprel: 'obl'});
         // Whoever it is: what the parser takes for a clause of its own says who it is.
         if (t.upos === 'AUX' && be.test(word(t.form)) && /^acl/.test(t.deprel) && !kids(t).length && kids(head).some(v => v.deprel === 'nsubj' && v.id > head.id && v.id < t.id)) t.deprel = 'cop';
         // Which is why the best thing is sleep: a second be has a subject of its own, and what follows it is said of that one.

@@ -1912,6 +1912,7 @@ def check_grammar(ui):
         ("Where the hell'd my boots go?", '', [('form', 'simple-past', "'d…go", None), ('role', 'subject', 'my boots', None)]),
         ("Don't you dare run to him, Nora!", '', [('form', 'imperative', "Don't…dare run", None), ('role', 'subject', 'you', None)]),
         ('Thought you had left.', '', [('form', 'simple-past', 'Thought', None), ('role', 'subject', 'you', None), ('form', 'past-perfect', 'had left', '그보다 더 전에')]),
+        ('There are six days left.', '', [('form', 'simple-present', 'are', None), ('role', 'subject', 'six days', None), ('form', 'participle', 'left', None)]),
         ('We should call Grandpa.', '', [('role', 'subject', 'We', None), ('form', 'modal-infinitive', 'should call', None), ('role', 'object', 'Grandpa', None)]),
         ('My only regret is leaving her.', '', [('role', 'subject', 'My only regret', None), ('form', 'simple-present', 'is', None), ('form', 'gerund-phrase', 'leaving', None), ('role', 'object', 'her', None)]),
         ('He got fried chicken.', '', [('role', 'subject', 'He', None), ('form', 'simple-past', 'got', None), ('role', 'object', 'fried chicken', None)]),

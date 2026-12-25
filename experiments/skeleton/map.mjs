@@ -270,7 +270,7 @@ function settleWay(tokens, text, listedParticle) {
     return noun && noun.id > next.id && (nominal.test(noun.upos) || noun.upos === 'ADJ') ? noun : null;
   };
   for (const t of tokens) {
-    const word = surface(t), next = tokens[t.id], verb = tokens[t.head - 1], bare = !tokens.some(d => d.head === t.id && base(d) === 'advmod');
+    const word = surface(t), next = tokens[t.id], verb = tokens[t.head - 1], bare = !tokens.some(d => d.head === t.id && base(d) === 'advmod' && !/^(?:n't|not)$/.test(surface(d)));
     if (word === 'way' && /^obl|^obj$/.test(t.deprel) && tokens.some(d => d.head === t.id && /^(?:all|whole)$/.test(surface(d))) && next) {
       const turns = direction.test(surface(next)) || spot.test(surface(next)), noun = placed(t) ?? (turns ? placed(next) : null);
       const opens = noun && tokens[noun === placed(t) ? t.id : next.id];
@@ -291,8 +291,8 @@ function settleWay(tokens, text, listedParticle) {
     if (t.deprel === 'advmod' && bare && (/^(?:far|halfway|midway|deep|high)$/.test(word) ||
         /^(?:right|straight)$/.test(word) && !/^(?:at|on|in|for|with|by)$/.test(how) && !/^(?:turn|bear|veer|swing)/.test(surface(verb ?? t))) &&
         noun.head === t.id) noun.head = t.head;
-    // The cabin is high above the valley: with a place behind it, how high is part of where.
-    if (t.upos === 'ADJ' && bare && /^(?:far|deep|high|low|halfway|midway)$/.test(word) && noun.head === t.id && /^(?:above|below|under|beneath|beyond|in|inside|within|into|from|up|down|behind)$/.test(how) && tokens.some(d => d.head === t.id && base(d) === 'cop')) {
+    // The cabin is high above the valley, He was nowhere near it: with a place behind it, how high is part of where.
+    if ((t.upos === 'ADJ' && /^(?:far|deep|high|low|halfway|midway)$/.test(word) || how === 'near' && /^(?:any|no|some)where$/.test(word)) && bare && noun.head === t.id && /^(?:above|below|under|beneath|beyond|in|inside|within|into|from|up|down|behind|near)$/.test(how) && tokens.some(d => d.head === t.id && base(d) === 'cop')) {
       for (const d of tokens) if (d.head === t.id && d !== noun) d.head = noun.id;
       Object.assign(noun, {head: t.head, deprel: t.deprel});
       Object.assign(t, {head: noun.id, deprel: 'advmod', upos: 'ADV'});
@@ -443,11 +443,12 @@ function settleFor(tokens) {
   }
 }
 
-// Right behind the victim: what says how close a preposition is stands with it, wherever the parser hangs it.
+// Right behind the victim: what says how close a preposition is stands with it, wherever the parser hangs it. So does what
+// narrows it at the start of a clause: Only in winter do they sleep.
 function settleDegree(tokens) {
   for (const t of tokens) {
     const next = tokens[t.id], noun = next && tokens[next.head - 1];
-    if (t.upos === 'ADV' && base(t) === 'advmod' && limit.test(surface(t)) && !/^(?:not|even|only|all|more|about)$/.test(surface(t)) && next?.upos === 'ADP' && base(next) === 'case' &&
+    if (t.upos === 'ADV' && base(t) === 'advmod' && limit.test(surface(t)) && (!/^(?:not|even|only|all|more|about)$/.test(surface(t)) || /^(?:even|only)$/.test(surface(t)) && /^(?:PUNCT|CCONJ)$/.test(tokens[t.id - 2]?.upos ?? 'PUNCT')) && next?.upos === 'ADP' && base(next) === 'case' &&
         nominal.test(noun?.upos) && noun.id > next.id && t.head !== noun.id) hang(tokens, t, noun, t.deprel);
   }
 }
@@ -620,6 +621,9 @@ function settleFixed(tokens, text, listedParticle) {
         Object.assign(t, {head: object.id, deprel: 'case', upos: 'ADP'});
         attach(t, next);
       }
+    } else if (word === 'over' && nextTo === 'with' && (!after || after.upos === 'PUNCT') && head?.upos === 'VERB' && kids(head).some(d => base(d) === 'obj' && d.id < t.id)) {
+      // Get it over with.
+      for (const d of [t, next]) Object.assign(d, {head: head.id, deprel: 'compound:prt'});
     } else if (word === 'now' && nextTo === 'that' && next.upos === 'SCONJ' && base(next) === 'mark') {
       const clause = tokens[next.head - 1];
       if (clause.head === t.id) Object.assign(clause, {head: t.head, deprel: 'advcl'});
@@ -845,7 +849,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       if (base(t) === 'advmod' && before && apart.test(word) && kids(head).some(d => base(d) === 'cop' && d.id < t.id)) return false;
       if (base(t) === 'advmod') {
         // The people upstairs complain, as in the man next door. But There's nobody upstairs.
-        if (!before) return /^(?:enough|else)$/.test(word) || head.upos === 'ADJ' && direction.test(word) ||
+        // On her way up.
+        if (!before) return /^(?:enough|else)$/.test(word) || surface(head) === 'way' && t.id === head.id + 1 && /^(?:up|down|back|out|over)$/.test(word) || head.upos === 'ADJ' && direction.test(word) ||
           t.id === head.id + 1 && spot.test(word) && base(head) === 'nsubj' && (head.upos === 'NOUN' || /^(?:every|some|any|no)(?:body|one|thing)$/.test(surface(head))) && head.head > t.id && !kids(t).length;
         // We're all afraid: this all is we. But They're all right.
         if (negates(t) || /^(?:all|both|each)$/.test(word) && surface(head) !== 'right' && /^(?:are|were|'re)$/.test(surface(tokens[t.id - 2] ?? t)) && surface(tokens[t.id - 3] ?? t) !== 'you') return false;
@@ -853,7 +858,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         // just a scratch, almost there, out here. The rest speaks of the sentence: It's probably him, Surely another came.
         if (!nominal.test(head.upos) && !direction.test(surface(head)) && !/^(?:where|when|why|how|just)$/.test(surface(head)) && !spot.test(surface(head))) return true;
         // Once upon a time, once a week. But He was once a king speaks of him.
-        return limit.test(word) || word === 'like' && head.upos === 'NUM' || direction.test(word) || kids(t).some(d => surface(d) === 'than' && base(d) === 'fixed') || word === 'once' && !kids(head).some(d => base(d) === 'cop') || word === 'so' && nominal.test(head.upos) && !/^(?:PUNCT|CCONJ)$/.test(tokens[t.id - 2]?.upos ?? 'PUNCT') ||
+        return limit.test(word) || word === 'no' && surface(tokens[t.id] ?? t) === 'more' || /^(?:any|no|some)where$/.test(word) && surface(tokens[t.id] ?? t) === 'near' || word === 'really' && t.id < head.id && kids(head).some(d => base(d) === 'cop' && d.id < t.id) || word === 'like' && head.upos === 'NUM' || direction.test(word) || kids(t).some(d => surface(d) === 'than' && base(d) === 'fixed') || word === 'once' && !kids(head).some(d => base(d) === 'cop') || word === 'so' && nominal.test(head.upos) && !/^(?:PUNCT|CCONJ)$/.test(tokens[t.id - 2]?.upos ?? 'PUNCT') ||
           !/^(?:here|there)$/.test(word) && kids(t).some(d => d.deprel === 'advmod');
       }
       // Either tea or milk, but both what they did and how.
