@@ -1170,6 +1170,9 @@ async function integration() {
   // For him to say takes the one who says it as a preposition does.
   assert.deepEqual(only('It is hard for him to say no.', [['It', 'PRON', 3, 'expl'], ['is', 'AUX', 3, 'cop'], ['hard', 'ADJ', 0, 'root'], ['for', 'SCONJ', 7, 'mark'], ['him', 'PRON', 7, 'nsubj'],
     ['to', 'PART', 7, 'mark'], ['say', 'VERB', 3, 'csubj'], ['no', 'INTJ', 7, 'obj']], 'chunk').filter(([name]) => name === 'prepositional-phrase'), [['prepositional-phrase', [[11, 18]]]]);
+  // Live here rent-free: free in a hyphenated word tells how it is done.
+  assert.deepEqual(only('He lived there rent-free.', [['He', 'PRON', 2, 'nsubj'], ['lived', 'VERB', 0, 'root'], ['there', 'ADV', 2, 'advmod'], ['rent', 'NOUN', 2, 'obl'], ['-', 'PUNCT', 6, 'punct'],
+    ['free', 'ADJ', 4, 'appos'], ['.', 'PUNCT', 2, 'punct']], 'chunk').filter(([name]) => name === 'adverbial'), [['adverbial', [[9, 14]]], ['adverbial', [[15, 24]]]]);
 }
 
 integration().then(() => console.log('Verb, expression, and dependency integration rules passed.')).catch(error => {

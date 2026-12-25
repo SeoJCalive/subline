@@ -512,6 +512,23 @@ function settleFor(tokens) {
   }
 }
 
+// Live here rent-free, ride it fare-free: the parser gives the halves of one hyphenated word two places. It is one adjective, where the whole stands.
+function settleHyphen(tokens) {
+  for (const hyphen of tokens) {
+    const x = tokens[hyphen.id - 2], y = tokens[hyphen.id];
+    if (!/^[-‐‑]$/.test(hyphen.form) || !x || !y || x.end !== hyphen.start || hyphen.end !== y.start || x.upos !== 'NOUN' || y.upos !== 'ADJ' || y.head === x.id && base(y) === 'conj') continue;
+    if (y.head === x.id) Object.assign(y, {head: x.head, deprel: x.deprel});
+    Object.assign(x, {head: y.id, deprel: 'compound'});
+    // Shipped the parcels duty-free: an adjective heads no noun phrase, so what stands before its first half is the object.
+    const lead = tokens.filter(d => (d.head === y.id || d.head === x.id) && d.id < x.id && /^(?:det|compound|amod|nmod:poss)$/.test(base(d))), noun = lead.findLast(d => d.upos === 'NOUN' && base(d) === 'compound');
+    if (noun && /^i?obj$/.test(base(y)) && tokens[y.head - 1]?.upos === 'VERB') {
+      for (const d of lead) if (d !== noun) d.head = noun.id;
+      Object.assign(noun, {head: y.head, deprel: y.deprel});
+      Object.assign(y, {head: y.head, deprel: 'advmod'});
+    }
+  }
+}
+
 // Right behind the victim: what says how close a preposition is stands with it, wherever the parser hangs it.
 function settleDegree(tokens) {
   for (const t of tokens) {
@@ -1022,6 +1039,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     settleGive(tokens, text);
     settleFor(tokens);
     settleDegree(tokens);
+    settleHyphen(tokens);
     // No two words may hang from each other below, where phrases are gathered from the top down.
     for (const t of tokens) if (under(tokens, t, t)) {
       const root = tokens.find(d => !d.head);
@@ -1036,6 +1054,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     const subtree = (root, follow) => [root, ...kids(root).filter(follow).flatMap(t => subtree(t, follow))];
     // Is not says no as isn't does: this not belongs to the verb before it.
     const negates = t => !!t && surface(t) === 'not' && (tokens[t.id - 2]?.upos === 'AUX' || be.test(surface(tokens[t.id - 2] ?? { form: '' })));
+    // Live here rent-free, eat free of charge: free tells how it is done, as it tells how a thing is, unless the verb is one of being.
+    const freely = t => surface(t) === 'free' && t.upos === 'ADJ' && (/^[-‐‑]$/.test(tokens[t.id - 2]?.form ?? '') || surface(tokens[t.id] ?? t) === 'of') && tokens[t.head - 1]?.upos === 'VERB' && !linking.test(surface(tokens[t.head - 1])) && !kids(tokens[t.head - 1]).some(d => base(d) === 'cop');
     // What stands before a word and says how much, which or whose is a part of its phrase, in every phrase:
     // so many questions, right now, just a friend, a while ago, Aunt Agnes. Behind it only enough and else are.
     const modifies = t => {
@@ -1375,7 +1395,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to') || opens(d)).flatMap(d => opens(d) ? subtree(d, c => base(c) === 'fixed') : d.deprel === 'compound:prt' ? subtree(d, c => base(c) === 'advmod' && /^(?:right|straight|back)$/.test(surface(c))) : [d]);
       if (t.upos !== 'VERB' && !be.test(surface(t)) && !negates(t) && dependents.some(d => base(d) === 'cop')) {
         predicate(t);
-      } else if (base(t) === 'xcomp' && (/^(ADJ|NOUN|PROPN)$/.test(t.upos) || /^(NUM|PRON|ADV|ADP)$/.test(t.upos) && be.test(surface(tokens[t.head - 1])))) {
+      } else if (base(t) === 'xcomp' && !freely(t) && (/^(ADJ|NOUN|PROPN)$/.test(t.upos) || /^(NUM|PRON|ADV|ADP)$/.test(t.upos) && be.test(surface(tokens[t.head - 1])))) {
         predicate(t);
       }
       const verbal = t.upos === 'VERB' || t.upos === 'AUX' && !['aux', 'cop'].includes(base(t));
@@ -1454,6 +1474,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         add('prepositional-phrase', subtree(t, d => base(d) === 'fixed'));
       else if (base(t) === 'mark' && t.gerund) add('prepositional-phrase', subtree(t, d => base(d) === 'fixed'));
       else if (t.upos === 'CCONJ' || t.upos === 'SCONJ' || base(t) === 'mark') add('conjunction', subtree(t, d => base(d) === 'fixed'));
+      else if (freely(t)) add('adverbial', phrase(t));
       else if (t.upos === 'ADV' || /^(?:advmod|compound:prt|obl:tmod)$/.test(t.deprel)) add(describes(t) ? 'complement' : 'adverbial', phrase(t));
       else if (nominal.test(t.upos) || t.upos === 'ADJ' || t.upos === 'DET' && (base(t) !== 'det' || tokens[t.id]?.upos === 'PUNCT')) add(t.upos === 'ADJ' ? 'complement' : 'noun-phrase', phrase(t));
     }
