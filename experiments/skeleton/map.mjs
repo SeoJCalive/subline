@@ -671,7 +671,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       // Is this your blood?: nothing but a verb has an auxiliary.
       const asks = !t.head && be.test(surface(t)) && /^(?:this|that|these|those)$/.test(surface(parsed[t.id] ?? t)) && /^det/.test(parsed[t.id].deprel) && /^(?:det|nmod:poss)$/.test(parsed[t.id + 1]?.deprel) && parsed[parsed[t.id].head - 1];
       if (asks?.head === t.id) return { ...t, head: asks.id, deprel: 'cop' };
-      if (t.head && !parsed[t.head - 1].head && be.test(surface(parsed[t.head - 1])) && /^(?:this|that|these|those)$/.test(surface(parsed[t.head] ?? t)) && parsed[t.head].head === t.id && /^det/.test(parsed[t.head].deprel) && /^(?:det|nmod:poss)$/.test(parsed[t.head + 1]?.deprel)) return { ...t, head: 0, deprel: 'root' };
+      if (t.head && !parsed[t.head - 1].head && be.test(surface(parsed[t.head - 1])) && parsed[t.head]?.head === t.id && /^(?:this|that|these|those)$/.test(surface(parsed[t.head])) && /^det/.test(parsed[t.head].deprel) && /^(?:det|nmod:poss)$/.test(parsed[t.head + 1]?.deprel)) return { ...t, head: 0, deprel: 'root' };
       const copular = t.deprel === 'aux' && be.test(surface(t)) && /^(?:NOUN|PROPN|PRON|ADJ|NUM)$/.test(parsed[t.head - 1]?.upos);
       return { ...t, head: said ? said.id : t.head, deprel: copular ? 'cop' : t.deprel };
     });

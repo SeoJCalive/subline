@@ -789,6 +789,8 @@ async function integration() {
     'The gate / is / still / wet.', ['simple-present', 'is'], ['subject', 'The gate'], ['complement', 'wet']);
   agree('They gave us both a map.', [['They', 'PRON', 2, 'nsubj'], ['gave', 'VERB', 0, 'root'], ['us', 'PRON', 2, 'iobj'], ['both', 'DET', 6, 'det:predet'], ['a', 'DET', 6, 'det'], ['map', 'NOUN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']],
     'They / gave / us both / a map.', ['simple-past', 'gave'], ['subject', 'They'], ['indirect-object', 'us both'], ['object', 'a map']);
+  // A line can stop at be, with nothing behind it.
+  assert.deepEqual(only('That is', [['That', 'PRON', 2, 'nsubj'], ['is', 'AUX', 0, 'root']], 'role'), []);
   // Words that hang from themselves or from each other end as well.
   assert.ok(only('She has thinks broken.', [['She', 'PRON', 2, 'nsubj'], ['has', 'VERB', 0, 'root'], ['thinks', 'VERB', 3, 'obj'], ['broken', 'VERB', 3, 'xcomp']], 'chunk').length);
   assert.ok(only('Ducks swim and dive.', [['Ducks', 'NOUN', 2, 'nsubj'], ['swim', 'VERB', 4, 'conj'], ['and', 'CCONJ', 4, 'cc'], ['dive', 'VERB', 2, 'conj']], 'chunk').length);
