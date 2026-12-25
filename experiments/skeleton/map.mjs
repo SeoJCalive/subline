@@ -586,6 +586,11 @@ function settleFixed(tokens, text, listedParticle) {
   const attach = (head, ...parts) => {
     for (const t of parts) Object.assign(t, {head: head.id, deprel: 'fixed', fixedRepair: true});
   };
+  // The clause that a question word opens behind no matter, whether the parser hangs it from matter or from what matter hangs from.
+  const asked = (matter, wh) => {
+    for (let up = tokens[wh.head - 1], left = tokens.length; up && left--; up = tokens[up.head - 1])
+      if (/^(?:acl|advcl|ccomp)/.test(up.deprel) && up.id > wh.id && (up.head === matter.id || up.head === matter.head)) return up;
+  };
   for (const t of tokens) {
     const next = tokens[t.id];
     if (!next || !spaced(text, t, next)) continue;
@@ -633,6 +638,10 @@ function settleFixed(tokens, text, listedParticle) {
       // Are you coming or not?: what is left to say is one more thing, said of the clause.
       Object.assign(next, {upos: 'INTJ', deprel: 'discourse'});
       attach(next, t);
+    } else if (word === 'no' && nextTo === 'matter' && after && /^(?:what|where|who|whom|which|when|how|why|whose)$/.test(surface(after)) && spaced(text, next, after) && asked(next, after)) {
+      // No matter what you say, She dances no matter how tired she is: like however, it opens a clause and takes the part its question word plays in it.
+      Object.assign(asked(next, after), {head: next.head, deprel: next.head ? 'advcl' : 'root'});
+      attach(after, t, next);
     } else if (/^(?:time|moment|minute|second|instant)$/.test(word) && next.upos !== 'PUNCT') {
       // By the time we got there, The moment he saw her, Every time it rains: with a clause right behind it, such a time opens
       // the clause as when does. But I remember the moment he was born, and She waited for the moment he left.
@@ -1351,7 +1360,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
           /^\s*[,!?\.]/.test(text.slice(t.end))) add(null, phrase(t));
       else if (surface(t) === 'so' && /^\s*,/.test(text.slice(t.end)) && !/^(?:VERB|AUX|PART)$/.test(tokens[t.id - 2]?.upos)) add(null, [t]);
       // A time when we trusted him, That's when she screamed: such a when stands for the time. When he left, we slept.
-      else if (surface(t) === 'when' && tokens[t.head - 1]?.deprel === 'advcl') add(relates(t) ? 'adverbial' : 'conjunction', [t]);
+      else if (surface(t) === 'when' && tokens[t.head - 1]?.deprel === 'advcl') add(relates(t) || kids(t).some(d => d.fixedRepair) ? 'adverbial' : 'conjunction', subtree(t, d => d.fixedRepair));
       else if (t.deprel === 'obl:unmarked' || /^(?:today|yesterday|tomorrow|tonight)$/.test(surface(t))) add('adverbial', phrase(t));
       else if (cry(t)) {
         // Oh, my God is one exclamation, with or without its commas. Uh, Sita calls somebody.
