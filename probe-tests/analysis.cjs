@@ -546,7 +546,7 @@ async function integration() {
   agree('Oh, my word, it works.', [['Oh', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 1, 'punct'], ['my', 'PRON', 4, 'nmod:poss'], ['word', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 4, 'punct'], ['it', 'PRON', 7, 'nsubj'], ['works', 'VERB', 0, 'root']],
     'Oh, my word, / it / works.', ['simple-present', 'works'], ['subject', 'it']);
   assert.deepEqual(only('Uh, no, Mira, stop.', [['Uh', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 1, 'punct'], ['no', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 3, 'punct'],
-    ['Mira', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 5, 'punct'], ['stop', 'VERB', 0, 'root']], 'boundary'), [['/', [[8, 8]]], ['/', [[14, 14]]]]);
+    ['Mira', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 5, 'punct'], ['stop', 'VERB', 0, 'root']], 'boundary'), [['/', [[4, 4]]], ['/', [[8, 8]]], ['/', [[14, 14]]]]);
   agree('How the heck did she win?', [['How', 'ADV', 6, 'advmod'], ['the', 'DET', 3, 'det'], ['heck', 'NOUN', 6, 'obl:unmarked'], ['did', 'AUX', 6, 'aux'], ['she', 'PRON', 6, 'nsubj'], ['win', 'VERB', 0, 'root'], ['?', 'PUNCT', 6, 'punct']],
     'How the heck / did / she / win?', ['simple-past', 'did'], ['simple-past', 'win'], ['subject', 'she']);
   // Joined nouns share a place in the sentence. A comma or a second verb parts them.
@@ -571,7 +571,7 @@ async function integration() {
   agree("Nora's gone home.", gone(['home', 'ADV', 3, 'advmod']), "Nora's gone / home.", ['present-perfect', "'s gone"], ['subject', 'Nora']);
   agree("Nora's gone but I waited.", gone(['but', 'CCONJ', 6, 'cc'], ['I', 'PRON', 6, 'nsubj'], ['waited', 'VERB', 3, 'conj']), "Nora's / gone / but / I / waited.",
     ['simple-present', "'s"], ['simple-past', 'waited'], ['subject', 'Nora'], ['complement', 'gone'], ['subject', 'I']);
-  agree("Nora's gone and quit.", gone(['and', 'CCONJ', 5, 'cc'], ['quit', 'VERB', 3, 'conj']), "Nora's gone / and / quit.", ['present-perfect', "'s gone"], ['subject', 'Nora']);
+  agree("Nora's gone and quit.", gone(['and', 'CCONJ', 5, 'cc'], ['quit', 'VERB', 3, 'conj']), "Nora's gone / and / quit.", ['present-perfect', "'s gone"], ['present-perfect', 'quit'], ['subject', 'Nora']);
   agree('She is outnumbered.', said('outnumbered', 'VERB'), 'She / is outnumbered.', ['passive-present', 'is outnumbered'], ['subject', 'She']);
   // To play is an infinitive wherever the tree marks it, even if compromise reads a noun between two places.
   agree('They come in from Rockford to play.', [['They', 'PRON', 2, 'nsubj'], ['come', 'VERB', 0, 'root'], ['in', 'ADV', 2, 'advmod'], ['from', 'ADP', 5, 'case'], ['Rockford', 'PROPN', 2, 'obl'], ['to', 'PART', 7, 'mark'], ['play', 'VERB', 2, 'advcl']],
@@ -760,6 +760,38 @@ async function integration() {
   assert.equal(tenseOf('My son, never go.', [['My', 'PRON', 2, 'nmod:poss'], ['son', 'NOUN', 5, 'nsubj'], [',', 'PUNCT', 2, 'punct'], ['never', 'ADV', 5, 'advmod'], ['go', 'VERB', 0, 'root'], ['.', 'PUNCT', 5, 'punct']]), 'imperative');
   assert.equal(tenseOf('Everybody, just go.', [['Everybody', 'PRON', 4, 'nsubj'], [',', 'PUNCT', 1, 'punct'], ['just', 'ADV', 4, 'advmod'], ['go', 'VERB', 0, 'root'], ['.', 'PUNCT', 4, 'punct']]), 'imperative');
   assert.equal(tenseOf('If he calls, they just go.', [['If', 'SCONJ', 3, 'mark'], ['he', 'PRON', 3, 'nsubj'], ['calls', 'VERB', 7, 'advcl'], [',', 'PUNCT', 3, 'punct'], ['they', 'PRON', 7, 'nsubj'], ['just', 'ADV', 7, 'advmod'], ['go', 'VERB', 0, 'root'], ['.', 'PUNCT', 7, 'punct']]), 'simple-present');
+  // Be right before there says what there is, asked for in front or named behind. He'll be there tells where he is.
+  const goats = (...more) => [['How', 'ADV', 2, 'advmod'], ['many', 'ADJ', 3, 'amod'], ['goats', 'NOUN', 5, 'nsubj'], ['were', 'AUX', 5, 'cop'], ['there', 'ADV', 0, 'root'], ...more, ['?', 'PUNCT', 5, 'punct']];
+  assert.deepEqual(only('How many goats were there on the hill?', goats(['on', 'ADP', 8, 'case'], ['the', 'DET', 8, 'det'], ['hill', 'NOUN', 5, 'obl']), 'chunk').map(([label]) => label), ['subject', 'verb', 'prepositional-phrase']);
+  agree("He'll be there tonight.", [['He', 'PRON', 4, 'nsubj'], ["'ll", 'AUX', 4, 'aux'], ['be', 'AUX', 4, 'cop'], ['there', 'ADV', 0, 'root'], ['tonight', 'NOUN', 4, 'obl:unmarked'], ['.', 'PUNCT', 4, 'punct']],
+    "He'll be / there / tonight.", ['simple-future', "'ll be"], ['subject', 'He'], ['complement', 'there']);
+  agree("There's not much left.", [['There', 'PRON', 2, 'expl'], ["'s", 'VERB', 0, 'root'], ['not', 'PART', 5, 'advmod'], ['much', 'ADV', 2, 'nsubj'], ['left', 'VERB', 2, 'advmod'], ['.', 'PUNCT', 2, 'punct']],
+    "There's not / much / left.", ['simple-present', "'s not"], ['participle', 'left'], ['subject', 'much']);
+  // A verb joined to another one shares its auxiliary, unless it is spelled like nothing but a past.
+  const rugs = (verb, more = []) => [['The', 'DET', 2, 'det'], ['rugs', 'NOUN', 4, 'nsubj:pass'], ['were', 'AUX', 4, 'aux:pass'], ['beaten', 'VERB', 0, 'root'], ['and', 'CCONJ', 6, 'cc'], [verb, 'VERB', 4, 'conj'], ...more];
+  assert.equal(tenseOf('The rugs were beaten and swept.', rugs('swept')), 'passive-past');
+  assert.equal(tenseOf('The rugs were beaten and went.', rugs('went')), 'simple-past');
+  agree('She was elected queen.', [['She', 'PRON', 3, 'nsubj:pass'], ['was', 'AUX', 3, 'aux:pass'], ['elected', 'VERB', 0, 'root'], ['queen', 'NOUN', 3, 'obj']],
+    'She / was elected / queen.', ['passive-past', 'was elected'], ['subject', 'She'], ['complement', 'queen']);
+  agree('Left behind, the pup howled.', [['Left', 'VERB', 6, 'advcl'], ['behind', 'ADV', 1, 'advmod'], [',', 'PUNCT', 1, 'punct'], ['the', 'DET', 5, 'det'], ['pup', 'NOUN', 6, 'nsubj'], ['howled', 'VERB', 0, 'root'], ['.', 'PUNCT', 6, 'punct']],
+    'Left / behind, / the pup / howled.', ['participle', 'Left'], ['simple-past', 'howled'], ['subject', 'the pup']);
+  // What and why have a place in their own clause, however the parser hangs them.
+  agree("That's what a ladder's for, isn't it?", [['That', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 0, 'root'], ['what', 'PRON', 5, 'nsubj'], ['a', 'DET', 5, 'det'], ['ladder', 'NOUN', 2, 'nsubj'], ["'s", 'PUNCT', 5, 'punct'], ['for', 'ADP', 3, 'case'],
+    [',', 'PUNCT', 7, 'punct'], ['is', 'AUX', 3, 'cop'], ["n't", 'PART', 11, 'advmod'], ['it', 'PRON', 3, 'obj'], ['?', 'PUNCT', 2, 'punct']], "That's / what / a ladder's for, / isn't / it?",
+    ['simple-present', "'s"], ['simple-present', "'s"], ['simple-present', "isn't"], ['subject', 'That'], ['complement', 'what'], ['subject', 'a ladder'], ['subject', 'it']);
+  agree('He asked what bells are for.', [['He', 'PRON', 2, 'nsubj'], ['asked', 'VERB', 0, 'root'], ['what', 'DET', 4, 'det'], ['bells', 'NOUN', 6, 'nsubj'], ['are', 'AUX', 6, 'cop'], ['for', 'ADP', 2, 'ccomp'], ['.', 'PUNCT', 2, 'punct']],
+    'He / asked / what / bells / are for.', ['simple-past', 'asked'], ['simple-present', 'are'], ['subject', 'He'], ['complement', 'what'], ['subject', 'bells']);
+  agree('What a coat you have!', [['What', 'PRON', 5, 'obj'], ['a', 'DET', 3, 'det'], ['coat', 'NOUN', 1, 'nsubj'], ['you', 'PRON', 5, 'nsubj'], ['have', 'VERB', 0, 'root'], ['!', 'PUNCT', 5, 'punct']],
+    'What a coat / you / have!', ['simple-present', 'have'], ['object', 'What a coat'], ['subject', 'you']);
+  assert.deepEqual(chunks('This is why we row.', [['This', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], ['why', 'ADV', 0, 'root'], ['we', 'PRON', 5, 'nsubj'], ['row', 'VERB', 3, 'advcl:relcl'], ['.', 'PUNCT', 3, 'punct']]), ['subject', 'verb', 'adverbial', 'subject', 'verb']);
+  // Still speaks of the time and not of how wet, and an adverb is no part of a be that stands by itself.
+  agree('The gate is still wet.', [['The', 'DET', 2, 'det'], ['gate', 'NOUN', 5, 'nsubj'], ['is', 'AUX', 5, 'cop'], ['still', 'ADV', 5, 'advmod'], ['wet', 'ADJ', 0, 'root'], ['.', 'PUNCT', 5, 'punct']],
+    'The gate / is / still / wet.', ['simple-present', 'is'], ['subject', 'The gate'], ['complement', 'wet']);
+  agree('They gave us both a map.', [['They', 'PRON', 2, 'nsubj'], ['gave', 'VERB', 0, 'root'], ['us', 'PRON', 2, 'iobj'], ['both', 'DET', 6, 'det:predet'], ['a', 'DET', 6, 'det'], ['map', 'NOUN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']],
+    'They / gave / us both / a map.', ['simple-past', 'gave'], ['subject', 'They'], ['indirect-object', 'us both'], ['object', 'a map']);
+  // Words that hang from themselves or from each other end as well.
+  assert.ok(only('She has thinks broken.', [['She', 'PRON', 2, 'nsubj'], ['has', 'VERB', 0, 'root'], ['thinks', 'VERB', 3, 'obj'], ['broken', 'VERB', 3, 'xcomp']], 'chunk').length);
+  assert.ok(only('Ducks swim and dive.', [['Ducks', 'NOUN', 2, 'nsubj'], ['swim', 'VERB', 4, 'conj'], ['and', 'CCONJ', 4, 'cc'], ['dive', 'VERB', 2, 'conj']], 'chunk').length);
   const drop = [['Drop', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['kids', 'NOUN', 1, 'obj'], ['off', 'ADP', 1, 'compound:prt']];
   assert.deepEqual(only('Drop the kids off.', drop, 'form'), [['imperative', [[0, 4]]]]);
   assert.deepEqual(only('Drop the kids off.', drop, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[0, 4]]]]);
