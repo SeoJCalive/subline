@@ -388,7 +388,7 @@
     // Goin' is going, but win is no -ing.
     const progressive = t => /in[g'’]$/i.test(t.form) || /in$/i.test(t.form) && /['’]/.test(text[t.end] ?? '');
     // Why bother?, Why not just be honest?: nobody and nothing stands between why and a plain verb.
-    const whyDo = (t, tokens) => headword(t.form, 'verb') === word(t.form) && !kids(tokens, t).some(v => /^nsubj/.test(v.deprel) || /^aux/.test(v.deprel) && v.id < t.id) &&
+    const whyDo = (t, tokens) => headword(t.form, 'verb') === word(t.form) && /^\w/.test(t.form) && !kids(tokens, t).some(v => /^nsubj/.test(v.deprel) || /^aux/.test(v.deprel) && v.id < t.id) &&
       word(tokens.slice(0, t.id - 1).findLast(v => word(v.form) === 'why' || !/^(?:ADV|PART)$/.test(v.upos))?.form ?? '') === 'why';
     // What's he said?, Where's she put it?, When's he arrived?: who does it stands behind 's. What's it called? and What's he
     // accused of? ask what is done to it or him.
@@ -490,6 +490,8 @@
       // Had better is a modal as well, whatever stands behind it: The wound had better be cleaned.
       if (/^(?:had|'d)$/.test(form) && word(tokens[t.id]?.form ?? '') === 'better' && /^(?:VERB|AUX|ADV|PART)$/.test(tokens[t.id + 1]?.upos)) return {...term, word: 'would', tags: ['Verb', 'Modal'], main: false};
       if (term.suffix === "'d" && t.deprel === 'aux') {
+        // Where the hell'd she go? asks as Where'd she go? does.
+        if (inverted(tokens, t, tokens[t.head - 1]) && /^(?:hell|heck|fuck|devil)$/.test(word(tokens[t.id - 2]?.form ?? '')) && /^wh|^how$/.test(word(tokens[t.id - 4]?.form ?? ''))) return {...term, word: 'did'};
         // Whatever comes next decides, and it need not be the main verb: I'd been waiting, I'd be waiting.
         const verb = kids(tokens, tokens[t.head - 1]).find(v => auxiliary(v) && v.start >= t.end) ?? tokens[t.head - 1];
         if (/^(?:VERB|AUX)$/.test(verb?.upos) && !inverted(tokens, t, verb) && !/PastTense|Participle/.test(at.get(verb.start).tags) && !/(?:ed|en|wn)$/.test(word(verb.form))
@@ -500,7 +502,7 @@
       // I better go: with had left out, better is what makes it a modal.
       const verb = tokens[t.head - 1], before = tokens[t.id - 2];
       if (form === 'better' && (t.deprel === 'aux' || t.deprel === 'advmod' && /^(?:nsubj|expl)$/.test(before?.deprel) && before.head === t.head
-          && (word(verb.form) === 'be' || verb.upos === 'VERB' && headword(verb.form, 'verb') === word(verb.form)))) return {...term, word: 'should', tags: ['Verb', 'Modal']};
+          && (word(verb.form) === 'be' || word(tokens[t.id]?.form ?? '') === 'be' || verb.upos === 'VERB' && headword(verb.form, 'verb') === word(verb.form)))) return {...term, word: 'should', tags: ['Verb', 'Modal']};
       if (/^(?:will|can|might|must)$/.test(form) && t.upos === 'NOUN' && kids(tokens, t).some(v => /^(?:det|nmod:poss)$/.test(v.deprel))) return {...term, tags: ['Noun'], verbal: false};
       if (names.test(form) && t.upos === 'PROPN') return {...term, tags: ['Noun', 'ProperNoun'], verbal: false};
       if (t.start === prefix && t.upos === 'AUX' && t.deprel === 'aux' && names.test(form) && tag(term, 'ProperNoun')) {
@@ -522,6 +524,8 @@
         return {...term, tags: ['Verb', 'Infinitive']};
       // The nearest auxiliary governs the form: must have come, has been waiting.
       const aux = kids(tokens, t).findLast(v => (auxiliary(v) || word(v.form) === "'s" && inverted(tokens, v, t)) && v.end <= t.start), w = aux && word(aux.form);
+      // Mind if I sit down?
+      if (form === 'mind' && !before && kids(tokens, t).some(v => v.deprel === 'advcl' && word(tokens[t.id].form) === 'if')) return {...term, tags: ['Verb', 'PresentTense', 'Infinitive']};
       const copular = aux && (be.test(w) || /^'(?:s|m|re)$/.test(w));
       const added = aux && (progressive(t) ? copular && aux.deprel === 'aux' && 'Gerund'
         : (aux.deprel === 'aux:pass' || have.test(w) || w === "'ve" || w === "'s" && perfect(aux, tokens)
@@ -540,7 +544,7 @@
         headword(t.form, 'verb') === form && !roots?.get(form)?.some(root => root !== form);
       // Won't that sound strange? has a plain verb, whatever tense Compromise gives it. Made out a bit is no command.
       if (tag(term, 'Verb') && !tag(term, 'Particle')) {
-        const whole = headword(t.form, 'verb') === form, told = !aux && !before && !/Tense|Participle/.test(term.tags) && inflects(form, roots);
+        const whole = headword(t.form, 'verb') === form, told = !aux && !before && !/PastTense|Participle/.test(term.tags) && inflects(form, roots);
         return aux && helps.test(w) && !tag(term, 'Infinitive') && whole ? {...term, tags: ['Verb', 'Infinitive']} : told ? {...term, tags: ['Verb', 'PastTense']} : term;
       }
       // They fear the king, made him stand, a man waiting outside: a verb by its own words is one, although compromise knows
@@ -671,7 +675,8 @@
       if (children.some(v => /^(?:obl:|advmod)/.test(v.deprel)
           && tokens.some(c => (c === v || c.head === v.id) && /^(?:yesterday|ago|last)$/.test(word(c.form))))) return 'simple-past';
       if (children.some(v => v.deprel === 'csubj' && v.id < t.id)) return 'simple-past';
-      const subject = children.find(v => v.deprel === 'nsubj');
+      // Whoever let the cat out: the parser can leave out that whoever is who did it.
+      const subject = children.find(v => v.deprel === 'nsubj') ?? (t.deprel === 'acl:relcl' && /^(?:who|which|what)ever$/.test(word(lead.form)) ? lead : undefined);
       if (!subject) return t.deprel === 'conj' && /^(?:simple-|imperative)/.test(settled.get(lead)) ? settled.get(lead) : null;
       // She demands that he cut it: a subjunctive has no agreement either.
       if (t.deprel === 'ccomp' && /^(?:suggest|insist|demand|recommend|propose|request|require)/.test(word(lead.form))) return null;
@@ -829,7 +834,9 @@
         // You can have it, but don't lose it. He's nice, but don't trust him: he takes no don't. I eat there and don't pay.
         if (denied && who && !unsure(verb, tokens) && (word(who.form) === 'you' ? name !== 'simple-present' : singular(who, lead))) return 'imperative';
       }
-      if (/^simple-(?:present|past)$/.test(label) && samePast.test(word(t.form)) || label === 'simple-present' && pastOf(word(t.form))) return pastOrPresent(t, tokens);
+      // Hens lay eggs: with an object it is no past of lie.
+      if (/^simple-(?:present|past)$/.test(label) && samePast.test(word(t.form)) || label === 'simple-present' && pastOf(word(t.form)))
+        return pastOrPresent(t, tokens) ?? (word(t.form) === 'lay' && kids(tokens, t).some(v => v.deprel === 'obj') && kids(tokens, t).some(v => /^nsubj/.test(v.deprel)) ? 'simple-present' : null);
       // Everybody get down!: a singular subject without -s takes no present.
       const clause = t.deprel === 'cop' ? head : t;
       if (label === 'simple-present' && /^\w/.test(t.form) && word(t.form) !== 'ai' && mainClause(clause) && !/^\?/.test(tokens.at(-1).form) && headword(t.form, 'verb') === word(t.form)
