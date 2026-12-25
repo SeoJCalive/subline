@@ -867,6 +867,11 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       }
       return false;
     };
+    // The ship was christened the Aurora, That's called a crossbow: what is said behind a passive is what somebody or something
+    // is made or called, but for the verbs that take two objects and leave one of them there: He was given a week.
+    const calls = t => t.id > t.head && !/sel(?:f|ves)$/.test(surface(t)) && kids(tokens[t.head - 1]).some(d => d.deprel === 'aux:pass' && !tokens.slice(d.id, t.head - 1).some(v => base(v) === 'mark' || /^(?:who|that|which|what)$/.test(surface(v)))) && !/^did$/.test(surface(tokens[t.head - 1])) && !gives.test(surface(tokens[t.head - 1])) &&
+      // She's been taken care of: with something left to say of whom, care is what was taken.
+      !(tokens[t.id]?.upos === 'ADP' && (!tokens[t.id + 1] || !tokens.some(d => d.head === t.id + 1 || d.id === tokens[t.id].head && d.id > t.id + 1)));
     for (const t of tokens) {
       if (used.has(t) || surface(t) === "n't") continue;
       const next = tokens[t.id];
@@ -915,7 +920,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       }
       const name = t.asked ? 'object' : roles[base(t)] ?? (base(t) === 'expl' && surface(t) === 'it' ? 'subject' : null);
       // That's it, It's 3:30: be has no object.
-      if (name) add(/^i?obj$/.test(base(t)) && be.test(surface(tokens[t.head - 1])) ? 'complement' : name === 'indirect-object' && !receives(t) ? 'object' :
+      if (name) add(/^i?obj$/.test(base(t)) && (be.test(surface(tokens[t.head - 1])) || calls(t)) ? 'complement' : name === 'indirect-object' && !receives(t) ? 'object' :
         name === 'object' && tells.test(surface(tokens[t.head - 1])) && kids(tokens[t.head - 1]).some(d =>
           d.id > t.id && base(d) === 'ccomp' && /^\s+(?:why|how|where|when|what|who|which|whether)\b/i.test(text.slice(t.end))) ? 'indirect-object' : name, phrase(t));
     }

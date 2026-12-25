@@ -135,6 +135,7 @@
 - 달래는 `There, there, don't cry.`의 `There, there`는 이름 없이 한 덩어리로 두고, 되묻는 `There was a witness, wasn't there?`의 `there`에도 이름을 붙이지 않습니다.
 - 시제 이름: `The bridge is out, so take the old road.`, `If he asks, just smile.`, `My son, never forget this.`처럼 `so`, 절, 부르는 말 뒤에서 시키는 말에도 `명령`이 붙습니다.
 - `How many people were there at the wedding?`, `Weren't there two guards?`, `There exists no cure.`의 `there`에는 이름을 붙이지 않고 `How many people`, `two guards`, `no cure`를 `주어`로 부릅니다. `He'll be there tonight.`의 `there`는 그대로 `보어`입니다.
+- `The rugs were beaten and swept.`, `He can sing and dance.`처럼 앞의 조동사를 함께 쓰는 둘째 동사에도 앞과 같은 시제 이름이 붙습니다. `She was elected queen.`의 `queen`과 `I was thrilled.`의 `thrilled`는 `보어`이고, `Left alone, the dog howled.`의 `Left`는 `분사`입니다.
 
 ## 0.1.0
 
