@@ -789,6 +789,10 @@ async function integration() {
   const why = verb => [['Do', 'AUX', 3, 'aux'], ["n't", 'PART', 3, 'advmod'], [verb, 'VERB', 0, 'root'], ['why', 'ADV', 3, 'ccomp'], ['.', 'PUNCT', 3, 'punct']];
   assert.equal(tenseOf("Don't know why.", why('know')), 'simple-present');
   assert.equal(tenseOf("Don't ask why.", why('ask')), 'imperative');
+  // What's she bought? has a buyer, and nobody calls in What's it called?
+  const what = (who, verb) => [['What', 'PRON', 4, 'obj'], ["'s", 'AUX', 4, 'punct'], [who, 'PRON', 4, 'nsubj'], [verb, 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']];
+  assert.equal(tenseOf("What's she bought?", what('she', 'bought')), 'present-perfect');
+  assert.equal(tenseOf("What's it called?", what('it', 'called')), 'passive-present');
   // What and why have a place in their own clause, however the parser hangs them.
   agree("That's what a ladder's for, isn't it?", [['That', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 0, 'root'], ['what', 'PRON', 5, 'nsubj'], ['a', 'DET', 5, 'det'], ['ladder', 'NOUN', 2, 'nsubj'], ["'s", 'PUNCT', 5, 'punct'], ['for', 'ADP', 3, 'case'],
     [',', 'PUNCT', 7, 'punct'], ['is', 'AUX', 3, 'cop'], ["n't", 'PART', 11, 'advmod'], ['it', 'PRON', 3, 'obj'], ['?', 'PUNCT', 2, 'punct']], "That's / what / a ladder's for, / isn't / it?",
