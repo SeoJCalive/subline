@@ -11,7 +11,9 @@ parser="$work/$(pack writinglint-parser-node@0.3.3)"
 core="$work/$(pack writinglint-core@0.6.0)"
 ort="$work/$(pack onnxruntime-web@1.27.0)"
 
-tar -xf "$parser" -C "$out" --strip-components=1 package/model
+# build.py checks the hash of these files.
+curl -fsSL https://github.com/SeoJCalive/subline/releases/download/parser-v1/subline-parser-v1.tar.gz |
+  tar -xz -C "$out" model
 # Use the pinned upstream tokenizer, tree decoder and ONNX execution logic.
 # Remove Node-only loading; engine.mjs opens the same graphs with ORT Web.
 tar -xOf "$parser" package/dist/onnx-parser.js | sed \

@@ -1,54 +1,63 @@
-# Bundled parser model: license and attribution
+# SubLine parser model: license and attribution
 
-This notice applies to the `compact-int8-v1` model bundled under `model/` in
-`writinglint-parser-node` and served from the matching immutable SlopSift R2
-path. It does not change the MIT license for WritingLint's source code.
+This notice applies to `subline-parser-v1`, the files under `model/`. The same
+files are attached to the
+[`parser-v1` release](https://github.com/SeoJCalive/subline/releases/tag/parser-v1)
+and bundled with the extension. It does not change the MIT license for
+SubLine's or WritingLint's source code.
 
 ## Trained ONNX graphs
 
 `model/parser.onnx` and `model/relations.onnx` are distributed under the
 [Creative Commons Attribution-ShareAlike 4.0 International
-license](https://creativecommons.org/licenses/by-sa/4.0/) (`CC BY-SA 4.0`).
-
-We use CC BY-SA 4.0 for these trained graphs as a conservative compliance
-choice because their gold dependency supervision includes
+license](https://creativecommons.org/licenses/by-sa/4.0/) (`CC BY-SA 4.0`),
+because they were trained on
 [Universal Dependencies English EWT](https://universaldependencies.org/treebanks/en_ewt/),
-which is published under CC BY-SA 4.0.
+which is published under that license.
 
-Attribution for UD English EWT belongs to its contributors, including Natalia
-Silveira, Timothy Dozat, Sebastian Schuster, Miriam Connor, Marie-Catherine de
-Marneffe, Nathan Schneider, Ethan Chi, Samuel Bowman, Christopher Manning,
-Hanzhi Zhu, Daniel Galbraith, and John Bauer. The canonical source and current
-contributor list are maintained by the
-[UD English EWT project](https://github.com/UniversalDependencies/UD_English-EWT).
+SubLine contributors trained the graphs, exported them to ONNX, and quantized
+them to INT8, 2026.
 
-WritingLint's modifications include training dependency-parser heads, teacher
-distillation, rule-aware fine-tuning, constrained decoding integration, ONNX
-export, and dynamic INT8 quantization. Copyright in those project-authored
-modifications is held by Nikhil Verma and WritingLint contributors, 2026.
+## Training data
 
-## Encoder and tokenizer lineage
+- **UD English EWT, release `r2.19`** (CC BY-SA 4.0). The training split
+  supervised the parser, the development split selected the checkpoint, and the
+  test split was used only for scoring. Attribution belongs to its contributors,
+  including Natalia Silveira, Timothy Dozat, Sebastian Schuster, Miriam Connor,
+  Marie-Catherine de Marneffe, Nathan Schneider, Ethan Chi, Samuel Bowman,
+  Christopher Manning, Hanzhi Zhu, Daniel Galbraith, and John Bauer. The
+  canonical source and current contributor list are maintained by the
+  [UD English EWT project](https://github.com/UniversalDependencies/UD_English-EWT).
+- **Tatoeba English sentences** by [Tatoeba](https://tatoeba.org/) contributors
+  ([CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/), some
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). 250,000 lines
+  were sampled from the
+  [English export](https://downloads.tatoeba.org/exports/per_language/eng/)
+  with SHA-256
+  `3de4dfae557e97f78f579501f465af0623981aa51bcc56254277196c7258c347`.
+- **Dialogue from 19 [Project Gutenberg](https://www.gutenberg.org/) books**
+  that are in the public domain in the United States, by ebook number:
+  11, 74, 76, 98, 158, 174, 345, 768, 790, 844, 885, 1097, 1342, 1400, 1661,
+  2554, 2852, 3618, 3825.
 
-The parser was initialized from
-[`google/bert_uncased_L-4_H-256_A-4`](https://huggingface.co/google/bert_uncased_L-4_H-256_A-4),
-published under the Apache License 2.0. Files under `model/tokenizer/` retain
-that Apache 2.0 lineage. The Apache License 2.0 is available from the
-[Apache Software Foundation](https://www.apache.org/licenses/LICENSE-2.0).
+The teacher model below annotated the Tatoeba and Gutenberg sentences. Some
+sentences and their trees were also cut short, so that the parser sees
+unfinished lines like those in subtitles. None of these texts or treebank files
+are redistributed here. No Netflix subtitles were used for training.
 
-[`microsoft/deberta-v3-base`](https://huggingface.co/microsoft/deberta-v3-base),
-published under MIT, was used as a training teacher but is not shipped.
-[Stanza](https://github.com/stanfordnlp/stanza) was an independent offline
-reference and is not shipped or called at runtime.
+## Encoder, tokenizer, teacher and training code
 
-## Data and provenance boundary
-
-The EWT source text and treebank files are not redistributed in this package.
-The rule-sensitivity additions are project-authored synthetic constructions.
-No private parser code, weights, fixtures, or documentation were used.
-
-The exact EWT Git revision used for `compact-int8-v1` was not recorded by the
-original training run. The dataset identity and license are known, but that
-missing revision is a provenance limitation of this release. The downloader
-now requires an explicit tag or commit so future model manifests can record an
-exact source revision.
-
+- The encoder was initialized from
+  [`google/electra-small-discriminator`](https://huggingface.co/google/electra-small-discriminator),
+  published under the Apache License 2.0.
+- The files under `model/tokenizer/` are unchanged from
+  [`writinglint-parser-node` 0.3.3](https://www.npmjs.com/package/writinglint-parser-node/v/0.3.3)
+  and come from
+  [`google/bert_uncased_L-4_H-256_A-4`](https://huggingface.co/google/bert_uncased_L-4_H-256_A-4),
+  published under the Apache License 2.0. The license text is available from the
+  [Apache Software Foundation](https://www.apache.org/licenses/LICENSE-2.0).
+- [`ghotriw/deberta-v3-small-biaffine-dep-pos-en-ewt`](https://huggingface.co/ghotriw/deberta-v3-small-biaffine-dep-pos-en-ewt),
+  published under MIT, was the training teacher and is not shipped.
+- The parser was trained and exported with a modified version of the training
+  code published by [WritingLint](https://github.com/NikhilVerma/writinglint).
+  No WritingLint model weights were used.

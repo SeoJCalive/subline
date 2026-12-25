@@ -2,11 +2,11 @@
 
 아직 크롬 웹스토어에 등록되어 있지 않아 저장소를 내려받아 로컬에서 빌드한 뒤 크롬에 불러와 사용합니다.
 
-**필요 환경:** Chrome 116 이상, Git, Node.js(npm), Python 3.9 이상, Bash, `tar`, `unzip`, `flock`(util-linux)
+**필요 환경:** Chrome 116 이상, Git, Node.js(npm), Python 3.9 이상, Bash, `curl`, `tar`, `unzip`, `flock`(util-linux)
 
 ## 빌드
 
-빌드 과정에서 npm 레지스트리로부터 모델·토크나이저·런타임 파일을 내려받습니다. 압축 사전 데이터는 저장소의 [`dict/`](../dict/)에 포함되어 있습니다.
+빌드 과정에서 모델과 토크나이저는 이 저장소의 [`parser-v1` 릴리스](https://github.com/SeoJCalive/subline/releases/tag/parser-v1)에서, 런타임 파일은 npm 레지스트리에서 내려받습니다. 압축 사전 데이터는 저장소의 [`dict/`](../dict/)에 포함되어 있습니다.
 
 저장소 접근 권한이 있는 상태에서 빈 작업 디렉터리에 다음 명령을 실행합니다.
 

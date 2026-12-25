@@ -79,7 +79,7 @@ def build(out):
         data = (ENGINE / 'assets' / name).read_bytes()
         digest.update(data)
         dest.write_bytes(data)
-    if digest.hexdigest() != '591e41b77587b5ef957d3173184b4adf184522cc98a4960e41e394383f273c18':
+    if digest.hexdigest() != 'e24b6c55f4427f8e59a0160648bc97721b42313c20c50b120ec36baedb27195c':
         raise ValueError('Unexpected runtime or license; check fetch-extension.sh inputs')
     for name in ('map.mjs', 'mask.mjs'):
         copy2(ENGINE.parent / name, assets)

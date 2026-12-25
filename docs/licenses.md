@@ -21,8 +21,11 @@ CC BY-SA 4.0 ([extension/NGSL.LICENSE](../extension/NGSL.LICENSE))
 
 ## 구문 분석 모델
 
-WritingLint 0.3.3 (`compact-int8-v1`) — 코드 / ONNX 그래프(`parser.onnx`, `relations.onnx`, UD English EWT 기반) / 토크나이저(`google/bert_uncased_L-4_H-256_A-4` 기반)<br>
-코드 MIT · ONNX CC BY-SA 4.0 · 토크나이저 [Apache 2.0](../extension/Apache-2.0) ([MODEL_LICENSE.md](../experiments/skeleton/extension/MODEL_LICENSE.md), 빌드 결과에 `assets/WritingLint.LICENSE` 포함)
+SubLine이 학습한 `subline-parser-v1` — ONNX 그래프(`parser.onnx`, `relations.onnx`, `google/electra-small-discriminator`에서 시작해 UD English EWT, Tatoeba, Project Gutenberg로 학습) / 토크나이저(`google/bert_uncased_L-4_H-256_A-4` 기반)<br>
+ONNX CC BY-SA 4.0 · 인코더와 토크나이저 [Apache 2.0](../extension/Apache-2.0) ([MODEL_LICENSE.md](../experiments/skeleton/extension/MODEL_LICENSE.md))
+
+모델 실행 코드는 WritingLint 0.3.3 (Nikhil Verma)<br>
+MIT (빌드 결과에 `assets/WritingLint.LICENSE` 포함)
 
 Apache 2.0 전문은 저장소에 포함되어 있어 `/usr/share/common-licenses/Apache-2.0` 파일이 없어도 됩니다.
 

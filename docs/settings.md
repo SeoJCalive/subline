@@ -106,7 +106,7 @@
 
 - **브라우저 로컬 처리:** 넷플릭스 웹 플레이어(`https://www.netflix.com/*`)에 표시된 영어 자막을 실시간으로 읽어 브라우저 안에서 바로 분석합니다. 외부 서버나 AI API를 호출하지 않습니다.
 - **최소 권한:** 설정과 외울 단어 저장을 위한 `storage` 권한 하나만 사용합니다.
-- **분석 구성:** 구문 분석에는 WritingLint 0.3.3의 `compact-int8-v1` ONNX 모델과 ONNX Runtime Web(WASM)을 사용하고, 동사·시제·구동사 처리와 한국어 뜻 선택에는 `compromise`, 규칙, 로컬 사전 데이터(영어 위키낱말사전 Kaikki 추출본, SubLine 보정표, NGSL 1.2)를 함께 사용합니다.
+- **분석 구성:** 구문 분석에는 SubLine이 학습한 ONNX 모델(`subline-parser-v1`)과 ONNX Runtime Web(WASM)을 사용하고, 동사·시제·구동사 처리와 한국어 뜻 선택에는 `compromise`, 규칙, 로컬 사전 데이터(영어 위키낱말사전 Kaikki 추출본, SubLine 보정표, NGSL 1.2)를 함께 사용합니다.
 
 ## 현재 지원 범위와 참고
 
