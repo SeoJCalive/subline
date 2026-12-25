@@ -438,7 +438,7 @@
           kids(tokens, lead).some(v => /^(?:n't|not|never)$/.test(word(v.form)) && v.id < lead.id)) return false;
       const open = tokens.at(-1).form === ',', whom = about(lead, tokens), other = about(t, tokens), who = word(doer(lead, tokens)?.form ?? '');
       if (whom && whom === other) return open || row.length > 1;
-      return t.deprel === 'conj' && other !== 'me' && (row.length > 1 || open && who !== 'you' && whom !== 'you');
+      return row.every(v => v.deprel === 'conj') && other !== 'me' && (row.length > 1 || open && who !== 'you' && whom !== 'you');
     };
     const settleTerm = term => {
       const row = at.get(term.start);
