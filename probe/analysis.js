@@ -763,7 +763,7 @@
       if (verb?.upos !== 'VERB') return;
       const own = kids(tokens, verb).filter(v => v.id < verb.id), subject = own.find(v => /^(?:nsubj|expl)/.test(v.deprel) && v.id > a.id);
       // The point is you never knew, Is that why you ran?: this be stands between two clauses.
-      if (!subject || own.some(v => v !== subject && /^nsubj/.test(v.deprel) || v.id > a.id && /^(?:why|how|when|where)$/.test(word(v.form)))
+      if (!subject || own.some(v => v !== subject && /^nsubj/.test(v.deprel) && !/^(?:size|age|height|length|weight|width)$/.test(word(v.form)) || v.id > a.id && /^(?:why|how|when|where)$/.test(word(v.form)))
         || tokens.slice(a.id).find(v => /^(?:nsubj|expl)/.test(v.deprel)) !== subject) return;
       return (own.find(v => auxiliary(v) && v.id > subject.id) ?? verb).start;
     };
@@ -1918,6 +1918,13 @@
             Object.assign(next, {head: 0, deprel: 'root'});
             Object.assign(noun, {head: next.id, deprel: 'nsubj'});
             Object.assign(t, {upos: 'AUX', head: next.id, deprel: 'cop'});
+          // Dinner's on you: nobody owns what a preposition opens.
+          } else if (/^(?:root|parataxis|ccomp|conj|advcl)$/.test(noun.deprel) && next?.deprel === 'case' && word(next.form) !== 'of' && tokens[next.head - 1].head === noun.id && !kids(noun).some(v => auxiliary(v) || /^(?:nsubj|case)/.test(v.deprel))) {
+            const at = tokens[next.head - 1], {head, deprel} = noun;
+            for (const v of kids(noun)) if (v !== at && (v.id > at.id || !/^(?:det|amod|compound|nmod|flat|nummod)/.test(v.deprel))) v.head = at.id;
+            Object.assign(at, {head, deprel});
+            Object.assign(noun, {head: at.id, deprel: 'nsubj'});
+            Object.assign(t, {upos: 'AUX', head: at.id, deprel: 'cop'});
           // As the season's Incomparable: a preposition before the noun belongs to what is owned. No owner stands before an article,
           // and nobody owns what a clause says is being done (Tom's driving).
           } else if ((/^nsubj/.test(noun.deprel) || noun.deprel === 'nmod' && next?.upos === 'DET' || noun.deprel === 'nmod:poss' && said.upos === 'VERB' && /ing$/i.test(said.form) && /^(?:root|ccomp|advcl|parataxis)$/.test(said.deprel)) && said.start >= t.end && !/[^s]s$/i.test(said.form)
@@ -1932,7 +1939,8 @@
       // Does the name Tex Penthollow mean anything: a name right behind a noun is no second subject.
       for (const t of tokens) {
         const noun = tokens[t.id - 2];
-        if (t.upos === 'PROPN' && t.deprel === 'nsubj' && noun?.upos === 'NOUN' && noun.deprel === 'nsubj' && noun.head === t.head) Object.assign(t, {head: noun.id, deprel: 'appos'});
+        // So is the second half of Queen Victoria.
+        if (t.upos === 'PROPN' && t.deprel === 'nsubj' && /^(?:NOUN|PROPN)$/.test(noun?.upos) && noun.deprel === 'nsubj' && noun.head === t.head) Object.assign(t, {head: noun.id, deprel: noun.upos === 'PROPN' ? 'flat' : 'appos'});
       }
       for (const t of tokens) {
         const head = tokens[t.head - 1];
@@ -2176,7 +2184,7 @@
       for (const noun of tokens) {
         if (!/^(?:NOUN|PROPN|PRON)$/.test(noun.upos)) continue;
         // Did the wallet you found belong to Tom?: what somebody found is a clause of its own, and did helps the verb behind it.
-        const inner = kids(noun).find(v => /^acl/.test(v.deprel) && v.upos === 'VERB' && kids(v).some(d => d.deprel === 'nsubj' && d.id > noun.id && d.id < v.id) && kids(v).some(d => auxiliary(d) && d.id < noun.id));
+        const inner = kids(noun).find(v => /^acl/.test(v.deprel) && v.upos === 'VERB' && kids(v).some(d => d.deprel === 'nsubj' && d.id > noun.id && d.id < v.id) && [v, ...kids(v).filter(d => /^[xc]comp$/.test(d.deprel))].some(c => kids(c).some(d => auxiliary(d) && d.id < noun.id)));
         const above = tokens[noun.head - 1];
         const main = inner && (noun.deprel === 'nsubj' && above.id > inner.id ? above : kids(inner).find(v => /^[xc]comp$/.test(v.deprel) && v.upos === 'VERB' && v.id > inner.id && !kids(v).some(d => /^(?:mark|nsubj)/.test(d.deprel))));
         if (main) {

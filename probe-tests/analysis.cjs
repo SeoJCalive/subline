@@ -757,6 +757,8 @@ async function integration() {
   agree('What a coat you have!', [['What', 'PRON', 5, 'obj'], ['a', 'DET', 3, 'det'], ['coat', 'NOUN', 1, 'nsubj'], ['you', 'PRON', 5, 'nsubj'], ['have', 'VERB', 0, 'root'], ['!', 'PUNCT', 5, 'punct']],
     'What a coat / you / have!', ['simple-present', 'have'], ['object', 'What a coat'], ['subject', 'you']);
   assert.deepEqual(chunks('This is why we row.', [['This', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], ['why', 'ADV', 0, 'root'], ['we', 'PRON', 5, 'nsubj'], ['row', 'VERB', 3, 'advcl:relcl'], ['.', 'PUNCT', 3, 'punct']]), ['subject', 'verb', 'adverbial', 'subject', 'verb']);
+  agree('They gave us both a map.', [['They', 'PRON', 2, 'nsubj'], ['gave', 'VERB', 0, 'root'], ['us', 'PRON', 2, 'iobj'], ['both', 'DET', 6, 'det:predet'], ['a', 'DET', 6, 'det'], ['map', 'NOUN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']],
+    'They / gave / us both / a map.', ['simple-past', 'gave'], ['subject', 'They'], ['indirect-object', 'us both'], ['object', 'a map']);
   // The parser can hang a word from itself, or two from each other. Both end.
   assert.ok(only('She has thinks broken.', [['She', 'PRON', 2, 'nsubj'], ['has', 'VERB', 0, 'root'], ['thinks', 'VERB', 3, 'obj'], ['broken', 'VERB', 3, 'xcomp']], 'chunk').length);
   assert.ok(only('Ducks swim and dive.', [['Ducks', 'NOUN', 2, 'nsubj'], ['swim', 'VERB', 4, 'conj'], ['and', 'CCONJ', 4, 'cc'], ['dive', 'VERB', 2, 'conj']], 'chunk').length);
