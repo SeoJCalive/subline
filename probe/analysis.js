@@ -1263,8 +1263,8 @@
           t.upos = 'VERB';
           if (aux.deprel === 'cop') aux.deprel = 'aux';
         } else if (t.upos === 'VERB') t.upos = 'ADJ', aux.deprel = 'cop';
-      } else if (t.upos === 'VERB' && !samePast.test(form) && !irregular.test(form) && headword(form, 'verb') === form) {
-        // You're obstinate and I'm Bear, but All we can do is wait: nobody is a bare verb.
+      } else if (t.upos === 'VERB' && !samePast.test(form) && !irregular.test(form) && headword(form, 'verb') === form && !/^[^aeiouy]+ed$/.test(form)) {
+        // You're obstinate and I'm Bear, but All we can do is wait: nobody is a bare verb. But I've been PM'd.
         const name = /^[A-Z][a-z]/.test(t.form);
         // Nor does anybody have to be one: You're supposed to be asleep.
         const wished = !subject && aux.deprel === 'cop' && !sameParticiple.test(form) && !dictionary?.roots.get(form)?.some(root => root !== form) && own.some(v => v.deprel === 'mark' && word(v.form) === 'to');
