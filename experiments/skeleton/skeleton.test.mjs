@@ -85,6 +85,11 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['She told us all about the wreck.', 'prepositional-phrase', 'all about the wreck'],
     ['The clerk strolled right in.', 'verb', 'strolled right in'],
     ['He signed it right away.', 'adverbial', 'right away'],
+    ['However salty it tastes, eat it.', 'complement', 'However salty'],
+    ['The tunnel is seldom safe.', 'complement', 'safe'],
+    ['Who else might it be?', 'complement', 'Who else'],
+    ['What does the boy hope to be?', 'complement', 'What'],
+    ['Who would be there?', 'subject', 'Who'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
     const annotation = tag(name ?? '', phrase, source);

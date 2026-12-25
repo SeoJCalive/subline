@@ -18,7 +18,11 @@ const particle = token => token.deprel === 'compound:prt' || token.deprel === 'a
 const spot = /^(?:here|there|home|nearby|up|down|in|out|over|back|away|off|on|around|outside|inside|(?:up|down)stairs)$/;
 const points = /^(?:go(?:es|ing)?|went|gone|(?:stand|sit|hang|run|walk|lie)s?|stood|sat|hung|ran|lay|walked)$/;
 const gives = /^(?:given|offered|shown|showed|taught|told|asked|paid|promised|handed|sent|lent|loaned|granted|awarded|denied|refused|allowed|permitted|charged|owed|sold|served|fed|brought|dealt|assigned|issued|forgiven|spared|left|thrown|tossed|passed|read|fined|bought|guaranteed|wished)$/;
-const apart = /^(?:still|already|always|never|ever|probably|also|maybe|perhaps|now|again|often|usually|sometimes|finally|certainly|definitely|obviously|apparently|clearly|actually|suddenly)$/;
+const apart = /^(?:still|already|always|never|ever|probably|also|maybe|perhaps|now|again|often|usually|sometimes|finally|certainly|definitely|obviously|apparently|clearly|actually|suddenly|rarely|seldom|frequently|occasionally|normally|generally|currently|once|soon|eventually|constantly|supposedly|allegedly|presumably|evidently|possibly|surely|honestly|frankly|technically|officially|basically|essentially|luckily|fortunately|unfortunately)$/;
+// Behind these, an adjective tells how somebody or something is or gets.
+const linking = /^(?:be|bec[ao]m|get|got|look|seem|feel|felt|sound|smell|taste|stay|remain|gr[eo]w|turn|go)/;
+// Adjectives that tell how something is done as often as adverbs do: do it better, drive slow, hold me tight.
+const flat = /^(?:better|best|worse|worst|right|wrong|tight|slow|slower|fast|faster|quick|quicker|hard|harder|loud|louder|good|great|close|closer|easy|easier|straight|deep|deeper|high|higher|low|lower|long|longer|sure|real|much|more|most|less|last|first|different)$/;
 const labels = () => ({ role: [], boundary: [], chunk: [], form: [] });
 
 // Correct the dependency before assigning ownership; preserve the noun's external role.
@@ -80,6 +84,8 @@ function settleAdjacent(tokens, text, listedParticle) {
       const noun = nominal.test(next.upos) && next.head === verb.id ? next : tokens[next.head - 1];
       if (noun?.head === verb.id && /^(?:nsubj|obj|xcomp)$/.test(base(noun)) && noun.id > t.id) t.head = noun.id;
     }
+    // However cold it gets, How strange it sounds.
+    if (/^(?:how|however)$/.test(surface(t)) && t.deprel === 'advmod' && next?.upos === 'ADJ' && next.deprel === 'advmod' && next.head === t.head) t.head = next.id;
     // That's exactly how he said it.
     if (/^(?:only|just|exactly|precisely|right)$/.test(surface(t)) && t.deprel === 'advmod' && /^(?:how|why|where|when)$/.test(next ? surface(next) : '') && next.head === t.head) t.head = next.id;
     // Hid it so well that nobody found it.
@@ -209,6 +215,12 @@ function settleMeasure(tokens, text) {
 // noun a place each, but the verb has one for both. In caves in which bats sleep, the bats have their own.
 function settleWhich(tokens) {
   for (const t of tokens) {
+    // So who's it going to be?: nothing but its subject stands between an auxiliary and the verb.
+    const who = /^(?:who|what)$/.test(surface(t)) && base(t) === 'nsubj' && tokens[t.id]?.upos === 'AUX' && tokens[t.id + 1];
+    if (who && who.upos === 'PRON' && who.deprel === 'obj' && who.head === t.head && who.id < t.head) {
+      who.deprel = 'nsubj';
+      t.deprel = 'obj';
+    }
     if (!/^(?:which|what|whose)$/.test(surface(t))) continue;
     // Do you know what love is?: the parser can hang both what and is from know.
     const own = surface(t) === 'what' && tokens.find(d => d.head === t.id && d.id > t.id && /^nsubj/.test(d.deprel)), said = own && tokens[own.id];
@@ -297,7 +309,7 @@ function settleInserted(tokens) {
     const before = tokens[start - 1], verb = tokens[first.head - 1], owned = before && (/^(?:DET|NUM)$/.test(before.upos) || before.deprel === 'nmod:poss' || /^(?:several|many|few)$/.test(surface(before)));
     const joined = between.some(d => /^(?:CCONJ|SCONJ)$/.test(d.upos) || /^(?:yet|though)$/.test(surface(d)));
     const taken = joined && (base(first) === 'obj' || base(first) === 'xcomp' && verb?.upos === 'VERB' &&
-      !/^(?:be|bec[ao]m|get|got|look|seem|feel|felt|sound|smell|taste|stay|remain|gr[eo]w|turn|go)/.test(surface(verb)));
+      !linking.test(surface(verb)));
     const placed = before && base(before) === 'case' && before.head === first.id && joined;
     if (!owned && !taken && !placed) continue;
     if (first.head !== noun.id) {
@@ -1039,8 +1051,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       if (t.deprel === 'nsubj') {
         const head = tokens[t.head - 1], subjects = kids(head).filter(d => d.deprel === 'nsubj');
         const cop = be.test(surface(head)) ? head : [head, ...subjects].flatMap(kids).find(d => base(d) === 'cop');
-        // A fronted question word is predicative.
-        const asked = cop && t.start < cop.start && /^(who|what|which)$/.test(surface(t)) && subjects.some(d => d.start > cop.end);
+        // A fronted question word is predicative: Who is that?, Who else could it be?, What kind of animal would that be?
+        const asked = cop && t.start < cop.start && /^(?:who|what|which)$/.test(surface(phrase(t)[0])) && [...subjects, ...kids(t).filter(d => d.deprel === 'nsubj')].some(d => d.start > t.end);
         if (asked || predicative(t)) add('complement', phrase(t));
       }
       // Is that your car?: the parser hangs the subject on the noun, so that noun is what is said of it.
@@ -1049,8 +1061,11 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         continue;
       }
       const name = t.asked ? 'object' : roles[base(t)] ?? (base(t) === 'expl' && surface(t) === 'it' ? 'subject' : null);
+      // What do you want to be?: with nothing behind it, the last be is said of what is asked.
+      const lacks = v => be.test(surface(v)) ? !kids(v).some(d => d.id > v.id && /^(?:nsubj|obj|obl|xcomp|ccomp|advmod)/.test(d.deprel)) : kids(v).some(d => base(d) === 'xcomp' && lacks(d));
+      const becomes = base(t) === 'obj' && t.id < t.head && /^(?:who|what|which)$/.test(surface(phrase(t)[0])) && lacks(tokens[t.head - 1]);
       // That's it, It's 3:30: be has no object.
-      if (name) add(/^i?obj$/.test(base(t)) && (be.test(surface(tokens[t.head - 1])) || calls(t)) ? 'complement' : name === 'indirect-object' && !receives(t) ? 'object' :
+      if (name) add(becomes || /^i?obj$/.test(base(t)) && (be.test(surface(tokens[t.head - 1])) || calls(t)) ? 'complement' : name === 'indirect-object' && !receives(t) ? 'object' :
         name === 'object' && tells.test(surface(tokens[t.head - 1])) && kids(tokens[t.head - 1]).some(d =>
           d.id > t.id && base(d) === 'ccomp' && /^\s+(?:why|how|where|when|what|who|which|whether)\b/i.test(text.slice(t.end))) ? 'indirect-object' : name, phrase(t));
     }
@@ -1111,6 +1126,12 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         } else add('verb', group);
       }
     }
+    // Play it safe, However cold it gets: an adjective on a verb tells how somebody or something is, or gets. But You sure look fine.
+    const describes = t => {
+      const verb = tokens[t.head - 1], word = surface(verb ?? t);
+      return t.upos === 'ADJ' && verb?.upos === 'VERB' && (t.id > verb.id || /^(?:how|however)$/.test(surface(phrase(t)[0]))) &&
+        (linking.test(word) && !/^go/.test(word) ? !kids(verb).some(d => base(d) === 'obl' && d.id > verb.id && d.id < t.id) : !flat.test(surface(t)));
+    };
     // Turn on the radio: the parser may call the on a preposition, but the verb chunk holds it, so the radio is what is turned on.
     for (const t of tokens) {
       if (used.has(t) || t.deprel !== 'obl' || !nominal.test(t.upos)) continue;
@@ -1143,7 +1164,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         add('prepositional-phrase', subtree(t, d => base(d) === 'fixed'));
       else if (base(t) === 'mark' && t.gerund) add('prepositional-phrase', subtree(t, d => base(d) === 'fixed'));
       else if (t.upos === 'CCONJ' || t.upos === 'SCONJ' || base(t) === 'mark') add('conjunction', subtree(t, d => base(d) === 'fixed'));
-      else if (t.upos === 'ADV' || /^(?:advmod|compound:prt|obl:tmod)$/.test(t.deprel)) add('adverbial', phrase(t));
+      else if (t.upos === 'ADV' || /^(?:advmod|compound:prt|obl:tmod)$/.test(t.deprel)) add(describes(t) ? 'complement' : 'adverbial', phrase(t));
       else if (nominal.test(t.upos) || t.upos === 'ADJ' || t.upos === 'DET' && (base(t) !== 'det' || tokens[t.id]?.upos === 'PUNCT')) add(t.upos === 'ADJ' ? 'complement' : 'noun-phrase', phrase(t));
     }
     chunks.sort((a, b) => a[1][0].start - b[1][0].start);
