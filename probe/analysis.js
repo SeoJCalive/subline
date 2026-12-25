@@ -475,6 +475,7 @@
       const verb = tokens[t.head - 1], before = tokens[t.id - 2];
       if (form === 'better' && (t.deprel === 'aux' || t.deprel === 'advmod' && /^(?:nsubj|expl)$/.test(before?.deprel) && before.head === t.head
           && (word(verb.form) === 'be' || verb.upos === 'VERB' && headword(verb.form, 'verb') === word(verb.form)))) return {...term, word: 'should', tags: ['Verb', 'Modal']};
+      if (/^(?:will|can|might|must)$/.test(form) && t.upos === 'NOUN' && kids(tokens, t).some(v => /^(?:det|nmod:poss)$/.test(v.deprel))) return {...term, tags: ['Noun'], verbal: false};
       if (names.test(form) && t.upos === 'PROPN') return {...term, tags: ['Noun', 'ProperNoun'], verbal: false};
       if (t.start === prefix && t.upos === 'AUX' && t.deprel === 'aux' && names.test(form) && tag(term, 'ProperNoun')) {
         return {...term, tags: ['Verb', 'Modal']};
@@ -1375,7 +1376,8 @@
         if (like && /ing$/.test(form)) {
           Object.assign(hang(tokens, like, t), {upos: 'SCONJ', deprel: 'mark'});
           aux.deprel = 'cop';
-        }
+        // Is that why you called? asks what that is.
+        } else if (!like && word(tokens[aux.id]?.form ?? '') === 'that') aux.deprel = 'cop';
         return;
       }
       if (/ing$/.test(form)) {
@@ -1682,6 +1684,73 @@
     }
   }
 
+  // What no English sentence has: make as an auxiliary, a modal behind an article, anyone as an article, an auxiliary behind its verb.
+  // The parser says so all the same, and only one other reading is left each time.
+  const indefinite = /^(?:any|some|every|no)(?:one|body|thing)$/;
+  function settleNever(tokens, index) {
+    const kids = v => tokens.filter(d => d.head === v.id), known = (form, pos) => !!index.entries[form + '|' + pos] || !!index.forms[form + '|' + pos];
+    const opens = v => !tokens[v.id - 2] || /^(?:PUNCT|CCONJ|INTJ)$/.test(tokens[v.id - 2].upos), ends = v => !tokens[v.id] || tokens[v.id].upos === 'PUNCT';
+    const asks = tokens.at(-1)?.form === '?', none = {id:0, form:'', deprel:''};
+    for (const t of tokens) {
+      const form = word(t.form), before = tokens[t.id - 2], next = tokens[t.id], head = tokens[t.head - 1] ?? none, said = word(before?.form ?? '');
+      // What made you change your mind?
+      if (/^ma(?:kes?|de|king)$/.test(form)) {
+        const who = t.deprel === 'aux' && head.id > t.id && kids(head).find(v => /^(?:nsubj|i?obj$)/.test(v.deprel) && v.id > t.id && v.id < head.id);
+        if (who && !/^(?:i|he|she|we|they)$/.test(word(who.form))) {
+          Object.assign(t, {upos: 'VERB', head: head.head, deprel: head.deprel});
+          for (const v of kids(head)) if (v.id < t.id) v.head = t.id;
+          Object.assign(who, {head: t.id, deprel: 'obj'});
+          Object.assign(head, {head: t.id, deprel: 'xcomp'});
+        }
+        const whom = /^(?:what|who)$/.test(said) && kids(t).find(v => v.deprel === 'nsubj' && v.id > t.id);
+        if (whom && kids(t).some(v => v.deprel === 'xcomp' && v.id > whom.id)) whom.deprel = 'obj';
+        if (/^(?:what|who)$/.test(said) && !kids(t).some(v => /^(?:nsubj$|expl)/.test(v.deprel) && v !== before) && [t.id, ...kids(t).filter(v => v.deprel === 'xcomp').map(v => v.id)].includes(before.head)) Object.assign(before, {head: t.id, deprel: 'nsubj'});
+      }
+      // So the will didn't include me? But His will be done.
+      if (/^(?:will|can|might|must)$/.test(t.form) && t.upos === 'AUX' && /^(?:the|an?|my|your|our|their)$/.test(said) && before.upos !== 'PROPN' && (form === 'will' || next?.upos !== 'VERB')) {
+        Object.assign(before, {head: t.id, deprel: /^(?:the|an?)$/.test(said) ? 'det' : 'nmod:poss'});
+        Object.assign(t, {upos: 'NOUN'}, /^aux/.test(t.deprel) && {deprel: 'nsubj'});
+      }
+      // Didn't anyone offer?
+      if (indefinite.test(form) && head.upos === 'VERB' && head.id > t.id && /^(?:det|i?obj|nmod|amod|compound)$/.test(t.deprel) && /^(?:AUX|PART)$/.test(before?.upos) && !kids(head).some(v => /^nsubj/.test(v.deprel))) {
+        const aux = tokens[head.head - 1];
+        t.deprel = 'nsubj';
+        if (aux?.upos === 'AUX' && aux.id < t.id && head.deprel === 'xcomp') {
+          Object.assign(head, {head: aux.head, deprel: aux.deprel});
+          for (const v of kids(aux)) v.head = head.id;
+          Object.assign(aux, {head: head.id, deprel: 'aux'});
+        }
+      }
+      // Hasn't anyone seen him?
+      const seen = indefinite.test(form) && asks && head.upos === 'AUX' && head.id < t.id && (opens(head) || /^(?:why|how|when|where)$/.test(word(tokens[head.id - 2].form))) && (before === head || before.head === head.id) && tokens.slice(t.id).find(v => v.upos !== 'ADV');
+      if (seen?.upos === 'VERB' && seen.head === t.id && !/ing$/.test(seen.form)) {
+        for (const v of kids(head)) v.head = seen.id;
+        Object.assign(seen, {head: head.head, deprel: head.deprel});
+        Object.assign(head, {head: seen.id, deprel: 'aux'});
+        t.deprel = 'nsubj';
+      }
+      // Is that blackmail? But Is that man here?
+      if (/^(?:this|that|these|those)$/.test(form) && t.deprel === 'det' && asks && head.id > t.id && be.test(said) && before.head === head.id && opens(before) && head.id === tokens.length - 1 && !kids(head).some(v => /^nsubj/.test(v.deprel))) Object.assign(t, {upos: 'PRON', deprel: 'nsubj'});
+      // Is the duke your brother?
+      if (t.deprel === 'nsubj' && head.id < t.id && asks && t.id === tokens.length - 1 && /^(?:NOUN|PROPN)$/.test(t.upos) && /^(?:NOUN|PROPN)$/.test(head.upos) &&
+          kids(t).every(v => v.upos === 'PUNCT' || v.id < t.id && /^(?:det|nmod:poss|amod|compound)$/.test(v.deprel)) && !tokens.slice(head.id, t.id).some(v => v.upos === 'PUNCT')) {
+        const above = tokens[head.head - 1], is = kids(head).find(v => v.deprel === 'cop' && opens(v));
+        if (head.deprel === 'nsubj' && be.test(word(above?.form ?? '')) && above.id < head.id) Object.assign(t, {head: above.id, deprel: 'obj'});
+        else if (is && !head.head) {
+          Object.assign(t, {head: 0, deprel: 'root'});
+          for (const v of kids(head)) if (v.id > t.id || v.id < head.id && !/^(?:det|nmod:poss|amod|compound|nummod)$/.test(v.deprel)) v.head = t.id;
+          Object.assign(head, {head: t.id, deprel: 'nsubj'});
+        }
+      }
+      // This is all we got left. But All she got left with was debt.
+      if (form === 'left' && said === 'got' && t.upos === 'VERB' && t.deprel === 'acl:relcl' && head.id < before.id - 1 && /^(?:all|everything|anything|nothing)$/.test(word(head.form)) && (ends(t) || /^in the world$/.test(tokens.slice(t.id, t.id + 3).map(v => word(v.form)).join(' ')))) {
+        for (const v of kids(t)) v.head = before.id;
+        Object.assign(before, {upos: 'VERB', head: head.id, deprel: 'acl:relcl'});
+        Object.assign(t, {head: before.id, deprel: 'xcomp'});
+      }
+    }
+  }
+
   // You fool, the door was open! Come here, you little thief. You cowards ran away.: a noun beside you says who you are.
   // Nobody but he and she has a verb in -s, and what the dictionary has only as a noun is no verb either. You run, I walk.
   // These are both, but as verbs they ask for somebody.
@@ -1810,6 +1879,7 @@
   function settleParticles(tokens, dictionary, index) {
     settleDots(tokens);
     settleTree(tokens);
+    settleNever(tokens, index);
     settleBeing(tokens);
     settleWith(tokens);
     settleAside(tokens, dictionary.roots);

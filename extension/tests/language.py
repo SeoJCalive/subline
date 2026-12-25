@@ -1896,6 +1896,10 @@ def check_grammar(ui):
         ('He sleeps with the window open.', '', [('role', 'subject', 'He', None), ('form', 'simple-present', 'sleeps', None), ('role', 'complement', 'open', None)]),
         ("When everyone's at lunch, take the key.", '', [('role', 'subject', 'everyone', None), ('form', 'simple-present', "'s", None), ('form', 'imperative', 'take', None), ('role', 'object', 'the key', None)]),
         ('Somebody, I guess, left the gate open.', '', [('role', 'subject', 'Somebody', None), ('role', 'subject', 'I', None), ('form', 'simple-present', 'guess', None), ('form', 'simple-past', 'left', None), ('role', 'object', 'the gate', None), ('role', 'complement', 'open', None)]),
+        ('What made you change your mind?', '', [('role', 'subject', 'What', None), ('form', 'simple-past', 'made', None), ('role', 'object', 'you', None), ('form', 'bare-infinitive', 'change', None), ('role', 'object', 'your mind', None)]),
+        ("So the will didn't include me?", '', [('role', 'subject', 'the will', None), ('form', 'simple-past', "didn't include", None), ('role', 'object', 'me', None)]),
+        ("Hasn't anyone seen my glasses?", '', [('form', 'present-perfect', "Hasn't…seen", '지금과 이어진 일'), ('role', 'subject', 'anyone', None), ('role', 'object', 'my glasses', None)]),
+        ('Is that blackmail?', '', [('form', 'simple-present', 'Is', None), ('role', 'subject', 'that', None), ('role', 'complement', 'blackmail', None)]),
         ('Climb right up!', 'Okay, listen,', [('form', 'imperative', 'Climb right up', None)]),
         ('Are you glad you came out?', 'I like it', [('form', 'simple-present', 'Are', None), ('role', 'subject', 'you', None), ('role', 'complement', 'glad', None), ('role', 'subject', 'you', None), ('form', 'simple-past', 'came out', None)]),
     ]
