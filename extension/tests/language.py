@@ -1902,6 +1902,8 @@ def check_grammar(ui):
         ('Is that blackmail?', '', [('form', 'simple-present', 'Is', None), ('role', 'subject', 'that', None), ('role', 'complement', 'blackmail', None)]),
         ('We thought the bishop insane.', '', [('role', 'subject', 'We', None), ('form', 'simple-past', 'thought', None), ('role', 'object', 'the bishop', None), ('role', 'complement', 'insane', None)]),
         ("It's still sabotage, sir.", '', [('role', 'subject', 'It', None), ('form', 'simple-present', "'s", None), ('role', 'complement', 'sabotage', None)]),
+        ('Did the girl with the broken arm dance?', '', [('form', 'simple-past', 'Did…dance', None), ('role', 'subject', 'the girl', None)]),
+        ('Uncle Pete snores.', '', [('role', 'subject', 'Uncle Pete', None), ('form', 'simple-present', 'snores', None)]),
         ('Climb right up!', 'Okay, listen,', [('form', 'imperative', 'Climb right up', None)]),
         ('Are you glad you came out?', 'I like it', [('form', 'simple-present', 'Are', None), ('role', 'subject', 'you', None), ('role', 'complement', 'glad', None), ('role', 'subject', 'you', None), ('form', 'simple-past', 'came out', None)]),
     ]

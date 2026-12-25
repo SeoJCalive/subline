@@ -1788,6 +1788,21 @@
       if (whom) Object.assign(whom, {head: head.id, deprel: 'obj'}), t.deprel = 'xcomp';
       // We can't leave with the baby asleep.
       if (t.upos === 'NOUN' && t.deprel === 'advcl' && t.head && head.id < t.id && index.entries[form + '|adj'] && !known(form, 'noun') && !known(form, 'verb') && !kids(t).some(v => v.upos !== 'PUNCT')) Object.assign(t, {upos: 'ADJ', deprel: 'xcomp'});
+      // Does the kid next to you talk?: what a preposition opens does nothing.
+      const opened = /^nsubj/.test(t.deprel) && kids(t).find(v => v.deprel === 'case' && v.upos === 'ADP' && v.id < t.id), doer = opened && kids(head).find(v => /^nsubj/.test(v.deprel) && v.id < opened.id);
+      if (doer) {
+        if (word(tokens[opened.id - 2].form) === 'next') tokens[opened.id - 2].head = t.id;
+        Object.assign(t, {head: doer.id, deprel: 'nmod'});
+      }
+      // Uncle Pete snores.: no name goes on in small letters.
+      if (t.upos === 'PROPN' && t.deprel === 'flat' && /^\p{Ll}/u.test(t.form) && !head.head && before === head && /[^s]s$/.test(form) && index.entries[headword(form, 'verb') + '|verb'] && !kids(t).length) {
+        for (const v of kids(head)) if (v.id > t.id) v.head = t.id;
+        Object.assign(t, {upos: 'VERB', head: 0, deprel: 'root'});
+        Object.assign(head, {head: t.id, deprel: 'nsubj'});
+      }
+      // My uncle snores too. But You guys cops?
+      const who = (t.upos === 'NOUN' || t.upos === 'PROPN' && /^\p{Ll}/u.test(t.form)) && !t.head && /[^s]s$/.test(form) && index.entries[headword(form, 'verb') + '|verb'] && kids(t).find(v => (/^nsubj/.test(v.deprel) || t.upos === 'PROPN' && v === before && /^(?:compound|nmod)/.test(v.deprel)) && v.id < t.id);
+      if (who && /^(?:NOUN|PROPN|PRON)$/.test(who.upos) && !/^(?:i|you|we|they|these|those|every(?:one|body))$/.test(word(who.form)) && !nlp(who.form).has('#Plural') && !kids(who).some(v => v.deprel === 'conj') && !kids(t).some(v => v !== who && /^(?:aux|cop|det|amod|compound|nmod|nummod|case)/.test(v.deprel))) t.upos = 'VERB', who.deprel = 'nsubj';
     }
   }
 
@@ -1874,12 +1889,32 @@
       if (lead.upos === 'VERB' && row.length > 1 && kids(lead).some(v => modals.test(word(v.form)) && v.deprel === 'aux') && !kids(lead).some(v => v.deprel === 'obj') &&
           row.every(v => headword(v.form, 'verb') === word(v.form) && index.entries[word(v.form) + '|verb'] && !kids(v).some(d => !/^(?:cc|punct)$/.test(d.deprel)))) for (const v of row) v.upos = 'VERB';
     }
+    // Can the guy in the back dance?, Does the woman in room nine smoke?: what the subject does stands last, and the place belongs to her.
+    const last = tokens.findLast(v => v.upos !== 'PUNCT'), doer = last && kids(last).find(v => v.deprel === 'nsubj'), help = doer && kids(last).find(v => v.deprel === 'aux' && v.id < doer.id);
+    if (tokens.at(-1)?.form === '?' && last?.upos === 'NOUN' && help && helps.test(word(help.form)) && index.entries[word(last.form) + '|verb'] && !tokens.some(v => v.upos === 'VERB')) {
+      const inner = kids(last).filter(v => v.id > doer.id && v.id < last.id), near = tokens[last.id - 2], host = tokens[near.id - 2];
+      if (inner.includes(near) && inner.some(v => v.deprel === 'case')) {
+        for (const v of inner) v.head = near.id;
+        Object.assign(near, {upos: 'NOUN', head: doer.id, deprel: 'nmod'});
+      } else if (near.upos === 'NUM' && inner.includes(near) && /^(?:NOUN|PROPN)$/.test(host.upos)) Object.assign(near, {head: host.id, deprel: 'flat'});
+      if (!kids(last).some(v => v.id > doer.id && v.id < last.id && v.upos !== 'ADV')) last.upos = 'VERB';
+    }
     // With no verb in it at all, a question has one in its last noun.
     const [aux, verb] = [tokens.find(v => !/^(?:INTJ|PUNCT|ADV|CCONJ)$/.test(v.upos)), tokens.findLast(v => v.upos !== 'PUNCT')], who = tokens[verb?.id - 2];
     if (tokens.at(-1)?.form === '?' && aux?.upos === 'AUX' && (modals.test(word(aux.form)) || support.test(word(aux.form))) && verb.upos === 'NOUN' && index.entries[word(verb.form) + '|verb'] &&
-        who?.deprel === 'compound' && who.head === verb.id && who.id > aux.id && !tokens.some(v => v.upos === 'VERB' || v.upos === 'AUX' && v !== aux)) {
-      for (const v of kids(verb)) if (v.id > aux.id && v.id < who.id) v.head = who.id;
-      who.deprel = 'nsubj';
+        (who?.deprel === 'compound' || who?.deprel === 'amod' && who.upos === 'NOUN') && who.head === verb.id && who.id > aux.id && !tokens.some(v => v.upos === 'VERB' || v.upos === 'AUX' && v !== aux)) {
+      // Did the girl with the broken arm dance?
+      const at = [...kids(verb), ...kids(who)].find(v => v.deprel === 'case' && v.id > aux.id && v.id < who.id), noun = at && tokens[at.id - 2];
+      const owner = /^(?:NOUN|PROPN|PRON)$/.test(noun?.upos) ? noun : undefined;
+      for (const v of kids(verb)) if (v.id > (owner?.id ?? aux.id) && v.id < who.id) v.head = who.id;
+      if (owner) {
+        const top = [aux, owner, verb].find(v => !v.head) ?? verb;
+        for (const v of tokens) if (![aux, owner, verb, who].includes(v) && [aux.id, ...v.upos === 'PUNCT' ? [owner.id] : []].includes(v.head)) v.head = verb.id;
+        for (const v of kids(verb)) if (v !== owner && v !== who && v.id > aux.id && v.id < owner.id) v.head = owner.id;
+        Object.assign(verb, {head: top.head, deprel: top.deprel});
+        Object.assign(owner, {head: verb.id, deprel: 'nsubj'});
+      }
+      Object.assign(who, owner ? {head: owner.id, deprel: 'nmod'} : {deprel: 'nsubj'});
       verb.upos = 'VERB';
       Object.assign(aux, {head: verb.id, deprel: 'aux'});
     }
