@@ -413,7 +413,12 @@ function settleGive(tokens, text) {
     for (let i = 1; i < objects.length; i++) {
       const [one, two] = [objects[i - 1], objects[i]];
       const between = tokens.slice(one.id, two.id - 1);
-      if (!between.length && two.id !== one.id + 1 || !between.every(d => under(tokens, d, one) || under(tokens, d, two)) || /[,;:]/.test(text.slice(one.end, two.start))) continue;
+      if (!between.length && two.id !== one.id + 1 || !between.every(d => under(tokens, d, one) || under(tokens, d, two)) || /[,;:]/.test(text.slice(one.end, two.start)) && !(surface(two) === 'farewell' && tokens.some(d => d.head === one.id && base(d) === 'conj'))) continue;
+      // To hit Mark myself: whoever does it by himself is not what is given.
+      if (/sel(?:f|ves)$/.test(surface(two)) && !/sel(?:f|ves)$/.test(surface(one))) {
+        two.deprel = 'obl:unmarked';
+        continue;
+      }
       // A number is no one who gets (I'll bet 10-to-1 it), that Betty is an address, bug me none and call him names say how, taking me shopping is where.
       if (one.upos === 'NUM' || /^(?:that|this|it|these|those|what|which)$/.test(surface(one)) && two.upos === 'PROPN' || /^(?:none|names)$/.test(surface(two)) ||
           /ing$/.test(surface(two)) && !tokens.some(d => d.head === two.id && /^(?:det|amod|nmod:poss|nummod|compound)$/.test(base(d)))) continue;
@@ -582,6 +587,10 @@ function settleFixed(tokens, text, listedParticle) {
       // According to the map, including you: the parser knows that it is a preposition here, but calls it a verb. Based on her
       // answers and depending on them still tell of something.
       Object.assign(t, {upos: 'ADP', separateVerb: true});
+    } else if (word === 'given' && t.upos === 'VERB' && base(t) === 'case' && head?.id > t.id && base(head) === 'obl') {
+      // Given the choice, I'd go: what is given is named a verb, so the choice is what it takes.
+      Object.assign(t, {head: head.head, deprel: 'advcl'});
+      Object.assign(head, {head: t.id, deprel: 'obj'});
     } else if (/^(?:through|to)$/.test(nextTo) && after && surface(tokens[t.id - 2] ?? t) !== 'from' && (day.test(word) && day.test(surface(after)) || t.upos === 'NUM' && after.upos === 'NUM') &&
         // Lead one through two doors, prefer one to two.
         (after.deprel !== 'nummod' || t.deprel === 'nummod' && t.head === after.head) && (nextTo === 'through' || t.upos !== 'NUM' || after.head === t.id || t.deprel === 'nummod')) {
@@ -1150,7 +1159,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       if (!kids(t).some(d => d.id > t.id && /^(?:nmod|acl)/.test(d.deprel)) && tokens.slice(first.id, t.id - 1).some(d => base(d) === 'case' && !owner.test(d.form)) ||
           t.upos === 'PROPN' && kids(t).some(d => base(d) === 'flat' && !capital.test(d.form) && d.upos !== 'NUM')) continue;
       // Short on food, water and medicine: a list in a preposition phrase names each of its words as the first one is.
-      const names = /^(?:subject|object|complement)$/.test(role) || role === 'prepositional-phrase' && kids(first).some(d => base(d) === 'case' && d.id < first.id && !owner.test(d.form));
+      const names = /^(?:subject|(?:indirect-)?object|complement)$/.test(role) || role === 'prepositional-phrase' && kids(first).some(d => base(d) === 'case' && d.id < first.id && !owner.test(d.form));
       if ((nominal.test(first.upos) || roles[base(first)]) && names && (kids(t).some(d => base(d) === 'cc') || listed(first))) add(role, phrase(t));
     } };
     echo();

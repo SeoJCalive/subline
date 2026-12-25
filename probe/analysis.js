@@ -1544,7 +1544,7 @@
   }
 
   // An amount of time is what one waits, sleeps or tries. Only these do something to it, or give it to somebody.
-  const holdsTime = /^(?:add|allow|allot|book|borrow|buy|celebrate|charge|choose|cost|count|cut|deserve|devote|do|earn|enjoy|extend|fill|find|forget|gain|get|give|grant|hate|have|include|invest|keep|kill|leave|lend|like|lose|love|make|mean|miss|name|need|offer|owe|own|pass|pay|pick|plan|promise|propose|recommend|remember|request|require|reserve|ruin|sacrifice|save|say|schedule|sell|serve|set|share|shave|skip|spare|spend|spoil|steal|suggest|survive|take|total|trade|use|want|waste|win)$/;
+  const holdsTime = /^(?:add|allow|allot|book|borrow|bring|buy|celebrate|charge|choose|clock|cost|count|cut|deserve|devote|do|earn|enjoy|extend|fill|find|forget|gain|get|give|grant|hate|have|include|invest|keep|kill|leave|lend|like|log|lose|love|make|mean|miss|name|need|offer|owe|own|pass|pay|pick|plan|promise|propose|put|recommend|remember|request|require|reserve|ruin|sacrifice|save|say|schedule|see|sell|serve|set|share|shave|skip|spare|spend|spoil|steal|suggest|survive|take|total|trade|use|want|waste|win)$/;
   // One more time counts how often, and there is less to do to that.
   const holdsTurn = /^(?:count|enjoy|forget|hate|have|like|love|mean|miss|need|remember|want)$/;
   const givesTime = /^(?:allow|ask|bring|buy|charge|cost|deny|earn|find|get|give|grant|leave|lend|loan|offer|owe|pay|promise|save|sell|show|spare|take|tell|win|wish)$/;
@@ -2101,6 +2101,8 @@
       }
       for (const t of tokens) {
         const head = tokens[t.head - 1];
+        // Lars finds it odd that they lied: what holds the place of a clause behind the verb is what the verb takes.
+        if (t.deprel === 'expl' && word(t.form) === 'it' && head.id < t.id && head.upos === 'VERB') t.deprel = 'obj';
         // Whoever it is: what the parser takes for a clause of its own says who it is.
         if (t.upos === 'AUX' && be.test(word(t.form)) && /^acl/.test(t.deprel) && !kids(t).length && kids(head).some(v => v.deprel === 'nsubj' && v.id > head.id && v.id < t.id)) t.deprel = 'cop';
         // Which is why the best thing is sleep: a second be has a subject of its own, and what follows it is said of that one.
@@ -2243,15 +2245,18 @@
       // thing, has no subject of its own. But I see people like it and I heard the king died tell what is so.
       for (const t of tokens) {
         const verb = tokens[t.head - 1];
-        const who = /^(?:[xc]comp|obj)$/.test(t.deprel) && kids(t).find(v => v.deprel === 'nsubj' && v.id < t.id);
-        if (!who || t.upos !== 'VERB' || who.id < verb.id || kids(t).some(v => auxiliary(v) || v.deprel === 'mark')) continue;
+        const who = /^(?:[xc]comp|obj)$/.test(t.deprel) && kids(t).find(v => (v.deprel === 'nsubj' || v.deprel === 'expl' && word(v.form) === 'it') && v.id < t.id);
+        // I saw how you sing: behind a question word stands a clause with a subject.
+        if (!who || t.upos !== 'VERB' || who.id < verb.id || kids(t).some(v => auxiliary(v) || v.deprel === 'mark' || v.id < who.id && /^(?:how|when|where|why|what|who)$/.test(word(v.form)))) continue;
         const single = who.upos === 'NOUN' && !nlp(who.form).has('#Plural') && !kids(who).some(v => v.deprel === 'conj');
         // He heard his name called: nobody calls but a person, and what can take an object lacks one here.
         const done = /^(?:hear|heard|see|saw|seen|feel|felt|find|found|watch(?:ed)?)$/.test(word(verb.form)) && who.upos === 'NOUN' && isThing(who) && !happens.test(word(t.form)) && !intransitive.test(word(t.form)) && !kids(t).some(v => /^(?:obj|xcomp|ccomp)$/.test(v.deprel) || v.id < who.id);
         const open = single || /^(?:me|him|her|us|them)$/.test(word(who.form)) || who.upos !== 'PRON' && /^(?:let|ma[dk]|watch)/.test(word(verb.form));
         // We want those trees cut down.
         const cut = samePast.test(word(t.form)) && undergoes.test(word(verb.form)) && !/^ha/.test(word(verb.form)) && isThing(who) && !kids(t).some(v => v.deprel === 'obj');
-        if (cut) { /* nobody else is said to cut them */ }
+        // I felt him shaking, She saw you steal it. But I hear you like it tells what is so.
+        const seen = /^(?:me|him|her|us|them|it|you)$/.test(word(who.form)) && (headword(t.form, 'verb') !== word(t.form) ? /ing$/i.test(t.form) : /^(?:saw|heard|felt|watched|noticed|ma[dk]e|makes|let)$/.test(word(verb.form)));
+        if (cut || seen) { /* nobody else is said to cut them, and whoever is seen is no subject */ }
         else if (inflected(t) ? !done && !undergoes.test(word(verb.form)) && (t.deprel !== 'xcomp' || /^(?:i|you|he|she|we|they)$/.test(word(who.form))) : !open || !causes.test(word(verb.form)) || headword(t.form, 'verb') !== word(t.form)) continue;
         Object.assign(who, {head: verb.id, deprel: 'obj'});
         t.deprel = 'xcomp';
