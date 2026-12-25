@@ -1451,12 +1451,53 @@
     return !roots.some(root => (turn ? holdsTurn : holdsTime).test(root) || /^(?:live|lead)$/.test(root) && /^li(?:fe|ves)$/.test(word(t.form)));
   }
 
+  // Of some words the one that all the others hang below or beside: nothing above it hangs from any of them.
+  const topOf = (tokens, group) => group.find(v => {
+    let up = tokens[v.head - 1], steps = 0;
+    while (up && !group.includes(up) && steps++ < tokens.length) up = tokens[up.head - 1];
+    return !up;
+  });
+
+  // You fool, the door was open! Come here, you little thief. You cowards ran away.: a noun beside you says who you are.
+  // Nobody but he and she has a verb in -s, and what the dictionary has only as a noun is no verb either. You run, I walk.
+  // These are both, but as verbs they ask for somebody.
+  const insults = /^(?:baby|bully|butcher|clown|fool|goof|jerk|rat|tease)$/;
+  function settleYou(tokens, index) {
+    const kids = v => tokens.filter(d => d.head === v.id);
+    for (const you of tokens) {
+      let noun = tokens[you.id];
+      if (word(you.form) !== 'you' || !noun) continue;
+      while ((noun.upos === 'ADJ' || noun.deprel === 'amod') && /^(?:ADJ|NOUN|VERB|PROPN)$/.test(tokens[noun.id]?.upos)) noun = tokens[noun.id];
+      const form = word(noun.form), before = tokens[you.id - 2], next = tokens[noun.id], described = noun.id > you.id + 1;
+      const known = pos => !!index.entries[form + '|' + pos] || !!index.forms[form + '|' + pos], many = /^(?:people|folks|men|women|children|lot)$/.test(form) || !!index.forms[form + '|noun'] && /s$/.test(form);
+      if (!/^(?:NOUN|VERB|PROPN)$/.test(noun.upos) || noun.upos === 'PROPN' && /^\p{Lu}/u.test(noun.form) || noun.upos === 'VERB' && (/ing$/.test(form) || /(?:ed|in)$/.test(form) && !known('noun')) || !known('noun') && (known('verb') || known('adj') || known('adv'))) continue;
+      const opens = !before || /^(?:PUNCT|INTJ|CCONJ)$/.test(before.upos), ends = !next || next.upos === 'PUNCT';
+      const called = opens && ends && before?.upos !== 'CCONJ' && (described && noun.upos !== 'VERB' || many || !known('verb') || insults.test(form));
+      const joined = !ends && many && noun.upos === 'NOUN' && /^nsubj|^(?:det|nmod)/.test(you.deprel) && (you.head === noun.id || you.head === noun.head);
+      if (!called && !joined) continue;
+      const run = tokens.slice(you.id - 1, noun.id);
+      if (joined) {
+        for (const v of run) if (v !== noun && !run.includes(tokens[v.head - 1])) v.head = noun.id;
+        Object.assign(you, {head: noun.id, deprel: 'det'});
+        continue;
+      }
+      const top = topOf(tokens, run) ?? noun, above = tokens[top.head - 1], {head, deprel} = top;
+      const rest = tokens.filter(v => !run.includes(v) && run.includes(tokens[v.head - 1]));
+      const clause = above ?? rest.find(v => v.upos !== 'PUNCT' && v.upos !== 'INTJ' && v.id > noun.id);
+      if (!above && clause) Object.assign(clause, {head: 0, deprel: 'root'});
+      for (const v of rest) if (v !== clause && clause) v.head = clause.id;
+      Object.assign(noun, {upos: 'NOUN'}, clause ? {head: clause.id, deprel: 'vocative'} : {head, deprel});
+      for (const v of run) if (v !== noun) Object.assign(v, {head: noun.id, deprel: v === you ? 'det' : 'amod'});
+    }
+  }
+
   // On the TV may be a place, and so the parser wavers between Turn on / the TV and Turn / on the TV, and between
   // turned / down a road and turned down / a road. The dictionary says which particles a verb takes, and the verb and
   // the kind of the noun whether this is one.
   function settleParticles(tokens, dictionary, index) {
     settleDots(tokens);
     settleTree(tokens);
+    settleYou(tokens, index);
     const ofKind = (noun, ...names) => names.some(name => isKind(noun.form, index, ...index.kinds[name]));
     for (const t of tokens) {
       const next = tokens[t.id], after = next && tokens[next.id], noun = next && tokens[next.head - 1];
@@ -1599,14 +1640,6 @@
       }
       // I was robbed, officer.: nobody is a time.
       if (t.deprel === 'obl:unmarked' && t.upos === 'NOUN' && !t.time && before?.form === ',' && (!after || /^[.!?]$/.test(after.form)) && !tokens.some(v => v.head === t.id && v.upos !== 'PUNCT') && isPerson(t)) t.deprel = 'vocative';
-      // There never was any, you fool.: behind a comma, you and somebody are who is spoken to.
-      if (form === 'you' && before?.form === ',' && after && after.upos !== 'AUX' && !/ing$|s$/.test(word(after.form)) && index.entries[word(after.form) + '|noun'] && /^[.!?]$/.test(tokens[after.id]?.form ?? '') && (isPerson({...after, upos: 'NOUN'}) || ofKind(after, 'human'))) {
-        const above = tokens.slice(0, t.id - 1).find(v => v.deprel === 'root') ?? tokens.slice(0, t.id - 1).find(v => v.head === after.id || v.head === t.id) ?? tokens[0];
-        hang(tokens, after, above);
-        Object.assign(after, {upos: 'NOUN', deprel: 'vocative'});
-        for (const v of tokens) if (v !== t && (v.head === after.id || v.head === t.id)) v.head = above.id;
-        Object.assign(t, {head: after.id, deprel: 'det'});
-      }
       // Come on! Shut up! What the dictionary lists as a cry is one, whatever is asked behind its comma.
       if (t.upos === 'VERB' && after && tokens[after.id]?.upos === 'PUNCT' && index.entries[form + ' ' + word(after.form) + '|intj']) t.cry = true;
       // Thanks for joining us, but He cried, for he had lost it.
@@ -2005,8 +2038,12 @@
       // Are you two hungry?, See those 2 over there?: how many they are belongs to the pronoun.
       for (const t of tokens) {
         const who = tokens[t.id - 2];
-        if (t.upos !== 'NUM' || !/^(?:we|us|you|them|these|those)$/.test(word(who?.form ?? '')) || ![who.head, who.id].includes(t.head) || /^(?:obj|nummod)$/.test(t.deprel) || kids(t).some(v => v.upos !== 'PUNCT')) continue;
+        const own = kids(t).filter(v => v.upos !== 'PUNCT');
+        if (t.upos !== 'NUM' || !/^(?:we|us|you|them|these|those)$/.test(word(who?.form ?? '')) || ![who.head, who.id].includes(t.head) || t.deprel === 'obj' || own.length && tokens[t.id]?.form !== ',') continue;
+        for (const v of own) v.head = who.head || who.id;
         if (t.deprel === 'nsubj') who.deprel = 'nsubj';
+        // Come on, you two, inside.
+        if (who.deprel === 'nsubj' && who.head < who.id && tokens[who.id - 2]?.form === ',' && (!tokens[t.id] || tokens[t.id].upos === 'PUNCT')) who.deprel = 'vocative';
         Object.assign(t, {head: who.id, deprel: 'nmod:unmarked', separateVerb: true});
       }
       // Does the name Tex Penthollow mean anything: a name right behind a noun is no second subject.

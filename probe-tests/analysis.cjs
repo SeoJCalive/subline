@@ -208,6 +208,10 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   const lasting = (verb, det, noun, ...more) => settle([verb,'VERB','root',0],...more,[det,'DET','det',more.length+3],[noun,'NOUN','obj',1]).at(-1).deprel, her = ['her','PRON','obj',1];
   assert.deepEqual([lasting('Snore','a','minute'),lasting('Take','a','minute'),lasting('Snore','the','minute'),lasting('Kiss','another','time',her),lasting('Give','a','minute',her)],
     ['obl:unmarked','obj','obj','obl:unmarked','obj']);
+  // You coward, he left! calls somebody one. You cook, he left. tells what you do.
+  Object.assign(index.entries, {'coward|noun':['겁쟁이'],'cook|noun':['요리사'],'cook|verb':['요리하다'],'page|noun':['쪽'],'page|verb':['호출하다'],'cast|verb':['던지다'],'crack|noun':['금'],'crack|verb':['갈라지다']});
+  const calling = noun => settle(['You','PRON','nsubj',2],[noun,'VERB','root',0],[',','PUNCT','punct',5],['he','PRON','nsubj',5],['left','VERB','parataxis',2]).map(t => t.deprel + t.head);
+  assert.deepEqual([calling('coward'),calling('cook')], [['det2','vocative5','punct5','nsubj5','root0'],['nsubj2','root0','punct5','nsubj5','parataxis2']]);
 }
 Object.assign(conversation.entries, {'king|noun':['국왕'], 'duke|noun':['공작'], 'cabinet|noun':['내각'],
   'rose|noun':['장미'], 'minister|noun':['장관'], 'patient|adj':['참을성 있는'], 'urgent|adj':['긴급한'],
@@ -497,6 +501,8 @@ async function integration() {
   // How many they are belongs to the pronoun, and leaves the verb whole.
   agree('Are you two leaving?', [['Are', 'AUX', 4, 'aux'], ['you', 'PRON', 4, 'nsubj'], ['two', 'NUM', 4, 'nsubj'], ['leaving', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
     'Are / you two / leaving?', ['present-progressive', 'Are'], ['present-progressive', 'leaving'], ['subject', 'you two']);
+  agree('You two snore.', [['You', 'PRON', 3, 'nsubj'], ['two', 'NUM', 3, 'nummod'], ['snore', 'VERB', 0, 'root'], ['.', 'PUNCT', 3, 'punct']],
+    'You two / snore.', ['simple-present', 'snore'], ['subject', 'You two']);
   // With nobody else to do it or to be there, what is asked for is the subject.
   agree("What's chewing the rope?", [['What', 'PRON', 3, 'obj'], ["'s", 'AUX', 3, 'aux'], ['chewing', 'VERB', 0, 'root'], ['the', 'DET', 5, 'det'], ['rope', 'NOUN', 3, 'obj'], ['?', 'PUNCT', 3, 'punct']],
     "What's chewing / the rope?", ['present-progressive', "'s chewing"], ['subject', 'What'], ['object', 'the rope']);
