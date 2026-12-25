@@ -437,9 +437,10 @@ function settleFor(tokens) {
     const verb = tokens[f.head - 1], to = verb && tokens.find(d => d.head === verb.id && d.id > f.id && d.id < verb.id && base(d) === 'mark' && surface(d) === 'to');
     if (surface(f) !== 'for' || base(f) !== 'mark' || verb?.upos !== 'VERB' || !to) continue;
     const between = tokens.slice(f.id, to.id - 1), who = between.find(d => between.every(c => c === d || under(tokens, c, d)));
-    if (!who || !nominal.test(who.upos) || /^(?:expl|nsubj:pass)$/.test(who.deprel) || !/^(?:nsubj|nmod|obl|obj|iobj)/.test(who.deprel)) continue;
+    if (!who || !nominal.test(who.upos) || who.deprel === 'expl' && surface(who) !== 'there' || !/^(?:expl|nsubj|nmod|obl|obj|iobj)/.test(who.deprel) || who.deprel === 'nsubj:pass') continue;
     Object.assign(f, {head: who.id, deprel: 'case', upos: 'ADP'});
-    if (base(who) === 'nsubj') who.deprel = 'obl';
+    // It's rare for there to be snow: the snow is still what there is.
+    if (/^(?:nsubj|expl)$/.test(base(who))) who.deprel = 'obl';
   }
 }
 
@@ -621,8 +622,8 @@ function settleFixed(tokens, text, listedParticle) {
         Object.assign(t, {head: object.id, deprel: 'case', upos: 'ADP'});
         attach(t, next);
       }
-    } else if (word === 'over' && nextTo === 'with' && (!after || after.upos === 'PUNCT') && head?.upos === 'VERB' && kids(head).some(d => base(d) === 'obj' && d.id < t.id)) {
-      // Get it over with.
+    } else if (word === 'over' && nextTo === 'with' && base(next) !== 'case' && head?.upos === 'VERB' && kids(head).some(d => base(d) === 'obj' && d.id < t.id)) {
+      // Get it over with before lunch, but Take it over with you.
       for (const d of [t, next]) Object.assign(d, {head: head.id, deprel: 'compound:prt'});
     } else if (word === 'now' && nextTo === 'that' && next.upos === 'SCONJ' && base(next) === 'mark') {
       const clause = tokens[next.head - 1];
@@ -656,7 +657,7 @@ function settleFixed(tokens, text, listedParticle) {
           base(t) === 'advmod' && base(next) === 'mark' && t.head === next.head)) {
       Object.assign(t, {upos: 'ADV', deprel: 'advmod'});
       attach(t, next);
-    } else if (word === 'out' && nextTo === 'of' && base(t) === 'mark' && base(next) === 'mark' && t.head === next.head && /ing$/i.test(head.form)) {
+    } else if (/^(?:out|instead)$/.test(word) && nextTo === 'of' && /^(?:mark|advmod)$/.test(base(t)) && base(next) === 'mark' && t.head === next.head && /in[g'’]?$/i.test(head.form)) {
       Object.assign(t, {upos: 'ADP', deprel: 'case'});
       attach(t, next);
     } else if (next.upos === 'ADV' && /^(?:here|there)$/.test(nextTo) && localDirection.test(word) && base(t) === 'advmod' && next.head === t.id && base(next) === 'obl') {

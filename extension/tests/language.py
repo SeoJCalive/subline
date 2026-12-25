@@ -1930,6 +1930,7 @@ def check_grammar(ui):
         ("She's, like, following me.", '', [('role', 'subject', 'She', None), ('form', 'present-progressive', "'s…following", '하는 중'), ('role', 'object', 'me', None)]),
         ('Leave the lamp where it is.', '', [('form', 'imperative', 'Leave', None), ('role', 'object', 'the lamp', None), ('role', 'complement', 'where', None), ('role', 'subject', 'it', None), ('form', 'simple-present', 'is', None)]),
         ('When the bear got closer, we ran.', '', [('role', 'subject', 'the bear', None), ('form', 'simple-past', 'got', None), ('role', 'complement', 'closer', None), ('role', 'subject', 'we', None), ('form', 'simple-past', 'ran', None)]),
+        ('But instead of running, she stayed.', '', [('form', 'gerund-phrase', 'instead of running', None), ('role', 'subject', 'she', None), ('form', 'simple-past', 'stayed', None)]),
         ("I'm gonna get cleaned up, call my lawyer.", '', [('role', 'subject', 'I', None), ('form', 'simple-future', "'m gonna get cleaned up", None), ('form', 'simple-future', 'call', None), ('role', 'object', 'my lawyer', None)]),
         ('He got fried chicken.', '', [('role', 'subject', 'He', None), ('form', 'simple-past', 'got', None), ('role', 'object', 'fried chicken', None)]),
         ('You coward, he left!', '', [('role', 'subject', 'he', None), ('form', 'simple-past', 'left', None)]),
