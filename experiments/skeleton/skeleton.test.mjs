@@ -114,6 +114,7 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['The war is over in Europe.', 'in Europe'],
     ['How did the guests come here?', 'come'],
     ['Did the choir sing or something?', 'or something'],
+    ['The rope is strong, but what about the ladder?', 'what about'],
   ]) {
     const { boundary } = await analyze(source), at = source.indexOf(after);
     assert.ok(boundary.includes(`/@${at}:${at}`), JSON.stringify({source, boundary}));
@@ -121,6 +122,7 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
   // What only trails off or asks along has no name, and no slash inside.
   for (const [source, phrase] of [
     ['Did the choir sing or something?', 'or something'],
+    ['The rope is strong, but what about the ladder?', 'what about the ladder'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase), end = start + phrase.length;
     assert.ok(![...chunk, ...boundary].some(c => c.split('@')[1].split('+').some(r => r.split(':').some(at => start < at && at <= end))), JSON.stringify({source, chunk, boundary}));

@@ -513,6 +513,18 @@ function settleFixed(tokens, text, listedParticle) {
     } else if (word === 'why' && nextTo === 'not' && head?.id > next.id && next.head === head.id && !kids(head).some(d => /^(?:nsubj|expl|csubj)/.test(d.deprel))) {
       // Why not ask her? But I know why not everyone came.
       attach(t, next);
+    } else if (/^(?:what|how)$/.test(word) && nextTo === 'about' && base(next) === 'case' && next.head > next.id && (t.head < t.id || under(tokens, t, tokens[next.head - 1])) &&
+        /^(?:PUNCT|CCONJ|ADV)$/.test(tokens[t.id - 2]?.upos ?? 'PUNCT')) {
+      // He's safe, but what about the money in the car?: without a verb, all of it is one question.
+      const noun = tokens[next.head - 1], so = tokens[t.id - 2];
+      const inside = d => d === noun || !!d && /^(?:det|amod|nummod|compound|flat|fixed|nmod|case|cc|conj|advmod|appos)$/.test(base(d)) && !(base(d) === 'conj' && !nominal.test(d.upos)) && inside(tokens[d.head - 1]);
+      if (t.head > t.id || !noun.head) t.head = noun.head;
+      let end = noun.id;
+      while (tokens[end] && inside(tokens[end])) end++;
+      if (surface(so ?? t) === 'so') Object.assign(so, {upos: 'CCONJ', deprel: 'cc'});
+      Object.assign(t, {upos: 'INTJ', deprel: 'discourse'});
+      for (const d of tokens) if (d.id < t.id && d.head === noun.id) d.head = t.id;
+      attach(t, ...tokens.slice(t.id, end));
     } else if (word === 'or' && /^(?:something|anything|whatever|what)$/.test(nextTo) && next.deprel === 'conj' && (!after || /^(?:PUNCT|CCONJ|SCONJ)$/.test(after.upos)) &&
         (tokens[next.head - 1]?.upos === 'VERB' || base(tokens[next.head - 1] ?? t) === 'xcomp' && /ing$/i.test(tokens[next.head - 1].form))) {
       // Did you fall or something? But Eat or something bad will happen.
