@@ -802,6 +802,8 @@ async function integration() {
   // Now stands apart in front of a command, and not behind who does it.
   agree('Now fold it.', [['Now', 'ADV', 2, 'advmod'], ['fold', 'VERB', 0, 'root'], ['it', 'PRON', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']], 'Now / fold / it.', ['imperative', 'fold'], ['object', 'it']);
   agree('I now fold it.', [['I', 'PRON', 3, 'nsubj'], ['now', 'ADV', 3, 'advmod'], ['fold', 'VERB', 0, 'root'], ['it', 'PRON', 3, 'obj'], ['.', 'PUNCT', 3, 'punct']], 'I / now fold / it.', ['simple-present', 'now fold'], ['subject', 'I'], ['object', 'it']);
+  // Be goes on with will, however long the subject is.
+  assert.equal(tenseOf('Will the end of it be sad?', [['Will', 'AUX', 7, 'aux'], ['the', 'DET', 3, 'det'], ['end', 'NOUN', 7, 'nsubj'], ['of', 'ADP', 5, 'case'], ['it', 'PRON', 3, 'nmod'], ['be', 'AUX', 7, 'cop'], ['sad', 'ADJ', 0, 'root'], ['?', 'PUNCT', 7, 'punct']]), 'simple-future');
   // What and why have a place in their own clause, however the parser hangs them.
   agree("That's what a ladder's for, isn't it?", [['That', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 0, 'root'], ['what', 'PRON', 5, 'nsubj'], ['a', 'DET', 5, 'det'], ['ladder', 'NOUN', 2, 'nsubj'], ["'s", 'PUNCT', 5, 'punct'], ['for', 'ADP', 3, 'case'],
     [',', 'PUNCT', 7, 'punct'], ['is', 'AUX', 3, 'cop'], ["n't", 'PART', 11, 'advmod'], ['it', 'PRON', 3, 'obj'], ['?', 'PUNCT', 2, 'punct']], "That's / what / a ladder's for, / isn't / it?",

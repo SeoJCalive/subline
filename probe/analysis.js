@@ -819,7 +819,7 @@
     // Has the lock on the back gate been changed?: where the verb goes on behind its subject, however long that is.
     const resumes = term => {
       const {token: a, tokens} = at.get(term.start) ?? {}, verb = auxiliary(a) && tokens[a.head - 1];
-      if (verb?.upos !== 'VERB') return;
+      if (verb?.upos !== 'VERB' && !(a?.deprel === 'aux' && kids(tokens, verb).some(v => v.deprel === 'cop' && word(v.form) === 'be' && v.id > a.id))) return;
       const own = kids(tokens, verb).filter(v => v.id < verb.id), subject = own.find(v => /^(?:nsubj|expl)/.test(v.deprel) && v.id > a.id);
       // The point is you never knew, Is that why you ran?: this be stands between two clauses.
       if (!subject || own.some(v => v !== subject && /^nsubj/.test(v.deprel) && !(v.id === a.id - 1 && /^(?:who|what)$/.test(word(v.form))) && !/^(?:size|age|height|length|weight|width)$/.test(word(v.form)) || v.id > a.id && /^(?:why|how|when|where)$/.test(word(v.form)))
