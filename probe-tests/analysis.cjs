@@ -867,6 +867,10 @@ async function integration() {
   // What hangs from the mark at the end is no subject.
   agree('With a handful of coins to buy bread.', [['With', 'ADP', 3, 'case'], ['a', 'DET', 3, 'det'], ['handful', 'NOUN', 9, 'nsubj'], ['of', 'ADP', 5, 'case'], ['coins', 'NOUN', 3, 'nmod'], ['to', 'PART', 7, 'mark'], ['buy', 'VERB', 5, 'acl'], ['bread', 'NOUN', 7, 'obj'], ['.', 'PUNCT', 0, 'root']],
     'With a handful of coins / to buy / bread.', ['to-infinitive', 'to buy'], ['object', 'bread']);
+  // Can goes on in a row that is not over yet, or done to the same one. But You can stay, sit down, tells somebody to.
+  const pair = (lead, whom, verb, deprel, ...rest) => [['You', 'PRON', 3, 'nsubj'], ['can', 'AUX', 3, 'aux'], [lead, 'VERB', 0, 'root'], ...whom ? [[whom, 'PRON', 3, 'obj']] : [], [',', 'PUNCT', whom ? 6 : 5, 'punct'], [verb, 'VERB', 3, deprel], ...rest, [',', 'PUNCT', 3, 'punct']];
+  assert.equal(tenseOf('You can boil them, roast them,', pair('boil', 'them', 'roast', 'parataxis', ['them', 'PRON', 6, 'obj'])), 'modal-infinitive');
+  assert.equal(tenseOf('You can stay, sit down,', pair('stay', '', 'sit', 'conj', ['down', 'ADV', 5, 'advmod'])), 'imperative');
   // Ain't is a verb wherever the parser hears a cry, and has done something with an object behind it.
   agree("Ain't no ghost.", [['Ai', 'INTJ', 4, 'discourse'], ["n't", 'PART', 1, 'advmod'], ['no', 'DET', 4, 'det'], ['ghost', 'NOUN', 0, 'root'], ['.', 'PUNCT', 4, 'punct']], "Ain't / no ghost.", ['simple-present', "Ain't"], ['complement', 'no ghost']);
   const aint = (...rest) => [['I', 'PRON', 4, 'nsubj'], ['ai', 'AUX', 4, 'aux'], ["n't", 'PART', 4, 'advmod'], ['invited', 'VERB', 0, 'root'], ...rest, ['.', 'PUNCT', 4, 'punct']];

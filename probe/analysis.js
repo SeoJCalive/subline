@@ -412,6 +412,29 @@
         && (samePast.test(word(t.form)) || sameParticiple.test(word(t.form)) || /PastTense|Participle|Adjective/.test(tags))
         && (sameParticiple.test(word(t.form)) || intransitive.test(word(t.form)) || word(tokens[t.id]?.form ?? '') === 'into' || kids(tokens, t).some(v => v.deprel === 'obj'));
     };
+    // The one that a verb or its object is about: them in boil them, you in lie to you.
+    const about = (t, tokens) => word(kids(tokens, t).find(v => v.id > t.id && v.upos === 'PRON' && /^(?:i?obj|obl)$/.test(v.deprel))?.form ?? '');
+    const doer = (t, tokens) => {
+      let who, steps = 0;
+      for (let up = t; up && !who && steps++ < tokens.length; up = up.deprel === 'xcomp' && tokens[up.head - 1]) who = kids(tokens, up).find(v => /^nsubj/.test(v.deprel));
+      return who;
+    };
+    // You can boil them, fry them, and We could swim, hike, rest. go on with what can began, whether or not an and is still to come.
+    // But You can stay, sit down. and I can't talk now, call me later. tell somebody.
+    const goesOn = (t, tokens) => {
+      const joined = v => v.upos === 'VERB' && /^(?:conj|parataxis)$/.test(v.deprel) && tokens[v.head - 1]?.upos === 'VERB' && v.head < v.id;
+      if (!joined(t)) return false;
+      let lead = tokens[t.head - 1];
+      while (joined(lead)) lead = tokens[lead.head - 1];
+      // The third can hang from the second.
+      const row = [];
+      for (const v of tokens) if (joined(v) && (v.head === lead.id || row.some(d => d.id === v.head))) row.push(v);
+      if (!row.every(v => headword(v.form, 'verb') === word(v.form) && tokens[v.id - 2].form === ',' && !kids(tokens, v).some(d => /^(?:nsubj|expl|mark|cc)/.test(d.deprel) || auxiliary(d))) ||
+          kids(tokens, lead).some(v => /^(?:n't|not|never)$/.test(word(v.form)) && v.id < lead.id)) return false;
+      const open = tokens.at(-1).form === ',', whom = about(lead, tokens), other = about(t, tokens), who = word(doer(lead, tokens)?.form ?? '');
+      if (whom && whom === other) return open || row.length > 1;
+      return t.deprel === 'conj' && other !== 'me' && (row.length > 1 || open && who !== 'you' && whom !== 'you');
+    };
     const settleTerm = term => {
       const row = at.get(term.start);
       if (!row) return term;
@@ -491,7 +514,7 @@
       if (/^\p{Lu}/u.test(t.form) && before && before.upos !== 'PUNCT' || before?.form === '-' && before.end === t.start || form !== 'let' && next?.start === t.end && /^['’]s$/i.test(next.form)) return term;
       if (progressive(t)) return t.deprel === 'nsubj' ? term : {...term, tags: ['Verb', 'Gerund']};
       const helped = aux || kids(tokens, t).some(v => /^['’](?:s|re|m|ve|ll|d)$/i.test(v.form) && v.id < t.id);
-      const plain = headword(t.form, 'verb') === form && (helped ? !(copular && place.test(form)) : t.deprel === 'ccomp' || whyDo(t, tokens) || t.deprel === 'conj' && verb.upos === 'VERB' && !who && kids(tokens, verb).some(v => auxiliary(v) && !be.test(word(v.form)) && !have.test(word(v.form)) || v.deprel === 'mark' && word(v.form) === 'to') || t.deprel === 'xcomp' && (who || causes.test(word(verb.form)) || follows.test(word(verb.form))) || who && !singular(who, t));
+      const plain = headword(t.form, 'verb') === form && (helped ? !(copular && place.test(form)) : t.deprel === 'ccomp' || whyDo(t, tokens) || (t.deprel === 'conj' || goesOn(t, tokens)) && verb.upos === 'VERB' && !who && kids(tokens, verb).some(v => auxiliary(v) && !be.test(word(v.form)) && !have.test(word(v.form)) || v.deprel === 'mark' && word(v.form) === 'to') || t.deprel === 'xcomp' && (who || causes.test(word(verb.form)) || follows.test(word(verb.form))) || who && !singular(who, t));
       // Got them., Lost track of time. leave out who did, and Get things done says what is done to them.
       // Washed, dried and folded and Left alone, the dog howled are said of whoever the clause is about.
       const shares = t.deprel === 'conj' && verb.upos === 'VERB' && kids(tokens, verb).some(auxiliary) || t.deprel === 'advcl' && t.head > t.id && !kids(tokens, t).some(v => v.deprel === 'mark') && tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|CCONJ|ADV)$/.test(v.upos));
@@ -694,7 +717,7 @@
         const shared = named(tokens[head.head - 1], tokens);
         if (/^(?:simple-future|modal-infinitive|to-infinitive)$/.test(shared)) return shared;
       }
-      if (t.upos === 'VERB' && t.deprel === 'conj' && head?.upos === 'VERB' && [t, ...kids(tokens, head).filter(v => v.deprel === 'conj' && v.id > t.id)].some(c => kids(tokens, c).some(v => v.deprel === 'cc' && /^(?:and|or|but)$/.test(word(v.form)))) && !kids(tokens, t).some(v => /^(?:nsubj|expl|mark)/.test(v.deprel) || auxiliary(v))) {
+      if (t.upos === 'VERB' && head?.upos === 'VERB' && (t.deprel === 'conj' && [t, ...kids(tokens, head).filter(v => v.deprel === 'conj' && v.id > t.id)].some(c => kids(tokens, c).some(v => v.deprel === 'cc' && /^(?:and|or|but)$/.test(word(v.form)))) || goesOn(t, tokens)) && !kids(tokens, t).some(v => /^(?:nsubj|expl|mark)/.test(v.deprel) || auxiliary(v))) {
         const shared = named(head, tokens), form = word(t.form), done = inflects(form, roots) && !onlyPast(form) || samePast.test(form) || sameParticiple.test(form);
         const passive = /^passive-/.test(shared) && !kids(tokens, t).some(v => v.deprel === 'obj') && !intransitive.test(form) && !happens.test(form);
         if (done && (passive || /^(?:present|past|future|modal)-perfect$/.test(shared)) || progressive(t) && /^(?:present|past|future|modal)-progressive$/.test(shared) ||
@@ -1653,6 +1676,12 @@
       Object.assign(subject, {head: t.id, deprel: 'nsubj'});
       if (object) Object.assign(object, {head: t.id, deprel: 'obj'});
       Object.assign(t, {upos: 'VERB', head, deprel: /^nsubj/.test(deprel) ? 'root' : deprel});
+    }
+    // We could swim, hike, fish: in a row behind a modal each word that can be a verb is one. The parser takes some for things.
+    for (const lead of tokens) {
+      const row = kids(lead).filter(v => v.id > lead.id && v.deprel === 'conj');
+      if (lead.upos === 'VERB' && row.length > 1 && kids(lead).some(v => modals.test(word(v.form)) && v.deprel === 'aux') && !kids(lead).some(v => v.deprel === 'obj') &&
+          row.every(v => headword(v.form, 'verb') === word(v.form) && index.entries[word(v.form) + '|verb'] && !kids(v).some(d => !/^(?:cc|punct)$/.test(d.deprel)))) for (const v of row) v.upos = 'VERB';
     }
     // With no verb in it at all, a question has one in its last noun.
     const [aux, verb] = [tokens.find(v => !/^(?:INTJ|PUNCT|ADV|CCONJ)$/.test(v.upos)), tokens.findLast(v => v.upos !== 'PUNCT')], who = tokens[verb?.id - 2];
