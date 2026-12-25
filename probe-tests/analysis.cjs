@@ -881,8 +881,9 @@ async function integration() {
   assert.equal(tenseOf('Run those prints again?', [['Run', 'VERB', 0, 'root'], ['those', 'DET', 3, 'det'], ['prints', 'NOUN', 1, 'obj'], ['again', 'ADV', 1, 'advmod'], ['?', 'PUNCT', 1, 'punct']]), 'imperative');
   assert.equal(tenseOf('Want some salt?', [['Want', 'VERB', 0, 'root'], ['some', 'DET', 3, 'det'], ['salt', 'NOUN', 1, 'obj'], ['?', 'PUNCT', 1, 'punct']]), 'simple-present');
   assert.equal(tenseOf('See the salt?', [['See', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['salt', 'NOUN', 1, 'obj'], ['?', 'PUNCT', 1, 'punct']]), 'simple-present');
-  // Bet has no past of its own in front of a clause. Slacken is no participle of slack.
+  // Bet has no past of its own in front of a clause. Slacken is no participle of slack. Behind than what is left is plain.
   assert.deepEqual(names('I bet she knew.', [['I', 'PRON', 2, 'nsubj'], ['bet', 'VERB', 0, 'root'], ['she', 'PRON', 4, 'nsubj'], ['knew', 'VERB', 2, 'ccomp']]), ['simple-present', 'simple-past']);
+  assert.deepEqual(names("I'd rather die than surrender.", [['I', 'PRON', 4, 'nsubj'], ["'d", 'AUX', 4, 'aux'], ['rather', 'ADV', 4, 'advmod'], ['die', 'VERB', 0, 'root'], ['than', 'ADP', 6, 'mark'], ['surrender', 'VERB', 4, 'advcl']]), ['modal-infinitive', 'bare-infinitive']);
   assert.deepEqual(names('The winds slacken.', [['The', 'DET', 2, 'det'], ['winds', 'NOUN', 3, 'nsubj'], ['slacken', 'VERB', 0, 'root']]), ['simple-present']);
   assert.deepEqual(names('The sky has taken it.', [['The', 'DET', 2, 'det'], ['sky', 'NOUN', 4, 'nsubj'], ['has', 'AUX', 4, 'aux'], ['taken', 'VERB', 0, 'root'], ['it', 'PRON', 4, 'obj']]), ['present-perfect']);
   // Ain't is a verb wherever the parser hears a cry, and has done something with an object behind it.

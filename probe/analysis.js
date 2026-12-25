@@ -442,6 +442,15 @@
       if (whom && whom === other) return true;
       return other !== 'me' && (row.length > 1 || who !== 'you' && whom !== 'you');
     };
+    // I'd rather die than surrender, Better to ask than guess: behind than, a verb without a subject of its own goes on as the one
+    // before did, an infinitive. Compromise knows surrender as a noun.
+    const afterThan = (t, tokens) => {
+      if (t.upos !== 'VERB' || headword(t.form, 'verb') !== word(t.form) || kids(tokens, t).some(v => /^(?:nsubj|aux)/.test(v.deprel))) return false;
+      let k = t.id - 2;
+      while (k >= 0 && (tokens[k].upos === 'ADV' || word(tokens[k].form) === 'not')) k--;
+      const lead = word(tokens[k]?.form ?? '') === 'than' && tokens.slice(0, k).findLast(v => v.upos === 'VERB');
+      return !!lead && headword(lead.form, 'verb') === word(lead.form) && kids(tokens, lead).some(v => v.deprel === 'aux' && (modal.test(word(v.form)) || /^'(?:d|ll)$/.test(word(v.form))) || v.deprel === 'mark' && word(v.form) === 'to');
+    };
     const settleTerm = term => {
       const row = at.get(term.start);
       if (!row) return term;
@@ -524,7 +533,7 @@
       if (/^\p{Lu}/u.test(t.form) && before && before.upos !== 'PUNCT' || before?.form === '-' && before.end === t.start || form !== 'let' && next?.start === t.end && /^['’]s$/i.test(next.form)) return term;
       if (progressive(t)) return t.deprel === 'nsubj' ? term : {...term, tags: ['Verb', 'Gerund']};
       const helped = aux || kids(tokens, t).some(v => /^['’](?:s|re|m|ve|ll|d)$/i.test(v.form) && v.id < t.id);
-      const plain = headword(t.form, 'verb') === form && (helped ? !(copular && place.test(form)) : t.deprel === 'ccomp' || whyDo(t, tokens) || (t.deprel === 'conj' || goesOn(t, tokens)) && verb.upos === 'VERB' && !who && kids(tokens, verb).some(v => auxiliary(v) && !be.test(word(v.form)) && !have.test(word(v.form)) || v.deprel === 'mark' && word(v.form) === 'to') || t.deprel === 'xcomp' && (who || causes.test(word(verb.form)) || follows.test(word(verb.form))) || who && !singular(who, t));
+      const plain = headword(t.form, 'verb') === form && (helped ? !(copular && place.test(form)) : t.deprel === 'ccomp' || whyDo(t, tokens) || afterThan(t, tokens) || (t.deprel === 'conj' || goesOn(t, tokens)) && verb.upos === 'VERB' && !who && kids(tokens, verb).some(v => auxiliary(v) && !be.test(word(v.form)) && !have.test(word(v.form)) || v.deprel === 'mark' && word(v.form) === 'to') || t.deprel === 'xcomp' && (who || causes.test(word(verb.form)) || follows.test(word(verb.form))) || who && !singular(who, t));
       // Got them., Lost track of time. leave out who did, and Get things done says what is done to them.
       // Washed, dried and folded and Left alone, the dog howled are said of whoever the clause is about.
       const shares = t.deprel === 'conj' && verb.upos === 'VERB' && kids(tokens, verb).some(auxiliary) || t.deprel === 'advcl' && t.head > t.id && !kids(tokens, t).some(v => v.deprel === 'mark') && tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|CCONJ|ADV)$/.test(v.upos));
@@ -691,6 +700,8 @@
         const shared = k >= 0 && fillers.some(v => v.upos === 'INTJ') && ended.get(tokens[k].end);
         if (/^(?:simple-future|modal-infinitive|to-infinitive)$/.test(shared)) return shared;
       }
+      // I'd rather die than surrender: what is left of the verb behind than is plain.
+      if (ranges.length === 1 && afterThan(t, tokens)) return 'bare-infinitive';
       // I bet she knew, You bet I will, Bet he's late: bet has no past of its own before a clause, for it is what I say now.
       if (single && t.upos === 'VERB' && word(t.form) === 'bet' && /^(?:simple-(?:present|past)|imperative)$/.test(label) && kids(tokens, t).some(v => v.deprel === 'ccomp' && kids(tokens, v).some(c => /^(?:nsubj|expl)/.test(c.deprel)))) {
         const who = kids(tokens, t).find(v => /^nsubj/.test(v.deprel));
