@@ -99,7 +99,7 @@ export function respell(written, index, previous = '') {
     edit(from,to,letters(plain,word));
   }
   // Is he "dead"?: a mark around one word in the middle of a sentence only sets it off, unless the word is what is said or called.
-  for (const {0:quoted,2:word,index:at} of text.matchAll(/(?<=[\p{L}\d] )(?<!\b(?:sa(?:y|ys|id|ying)|call(?:s|ed|ing)?|me|you|him|her|it|us|them) )(["'])([\p{L}\d]+(?:'\p{L}+)?)\1(?![\p{L}\d'])/giu))
+  for (const {0:quoted,2:word,index:at} of text.matchAll(/(?<=[\p{L}\d] )(?<!\b(?:sa(?:y|ys|id|ying)|(?:call|yell|shout|whisper|scream|answer|spell)(?:s|ed|ing)?|typ(?:es?|ed|ing)|writ(?:es?|ing)|wrote|do|does|did|me|you|him|her|it|us|them) )(["'])([\p{L}\d]+(?:'\p{L}+)?)\1(?![\p{L}\d'])/giu))
     if (word.toLowerCase() !== 'n' && !edits.some(e => e.from < at+quoted.length && at < e.to)) edit(at,at+quoted.length,word);
   for (const {index:at} of text.matchAll(/…/g)) edit(at,at+1,'...');
   if (!edits.length) return {text,adverbs:[],restore:cue => cue};
