@@ -858,6 +858,9 @@ async function integration() {
   assert.equal(tenseOf('Why bother?', bother()), 'bare-infinitive');
   assert.equal(tenseOf('Why not bother?', bother(['not', 'PART', 3, 'advmod'])), 'bare-infinitive');
   assert.equal(tenseOf('Why did he bother?', bother(['did', 'AUX', 4, 'aux'], ['he', 'PRON', 4, 'nsubj'])), 'simple-past');
+  // An auxiliary without its verb has a tense of its own, and somebody behind it.
+  agree("Why can't any of them?", [['Why', 'ADV', 2, 'advmod'], ['ca', 'AUX', 0, 'root'], ["n't", 'PART', 2, 'advmod'], ['any', 'DET', 2, 'obj'], ['of', 'ADP', 6, 'case'], ['them', 'PRON', 4, 'nmod'], ['?', 'PUNCT', 2, 'punct']],
+    "Why / can't / any of them?", ['modal-infinitive', "can't"], ['subject', 'any of them']);
   // What hangs from the mark at the end is no subject.
   agree('With a handful of coins to buy bread.', [['With', 'ADP', 3, 'case'], ['a', 'DET', 3, 'det'], ['handful', 'NOUN', 9, 'nsubj'], ['of', 'ADP', 5, 'case'], ['coins', 'NOUN', 3, 'nmod'], ['to', 'PART', 7, 'mark'], ['buy', 'VERB', 5, 'acl'], ['bread', 'NOUN', 7, 'obj'], ['.', 'PUNCT', 0, 'root']],
     'With a handful of coins / to buy / bread.', ['to-infinitive', 'to buy'], ['object', 'bread']);

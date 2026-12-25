@@ -2311,6 +2311,15 @@
         Object.assign(done, {head: have.head, deprel: have.deprel});
         Object.assign(have, {upos: 'AUX', head: done.id, deprel: 'aux'});
       }
+      // Why can't any of you?, Why do all of us?, Ain't nobody home: an auxiliary without its verb does nothing to anybody. What
+      // stands behind it is its subject. But Why do all that work? has a verb.
+      for (const aux of tokens) {
+        const form = word(aux.form), not = word(tokens[aux.id]?.form ?? '') === "n't", object = kids(aux).find(v => /^i?obj$/.test(v.deprel) && v.id > aux.id);
+        if (!object || !(helps.test(form) || form === 'ai') || !(form === 'ai' || tokens.at(-1).form === '?' || /^(?:why|how|when|where)$/.test(word(tokens[aux.id - 2]?.form ?? ''))) || subject(aux)) continue;
+        if (/^(?:do|does|did)$/.test(form) && !not && !isAnimate(object) && !kids(object).some(v => v.deprel === 'nmod' && isAnimate(v))) continue;
+        object.deprel = 'nsubj';
+        aux.upos = 'AUX';
+      }
       // I wanna go is I want to go, and a desk I want moved: want has the subject, and what one wants is a verb of its own.
       for (const t of tokens) {
         const verb = /^(?:wanna|want|need)$/.test(word(t.form)) && (t.deprel === 'aux' || t.deprel === 'discourse' && word(t.form) === 'wanna') && tokens[t.head - 1];
@@ -2414,7 +2423,7 @@
         // Chapter three bored me: what stands right before a verb without a subject, and is no time, is its subject.
         if (t.deprel === 'obl:unmarked' && !t.time && kids(t).some(v => v.upos === 'NUM' && v.deprel === 'flat' && v.id === t.id + 1 && verb.id === v.id + 1) && verb.upos === 'VERB' && !subject(verb)) t.deprel = 'nsubj';
         // What kind of man does that?, Why do it?
-        if (/^(?:it|this|that)$/.test(word(t.form)) && /^nsubj/.test(t.deprel) && /^(?:do|does|did)$/.test(word(verb.form)) && before === verb && !/^aux/.test(verb.deprel) && (!tokens[t.id] || tokens[t.id].upos === 'PUNCT') && (kids(verb).some(v => /^nsubj/.test(v.deprel) && v.id < verb.id) || /^(?:why|not)$/.test(word(tokens[verb.id - 2]?.form ?? '')))) {
+        if (/^(?:it|this|that)$/.test(word(t.form)) && /^nsubj/.test(t.deprel) && /^(?:do|does|did)$/.test(word(verb.form)) && before === verb && !/^aux/.test(verb.deprel) && (!tokens[t.id] || tokens[t.id].upos === 'PUNCT' || word(verb.form) === 'do') && (kids(verb).some(v => /^nsubj/.test(v.deprel) && v.id < verb.id) || /^(?:why|not)$/.test(word(tokens[verb.id - 2]?.form ?? '')))) {
           t.deprel = 'obj';
           verb.upos = 'VERB';
         }
