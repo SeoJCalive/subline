@@ -629,6 +629,10 @@ function settleFixed(tokens, text, listedParticle) {
       tokens[next.head - 1].upos = 'VERB';
       Object.assign(next, {upos: 'INTJ', deprel: 'discourse'});
       attach(next, t);
+    } else if (word === 'or' && nextTo === 'not' && next.upos === 'PART' && base(next) === 'conj' && (!after || after.upos === 'PUNCT') && surface(tokens[t.id - 2] ?? t) !== 'whether') {
+      // Are you coming or not?: what is left to say is one more thing, said of the clause.
+      Object.assign(next, {upos: 'INTJ', deprel: 'discourse'});
+      attach(next, t);
     } else if (/^(?:time|moment|minute|second|instant)$/.test(word) && next.upos !== 'PUNCT') {
       // By the time we got there, The moment he saw her, Every time it rains: with a clause right behind it, such a time opens
       // the clause as when does. But I remember the moment he was born, and She waited for the moment he left.
