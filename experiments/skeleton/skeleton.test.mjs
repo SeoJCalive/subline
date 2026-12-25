@@ -83,6 +83,8 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['Shortly after midnight, the bell rang.', 'prepositional-phrase', 'Shortly after midnight'],
     ['It was an old, but not useless, trick.', 'complement', 'an old, but not useless, trick'],
     ['She told us all about the wreck.', 'prepositional-phrase', 'all about the wreck'],
+    ['The clerk strolled right in.', 'verb', 'strolled right in'],
+    ['He signed it right away.', 'adverbial', 'right away'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
     const annotation = tag(name ?? '', phrase, source);
@@ -107,5 +109,13 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
   ]) {
     const { boundary } = await analyze(source), at = source.indexOf(after);
     assert.ok(boundary.includes(`/@${at}:${at}`), JSON.stringify({source, boundary}));
+  }
+  // What stands apart from the verb, behind its object or ahead of a comma, has no name of its own.
+  for (const [source, phrase] of [
+    ['The duke wants his sword back.', 'back'],
+    ['She begged for the letter back.', 'back'],
+  ]) {
+    const { chunk } = await analyze(source), start = source.indexOf(phrase);
+    assert.ok(!chunk.some(c => c.endsWith(`@${start}:${start + phrase.length}`)), JSON.stringify({source, chunk}));
   }
 });

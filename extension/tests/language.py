@@ -1891,8 +1891,8 @@ def check_grammar(ui):
         ('Who does he think he is?', '', [('role', 'complement', 'Who', None), ('form', 'simple-present', 'does…think', None), ('role', 'subject', 'he', None), ('role', 'subject', 'he', None), ('form', 'simple-present', 'is', None)]),
         ("He's worried Dad's gonna be sad.", '', [('role', 'subject', 'He', None), ('form', 'simple-present', "'s", None), ('role', 'complement', 'worried', None), ('role', 'subject', 'Dad', None), ('form', 'simple-future', "'s gonna be", None), ('role', 'complement', 'sad', None)]),
         ("I'm glad Mom's here.", '', [('role', 'subject', 'I', None), ('form', 'simple-present', "'m", None), ('role', 'complement', 'glad', None), ('role', 'subject', 'Mom', None), ('form', 'simple-present', "'s", None), ('role', 'complement', 'here', None)]),
-        ('Head straight back.', '', [('form', 'imperative', 'Head', None)]),
-        ('Climb right up!', 'Okay, listen,', [('form', 'imperative', 'Climb', None)]),
+        ('Head straight back.', '', [('form', 'imperative', 'Head straight back', None)]),
+        ('Climb right up!', 'Okay, listen,', [('form', 'imperative', 'Climb right up', None)]),
         ('Are you glad you came out?', 'I like it', [('form', 'simple-present', 'Are', None), ('role', 'subject', 'you', None), ('role', 'complement', 'glad', None), ('role', 'subject', 'you', None), ('form', 'simple-past', 'came out', None)]),
     ]
     actual = ui.evaluate("""async cases => {

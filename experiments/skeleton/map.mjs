@@ -87,10 +87,19 @@ function settleAdjacent(tokens, text, listedParticle) {
     // Twice a day, three times a week.
     const every = tokens[t.id + 1];
     if (/^(?:once|twice|times)$/.test(surface(t)) && next && /^(?:an?|each|every)$/.test(surface(next)) && every?.time && next.head === every.id && every.deprel !== 'nmod') hang(tokens, every, t, 'flat');
-    // Called him back, threw it all away: what the dictionary lists with the verb is its particle behind the object as well.
-    if (t.deprel === 'advmod' && verb?.upos === 'VERB' && direction.test(surface(t)) && listedParticle?.(surface(verb), surface(t)) &&
-        !/^(?:here|there)$/.test(surface(next ?? t)) && !tokens.some(d => d.head === t.id && base(d) === 'advmod') &&
-        tokens.some(d => d.head === verb.id && base(d) === 'obj' && d.id > verb.id && d.id < t.id) && !tokens.slice(verb.id, t.id - 1).some(d => base(d) === 'case')) t.deprel = 'compound:prt';
+    // I'd like my wallet back, asked for his ticket back: the parser can hang the back from what comes back.
+    if (surface(t) === 'back' && t.deprel === 'advmod' && verb?.id === t.id - 1 && (base(verb) === 'obj' || base(verb) === 'obl' && tokens.some(d => d.head === verb.id && surface(d) === 'for')) && tokens[verb.head - 1]?.upos === 'VERB' && verb.head < verb.id && (!next || /^(?:PUNCT|CCONJ|SCONJ)$/.test(next.upos)))
+      Object.assign(t, {head: verb.head, deprel: 'compound:prt'});
+    // Called him back, I want my money back, turn it right back on, asked for it back: a direction behind the object is the
+    // verb's particle. Raised him together tells how, unless the dictionary lists it, and so do right away, back then, two years
+    // back and a way in.
+    if (t.deprel === 'advmod' && verb?.upos === 'VERB' && direction.test(surface(t)) && (/^(?:up|out|off|on|in|away|back|over|down)$/.test(surface(t)) || listedParticle?.(surface(verb), surface(t))) &&
+        !/^(?:here|there|then)$/.test(surface(next ?? t)) && !/^(?:right|straight) away$|^way /.test(surface(tokens[t.id - 2] ?? t) + ' ' + surface(t)) &&
+        !tokens.some(d => d.head === t.id && (/^(?:conj|case|obl:unmarked)$/.test(d.deprel) || base(d) === 'advmod' && !/^(?:right|straight|back)$/.test(surface(d))))) {
+      const between = tokens.slice(verb.id, t.id - 1), own = between.filter(d => d.head === verb.id && /^(?:i?obj|obl)/.test(d.deprel));
+      const placed = d => between.some(c => c.head === d.id && base(c) === 'case' && !(surface(c) === 'for' && surface(t) === 'back'));
+      if (own.length && own.every(d => d.deprel !== 'obl:unmarked' && !placed(d))) t.deprel = 'compound:prt';
+    }
     if (!next || !spaced(text, t, next)) continue;
     const head = tokens[t.head - 1], word = surface(t);
     // You ain't old enough: enough measures the adjective before it.
@@ -1062,7 +1071,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const opens = d => d.id < t.id && [d, ...kids(d)].some(c => c.gerund === true) && !dependents.some(c => base(c) === 'nsubj' && c.id > d.id) &&
         (t.upos === 'VERB' || dependents.some(c => /^(?:aux|cop)$/.test(base(c)) && c.id > d.id));
       const aux = dependents.filter(d => ['aux', 'cop'].includes(base(d)) ||
-        d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to') || opens(d)).flatMap(d => opens(d) ? subtree(d, c => base(c) === 'fixed') : [d]);
+        d.deprel === 'compound:prt' || (base(d) === 'mark' && surface(d) === 'to') || opens(d)).flatMap(d => opens(d) ? subtree(d, c => base(c) === 'fixed') : d.deprel === 'compound:prt' ? subtree(d, c => base(c) === 'advmod' && /^(?:right|straight|back)$/.test(surface(c))) : [d]);
       if (t.upos !== 'VERB' && !be.test(surface(t)) && !negates(t) && dependents.some(d => base(d) === 'cop')) {
         predicate(t);
       } else if (base(t) === 'xcomp' && (/^(ADJ|NOUN|PROPN)$/.test(t.upos) || /^(NUM|PRON|ADV|ADP)$/.test(t.upos) && be.test(surface(tokens[t.head - 1])))) {
@@ -1085,9 +1094,12 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         // The back of come back here is that of the place back here, by its tree.
         if (verbal && !be.test(surface(t))) {
           const particles = [];
+          // Walk right in, went straight back. But She left right away. Went under is one only where the dictionary has it.
+          const leads = d => direction.test(surface(d)) || surface(d) === 'under' && listedParticle?.(surface(t), 'under');
+          const straight = d => /^(?:right|straight)$/.test(surface(d)) && tokens[d.id] && surface(tokens[d.id]) !== 'away' && leads(tokens[d.id]);
           for (let d = tokens[t.id], end = t.end; d && /^(?:advmod|compound:prt)$/.test(d.deprel) && !text.slice(end, d.start).trim() &&
-              direction.test(surface(d)); end = d.end, d = tokens[d.id]) particles.push(d);
-          while (particles.length && particles.at(-1).head !== t.id && !particles.slice(0, -1).some(d => d.id === particles.at(-1).head)) particles.pop();
+              (leads(d) || straight(d)); end = d.end, d = tokens[d.id]) particles.push(d);
+          while (particles.length && (straight(particles.at(-1)) || particles.at(-1).head !== t.id && !particles.slice(0, -1).some(d => d.id === particles.at(-1).head))) particles.pop();
           // Texting back and forth.
           if (particles.length && kids(particles.at(-1)).some(d => d.deprel === 'conj')) particles.pop();
           group.push(...particles);

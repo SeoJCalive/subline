@@ -26,6 +26,7 @@ const dictionary = indexExpressions({schemaVersion: 3, entries: [
   ['lose track of time', 'verb', null, 'verb', 'both', false],
   ['silver lantern', 'noun', null, 'corpus-compound', 'both', false, ['lanterns']],
   ['now and then', 'adv', null, 'fixed', 'both', false],
+  ['go under', 'verb', null, 'verb', 'both', false],
 ], forms: [['wake', 'woke', 'woken'], ['change', 'changed'], ['call', 'called'],
   ['look', 'looked'], ['sort', 'sorted'], ['keep', 'kept'], ['run', 'ran'], ['be', 'was', 'were'], ['wind', 'wound']]});
 const check = (text, kind, expected, index) => {
@@ -789,6 +790,8 @@ async function integration() {
     'The gate / is / still / wet.', ['simple-present', 'is'], ['subject', 'The gate'], ['complement', 'wet']);
   agree('They gave us both a map.', [['They', 'PRON', 2, 'nsubj'], ['gave', 'VERB', 0, 'root'], ['us', 'PRON', 2, 'iobj'], ['both', 'DET', 6, 'det:predet'], ['a', 'DET', 6, 'det'], ['map', 'NOUN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']],
     'They / gave / us both / a map.', ['simple-past', 'gave'], ['subject', 'They'], ['indirect-object', 'us both'], ['object', 'a map']);
+  for (const [verb, whole, slashed] of [['go', 'go under', 'They / go under.'], ['row', 'row', 'They / row / under.']])
+    agree(`They ${verb} under.`, [['They', 'PRON', 2, 'nsubj'], [verb, 'VERB', 0, 'root'], ['under', 'ADV', 2, 'advmod'], ['.', 'PUNCT', 2, 'punct']], slashed, ['simple-present', whole], ['subject', 'They']);
   // Words that hang from themselves or from each other end as well.
   assert.ok(only('She has thinks broken.', [['She', 'PRON', 2, 'nsubj'], ['has', 'VERB', 0, 'root'], ['thinks', 'VERB', 3, 'obj'], ['broken', 'VERB', 3, 'xcomp']], 'chunk').length);
   assert.ok(only('Ducks swim and dive.', [['Ducks', 'NOUN', 2, 'nsubj'], ['swim', 'VERB', 4, 'conj'], ['and', 'CCONJ', 4, 'cc'], ['dive', 'VERB', 2, 'conj']], 'chunk').length);
