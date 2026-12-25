@@ -816,6 +816,11 @@
       }
       return false;
     };
+    // Where are you going to?, the town we're going to: what stands in front is where somebody goes.
+    const places = going => {
+      const {token: t, tokens} = at.get(going.start) ?? {};
+      return !!t && (/^acl/.test(t.deprel) || tokens.some(v => v.id < t.id && v.head === t.id && /^(?:where|what|which|who)$/.test(word(v.form))));
+    };
     // Has the lock on the back gate been changed?: where the verb goes on behind its subject, however long that is.
     const resumes = term => {
       const {token: a, tokens} = at.get(term.start) ?? {}, verb = auxiliary(a) && tokens[a.head - 1];
@@ -826,7 +831,7 @@
         || tokens.slice(a.id).find(v => /^(?:nsubj|expl)/.test(v.deprel)) !== subject) return;
       return (own.find(v => auxiliary(v) && v.id > subject.id) ?? verb).start;
     };
-    return {align, label, clitics, linked, resumes, said, groups: []};
+    return {align, label, clitics, linked, places, resumes, said, groups: []};
   }
 
   function verbChunks(terms, text, question, add, finite, evidence, prefix) {
@@ -935,6 +940,12 @@
           || current === 'going' && be.test(chain.at(-2)?.word) || current === 'got' && have.test(chain.at(-2)?.word) || current === 'use' && support.test(chain.at(-2)?.word)) && next.word === 'to' && base(to) && gap(terms[t - 1], to)) {
           take(k, t);
           continue;
+        }
+        // You don't have to., I'm going to, I promise., If you have to and can: to stands for what was said. Where are you going to? asks for a place.
+        if (next.word === 'to' && gap(terms[k - 1], next) && (!to || !gap(terms[t - 1], to) || tag(to, 'Conjunction')) && (have.test(current) || current === 'ought' || current === 'used' && chain.length === 1 ||
+            current === 'use' && support.test(chain.at(-2)?.word) || current === 'got' && have.test(chain.at(-2)?.word) || current === 'going' && be.test(chain.at(-2)?.word) && !evidence?.places(chain.at(-1)))) {
+          take(k);
+          break;
         }
         // The king is about to be crowned.
         if (be.test(current) && next.word === 'about' && to?.word === 'to' && base(main) && gap(next, to) && gap(terms[m - 1], main)) {

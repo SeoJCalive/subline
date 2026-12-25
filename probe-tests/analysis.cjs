@@ -804,6 +804,9 @@ async function integration() {
   agree('I now fold it.', [['I', 'PRON', 3, 'nsubj'], ['now', 'ADV', 3, 'advmod'], ['fold', 'VERB', 0, 'root'], ['it', 'PRON', 3, 'obj'], ['.', 'PUNCT', 3, 'punct']], 'I / now fold / it.', ['simple-present', 'now fold'], ['subject', 'I'], ['object', 'it']);
   // Be goes on with will, however long the subject is.
   assert.equal(tenseOf('Will the end of it be sad?', [['Will', 'AUX', 7, 'aux'], ['the', 'DET', 3, 'det'], ['end', 'NOUN', 7, 'nsubj'], ['of', 'ADP', 5, 'case'], ['it', 'PRON', 3, 'nmod'], ['be', 'AUX', 7, 'cop'], ['sad', 'ADJ', 0, 'root'], ['?', 'PUNCT', 7, 'punct']]), 'simple-future');
+  // Have to is whole without its verb, and Where are they going to? asks for a place.
+  agree("We don't have to.", [['We', 'PRON', 4, 'nsubj'], ['do', 'AUX', 4, 'aux'], ["n't", 'PART', 4, 'advmod'], ['have', 'VERB', 0, 'root'], ['to', 'PART', 4, 'xcomp'], ['.', 'PUNCT', 4, 'punct']], "We / don't have to.", ['modal-infinitive', "don't have to"], ['subject', 'We']);
+  assert.equal(tenseOf('Where are they going to?', [['Where', 'ADV', 4, 'advmod'], ['are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['going', 'VERB', 0, 'root'], ['to', 'ADP', 4, 'obl'], ['?', 'PUNCT', 4, 'punct']]), 'present-progressive');
   // What and why have a place in their own clause, however the parser hangs them.
   agree("That's what a ladder's for, isn't it?", [['That', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 0, 'root'], ['what', 'PRON', 5, 'nsubj'], ['a', 'DET', 5, 'det'], ['ladder', 'NOUN', 2, 'nsubj'], ["'s", 'PUNCT', 5, 'punct'], ['for', 'ADP', 3, 'case'],
     [',', 'PUNCT', 7, 'punct'], ['is', 'AUX', 3, 'cop'], ["n't", 'PART', 11, 'advmod'], ['it', 'PRON', 3, 'obj'], ['?', 'PUNCT', 2, 'punct']], "That's / what / a ladder's for, / isn't / it?",
