@@ -332,6 +332,32 @@ async function integration() {
   assert.deepEqual(relatives('They won, which is great.', [
     ['They', 'PRON', 2, 'nsubj'], ['won', 'VERB', 0, 'root'], ['which', 'PRON', 5, 'nsubj'], ['is', 'AUX', 5, 'cop'], ['great', 'ADJ', 2, 'advcl:relcl'],
   ]), []);
+  // What the verb before it wants is the object: I'd like to go. Not so where that verb has an object of its own, where it is
+  // passive, or where it only seems, gets or has to.
+  const wanted = (text, tree) => {
+    const {items} = analyze(text, dictionary, {parse: [parse(text, tree)], mapDependencies});
+    return ['role', 'also'].map(kind => items.filter(i => i.kind === kind && /^(?:object|to-infinitive)$/.test(i.label) && /^(?:not )?to /.test(text.slice(...i.ranges[0])))
+      .map(({label, ranges: [[a, b]]}) => [label, text.slice(a, b)]));
+  };
+  assert.deepEqual(wanted("I'd like to go.", [
+    ['I', 'PRON', 3, 'nsubj'], ["'d", 'AUX', 3, 'aux'], ['like', 'VERB', 0, 'root'], ['to', 'PART', 5, 'mark'], ['go', 'VERB', 3, 'xcomp'],
+  ]), [[['object', 'to go']], [['to-infinitive', 'to go']]]);
+  assert.deepEqual(wanted('He decided not to go.', [
+    ['He', 'PRON', 2, 'nsubj'], ['decided', 'VERB', 0, 'root'], ['not', 'PART', 5, 'advmod'], ['to', 'PART', 5, 'mark'], ['go', 'VERB', 2, 'xcomp'],
+  ]), [[['object', 'not to go']], [['to-infinitive', 'not to go']]]);
+  assert.deepEqual(wanted('I refuse to be a slave.', [
+    ['I', 'PRON', 2, 'nsubj'], ['refuse', 'VERB', 0, 'root'], ['to', 'PART', 6, 'mark'], ['be', 'AUX', 6, 'cop'], ['a', 'DET', 6, 'det'], ['slave', 'NOUN', 2, 'xcomp'],
+  ]), [[['object', 'to be']], [['to-infinitive', 'to be']]]);
+  for (const [text, tree] of [
+    ['I am to be his heir.', [['I', 'PRON', 2, 'nsubj'], ['am', 'VERB', 0, 'root'], ['to', 'PART', 6, 'mark'], ['be', 'AUX', 6, 'cop'], ['his', 'PRON', 6, 'nmod:poss'], ['heir', 'NOUN', 2, 'xcomp']]],
+    ['You supposed to go.', [['You', 'PRON', 2, 'nsubj'], ['supposed', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'], ['go', 'VERB', 2, 'xcomp']]],
+    ['I want him to go.', [['I', 'PRON', 2, 'nsubj'], ['want', 'VERB', 0, 'root'], ['him', 'PRON', 2, 'obj'], ['to', 'PART', 5, 'mark'], ['go', 'VERB', 2, 'xcomp']]],
+    ['He was told to go.', [['He', 'PRON', 3, 'nsubj:pass'], ['was', 'AUX', 3, 'aux:pass'], ['told', 'VERB', 0, 'root'], ['to', 'PART', 5, 'mark'], ['go', 'VERB', 3, 'xcomp']]],
+    ['It seems to work.', [['It', 'PRON', 2, 'nsubj'], ['seems', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'], ['work', 'VERB', 2, 'xcomp']]],
+    ['She stopped to rest.', [['She', 'PRON', 2, 'nsubj'], ['stopped', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'], ['rest', 'VERB', 2, 'xcomp']]],
+    ['They fought to live.', [['They', 'PRON', 2, 'nsubj'], ['fought', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'], ['live', 'VERB', 2, 'xcomp']]],
+    ['They went to see him.', [['They', 'PRON', 2, 'nsubj'], ['went', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'], ['see', 'VERB', 2, 'advcl'], ['him', 'PRON', 4, 'obj']]],
+  ]) assert.deepEqual(wanted(text, tree), [[], []], text);
   const guests = parse('I invited Nora, Omar.', [
     ['I', 'PRON', 2, 'nsubj'], ['invited', 'VERB', 0, 'root'], ['Nora', 'PROPN', 2, 'obj'],
     [',', 'PUNCT', 4, 'punct'], ['Omar', 'PROPN', 3, 'conj'],
@@ -669,7 +695,7 @@ async function integration() {
   agree('We thank you.', [['We', 'PRON', 2, 'nsubj'], ['thank', 'VERB', 0, 'root'], ['you', 'PRON', 2, 'obj']],
     'We / thank / you.', ['simple-present', 'thank'], ['subject', 'We'], ['object', 'you']);
   agree('I want to thank you.', [['I', 'PRON', 2, 'nsubj'], ['want', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'], ['thank', 'VERB', 2, 'xcomp'], ['you', 'PRON', 4, 'obj']],
-    'I / want / to thank / you.', ['simple-present', 'want'], ['to-infinitive', 'to thank'], ['subject', 'I'], ['object', 'you']);
+    'I / want / to thank / you.', ['simple-present', 'want'], ['to-infinitive', 'to thank'], ['subject', 'I'], ['object', 'to thank'], ['object', 'you']);
   // A bare noun behind the verb leaves it a command, and who needs something is told nothing.
   const bare = (verb, noun) => only(`${verb} ${noun}.`, [[verb, 'VERB', 0, 'root'], [noun, 'NOUN', 1, 'obj']], 'form').map(([name]) => name);
   assert.deepEqual([bare('Answer', 'letters'), bare('Play', 'chess'), bare('Need', 'money'), bare('Found', 'letters')], [['imperative'], ['imperative'], ['simple-present'], ['simple-past']]);

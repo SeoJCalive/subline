@@ -28,7 +28,7 @@ if (popup) document.body.classList.add('popup');
 const examples = ['She has given up coffee.', 'I found a letter.\n- I saw a shadow.', 'She gave it up.', 'They took a break.', 'They made fun of him.',
   'Books, letters, coffee,\na shadow, the throne.', 'Beasts crawl on a shore.',
   'Her eerie voice echoed softly.', 'They besieged the castle.',
-  'She stood underneath it.', 'She knows everyone.', 'I know a man who called.'];
+  'She stood underneath it.', 'She knows everyone.', 'I know a man who wants to leave.'];
 const samples = [5,0,6,0,0];
 const fieldSamples = {tense:0,feeling:0,verbs:0,roles:0,slash:0,phrasal:0,pair:3,idiom:4,chunks:6,count:6,posName:6,noun:6,adj:7,adv:7,verb:8,prep:9,other:10,secondName:11};
 // While the parser loads, analyze is undefined. When it fails, null.

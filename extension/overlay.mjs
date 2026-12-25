@@ -25,9 +25,11 @@ export function grammar(cue, o, {labels, formSeparator}) {
       if (used.has(form)) continue;
       used.add(form);
     }
-    const name = chunk.label === 'verb' ? (o.verbs ? labels.verb : '')
+    // To go in I'd like to go is what the verb wants. It is named for what it is there, and not for the verb it holds.
+    const taken = chunk.label === 'verb' && o.roles && items.find(i => i.kind === 'role' && String(i.ranges) === String(chunk.ranges));
+    const name = taken ? labels[taken.label] : chunk.label === 'verb' ? (o.verbs ? labels.verb : '')
       : role ? (o.roles ? labels[role.label] : '') : o.chunks ? labels[chunk.label] : '';
-    const parts = [name], named = form && chunk.label === 'verb';
+    const parts = [name], named = !taken && form && chunk.label === 'verb';
     if (named && o.tense) parts.push(formName(form.label));
     const choices = [];
     while (parts.length) {
@@ -36,9 +38,10 @@ export function grammar(cue, o, {labels, formSeparator}) {
       if (parts.length === 2 && name === labels.verb && o.tense) parts.shift();
       else parts.pop();
     }
-    // That, the subject, is also a relative pronoun: the second name says what kind of word the first one names.
-    const kind = o.secondName !== 'off' && role && o.roles && chunk.label !== 'verb' && items.find(i => i.kind === 'also' && overlaps(chunk,i));
-    if (choices.length) notes.push({...chunk, choices, second:kind ? labels[kind.label] : '', meaning:named && o.feeling && form.meaning, color:chunk.label === 'verb' ? o.verbColor : o.topColor});
+    // That, the subject, is also a relative pronoun, and to go the object a to-infinitive: the second name says what kind of
+    // word the first one names.
+    const kind = o.secondName !== 'off' && (taken || role && o.roles && chunk.label !== 'verb') && items.find(i => i.kind === 'also' && overlaps(chunk,i));
+    if (choices.length) notes.push({...chunk, choices, second:kind ? labels[kind.label] : '', meaning:named && o.feeling && form.meaning, color:chunk.label === 'verb' && !taken ? o.verbColor : o.topColor});
   }
   return notes;
 }

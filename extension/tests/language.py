@@ -1429,28 +1429,30 @@ def check_toggles(ui,worker):
     ui.locator('#sample').select_option(label='커피 끊기')
     expect(ui.locator('#preview .below')).to_have_text(['표현 · 포기하다 · 그만두다','명사 · 커피'])
     ui.locator('#revert').click()
-    # A word with two names (that is a subject and a relative pronoun) shows the second above the first, beside it, or not at all.
+    # A word with two names (that is a subject and a relative pronoun, to go an object and a to-infinitive) shows the second
+    # above the first, beside it, or not at all.
     ui.locator('nav button').nth(1).click()
     second = ui.locator('#secondName')
-    ui.locator('#sample').select_option(label='관계대명사')
+    ui.locator('#sample').select_option(label='관계대명사 · to부정사')
     expect(second).to_have_value('above')
-    expect(ui.locator('#preview .sl-second.cap')).to_have_text(['관계대명사'])
-    expect(ui.locator('#preview .above').filter(has_text='관계대명사')).to_contain_text('주어')
+    expect(ui.locator('#preview .sl-second.cap')).to_have_text(['관계대명사','to부정사'])
+    expect(ui.locator('#preview .above').filter(has_text='to부정사')).to_contain_text('목적어')
     second.select_option('side')
-    expect(ui.locator('#preview .sl-second.side')).to_have_text(['관계대명사'])
+    expect(ui.locator('#preview .sl-second.side')).to_have_text(['관계대명사','to부정사'])
     expect(ui.locator('#preview .sl-second.cap')).to_have_count(0)
     second.select_option('off')
     expect(ui.locator('#preview .sl-second')).to_have_count(0)
     expect(ui.locator('#preview .above').filter(has_text='주어')).to_have_count(2)
+    expect(ui.locator('#preview .above').filter(has_text='목적어')).to_have_count(2)
     # Without the names of the subject and the object it has nothing to stand by.
     second.select_option('above')
     ui.locator('#roles').uncheck()
     expect(second).to_be_disabled()
-    ui.locator('#sample').select_option(label='관계대명사')
+    ui.locator('#sample').select_option(label='관계대명사 · to부정사')
     expect(ui.locator('#preview .sl-second')).to_have_count(0)
     ui.locator('#roles').check()
-    ui.locator('#sample').select_option(label='관계대명사')
-    expect(ui.locator('#preview .sl-second.cap')).to_have_count(1)
+    ui.locator('#sample').select_option(label='관계대명사 · to부정사')
+    expect(ui.locator('#preview .sl-second.cap')).to_have_count(2)
     # The preview keeps the marks of a video of the usual size, however large the letters. A narrow window has a narrow video.
     viewport = ui.viewport_size
     ui.locator('nav button').nth(3).click()

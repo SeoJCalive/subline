@@ -717,10 +717,15 @@ function emit(out, chunks, text, allChunks = true, named = []) {
       for (const [start, end] of shown) out.chunk.push(`verb@${start}:${end}`);
       // The tense names the same pieces that the slashes leave, and each piece has one name.
       let unnamed = shown;
-      for (const { name: form, words } of named) {
+      for (const { name: form, words, object } of named) {
         const own = form ? unnamed.filter(([start, end]) => words.some(t => tokens.includes(t) && t.start >= start && t.end <= end)) : [];
         if (!own.length) continue;
         out.form.push(form + '@' + own.map(span => span.join(':')).join('+'));
+        // What the verb before it wants has the name of that, and tells what kind of phrase it is besides.
+        if (object) {
+          out.role.push('object@' + own.map(span => span.join(':')).join('+'));
+          out.also.push('to-infinitive@' + own.map(span => span.join(':')).join('+'));
+        }
         unnamed = unnamed.filter(span => !own.includes(span));
       }
     } else if (allChunks) out.chunk.push(annotation);
@@ -1057,8 +1062,19 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     }
     // Keep the words of one verb together before a role claims any of them: I don't mind, wouldn't be happy.
     const prenominalGerund = t => t.upos === 'VERB' && base(t) === 'compound' && t.head > t.id && /ing$/i.test(t.form) && nominal.test(tokens[t.head - 1].upos);
-    const named = verbs.map(({ name, ranges }) => ({ name, words: tokens.filter(t => !t.fixedRepair && !t.separateVerb &&
-      !prenominalGerund(t) && ranges.some(([a, b]) => t.start >= a && t.end <= b)) }));
+    // I'd like to go, She tried to open it: the infinitive is what the verb before it wants. It is not where that verb has an
+    // object of its own and the infinitive says what that one is to do (I want him to go, I asked her to leave), nor behind a
+    // passive (He was told to go), nor behind a verb that only seems, gets or comes to (It seems to work, I got to know him),
+    // that has to (I have to go) or is to (I am to be his heir, you supposed to go), or that says why somebody goes or stops
+    // (She stopped to rest), nor behind one that takes no object in that sense (They fought to stay alive, I'm dying to know).
+    const lacks = /^(?:(?:seem|appear|happen|tend|turn|stay|remain|rush)(?:s|ed|es|ing)?|prove[ds]?|proven|proving|chance[ds]?|chancing|stop(?:s|ped|ping)?|hurr(?:y|ies|ied|ying)|comes?|came|coming|go(?:es)?|went|gone|going|gets?|got|gotten|getting|grows?|grew|grown|growing|fights?|fought|fighting|dying|(?:struggle|hesitate)[ds]?|struggling|hesitating|yearn(?:s|ed|ing)?|ha(?:ve|s|d|ving)|ought|supposed|destined|bound|obliged|am|is|are|was|were|be|been|being|'(?:m|s|re))$/;
+    const named = verbs.map(({ name, ranges }) => {
+      const words = tokens.filter(t => !t.fixedRepair && !t.separateVerb && !prenominalGerund(t) && ranges.some(([a, b]) => t.start >= a && t.end <= b));
+      // To be a slave, to be lonely: what the parser takes for the complement of the verb before it carries the to, with be beside it.
+      const to = name === 'to-infinitive' && words.find(t => base(t) === 'mark' && surface(t) === 'to'), verb = to && tokens[to.head - 1], head = verb?.deprel === 'xcomp' && tokens[verb.head - 1];
+      return { name, words, object: !!head && head.upos === 'VERB' && head.id < verb.id && !lacks.test(surface(head)) &&
+        !kids(head).some(d => /^(?:i?obj|aux:pass|nsubj:pass)$/.test(d.deprel)) && !kids(verb).some(d => base(d) === 'nsubj') };
+    });
     for (const { words } of named) if (words.length > 1) add('verb', words);
     // Be has one subject. What follows it, or follows the subject of a question, is said of that subject:
     // No, it's no problem.; Is that your mom or your aunt?; but There's a problem.; What's her name?
