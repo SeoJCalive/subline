@@ -39,32 +39,19 @@ function settleThere(tokens) {
     if (surface(there) !== 'there' || base(there) !== 'expl') continue;
     const to = tokens.find(t => t.id > there.id && surface(t) === 'to' && tokens[t.id] && surface(tokens[t.id]) === 'be');
     const verb = to && tokens[to.id - 2];
-    const front = tokens[there.id - 2] && surface(tokens[there.id - 2]) === "n't" ? there.id - 3 : there.id - 2;
-    const around = verb && verb !== there ? [tokens[front], ...tokens.slice(there.id, verb.id - 1)].filter(Boolean) : [];
     if (verb && verb !== there && /^(?:VERB|ADJ|AUX)$/.test(verb.upos) && !be.test(surface(verb)) && tokens.slice(there.id, verb.id - 1).every(light)) {
-      const exist = tokens[to.id], auxiliaries = around.filter(helps);
-      const outer = auxiliaries.find(t => t.id === verb.head);
-      if (outer) Object.assign(verb, { head: outer.head, deprel: outer.deprel });
-      for (const t of tokens) if (t !== verb && auxiliaries.some(a => a.id === t.head)) t.head = verb.id;
-      for (const t of auxiliaries) Object.assign(t, { head: verb.id, upos: 'AUX' }, !/^(?:aux|cop)$/.test(base(t)) && { deprel: verb.upos === 'ADJ' ? 'cop' : 'aux' });
+      const exist = tokens[to.id];
       const noun = tokens.find(t => t.id > exist.id && nominal.test(t.upos) && [verb.id, exist.id].includes(t.head) && /^(?:xcomp|nsubj|obj)$/.test(base(t)));
-      if (noun) {
-        for (const t of tokens) if (t.head === noun.id && t.id < exist.id) t.head = exist.id;
-        Object.assign(noun, { head: exist.id, deprel: 'nsubj' });
-      }
+      if (noun) Object.assign(noun, { head: exist.id, deprel: 'nsubj' });
       Object.assign(there, { head: verb.id });
-      Object.assign(exist, { head: verb.id, deprel: 'xcomp', upos: 'VERB' });
+      hang(tokens, exist, verb, 'xcomp');
+      exist.upos = 'VERB';
       Object.assign(to, { head: exist.id, deprel: 'mark' });
     }
     const left = tokens.find(t => t.id > there.id && surface(t) === 'left'), many = left && tokens[left.id - 2];
     const exist = many && tokens.findLast(t => t.id < many.id && be.test(surface(t)));
     if (!exist || !(there.head === left.id || left.head === exist.id && base(left) === 'nsubj') || !tokens.slice(Math.max(exist.id, there.id), many.id - 1).every(light)) continue;
-    if (there.head === left.id) {
-      Object.assign(exist, { head: left.head, deprel: left.deprel, upos: 'VERB' });
-      for (const t of tokens) if (t.head === left.id && t !== many) t.head = exist.id;
-    }
-    const mistaken = tokens.find(t => t.head === exist.id && surface(t) === "n't");
-    if (mistaken) mistaken.deprel = 'advmod';
+    if (under(tokens, exist, left)) Object.assign(exist, { head: left.head, deprel: left.deprel, upos: 'VERB' });
     Object.assign(many, { head: exist.id, deprel: 'nsubj', upos: nominal.test(many.upos) ? many.upos : 'PRON' });
     Object.assign(left, { head: many.id, deprel: 'acl', upos: 'VERB' });
   }
@@ -88,10 +75,6 @@ function settleAdjacent(tokens, text, listedParticle) {
       const noun = nominal.test(next.upos) && next.head === verb.id ? next : tokens[next.head - 1];
       if (noun?.head === verb.id && /^(?:nsubj|obj|xcomp)$/.test(base(noun)) && noun.id > t.id) t.head = noun.id;
     }
-    // However cold it gets, How strange it sounds.
-    if (/^(?:how|however)$/.test(surface(t)) && t.deprel === 'advmod' && next?.upos === 'ADJ' && next.deprel === 'advmod' && next.head === t.head) t.head = next.id;
-    // That's exactly how he said it.
-    if (/^(?:only|just|exactly|precisely|right)$/.test(surface(t)) && t.deprel === 'advmod' && /^(?:how|why|where|when)$/.test(next ? surface(next) : '') && next.head === t.head) t.head = next.id;
     // Hid it so well that nobody found it.
     if (/^(?:so|very|too|quite|pretty|really|as)$/.test(surface(t)) && t.deprel === 'advmod' && next?.upos === 'ADV' && next.deprel === 'advmod' && next.head === t.head && !direction.test(surface(next)) && !spot.test(surface(next))) t.head = next.id;
     // Twice a day, three times a week.
@@ -113,8 +96,6 @@ function settleAdjacent(tokens, text, listedParticle) {
     }
     if (!next || !spaced(text, t, next)) continue;
     const head = tokens[t.head - 1], word = surface(t);
-    // You ain't old enough: enough measures the adjective before it.
-    if (t.upos === 'ADJ' && surface(next) === 'enough' && next.deprel === 'advmod' && t.head !== next.id) next.head = t.id;
     if (base(t) === 'det' && /^(?:a|an|the)$/.test(word) && t.head < t.id && nominal.test(next.upos) && head && head.head === next.head) {
       t.head = next.id;
     } else if (capital.test(t.form) && capital.test(next.form)) {
@@ -123,11 +104,6 @@ function settleAdjacent(tokens, text, listedParticle) {
         else if (t.head === next.id && (next.upos === 'PROPN' || t.deprel === 'nmod:desc')) {
           next.upos = 'PROPN';
           t.deprel = 'flat';
-        } else if (t.head !== next.id && t.deprel !== 'flat' && next.upos === 'PROPN' && [t.head, tokens[t.head - 1]?.head].includes(next.head)) {
-          // Neither has Mrs. Lampert, They took Dr. and Mrs. Lang: the name stands where the title does.
-          for (const d of tokens) if (d.head === t.id) d.head = next.id;
-          Object.assign(next, {head: t.head, deprel: t.deprel});
-          Object.assign(t, {head: next.id, deprel: 'flat'});
         }
       } else if (t.upos === 'PROPN' && next.upos === 'PROPN' && t.head === next.head && t.deprel === next.deprel &&
           /^(?:La|Le|De|Del|Da|Di|Van|Von)$/.test(t.form)) {
@@ -174,11 +150,6 @@ function hang(tokens, t, head, deprel) {
 function settleAll(tokens, text) {
   for (const t of tokens) {
     const who = tokens[t.id - 2], next = tokens[t.id], word = surface(t);
-    // Told us all a story, gave us both a present: neither stands before an article.
-    if (/^(?:all|both)$/.test(word) && who && t.deprel === 'det:predet' && next && /^an?$/.test(surface(next)) && /^(?:us|you|them)$/.test(surface(who))) {
-      Object.assign(t, {head: who.id, deprel: 'nmod:unmarked', separateVerb: true});
-      continue;
-    }
     if (!who || !/^(?:all|both|each)$/.test(word) || !/^(?:advmod|nmod:unmarked)$/.test(t.deprel) || !spaced(text, who, t)) continue;
     const own = t.head === who.id, beside = t.head === who.head, behind = next && spaced(text, t, next) ? next : null;
     const place = word === 'all' && behind && base(behind) === 'case' && (own ? /^(?:about|over)$/ : /^(?:about|over|through|around|along|across)$/).test(surface(behind)) && tokens[behind.head - 1];
@@ -210,7 +181,6 @@ function settleMeasure(tokens, text) {
         !tokens.some(d => d.head === noun.id && d.id < noun.id && (/^(?:the|this|that|these|those)$/.test(surface(d)) || d.deprel === 'nmod:poss')) &&
         (base(t) !== 'nsubj' || base(noun) === 'nsubj') && !(verb && verb !== noun && tells.test(surface(verb))) &&
         !tokens.some(d => d.head === t.id && /^(?:cop|nsubj|case|mark)$/.test(base(d)) && !own.includes(d))) {
-      for (const d of own) if (d.deprel !== 'nmod:poss') d.deprel = 'det';
       Object.assign(t, {head: noun.id, deprel: 'flat'});
     }
   }
@@ -220,27 +190,11 @@ function settleMeasure(tokens, text) {
 // noun a place each, but the verb has one for both. In caves in which bats sleep, the bats have their own.
 function settleWhich(tokens) {
   for (const t of tokens) {
-    // So who's it going to be?: nothing but its subject stands between an auxiliary and the verb.
-    const who = /^(?:who|what)$/.test(surface(t)) && base(t) === 'nsubj' && tokens[t.id]?.upos === 'AUX' && tokens[t.id + 1];
-    if (who && who.upos === 'PRON' && who.deprel === 'obj' && who.head === t.head && who.id < t.head) {
-      who.deprel = 'nsubj';
-      t.deprel = 'obj';
-    }
     if (!/^(?:which|what|whose)$/.test(surface(t))) continue;
-    // Do you know what love is?: the parser can hang both what and is from know.
-    const own = surface(t) === 'what' && tokens.find(d => d.head === t.id && d.id > t.id && /^nsubj/.test(d.deprel)), said = own && tokens[own.id];
-    if (/^(?:VERB|AUX)$/.test(said?.upos) && said.deprel === 'ccomp' && said.head === t.head && /^(?:ccomp|obj)$/.test(t.deprel)) {
-      own.head = said.id;
-      Object.assign(said, {head: t.id, deprel: 'acl:relcl'});
-      t.deprel = 'obj';
-    }
     if (surface(t) === 'what' && /^an?$/.test(tokens[t.id] ? surface(tokens[t.id]) : '')) {
       settleWhatA(tokens, t);
       continue;
     }
-    // What time does the show start?: a time is no object, but for what one has or needs of it.
-    const hour = tokens[t.id], does = hour && tokens[hour.head - 1];
-    if (surface(t) === 'what' && surface(hour ?? t) === 'time' && hour.deprel === 'obj' && does.id > hour.id && !/^(?:ha(?:ve|s|d)|got|gotten|get|need|want|say|said|make|made|prefer|set|tell|like)$/.test(surface(does))) hour.deprel = 'obl:unmarked';
     const noun = tokens.slice(t.id).find(d => d.head !== t.id && !(d.head > d.id && /^(?:amod|compound|nummod|advmod|det)$/.test(base(d)) && tokens.slice(d.id, d.head - 1).every(v => v.head === d.head || v.head > d.head)));
     if (!noun || !/^(?:NOUN|PROPN|NUM)$/.test(noun.upos) || t.head !== noun.id && t.head !== noun.head || !tokens.slice(t.id, noun.id - 1).every(d => d.head === noun.id || tokens[d.head - 1]?.head === noun.id)) continue;
     let end = noun.id;
@@ -251,8 +205,7 @@ function settleWhich(tokens) {
     const cases = tokens.filter(d => base(d) === 'case' && d.id < t.id && (d.head === t.id || d.head === noun.id));
     if (t.head === noun.id) {
       if (base(noun) !== 'nsubj') continue;
-      if (inverted && verb?.upos === 'VERB' && !cases.length && !tokens.some(d => d.head === verb.id && base(d) === 'obj')) noun.deprel = 'obj';
-      else if (!inverted && cases.length && verb?.id > noun.id) {
+      if (!inverted && cases.length && verb?.id > noun.id) {
         Object.assign(t, {head: verb.id, deprel: 'obl', upos: 'PRON'});
         for (const d of cases) d.head = t.id;
       } else if (surface(t) === 'what' && aux && be.test(surface(aux)) && verb?.upos === 'NOUN' && verb.id > aux.id && tokens.slice(aux.id, verb.id - 1).every(d => d.head === verb.id) &&
@@ -263,10 +216,6 @@ function settleWhich(tokens) {
         Object.assign(verb, {head: noun.id, deprel: 'nsubj'});
         Object.assign(aux, {head: noun.id, deprel: 'cop'});
       }
-    } else if (inverted || t.deprel === noun.deprel) {
-      Object.assign(noun, {deprel: cases.length ? 'obl' : base(t) === 'nsubj' && inverted ? 'obj' : t.deprel});
-      Object.assign(t, {head: noun.id, deprel: 'det'});
-      for (const d of cases) d.head = noun.id;
     }
   }
 }
@@ -276,21 +225,12 @@ function settleWhich(tokens) {
 function settleWhatA(tokens, t) {
   const noun = tokens.slice(t.id + 1).find(d => /^(?:NOUN|PROPN)$/.test(d.upos) && d.deprel !== 'compound'), next = noun && tokens[noun.id];
   if (!noun) return;
-  if (/^(?:VERB|AUX)$/.test(next?.upos)) {
-    if (t.head !== noun.id) return;
-    const verb = tokens[noun.head - 1];
-    if (!verb || verb.id < noun.id) return;
-    Object.assign(t, {head: verb.head, deprel: verb.deprel === 'ccomp' ? 'obj' : verb.deprel, upos: 'PRON'});
-    Object.assign(verb, {head: t.id, deprel: 'acl:relcl'});
-  } else if (next && /^nsubj/.test(next.deprel) || next?.upos === 'PRON') {
+  if (next && /^nsubj/.test(next.deprel) || next?.upos === 'PRON') {
     if (t.head !== noun.id) {
       const verb = tokens.find(d => d.head === t.id && base(d) === 'cop' && d.id > next.id);
       Object.assign(noun, {head: t.head, deprel: t.deprel});
       Object.assign(t, {head: noun.id, deprel: 'det'});
-      if (verb) {
-        for (const d of tokens) if (d !== noun && d.id > noun.id && (d.head === t.id || d.head === noun.id)) d.head = verb.id;
-        Object.assign(verb, {head: noun.id, deprel: 'acl:relcl', upos: 'VERB'});
-      }
+      if (verb) Object.assign(verb, {head: noun.id, deprel: 'acl:relcl', upos: 'VERB'});
     }
     noun.cried = true;
   }
@@ -310,19 +250,12 @@ function settleInserted(tokens) {
     const between = tokens.slice(open, last.id - 1), first = tokens[open - 2];
     if (tokens[open - 1]?.form !== ',' || first?.upos !== 'ADJ') continue;
     let start = first.id - 1;
-    while (tokens[start - 1]?.upos === 'ADV' && tokens[start - 1].head === first.id) start--;
     const before = tokens[start - 1], verb = tokens[first.head - 1], owned = before && (/^(?:DET|NUM)$/.test(before.upos) || before.deprel === 'nmod:poss' || /^(?:several|many|few)$/.test(surface(before)));
     const joined = between.some(d => /^(?:CCONJ|SCONJ)$/.test(d.upos) || /^(?:yet|though)$/.test(surface(d)));
     const taken = joined && (base(first) === 'obj' || base(first) === 'xcomp' && verb?.upos === 'VERB' &&
       !linking.test(surface(verb)));
     const placed = before && base(before) === 'case' && before.head === first.id && joined;
     if (!owned && !taken && !placed) continue;
-    if (first.head !== noun.id) {
-      for (const d of tokens) if (d.head === first.id && d !== noun && d !== last && !between.includes(d) && (d.id < start || d.id > first.id)) d.head = noun.id;
-      if (!/^(?:nsubj|i?obj|obl|nmod)$/.test(base(noun)) || [first, last].includes(tokens[noun.head - 1])) Object.assign(noun, {head: first.head, deprel: base(first) === 'xcomp' ? 'obj' : first.deprel});
-    }
-    // Shows a slow, though steady, recovery: nothing is joined to the verb.
-    if (base(noun) === 'conj' && tokens[noun.head - 1].upos === 'VERB' && noun.head < start && !tokens.some(d => d !== before && d.head === noun.head && base(d) === 'obj')) noun.deprel = 'obj';
     if (owned) Object.assign(before, {head: noun.id}, before.deprel !== 'nmod:poss' && {deprel: 'det'});
     for (const d of between) Object.assign(d, {head: last.id, deprel: /^(?:ADV|PART)$/.test(d.upos) ? 'advmod' : 'cc'});
     for (const d of [first, last]) Object.assign(d, {head: noun.id, deprel: 'amod', upos: 'ADJ', separateVerb: true});
@@ -337,7 +270,7 @@ function settleWay(tokens, text, listedParticle) {
     return noun && noun.id > next.id && (nominal.test(noun.upos) || noun.upos === 'ADJ') ? noun : null;
   };
   for (const t of tokens) {
-    const word = surface(t), next = tokens[t.id], before = tokens[t.id - 2], verb = tokens[t.head - 1], bare = !tokens.some(d => d.head === t.id && base(d) === 'advmod');
+    const word = surface(t), next = tokens[t.id], verb = tokens[t.head - 1], bare = !tokens.some(d => d.head === t.id && base(d) === 'advmod');
     if (word === 'way' && /^obl|^obj$/.test(t.deprel) && tokens.some(d => d.head === t.id && /^(?:all|whole)$/.test(surface(d))) && next) {
       const turns = direction.test(surface(next)) || spot.test(surface(next)), noun = placed(t) ?? (turns ? placed(next) : null);
       const opens = noun && tokens[noun === placed(t) ? t.id : next.id];
@@ -357,10 +290,7 @@ function settleWay(tokens, text, listedParticle) {
     if (!noun || t.fixedRepair || t.upos === 'NOUN') continue;
     if (t.deprel === 'advmod' && bare && (/^(?:far|halfway|midway|deep|high)$/.test(word) ||
         /^(?:right|straight)$/.test(word) && !/^(?:at|on|in|for|with|by)$/.test(how) && !/^(?:turn|bear|veer|swing)/.test(surface(verb ?? t))) &&
-        (verb === noun || noun.head === t.head || noun.head === t.id)) {
-      if (noun.head === t.id) noun.head = t.head;
-      if (verb !== noun) t.head = noun.id;
-    }
+        noun.head === t.id) noun.head = t.head;
     // The cabin is high above the valley: with a place behind it, how high is part of where.
     if (t.upos === 'ADJ' && bare && /^(?:far|deep|high|low|halfway|midway)$/.test(word) && noun.head === t.id && /^(?:above|below|under|beneath|beyond|in|inside|within|into|from|up|down|behind)$/.test(how) && tokens.some(d => d.head === t.id && base(d) === 'cop')) {
       for (const d of tokens) if (d.head === t.id && d !== noun) d.head = noun.id;
@@ -417,13 +347,6 @@ function settleLike(tokens) {
   for (const t of tokens) {
     // She was like, "Get out.": like opens what somebody said, and names no part of the clause.
     if (surface(t) === 'like' && tokens[t.id]?.form === ',' && /^["“]$/.test(tokens[t.id + 1]?.form ?? '')) {
-      const cop = tokens.find(d => d.head === t.id && base(d) === 'cop'), place = cop && base(t) === 'case' ? tokens[t.head - 1] : t;
-      if (cop && place) {
-        for (const d of tokens) if (d.head === t.id && d !== cop) d.head = cop.id;
-        Object.assign(cop, {head: place.head, deprel: place.deprel, upos: 'VERB'});
-        if (place !== t) Object.assign(place, {head: cop.id, deprel: 'parataxis'});
-        t.head = cop.id;
-      }
       Object.assign(t, {upos: 'INTJ', deprel: t.head ? 'discourse' : 'root'});
       continue;
     }
@@ -445,12 +368,6 @@ function settleLike(tokens) {
     if (!main || main.id > t.id || tokens.some(d => d.head === t.id && base(d) === 'nsubj' && d !== noun) || !there && (main.upos !== 'VERB' || linking.test(surface(main)) || be.test(surface(main)) || /^act/.test(surface(main)))) continue;
     const long = noun.time || /^(?:times|seconds|minutes|miles?|feet|foot|blocks?|yards|inches)$/.test(surface(noun));
     if (!there && !long && /^(?:talk|s[iau]ng|f(?:ight|ought)|work|walk|r[ua]n|sle(?:ep|pt)|cr(?:y|ied)|laugh|danc|behav|liv|sw[iau]m|stand|stood|sit|sat|fl(?:y|ew))/.test(surface(main))) continue;
-    if (noun.head === t.id) noun.head = t.head;
-    if (!there && base(noun) === 'obl') {
-      noun.deprel = !/^(?:t[ao][ko]|cost|spen[dt]|wast|need|ha[vsd]|los[et]|sav|g[eio]|want|miss)/.test(surface(main)) && long ? 'obl:unmarked' : 'obj';
-      const who = tokens.find(d => d.head === main.id && d.deprel === 'obj' && d.id > main.id && d.id < t.id);
-      if (who && noun.deprel === 'obj') who.deprel = 'iobj';
-    }
     Object.assign(t, {head: number.id, deprel: 'advmod', upos: 'ADV', separateVerb: true});
   }
 }
@@ -467,14 +384,10 @@ function settleSpan(tokens) {
     const particle = kids(verb).some(d => d.deprel === 'compound:prt');
     const own = kids(t);
     if (t.deprel === 'obl:unmarked' && !others.length) {
-      // This ship flies itself: with nothing else to act on, a thing acts on itself. I'll go myself, He came himself: a person's self says as often who does it, and nothing in the parse tells which, so it stays as the parser has it.
-      if (/^itself$/.test(surface(t)) && !own.length) t.deprel = 'obj';
-      else {
       // Got back Monday, was killed Friday: a day or a month by name says when. So does any time word after a verb that has its place or its passive already.
       const point = [t, ...own].some(d => d.upos === 'PROPN' && /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|christmas|easter)$/i.test(surface(d))) && !own.some(d => /^(?:det|nmod:poss)$/.test(base(d)));
       const settled = kids(verb).some(d => /:pass$/.test(d.deprel) || d.id > verb.id && d.id < t.id && /^(?:advmod|compound:prt|obl|xcomp)/.test(d.deprel));
       if (t.time && !point && !settled && nominal.test(t.upos) && spans.test(surface(verb)) && !particle && !own.some(d => /^(?:det|amod)$/.test(base(d)) && /^(?:every|each|this|that|these|those|last|next|other|same|following|previous)$/.test(surface(d)) || base(d) === 'acl')) t.deprel = 'obj';
-      }
     // He'll give in one day, I hope one day to write: one day and some day say when, whatever the verb.
     } else if (base(t) === 'obj' && t.time && nominal.test(t.upos) && !others.length && (particle || !spans.test(surface(verb))) &&
         own.some(d => /^(?:nummod|det)$/.test(base(d)) && d.id < t.id && /^(?:one|some|any)$/.test(surface(d))) && !own.some(c => /^(?:amod|nmod|acl|appos|case|obl)/.test(c.deprel))) t.deprel = 'obl:unmarked';
@@ -489,17 +402,6 @@ function settleGive(tokens, text) {
     if (verb.upos !== 'VERB') continue;
     // Bid him farewell, bade us goodnight: the parser takes these for adverbs, but they are what is given.
     for (const d of tokens) if (d.head === verb.id && /^(?:xcomp|advmod|obl:unmarked)$/.test(d.deprel) && /^(?:farewell|goodbye|goodnight|adieu|welcome)$/.test(surface(d))) Object.assign(d, {deprel: 'obj', upos: 'NOUN'});
-    // Call me Ishmael: no comma, no address.
-    const named = tokens.find(d => d.head === verb.id && d.deprel === 'vocative' && d.id > verb.id && makes.test(surface(verb)) && tokens.some(o => o.head === verb.id && o.deprel === 'obj' && o.id < d.id) && !/[,;:]/.test(text.slice(tokens[d.id - 2].end, d.start)));
-    if (named) named.deprel = 'xcomp';
-    // Carved the general a throne: one noun phrase does not have two articles, so the second article opens the second noun phrase.
-    for (const n of tokens.filter(d => d.head === verb.id && d.deprel === 'obj' && d.id > verb.id)) {
-      const [d1, d2] = tokens.filter(d => d.head === n.id && base(d) === 'det' && /^(?:an?|the|some|any|every|each|no)$/.test(surface(d)));
-      const m = d2 && tokens[d2.id - 2];
-      if (!m || m.head !== n.id || m.id <= d1.id || !/^(?:compound|amod|nmod)$/.test(base(m)) || !/^(?:NOUN|ADJ|PROPN)$/.test(m.upos) || /[,;:]/.test(text.slice(m.end, d2.start))) continue;
-      for (const x of tokens) if (x.head === n.id && x.id < m.id) x.head = m.id;
-      Object.assign(m, {head: verb.id, deprel: 'obj', upos: 'NOUN'});
-    }
     // Call me that: the parser can take the one who is called for who gets it.
     if (makes.test(surface(verb))) {
       const who = tokens.find(d => d.head === verb.id && d.deprel === 'iobj' && d.id > verb.id), what = who && tokens.find(d => d.head === verb.id && d.deprel === 'obj' && d.id > who.id && !tokens.some(c => c.head === d.id && /^(?:an?)$/.test(surface(c))));
@@ -534,39 +436,12 @@ function settleFor(tokens) {
   }
 }
 
-// Live here rent-free, ride it fare-free: the parser gives the halves of one hyphenated word two places. It is one adjective, where the whole stands.
-function settleHyphen(tokens) {
-  for (const hyphen of tokens) {
-    const x = tokens[hyphen.id - 2], y = tokens[hyphen.id];
-    if (!/^[-‐‑]$/.test(hyphen.form) || !x || !y || x.end !== hyphen.start || hyphen.end !== y.start || x.upos !== 'NOUN' || y.upos !== 'ADJ' || y.head === x.id && base(y) === 'conj') continue;
-    if (y.head === x.id) Object.assign(y, {head: x.head, deprel: x.deprel});
-    Object.assign(x, {head: y.id, deprel: 'compound'});
-    // Shipped the parcels duty-free: an adjective heads no noun phrase, so what stands before its first half is the object.
-    const lead = tokens.filter(d => (d.head === y.id || d.head === x.id) && d.id < x.id && /^(?:det|compound|amod|nmod:poss)$/.test(base(d))), noun = lead.findLast(d => d.upos === 'NOUN' && base(d) === 'compound');
-    if (noun && /^i?obj$/.test(base(y)) && tokens[y.head - 1]?.upos === 'VERB') {
-      for (const d of lead) if (d !== noun) d.head = noun.id;
-      Object.assign(noun, {head: y.head, deprel: y.deprel});
-      Object.assign(y, {head: y.head, deprel: 'advmod'});
-    }
-  }
-}
-
-// I'll judge both how they sing and how they dance: with a question word behind it, both opens the two clauses that and joins.
-function settleBoth(tokens) {
-  for (const t of tokens) {
-    const next = tokens[t.id];
-    if (surface(t) !== 'both' || !next || !/^(?:who|whom|what|which|where|when|why|how|whether|if)$/.test(surface(next)) ||
-        !tokens.some(d => d.id > next.id && base(d) === 'cc' && surface(d) === 'and')) continue;
-    Object.assign(t, {head: next.id, upos: 'CCONJ', deprel: 'cc:preconj'});
-  }
-}
-
 // Right behind the victim: what says how close a preposition is stands with it, wherever the parser hangs it.
 function settleDegree(tokens) {
   for (const t of tokens) {
     const next = tokens[t.id], noun = next && tokens[next.head - 1];
     if (t.upos === 'ADV' && base(t) === 'advmod' && limit.test(surface(t)) && !/^(?:not|even|only|all|more|about)$/.test(surface(t)) && next?.upos === 'ADP' && base(next) === 'case' &&
-        nominal.test(noun?.upos) && noun.id > next.id && t.head !== noun.id) t.head = noun.id;
+        nominal.test(noun?.upos) && noun.id > next.id && t.head !== noun.id) hang(tokens, t, noun, t.deprel);
   }
 }
 
@@ -575,24 +450,9 @@ function settleLeft(tokens) {
   for (const t of tokens) {
     // So where did the money come from?: where is still a place, and from says that it is where it began.
     const from = surface(t) === 'where' && t.deprel === 'advmod' && tokens.find(d => d.id > t.head && d.head === t.id && base(d) === 'case');
-    if (from) {
-      Object.assign(from, {head: t.head, deprel: 'dep'});
-      if (be.test(surface(tokens[t.head - 1]))) t.deprel = 'xcomp';
-    }
-    const aux = tokens[t.id], own = tokens.find(d => d.head === t.id && d.id < t.id && /^(?:what|which|whose)$/.test(surface(d)));
+    if (from) Object.assign(from, {head: t.head, deprel: 'dep'});
+    const own = tokens.find(d => d.head === t.id && d.id < t.id && /^(?:what|which|whose)$/.test(surface(d)));
     if (!/^(?:what|who|whom|which)$/.test(surface(t)) && !(own && t.upos === 'NOUN')) continue;
-    if (tokens.some(d => d.head === t.id && d.id < t.id && base(d) === 'case')) {
-      if (base(t) === 'obj') t.deprel = 'obl';
-      continue;
-    }
-    // What were they looking at?: with its auxiliary in front, the verb is no clause about them.
-    const asked = !own && aux?.upos === 'AUX' && base(aux) === 'aux' && tokens[aux.head - 1];
-    if (asked?.upos === 'VERB' && /^acl/.test(asked.deprel) && (asked.head === t.id || tokens[asked.head - 1].head === t.id && base(tokens[asked.head - 1]) === 'nsubj')) {
-      if (asked.head !== t.id) tokens[asked.head - 1].head = asked.id;
-      for (const d of tokens) if (d !== asked && d.head === t.id) d.head = asked.id;
-      Object.assign(asked, {head: t.head, deprel: t.deprel});
-      Object.assign(t, {head: asked.id, deprel: tokens.some(d => d.head === asked.id && /^i?obj$/.test(d.deprel)) ? 'obl' : 'obj'});
-    }
     const verb = tokens[t.head - 1], next = d => tokens[d.id];
     if (!verb || verb.id < t.id || !(/^(?:obl|obj)/.test(t.deprel) || t.deprel === 'nsubj' && tokens.some(d => d.id > t.id && d.head === verb.id && d.deprel === 'nsubj'))) continue;
     const left = tokens.find(d => d.id > verb.id && d.upos === 'ADP' && (d.head === t.id && base(d) === 'case' || d.head === verb.id && (base(d) === 'obl' || base(d) === 'advmod' && (t.deprel === 'obl' || surface(d) === 'by'))) &&
@@ -631,77 +491,6 @@ function settleShown(tokens, be_, neg, that) {
   return true;
 }
 
-// When he's up, Why is the boat here?, There's no one about: a place behind be is what be says of its subject, or where
-// somebody is. The parser hangs it on whatever stands near.
-function settlePlace(tokens) {
-  const ends = t => !tokens[t.id] || /^(?:PUNCT|CCONJ|SCONJ)$/.test(tokens[t.id].upos) || tokens[t.id].upos === 'ADV' && !spot.test(surface(tokens[t.id])) && base(tokens[t.id]) === 'advmod' || /^(?:when|because|again|now|today|tonight|yesterday|tomorrow|yet|already)$/.test(surface(tokens[t.id]));
-  for (const be_ of tokens) {
-    if (!be.test(surface(be_)) || base(be_) === 'aux') continue;
-    const before = tokens[be_.id - 2], next = tokens[be_.id];
-    const there = [before, next].find(t => t && surface(t) === 'there' && base(t) === 'expl');
-    if (there) {
-      const noun = tokens.find(t => t.id > be_.id && t.head === be_.id && base(t) === 'nsubj'), last = noun && tokens[noun.id];
-      if ((last?.upos === 'ADP' || last && surface(last) === 'about') && last.head === noun.id && ends(last) && !tokens.some(t => t.head === last.id)) Object.assign(last, {upos: 'ADV', head: be_.id, deprel: 'advmod'});
-      continue;
-    }
-    let at = be_.id;
-    if (tokens[at] && surface(tokens[at]) === "n't") at++;
-    const adverbs = () => { while (/^(?:ADV|PART)$/.test(tokens[at]?.upos) && !spot.test(surface(tokens[at]))) at++; };
-    const asks = !before || before.upos === 'PUNCT' || /^(?:and|but|so|why)$/.test(surface(before));
-    let who = before && base(before) === 'nsubj' && !(before.head !== be_.id && tokens[before.head - 1]?.id !== at + 1) && !/^(?:how|what|who|where)$/.test(surface(tokens[before.id - 2] ?? be_)) && be_.head !== before.head ? before : null;
-    if (!who && asks) {
-      // One phrase and no more: Is Tom here?, but not Is that you there?
-      let end = at;
-      while (/^(?:DET|ADJ|NUM)$/.test(tokens[end]?.upos) || tokens[end]?.deprel === 'nmod:poss' || /^(?:NOUN|PROPN)$/.test(tokens[end]?.upos) && /^(?:NOUN|PROPN)$/.test(tokens[end + 1]?.upos)) end++;
-      const noun = tokens[end];
-      if (!noun || !(/^(?:NOUN|PROPN)$/.test(noun.upos) || noun.upos === 'PRON' && end === at)) continue;
-      who = noun;
-      at = end + 1;
-      if (tokens[at] && surface(tokens[at]) === 'else') at++;
-    }
-    if (!who) continue;
-    const shut = at;
-    adverbs();
-    let place = tokens[at];
-    if (!place || !spot.test(surface(place)) || base(place) === 'case') continue;
-    // Back home is one place.
-    const whole = tokens[place.id];
-    if (whole && spot.test(surface(whole)) && whole.head === place.id && base(whole) === 'advmod') {
-      Object.assign(whole, {head: place.head, deprel: place.deprel});
-      for (const t of tokens) if (t.head === place.id && t.id < place.id) t.head = whole.id;
-      Object.assign(place, {head: whole.id, deprel: 'advmod'});
-      place = whole;
-    } else if (whole && place.head === whole.id && spot.test(surface(whole))) place = whole;
-    if (!ends(place) && base(tokens[place.id]) !== 'case' || be_.head === place.id && who.head === place.id) continue;
-    const group = [be_, who, place, ...asks && before && surface(before) === 'why' ? [before] : []];
-    const top = group.find(t => !group.includes(tokens[t.head - 1]));
-    if (who.id < be_.id) {
-      if (who.head !== place.id) hang(tokens, place, be_, 'xcomp');
-      else {
-        for (const t of tokens) if (t.head === be_.id && t !== place) t.head = place.id;
-        if (place.head === be_.id) Object.assign(place, {head: be_.head, deprel: be_.deprel});
-        Object.assign(be_, {head: place.id, deprel: 'cop', upos: 'AUX'});
-      }
-      continue;
-    }
-    // Are they all here?: the place can hang below what be has.
-    const {head, deprel} = top === place && tokens[place.head - 1] && under(tokens, place, be_) ? be_ : top;
-    // Is he right here?: what measures the place is no predicate of its own.
-    const measure = tokens[head - 1];
-    if (measure && measure.id > who.id && measure.id < place.id) {
-      for (const t of tokens) if (t.head === measure.id && t !== place) t.head = place.id;
-      Object.assign(place, {head: measure.head, deprel: measure.deprel});
-      Object.assign(measure, {head: place.id, deprel: 'advmod'});
-      for (const [t, name] of [[be_, 'cop'], [who, 'nsubj']]) Object.assign(t, {head: place.id, deprel: name});
-      be_.upos = 'AUX';
-      continue;
-    }
-    for (const t of tokens) if (!group.includes(t) && (t.head === be_.id || t.head === top.id && t.id > shut)) t.head = place.id;
-    Object.assign(place, {head, deprel: /^(?:cop|nsubj|discourse|advmod)$/.test(base(top)) ? 'root' : deprel});
-    for (const [t, name] of [[be_, 'cop'], [who, 'nsubj'], ...group.slice(3).map(t => [t, 'advmod'])]) Object.assign(t, {head: place.id, deprel: name});
-    be_.upos = 'AUX';
-  }
-}
 
 // Get 'em, 'tis: the parser takes the mark of a left-out sound for a word. It belongs to the word behind it.
 function settleElision(tokens) {
@@ -719,7 +508,7 @@ function settleElision(tokens) {
 // Unlike a dictionary idiom, each of these acts as one grammatical unit.
 function settleFixed(tokens, text, listedParticle) {
   const attach = (head, ...parts) => {
-    for (const t of parts) Object.assign(t, {head: head.id, deprel: 'fixed', fixedRepair: true});
+    for (const t of parts) hang(tokens, t, head, 'fixed'), t.fixedRepair = true;
   };
   // The clause that a question word opens behind no matter, whether the parser hangs it from matter or from what matter hangs from.
   const asked = (matter, wh) => {
@@ -739,9 +528,7 @@ function settleFixed(tokens, text, listedParticle) {
       const own = tokens.filter(d => d.id > next.id && (d.head === t.id || d.head === next.id) && d.upos !== 'PUNCT');
       const clause = next.head > next.id ? tokens[next.head - 1] : own.find(verbal) ?? own.find(d => be.test(surface(d)));
       const {head: outer, deprel} = next.head === t.id ? t : next;
-      if (clause && clause !== tokens[outer - 1]) Object.assign(clause, {head: outer, deprel}, clause.upos === 'AUX' && base(clause) === 'cop' && {upos: 'VERB'});
-      for (const d of tokens) if (clause && d !== t && d !== next && d !== clause && (d.head === t.id || d.head === next.id))
-        Object.assign(d, {head: clause.id}, surface(d) === 'there' && be.test(surface(clause)) && {upos: 'PRON', deprel: 'expl'});
+      if (clause && [t, next].some(d => under(tokens, clause, d))) Object.assign(clause, {head: outer, deprel});
       // How come?
       const above = clause?.id ?? outer;
       Object.assign(t, {head: above, deprel: above ? 'advmod' : 'root', upos: above ? 'ADV' : 'INTJ'});
@@ -753,15 +540,12 @@ function settleFixed(tokens, text, listedParticle) {
     } else if (/^(?:what|how)$/.test(word) && nextTo === 'about' && base(next) === 'case' && next.head > next.id && (t.head < t.id || under(tokens, t, tokens[next.head - 1])) &&
         /^(?:PUNCT|CCONJ|ADV)$/.test(tokens[t.id - 2]?.upos ?? 'PUNCT')) {
       // He's safe, but what about the money in the car?: without a verb, all of it is one question.
-      const noun = tokens[next.head - 1], so = tokens[t.id - 2];
+      const noun = tokens[next.head - 1];
       const inside = d => d === noun || !!d && /^(?:det|amod|nummod|compound|flat|fixed|nmod|case|cc|conj|advmod|appos)$/.test(base(d)) && !(base(d) === 'conj' && !nominal.test(d.upos)) && inside(tokens[d.head - 1]);
-      if (t.head > t.id || !noun.head) t.head = noun.head;
       let end = noun.id;
       while (tokens[end] && inside(tokens[end])) end++;
-      if (surface(so ?? t) === 'so') Object.assign(so, {upos: 'CCONJ', deprel: 'cc'});
-      Object.assign(t, {upos: 'INTJ', deprel: 'discourse'});
-      for (const d of tokens) if (d.id < t.id && d.head === noun.id) d.head = t.id;
       attach(t, ...tokens.slice(t.id, end));
+      Object.assign(t, {upos: 'INTJ', deprel: 'discourse'});
     } else if (word === 'or' && /^(?:something|anything|whatever|what)$/.test(nextTo) && next.deprel === 'conj' && (!after || /^(?:PUNCT|CCONJ|SCONJ)$/.test(after.upos)) &&
         (tokens[next.head - 1]?.upos === 'VERB' || base(tokens[next.head - 1] ?? t) === 'xcomp' && /ing$/i.test(tokens[next.head - 1].form))) {
       // Did you fall or something? But Eat or something bad will happen.
@@ -777,14 +561,6 @@ function settleFixed(tokens, text, listedParticle) {
       // No matter what you say, She dances no matter how tired she is: like however, it opens a clause and takes the part its question word plays in it.
       Object.assign(asked(next, after), {head: next.head, deprel: next.head ? 'advcl' : 'root'});
       attach(after, t, next);
-    } else if (word === 'in' && nextTo === 'case' && !(base(t) === 'mark' && base(next) === 'fixed' && next.head === t.id)) {
-      // Bring a coat in case it rains, In case you forget: with a clause right behind it, case is part of the word in, however the parser hangs them.
-      // But In case of fire, He won in case after case.
-      const who = after && tokens.find(d => d.id > next.id && /^(?:nsubj|expl)/.test(d.deprel) && (d === after || under(tokens, after, d))), clause = who && tokens[who.head - 1];
-      if (!clause || clause === t || clause === next) continue;
-      for (const d of kids(next)) d.head = clause.id;
-      Object.assign(t, {head: clause.id, deprel: 'mark', upos: 'SCONJ'});
-      attach(t, next);
     } else if (/^(?:time|moment|minute|second|instant)$/.test(word) && next.upos !== 'PUNCT') {
       // By the time we got there, The moment he saw her, Every time it rains: with a clause right behind it, such a time opens
       // the clause as when does. But I remember the moment he was born, and She waited for the moment he left.
@@ -808,13 +584,7 @@ function settleFixed(tokens, text, listedParticle) {
         // Lead one through two doors, prefer one to two.
         (after.deprel !== 'nummod' || t.deprel === 'nummod' && t.head === after.head) && (nextTo === 'through' || t.upos !== 'NUM' || after.head === t.id || t.deprel === 'nummod')) {
       // Chapters 3 through 8, Monday to Friday, two to three weeks: the range is one number.
-      const noun = t.deprel === 'nummod' && head?.id > after.id ? head : null;
-      // The parser may take that to for a preposition of the weeks.
-      if (noun?.deprel === 'obl' && !kids(noun).some(d => d !== next && base(d) === 'case'))
-        noun.deprel = noun.head > noun.id && !kids(tokens[noun.head - 1]).some(d => /^(?:nsubj|expl)/.test(d.deprel)) ? 'nsubj' : (noun.time || noun.head > noun.id) && !/^(?:tak|took|spen|need|ha[ds]|have|want)/.test(surface(tokens[noun.head - 1])) ? 'obl:unmarked' : 'obj';
       for (const d of [next, after]) Object.assign(d, {head: t.id, deprel: 'flat'});
-      const things = tokens[t.id - 2];
-      if (t.upos === 'NUM' && t.deprel !== 'nummod' && things?.upos === 'NOUN') Object.assign(t, {head: things.id, deprel: 'flat'});
     } else if (word === 'one' && nextTo === 'way' && third('or')) {
       // Pick one way or the other way.
       const last = tokens.slice(after.id).find(d => surface(d) !== 'the');
@@ -829,26 +599,12 @@ function settleFixed(tokens, text, listedParticle) {
       // Put it over there. In there may be called either.
       Object.assign(t, {upos: 'ADV', deprel: 'advmod'});
     } else if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
-      const object = tokens[next.head - 1];
-      if (object?.upos === 'ADJ' && object.head === t.id) {
-        // Next to impossible: almost impossible, not a place.
-        Object.assign(object, {head: t.head, deprel: 'xcomp'});
-        Object.assign(t, {head: object.id, deprel: 'advmod'});
-      } else if (object && /^(?:NOUN|PROPN|PRON|NUM)$/.test(object.upos) && object.id > next.id) {
-        // Next to the tree: the tree hung from next, and takes its place.
-        if (object.head === t.id) {
-          for (const d of tokens) if (d !== object && d !== next && d.head === t.id) d.head = object.id;
-          Object.assign(object, {head: t.head, deprel: base(t) === 'advmod' ? 'obl' : t.deprel});
-        }
-        Object.assign(t, {head: object.id, deprel: 'case', upos: 'ADP'});
-      }
       attach(t, next);
     } else if (word === 'up' && nextTo === 'to' && base(next) === 'case') {
       if (base(t) === 'case' && t.head === next.head) attach(t, next);
       else if (t.upos === 'ADJ' && tokens[next.head - 1]?.head === t.id && tokens.some(d => d.head === t.id && base(d) === 'cop')) {
         // Is she up to it? The complement is the entire prepositional phrase.
         const object = tokens[next.head - 1];
-        for (const d of tokens) if (d !== object && d.head === t.id) d.head = object.id;
         Object.assign(object, {head: t.head, deprel: t.deprel});
         Object.assign(t, {head: object.id, deprel: 'case', upos: 'ADP'});
         attach(t, next);
@@ -858,15 +614,8 @@ function settleFixed(tokens, text, listedParticle) {
       if (clause.head === t.id) Object.assign(clause, {head: t.head, deprel: 'advcl'});
       Object.assign(t, {head: clause.id, deprel: 'mark', upos: 'SCONJ'});
       attach(t, next);
-    } else if (word === 'ever' && nextTo === 'since' && base(t) === 'advmod' &&
-        (t.head === next.id || t.head === tokens[next.head - 1]?.head) && /^(?:mark|case)$/.test(base(next))) {
-      attach(next, t);
     } else if (word === 'all' && nextTo === 'right' && !/^(?:amod|compound|nsubj|obj)/.test(next.deprel) && /(?:^|[^\p{L}\d\s.…])\s*$/u.test(text.slice(0, t.start)) &&
         !tokens.some(d => d.head === next.id && (/^(?:cop|aux)/.test(d.deprel) || d.id < t.id && d.deprel === 'nsubj'))) {
-      // All right, let's go: set apart from the clause, it is said as okay is. She did all right is not.
-      if (next.head === t.id) Object.assign(next, {head: t.head, deprel: t.deprel});
-      // All right, everybody, listen.
-      for (const d of tokens) if (d.head === next.id && d.deprel === 'nsubj' && after?.form === ',') d.deprel = 'vocative';
       next.upos = 'INTJ';
       attach(next, t);
     } else if (word === 'all' && nextTo === 'right' && after?.form === ',' && base(t) === 'advmod' && next.deprel === 'advmod' && t.head === next.head) {
@@ -875,7 +624,6 @@ function settleFixed(tokens, text, listedParticle) {
         (after.head === t.id || base(after) === 'obl' && (after.head === t.head || after.head === head?.head && base(t) === 'flat')) &&
         (nominal.test(t.upos) || t.upos === 'ADV' || t.upos === 'ADJ') &&
         !tokens.some(d => (d.head === t.id || d.head === after.id) && /^(?:amod|det|nummod)$/.test(base(d)))) {
-      if (base(t) === 'flat' && after.head === head.head) t.head = after.head;
       Object.assign(t, {upos: 'ADV', deprel: t.head ? 'advmod' : 'root'});
       attach(t, next, after);
     } else if (word === 'first' && nextTo === 'of' && third('all') && t.upos === 'ADV' && next.head === after.id && after.head === t.id) {
@@ -887,7 +635,6 @@ function settleFixed(tokens, text, listedParticle) {
       attach(t, next, after);
     } else if (word === 'upside' && nextTo === 'down' && t.upos === 'ADV' &&
         (t.head === next.id || t.head === next.head) && /^(?:advmod|compound:prt)$/.test(next.deprel)) {
-      if (t.head === next.id) Object.assign(t, {head: next.head, deprel: 'advmod'});
       attach(t, next);
     } else if (/^(?:kind|sort)$/.test(word) && nextTo === 'of' && head === after && head?.upos === 'VERB' &&
         (base(next) === 'fixed' && !tokens.some(d => d.head === t.id && /^(?:det|amod|nmod:poss)$/.test(d.deprel)) ||
@@ -909,15 +656,10 @@ function settleFixed(tokens, text, listedParticle) {
       attach(next, t);
     } else if (nextTo === 'the' && after && /^(?:hell|heck|fuck)$/.test(surface(after)) && /^(?:obj|compound)$/.test(base(after))) {
       // Get the hell out, Sit the fuck down: it only swears between a verb and where to. But one can scare the hell out of somebody.
-      const part = tokens[after.id], where = tokens[part?.head - 1], verb = tokens[(after.head === part?.id ? part : after).head - 1];
+      const part = tokens[after.id], verb = tokens[(after.head === part?.id ? part : after).head - 1];
       if (!part || verb?.upos !== 'VERB' || !spaced(text, next, after) || !spaced(text, after, part) || !(/^(?:ADV|ADP)$/.test(part.upos) || direction.test(surface(part))) ||
           surface(tokens[part.id] ?? part) === 'of' && !/^(?:get|gets|getting|got|go|goes|going|went|gone|come|came|coming|stay|move)$/.test(surface(verb))) continue;
-      if (verb === t) {
-        // Get the fuck off me.
-        if (base(part) === 'case' && base(where) === 'obj') where.deprel = 'obl';
-        if (part.head === t.id && direction.test(surface(part))) part.deprel = 'compound:prt';
-        attach(t, next, after);
-      } else if (t.head === verb.id && part.head === verb.id) attach(part, next, after);
+      if (verb === t) attach(t, next, after);
     }
   }
 }
@@ -1025,23 +767,10 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         Object.assign(aux, {head, deprel: head ? 'parataxis' : 'root'});
         Object.assign(neg, {head: aux.id, deprel: 'advmod'});
         Object.assign(who, {upos: 'PRON', head: aux.id, deprel: surface(who) === 'there' ? 'expl' : 'nsubj'});
-      } else if ((!before || before.end <= prefix || /^[.!?]$/.test(before.form)) && be.test(surface(aux)) && after &&
-          !/^(?:PUNCT|ADP)$/.test(after.upos) && !/^(?:nsubj|expl)/.test(who.deprel) && surface(who) !== 'there') {
-        const predicate = tokens[aux.head - 1] ?? tokens.find(d => d.id > who.id && /^(?:nsubj|obj)$/.test(d.deprel) && (d.head === aux.id || d.head === neg.id));
-        if (!predicate || predicate.id <= who.id || predicate.upos === 'VERB') continue;
-        const root = tokens.find(d => d.deprel === 'root');
-        if (root === aux || root === neg || predicate.head === aux.id || predicate.head === neg.id) {
-          Object.assign(predicate, {head: 0, deprel: 'root'});
-        }
-        Object.assign(aux, {head: predicate.id, deprel: 'cop'});
-        Object.assign(neg, {head: predicate.id, deprel: 'advmod'});
-        Object.assign(who, {upos: 'PRON', head: predicate.id, deprel: 'nsubj'});
       }
     }
     // He's not like that, In case you wonder: a preposition is the case of the noun behind it.
     for (const t of tokens) {
-      // He told me himself: the one who told, not what was told.
-      if (base(t) === 'iobj' && /sel(?:f|ves)$/.test(surface(t)) && tokens.some(d => d.id < t.id && d.head === t.head && base(d) === 'iobj')) t.deprel = 'obl:unmarked';
       const behind = base(t) === 'mark' && tokens.find(d => d.id > t.id && d.head === t.head && /^(?:obl|nmod)$/.test(d.deprel));
       if (behind && tokens.slice(t.id, behind.id - 1).every(d => d.head === behind.id && base(d) !== 'case')) Object.assign(t, { head: behind.id, deprel: 'case' });
       const noun = t.upos === 'ADP' && tokens.find(d => d.head === t.id && base(d) === 'obj' && d.id > t.id);
@@ -1056,26 +785,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const [question, the, verb, subject] = [t.id - 3, t.id - 2, t.id, t.id + 1].map(i => tokens[i]);
       if (!question || !/^(?:who|what|which|where|when|why|how)$/.test(surface(question)) || surface(the) !== 'the' || the.head !== t.id) continue;
       const swears = /^(?:hell|heck|fuck)$/.test(surface(t));
-      if (t.deprel === 'nsubj' && t.head !== question.id && /^(?:who|what|which)$/.test(surface(question)) && /^(?:hell|heck|fuck|devil|deuce|dickens)$/.test(surface(t)) &&
-          !tokens.some(d => d !== t && d !== question && d.head === t.head && d.deprel === 'nsubj')) {
-        // With no other subject, the question word is the subject.
-        Object.assign(question, { head: t.head, deprel: 'nsubj' });
-      } else if (!swears && !(verb?.upos === 'AUX' && subject && (subject.deprel === 'nsubj' || subject.head > t.id && tokens[subject.head - 1]?.deprel === 'nsubj'))) continue;
-      if (question.head === t.id) Object.assign(question, { head: t.head, deprel: t.deprel });
-      Object.assign(t, { head: question.id, deprel: 'flat' });
-      // What the hell is this place? asks what the place is, as What is this place? does.
-      const asked = tokens[question.head - 1];
-      if (swears && /^(?:nsubj|det)/.test(question.deprel) && be.test(surface(verb ?? t)) && nominal.test(asked?.upos) && asked.id > verb.id &&
-          !tokens.some(d => d.head === asked.id && d.deprel === 'case' && d.upos === 'ADP' && d.id < asked.id)) {
-        Object.assign(question, { head: asked.head, deprel: asked.deprel });
-        Object.assign(asked, { head: question.id, deprel: 'nsubj' });
-        Object.assign(verb, { head: question.id, deprel: 'cop' });
-      }
-    }
-    // The dog next door barks: before the verb it tells which dog.
-    for (const t of tokens) {
-      const next = tokens[t.id - 2], noun = tokens[t.id - 3];
-      if (surface(t) === 'door' && next && surface(next) === 'next' && next.head === t.id && noun?.upos === 'NOUN' && base(noun) === 'nsubj' && noun.head > t.id && (t.deprel === 'obl:unmarked' && noun.head === t.head || t.deprel === 'nmod' && t.head === noun.id)) Object.assign(t, {head: noun.id, deprel: 'flat'});
+      if (!swears && !(verb?.upos === 'AUX' && subject && (subject.deprel === 'nsubj' || subject.head > t.id && tokens[subject.head - 1]?.deprel === 'nsubj'))) continue;
+      hang(tokens, t, question, 'flat');
     }
     // At the gate last night: a time without a preposition is said of the verb, whatever noun stands before it.
     for (const t of tokens) if (t.deprel === 'nmod:unmarked' && t.time && t.upos === 'NOUN' && tokens[t.head - 1].id < t.id && tokens.some(d => d.head === t.id && d.id < t.id && /^(?:last|next|this|that|every|each|all|yesterday|tomorrow)$/.test(surface(d))) && !/^(?:PRON|PROPN|NUM)$/.test(tokens[t.head - 1].upos)) t.deprel = 'obl:unmarked';
@@ -1089,14 +800,11 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     settleWay(tokens, text, listedParticle);
     settleAdjacent(tokens, text, listedParticle);
     settleFixed(tokens, text, listedParticle);
-    settlePlace(tokens);
     settleLeft(tokens);
     settleSpan(tokens);
     settleGive(tokens, text);
     settleFor(tokens);
-    settleBoth(tokens);
     settleDegree(tokens);
-    settleHyphen(tokens);
     // No two words may hang from each other below, where phrases are gathered from the top down.
     for (const t of tokens) if (under(tokens, t, t)) {
       const root = tokens.find(d => !d.head);
@@ -1135,7 +843,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
           !/^(?:here|there)$/.test(word) && kids(t).some(d => d.deprel === 'advmod');
       }
       // Either tea or milk, but both what they did and how.
-      if (t.deprel === 'cc:preconj') return before && kids(head).some(d => d.deprel === 'conj' && joins(head, d));
+      // She knows both where he went and why: a clause stands between the two.
+      if (t.deprel === 'cc:preconj') return before && kids(head).some(d => d.deprel === 'conj' && joins(head, d) && tokens.slice(head.id, d.id).every(v => under(tokens, v, head)));
       if (t.deprel === 'nmod:desc') return before;
       if (t.deprel === 'compound:prt') return !before && /^(?:ADJ|ADV)$/.test(head.upos);
       if (t.deprel === 'obl:unmarked') return before && /^(?:ADJ|ADV)$/.test(head.upos);
