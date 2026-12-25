@@ -204,6 +204,10 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   const nextDoor = (...rows) => settle(...rows,['next','ADJ','amod',rows.length === 2 ? 2 : 5],['door','NOUN',rows.length === 2 ? 'nmod' : 'obl',2]).map(t => t.deprel).slice(-3);
   assert.deepEqual(nextDoor(['The','DET','det',2],['man','NOUN','root',0]), ['root','amod','flat']);
   assert.deepEqual(nextDoor(['They','PRON','nsubj',2],['move','VERB','root',0],['in','ADV','case',5]), ['compound:prt','amod','obl:unmarked']);
+  // Snore a minute, but Take a minute. Kiss her a second time, but Give her a minute.
+  const lasting = (verb, det, noun, ...more) => settle([verb,'VERB','root',0],...more,[det,'DET','det',more.length+3],[noun,'NOUN','obj',1]).at(-1).deprel, her = ['her','PRON','obj',1];
+  assert.deepEqual([lasting('Snore','a','minute'),lasting('Take','a','minute'),lasting('Snore','the','minute'),lasting('Kiss','another','time',her),lasting('Give','a','minute',her)],
+    ['obl:unmarked','obj','obj','obl:unmarked','obj']);
 }
 Object.assign(conversation.entries, {'king|noun':['국왕'], 'duke|noun':['공작'], 'cabinet|noun':['내각'],
   'rose|noun':['장미'], 'minister|noun':['장관'], 'patient|adj':['참을성 있는'], 'urgent|adj':['긴급한'],

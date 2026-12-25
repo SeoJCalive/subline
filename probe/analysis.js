@@ -1424,6 +1424,33 @@
       (particle.test(word(v.form)) || v.deprel === 'obl' && kids(v).some(d => d.deprel === 'case')));
   }
 
+  // An amount of time is what one waits, sleeps or tries. Only these do something to it, or give it to somebody.
+  const holdsTime = /^(?:add|allow|allot|book|borrow|buy|celebrate|charge|choose|cost|count|cut|deserve|devote|do|earn|enjoy|extend|fill|find|forget|gain|get|give|grant|hate|have|include|invest|keep|kill|leave|lend|like|lose|love|make|mean|miss|name|need|offer|owe|own|pass|pay|pick|plan|promise|propose|recommend|remember|request|require|reserve|ruin|sacrifice|save|say|schedule|sell|serve|set|share|shave|skip|spare|spend|spoil|steal|suggest|survive|take|total|trade|use|want|waste|win)$/;
+  // One more time counts how often, and there is less to do to that.
+  const holdsTurn = /^(?:count|enjoy|forget|hate|have|like|love|mean|miss|need|remember|want)$/;
+  const givesTime = /^(?:allow|ask|bring|buy|charge|cost|deny|earn|find|get|give|grant|leave|lend|loan|offer|owe|pay|promise|save|sell|show|spare|take|tell|win|wish)$/;
+  const amountOf = /^(?:an?|one|another|all|half|every|each|whole|entire|full|single|solid|straight|long|few|couple|several|many|more|next|last|first|second|third|fourth|fifth|final|extra|little)$/;
+  function measures(tokens, t, dictionary) {
+    const kids = v => tokens.filter(d => d.head === v.id), verb = tokens[t.head - 1], own = kids(t).filter(v => v.upos !== 'PUNCT');
+    if (t.deprel !== 'obj' || t.upos !== 'NOUN' || verb?.upos !== 'VERB' || verb.id > t.id || be.test(word(verb.form)) || clitic.test(word(verb.form)) || !t.time && !/^(?:minutes|while|life|lives|times?)$/.test(word(t.form))) return false;
+    const before = own.filter(v => v.id < t.id), often = /^(?:this|that|one|another|each|every|next|last|first|second|third|fourth|fifth|final)$/;
+    const turn = word(t.form) === 'times' || word(t.form) === 'time' && before.some(v => often.test(word(v.form)));
+    // The time of my life, a day without war and a day that nobody forgets are more than an amount.
+    if (own.some(v => v.id > t.id && (/^(?:acl|appos|conj)/.test(v.deprel) || v.deprel === 'nmod' && kids(v).some(d => /^(?:of|with|without|like)$/.test(word(d.form))))) || word(tokens[t.id]?.form ?? '') === 'away') return false;
+    const amount = before.some(v => v.upos === 'NUM' || amountOf.test(word(v.form)) || turn) &&
+      before.every(v => v.upos !== 'ADJ' || amountOf.test(word(v.form)));
+    if (!amount) return false;
+    const roots = [word(verb.form), headword(verb.form, 'verb'), ...dictionary.roots.get(word(verb.form)) || []];
+    const others = kids(verb).filter(v => v !== t && /^i?obj$/.test(v.deprel));
+    // What did you throw out this time? I told you a million times.
+    if (others.length) return turn && !!before.length || !others.some(v => v.id > verb.id) || !roots.some(root => givesTime.test(root));
+    // She'll have to give in one day: this verb takes nothing behind its particle.
+    const part = kids(verb).find(v => v.id === verb.id + 1 && particle.test(word(v.form)));
+    const listed = part && roots.flatMap(root => dictionary.heads.get(root)?.get(word(part.form)) ?? []).filter(e => e.words.length === 2);
+    if (listed?.length && listed.every(e => e.valency === 'no-object')) return true;
+    return !roots.some(root => (turn ? holdsTurn : holdsTime).test(root) || /^(?:live|lead)$/.test(root) && /^li(?:fe|ves)$/.test(word(t.form)));
+  }
+
   // On the TV may be a place, and so the parser wavers between Turn on / the TV and Turn / on the TV, and between
   // turned / down a road and turned down / a road. The dictionary says which particles a verb takes, and the verb and
   // the kind of the noun whether this is one.
@@ -1482,6 +1509,9 @@
       }
       // Back in a minute tells when, and back in the bath where.
       if (/^(?:NOUN|PROPN|NUM)$/.test(t.upos) && (t.upos === 'NUM' || clock.test(word(t.form)) || ofKind(t, 'time') || t.upos === 'PROPN' && nlp(t.form).has('#Date'))) t.time = true;
+      if (measures(tokens, t, dictionary)) t.deprel = 'obl:unmarked';
+      // You've wasted the whole morning: nobody wastes without wasting something.
+      else if (t.time && t.deprel === 'obl:unmarked' && t.head < t.id && /^(?:spend|waste)$/.test(headword(tokens[t.head - 1].form, 'verb')) && !tokens.some(v => v.head === t.head && v !== t && /^(?:i?obj|nsubj:pass|aux:pass)$/.test(v.deprel)) && !/^acl/.test(tokens[t.head - 1].deprel)) t.deprel = 'obj';
       if (form === 'used' && t.upos === 'VERB') t.employed = employed(tokens, t, noun => ofKind(noun, 'time'));
       settleFelt(tokens, t);
       settleAsked(tokens, t);
