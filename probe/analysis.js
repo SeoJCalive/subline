@@ -599,8 +599,6 @@
       && (/^[!?]/.test(tokens.at(-1).form) || tokens.some(v => /^your(?:self|selves)?$/.test(word(v.form)))
         || /^every/.test(word(s.form)) && kids(tokens, t).some(v => /^(?:obj|compound:prt|xcomp)$/.test(v.deprel)));
     const settled = new Map();
-    // The name of the verb group that ends at each place, for the verb that fillers set apart from it.
-    const ended = new Map();
     // Nobody is told to want something: Just want to talk leaves out its I. For others what stands behind them tells,
     // Just hope he's okay and Just miss her, but Just think about it and Never miss a train.
     const states = (t, tokens) => {
@@ -717,12 +715,12 @@
       if (single && t.deprel === 'discourse' && t.upos === 'VERB' && !t.heard && next?.form === ',' && headword(t.form, 'verb') === word(t.form) && !progressive(t) && !/^(?:say|see|look|listen|wait|damn|bless|thank|fuck|screw)$/.test(word(t.form)) &&
           tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|CCONJ)$/.test(v.upos)) && tokens.some(v => v.id > t.id && /^nsubj|^expl/.test(v.deprel))) return 'imperative';
       if (single && t.deprel === 'discourse' && !kids(tokens, t).some(v => /^nsubj/.test(v.deprel))) return;
-      // We could, like, leave and We can just, like, chill: fillers set a verb apart from its modal, which still names the tense.
-      if (single && t.upos === 'VERB' && /^(?:imperative|simple-(?:present|past))$/.test(label) && headword(t.form, 'verb') === word(t.form) && !kids(tokens, t).some(v => /^(?:nsubj|expl|mark)/.test(v.deprel))) {
-        let k = t.id - 2;
-        const fillers = [];
-        while (k >= 0 && /^(?:ADV|INTJ|PUNCT)$/.test(tokens[k].upos)) fillers.push(tokens[k--]);
-        const shared = k >= 0 && fillers.some(v => v.upos === 'INTJ') && ended.get(tokens[k].end);
+      // We could just, like, chill and He might, you know, stay: what stands between commas sets a verb apart from its modal, which still
+      // names the tense. The parser can hang the verb from nothing: If I can, um, find it.
+      if (ranges.length === 1 && t.upos === 'VERB' && /^(?:imperative|simple-(?:present|past))$/.test(label) && headword(t.form, 'verb') === word(t.form)) {
+        const behind = tokens.slice(0, t.id - 1).findLast(v => !/^(?:ADV|PART)$/.test(v.upos)), helped = behind?.form === ',' && kids(tokens, t).some(v => (auxiliary(v) || v.deprel === 'mark') && v.id < t.id);
+        const lead = helped ? t : /^(?:INTJ|PUNCT)$/.test(behind?.upos) && tokens.slice(0, t.id - 1).findLast(v => !/^(?:ADV|PART|INTJ|PUNCT)$/.test(v.upos));
+        const shared = lead && (helped || tokens.slice(lead.id, t.id - 1).some(v => v.upos === 'INTJ') && !kids(tokens, t).some(v => /^(?:nsubj|expl|mark)/.test(v.deprel))) && named(lead, tokens);
         if (/^(?:simple-future|modal-infinitive|to-infinitive)$/.test(shared)) return shared;
       }
       // I'd rather die than surrender: what is left of the verb behind than is plain.
@@ -903,7 +901,6 @@
       else if (form === 'imperative' && denies(t, tokens) && word(tokens[t.id - 2]?.form ?? '') !== 'please' && !leads(tokens[t.head - 1], tokens) && unsure(tokens[t.head - 1], tokens)) form = 'simple-present';
       else if (form === 'imperative' && t?.upos === 'VERB' && word(t.form) !== 'feel' && !/^(?:please|then|do)$/.test(word(tokens[t.id - 2]?.form ?? '')) && states(t, tokens)) form = 'simple-present';
       settled.set(t, form);
-      ended.set(ranges.at(-1)[1], form);
       return form;
     };
     // When was the last time you heard from her?: was asks, and heard belongs to another clause.
@@ -944,6 +941,9 @@
       const {token: a, tokens} = at.get(term.start) ?? {}, verb = auxiliary(a) && tokens[a.head - 1];
       if (verb?.upos !== 'VERB' && word(verb?.form ?? '') !== 'dare' && !(a?.deprel === 'aux' && kids(tokens, verb).some(v => v.deprel === 'cop' && /^be(?:en)?$/.test(word(v.form)) && v.id > a.id))) return;
       const own = kids(tokens, verb).filter(v => v.id < verb.id), subject = own.find(v => /^(?:nsubj|expl)/.test(v.deprel) && v.id > a.id);
+      // She's, like, crying, He has, of course, lied: what stands between two commas ends no verb.
+      const rest = own.find(v => auxiliary(v) && v.id > a.id) ?? verb, plain = v => /^(?:ADV|PART)$/.test(v.upos);
+      if (!subject && (be.test(term.word) || have.test(term.word)) && a.id < rest.id && tokens.slice(a.id).find(v => !plain(v)).form === ',' && tokens.slice(0, rest.id - 1).findLast(v => !plain(v)).form === ',') return rest.start;
       // The point is you never knew, Is that why you ran?: this be stands between two clauses.
       if (!subject || own.some(v => v !== subject && /^nsubj/.test(v.deprel) && !(v.id === a.id - 1 && /^(?:who|what)$/.test(word(v.form))) && !/^(?:size|age|height|length|weight|width)$/.test(word(v.form)) || v.id > a.id && /^(?:why|how|when|where)$/.test(word(v.form)))
         || tokens.slice(a.id).find(v => /^(?:nsubj|expl)/.test(v.deprel)) !== subject) return;
@@ -1019,7 +1019,7 @@
           k++;
         }
         const next = terms[k];
-        if (subject && next && gap(terms[k - 1], next) && (resume || !evidence || evidence.linked(first, next))) {
+        if (subject && next && (resume || gap(terms[k - 1], next)) && (resume || !evidence || evidence.linked(first, next))) {
           // In colloquial wh-questions 's can stand for do-support.
           if (first.suffix === "'s" && base(next) && !participle(next)) first.word = 'does';
           // What'd you rather have?
@@ -1440,7 +1440,7 @@
     if (isBe(aux)) {
       const between = tokens.slice(aux.id, t.id - 1), subject = own.find(v => /^nsubj/.test(v.deprel) && v.start < t.start);
       // That's like flying, Is that why you ran?: this be has a clause of its own.
-      if (between.some(v => /^(?:like|why|how|when|where)$/.test(word(v.form)))) {
+      if (between.some(v => v.upos !== 'INTJ' && /^(?:like|why|how|when|where)$/.test(word(v.form)))) {
         const like = between.find(v => word(v.form) === 'like');
         if (like && /ing$/.test(form)) {
           Object.assign(hang(tokens, like, t), {upos: 'SCONJ', deprel: 'mark'});
