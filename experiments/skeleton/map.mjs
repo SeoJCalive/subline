@@ -611,6 +611,11 @@ function settleFixed(tokens, text, listedParticle) {
     } else if (/^(?:here|there)$/.test(nextTo) && next.upos === 'ADV' && localDirection.test(word) && word !== 'in' && base(t) === 'case' && t.head === next.id) {
       // Put it over there. In there may be called either.
       Object.assign(t, {upos: 'ADV', deprel: 'advmod'});
+    } else if (word === 'next' && nextTo === 'to' && after && (after.upos === 'ADJ' && after.head < after.id || /^(?:nothing|zero)$/.test(surface(after)))) {
+      // Next to impossible, next to nothing: almost, and no place.
+      if (after.deprel === 'obl') after.deprel = linking.test(surface(tokens[after.head - 1])) ? 'xcomp' : 'obj';
+      Object.assign(t, {upos: 'ADV', head: after.id, deprel: 'advmod'});
+      attach(t, next);
     } else if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
       attach(t, next);
     } else if (word === 'up' && nextTo === 'to' && base(next) === 'case') {
@@ -859,7 +864,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         // just a scratch, almost there, out here. The rest speaks of the sentence: It's probably him, Surely another came.
         if (!nominal.test(head.upos) && !direction.test(surface(head)) && !/^(?:where|when|why|how|just)$/.test(surface(head)) && !spot.test(surface(head))) return true;
         // Once upon a time, once a week. But He was once a king speaks of him.
-        return limit.test(word) || word === 'no' && surface(tokens[t.id] ?? t) === 'more' || /^(?:any|no|some)where$/.test(word) && surface(tokens[t.id] ?? t) === 'near' || word === 'really' && t.id < head.id && kids(head).some(d => base(d) === 'cop' && d.id < t.id) || word === 'like' && head.upos === 'NUM' || direction.test(word) || kids(t).some(d => surface(d) === 'than' && base(d) === 'fixed') || word === 'once' && !kids(head).some(d => base(d) === 'cop') || word === 'so' && nominal.test(head.upos) && !/^(?:PUNCT|CCONJ)$/.test(tokens[t.id - 2]?.upos ?? 'PUNCT') ||
+        return limit.test(word) || word === 'no' && surface(tokens[t.id] ?? t) === 'more' || /^(?:any|no|some)where$/.test(word) && surface(tokens[t.id] ?? t) === 'near' || word === 'really' && t.id < head.id && kids(head).some(d => base(d) === 'cop' && d.id < t.id) || word === 'like' && head.upos === 'NUM' || direction.test(word) || kids(t).some(d => /^(?:than|to)$/.test(surface(d)) && base(d) === 'fixed') || word === 'once' && !kids(head).some(d => base(d) === 'cop') || word === 'so' && nominal.test(head.upos) && !/^(?:PUNCT|CCONJ)$/.test(tokens[t.id - 2]?.upos ?? 'PUNCT') ||
           !/^(?:here|there)$/.test(word) && kids(t).some(d => d.deprel === 'advmod');
       }
       // Either tea or milk, but both what they did and how.

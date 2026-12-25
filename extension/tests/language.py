@@ -1934,6 +1934,8 @@ def check_grammar(ui):
         ('We bought a do-it-yourself kit.', '', [('role', 'subject', 'We', None), ('form', 'simple-past', 'bought', None), ('role', 'object', 'a do-it-yourself kit', None)]),
         ("I'm gonna get cleaned up, call my lawyer.", '', [('role', 'subject', 'I', None), ('form', 'simple-future', "'m gonna get cleaned up", None), ('form', 'simple-future', 'call', None), ('role', 'object', 'my lawyer', None)]),
         ('She left shortly after the music stopped.', '', [('role', 'subject', 'She', None), ('form', 'simple-past', 'left', None), ('role', 'subject', 'the music', None), ('form', 'simple-past', 'stopped', None)]),
+        ('Not to mention the paperwork.', '', [('form', 'to-infinitive', 'Not to mention', None), ('role', 'object', 'the paperwork', None)]),
+        ('That lock is next to useless.', '', [('role', 'subject', 'That lock', None), ('form', 'simple-present', 'is', None), ('role', 'complement', 'next to useless', None)]),
         ('He got fried chicken.', '', [('role', 'subject', 'He', None), ('form', 'simple-past', 'got', None), ('role', 'object', 'fried chicken', None)]),
         ('You coward, he left!', '', [('role', 'subject', 'he', None), ('form', 'simple-past', 'left', None)]),
         ('You cook, he left.', '', [('role', 'subject', 'You', None), ('form', 'simple-present', 'cook', None), ('role', 'subject', 'he', None), ('form', 'simple-past', 'left', None)]),

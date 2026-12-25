@@ -2362,6 +2362,16 @@
         Object.assign(is, {upos: 'VERB', head: t.id, deprel: 'acl:relcl'});
         Object.assign(last, {head: t.id, deprel: 'case', upos: 'ADP'});
       }
+      // Not to mention the cost: the parser takes it for a conjunction, but the cost is what is not mentioned.
+      for (const not of tokens) {
+        const [to, verb] = tokens.slice(not.id, not.id + 2), noun = tokens[not.head - 1];
+        if (word(not.form) !== 'not' || word(to?.form ?? '') !== 'to' || word(verb?.form ?? '') !== 'mention' || verb.head !== not.id || !(noun?.id > verb.id) || !/^(?:NOUN|PROPN|PRON|NUM)$/.test(noun.upos)) continue;
+        for (const v of kids(noun)) if (v.id < not.id || /^(?:punct|vocative)$/.test(v.deprel)) v.head = verb.id;
+        Object.assign(verb, {upos: 'VERB', head: noun.head, deprel: noun.head ? 'advcl' : 'root'});
+        Object.assign(to, {head: verb.id, deprel: 'mark'});
+        Object.assign(not, {head: verb.id, deprel: 'advmod'});
+        Object.assign(noun, {head: verb.id, deprel: 'obj'});
+      }
       // Building a nest takes weeks: what one builds has no place behind a noun.
       for (const t of tokens) if (t.upos === 'NOUN' && t.deprel === 'csubj' && /ing$/i.test(t.form)) t.upos = 'VERB';
       // You've met him, haven't you?: this have asks again with the verb in front of the comma. He has a car, hasn't he? has a have of its own.
