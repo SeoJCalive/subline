@@ -513,6 +513,21 @@ function settleFixed(tokens, text, listedParticle) {
     } else if (word === 'why' && nextTo === 'not' && head?.id > next.id && next.head === head.id && !kids(head).some(d => /^(?:nsubj|expl|csubj)/.test(d.deprel))) {
       // Why not ask her? But I know why not everyone came.
       attach(t, next);
+    } else if (/^(?:time|moment|minute|second|instant)$/.test(word) && next.upos !== 'PUNCT') {
+      // By the time we got there, The moment he saw her, Every time it rains: with a clause right behind it, such a time opens
+      // the clause as when does. But I remember the moment he was born, and She waited for the moment he left.
+      const lead = tokens[t.id - (/^(?:very|exact|single)$/.test(surface(tokens[t.id - 2] ?? t)) ? 3 : 2)], by = lead && tokens[lead.id - 2];
+      const each = word === 'time' && lead && /^(?:every|each|any|next)$/.test(surface(lead));
+      const until = word === 'time' && lead && surface(lead) === 'the' && by && surface(by) === 'by';
+      // Whoever stands right behind the time does something in that clause, wherever the parser hangs it.
+      const who = tokens.find(d => d.id > t.id && /^(?:nsubj|expl)/.test(d.deprel) && (d === next || under(tokens, next, d))), clause = who && tokens[who.head - 1];
+      if (!clause || clause.id < who.id || !until && clause === head && base(head) !== 'advcl' || surface(next) === 'that' && base(next) !== 'det' || !(each || until || word !== 'time' && lead && surface(lead) === 'the') ||
+          !until && kids(t).some(d => base(d) === 'case') || !each && !until && !/^(?:obl|advmod|nmod:unmarked)/.test(t.deprel)) continue;
+      const opens = until ? by : lead;
+      if (clause.head === t.id) Object.assign(clause, {head: t.head, deprel: t.head ? 'advcl' : 'root'});
+      for (const d of kids(t)) if (d.id > t.id) d.head = clause.id;
+      Object.assign(opens, {head: clause.id, deprel: 'mark', upos: 'SCONJ'});
+      attach(opens, ...tokens.slice(opens.id, t.id));
     } else if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
       const object = tokens[next.head - 1];
       if (object?.upos === 'ADJ' && object.head === t.id) {
