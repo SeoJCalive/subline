@@ -1160,8 +1160,17 @@ async function integration() {
     [['subject', 'it'], ['object', 'the morning']]);
   assert.deepEqual(timed("She'll give in one morning.", [['She', 'PRON', 4, 'nsubj'], ["'ll", 'AUX', 4, 'aux'], ['give', 'VERB', 0, 'root'], ['in', 'ADP', 3, 'compound:prt'], ['one', 'NUM', 6, 'nummod'], ['morning', 'NOUN', 3, 'obj'], ['.', 'PUNCT', 3, 'punct']], 5),
     [['subject', 'She']]);
-  assert.deepEqual(spoken('The ship flies itself.', [['The', 'DET', 2, 'det'], ['ship', 'NOUN', 3, 'nsubj'], ['flies', 'VERB', 0, 'root'], ['itself', 'PRON', 3, 'obl:unmarked'], ['.', 'PUNCT', 3, 'punct']]),
-    [['subject', 'The ship'], ['object', 'itself']]);
+  // I'll go myself: a self behind a verb that the parse gives no object stays as the parser has it.
+  assert.deepEqual(spoken('He came himself.', [['He', 'PRON', 2, 'nsubj'], ['came', 'VERB', 0, 'root'], ['himself', 'PRON', 2, 'obl:unmarked'], ['.', 'PUNCT', 2, 'punct']]),
+    [['subject', 'He']]);
+  // Got back Monday: a day by name says when, and a verb that has its place already takes no span of time.
+  assert.deepEqual(spoken('We got back Monday.', [['We', 'PRON', 2, 'nsubj'], ['got', 'VERB', 0, 'root'], ['back', 'ADV', 2, 'advmod'], ['Monday', 'PROPN', 2, 'obl:unmarked'], ['.', 'PUNCT', 2, 'punct']]),
+    [['subject', 'We']]);
+  // Call us a taxi asks for one; He called me a liar names me.
+  assert.deepEqual(spoken('Call us a taxi.', [['Call', 'VERB', 0, 'root'], ['us', 'PRON', 1, 'obj'], ['a', 'DET', 4, 'det'], ['taxi', 'NOUN', 1, 'obj'], ['.', 'PUNCT', 1, 'punct']]),
+    [['indirect-object', 'us'], ['object', 'a taxi']]);
+  assert.deepEqual(spoken('He called me a liar.', [['He', 'PRON', 2, 'nsubj'], ['called', 'VERB', 0, 'root'], ['me', 'PRON', 2, 'obj'], ['a', 'DET', 5, 'det'], ['liar', 'NOUN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']]),
+    [['subject', 'He'], ['object', 'me'], ['complement', 'a liar']]);
   // Two objects side by side are who gets and what is given, but call him Bob makes the second of the first.
   assert.deepEqual(spoken('She baked the neighbors a pie.', [['She', 'PRON', 2, 'nsubj'], ['baked', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['neighbors', 'NOUN', 2, 'obj'], ['a', 'DET', 6, 'det'], ['pie', 'NOUN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']]),
     [['subject', 'She'], ['indirect-object', 'the neighbors'], ['object', 'a pie']]);
