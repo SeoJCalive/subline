@@ -1635,6 +1635,28 @@
     }
   }
 
+  // Nobody's on guard, When everyone's at lunch: what a preposition opens belongs to nobody, so at the head of a clause this 's is be.
+  // We met at Peter's in June and Peter's from last year broke name what is his.
+  function settleBeing(tokens) {
+    const kids = v => tokens.filter(d => d.head === v.id);
+    for (const t of tokens) {
+      const host = tokens[t.id - 2], at = tokens[t.id], said = tokens[at?.head - 1];
+      if (!/^['’]s$/i.test(t.form) || host?.end !== t.start || at?.deprel !== 'case' || at.upos !== 'ADP' || word(at.form) === 'of' || !(said?.id > at.id)) continue;
+      const noun = host.deprel === 'flat' ? tokens[host.head - 1] : host, owned = noun.deprel === 'nmod:poss' && noun.head === said.id;
+      let first = noun.id;
+      while (tokens[first - 2]?.head === noun.id && /^(?:det|nmod:poss|amod|compound|nummod)$/.test(tokens[first - 2].deprel)) first--;
+      const lead = tokens[first - 2], group = [noun, t, said];
+      if (/^(?:nsubj|expl)/.test(noun.deprel) || !/^(?:NOUN|PROPN|PRON)$/.test(noun.upos) || !owned && (lead && lead.upos !== 'PUNCT' && !goesOn.test(word(lead.form)) || !group.includes(tokens[said.head - 1]))) continue;
+      const end = tokens.find(v => v.id > said.id && v.upos === 'PUNCT')?.id ?? tokens.length;
+      if (tokens.slice(said.id, end - 1).some(v => /^(?:VERB|AUX)$/.test(v.upos) && !/^(?:acl|xcomp|advcl)/.test(v.deprel) && !kids(v).some(d => d.deprel === 'mark'))) continue;
+      const {head, deprel} = topOf(tokens, group);
+      for (const v of tokens) if (!group.includes(v) && (v.head === t.id || v.head === noun.id && (v.id > t.id || v.id < first))) v.head = said.id;
+      Object.assign(said, {head, deprel: deprel === 'obj' ? 'ccomp' : deprel === 'appos' ? 'parataxis' : deprel});
+      Object.assign(noun, {head: said.id, deprel: 'nsubj'});
+      Object.assign(t, {upos: 'AUX', head: said.id, deprel: 'cop'});
+    }
+  }
+
   // You fool, the door was open! Come here, you little thief. You cowards ran away.: a noun beside you says who you are.
   // Nobody but he and she has a verb in -s, and what the dictionary has only as a noun is no verb either. You run, I walk.
   // These are both, but as verbs they ask for somebody.
@@ -1763,6 +1785,7 @@
   function settleParticles(tokens, dictionary, index) {
     settleDots(tokens);
     settleTree(tokens);
+    settleBeing(tokens);
     settleWith(tokens);
     settleYou(tokens, index);
     settleHelped(tokens, index);
