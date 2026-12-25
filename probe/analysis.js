@@ -2340,7 +2340,7 @@
         const beside = verb => tokens.slice(from, verb.id - 1).every(v => auxiliary(v) || /^(?:ADV|PART|INTJ)$/.test(v.upos)) && kids(verb).some(v => auxiliary(v) && v.id > what.id && v.id < verb.id);
         const above = tokens[what.head - 1];
         // Who's your mother told?: whoever stands behind the auxiliary is the one who told. But the surgeon who did his bypass is one.
-        if (above?.upos === 'VERB' && what.deprel === 'nsubj' && !/^(?:NOUN|PROPN|PRON)$/.test(tokens[what.id - 2]?.upos) && tokens[from] && auxiliary(tokens[from]) && kids(above).some(v => v.deprel === 'nsubj' && v.id > from + 1 && v.id < above.id)) what.deprel = 'obj';
+        if (above?.upos === 'VERB' && /^(?:nsubj|ccomp)$/.test(what.deprel) && !/^(?:NOUN|PROPN|PRON)$/.test(tokens[what.id - 2]?.upos) && tokens[from] && auxiliary(tokens[from]) && kids(above).some(v => v.deprel === 'nsubj' && v.id > from + 1 && v.id < above.id)) what.deprel = 'obj';
         if (above?.upos === 'VERB' && above.id > what.id && what.deprel === 'obj' && beside(above) && !kids(above).some(told) && word(tokens[from].form) !== 'do') {
           what.deprel = 'nsubj';
           const done = !kids(above).some(v => /^(?:obj|aux:pass)$/.test(v.deprel)) && kids(above).find(v => v.deprel === 'xcomp' && v.upos === 'NOUN' && kids(v).some(d => d.deprel === 'det'));

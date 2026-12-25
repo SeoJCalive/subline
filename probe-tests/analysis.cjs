@@ -878,6 +878,7 @@ async function integration() {
   assert.equal(tenseOf("I ain't invited.", aint()), 'passive-present');
   // Who has somebody called? But What is he called?, and What is he expected to say?
   assert.equal(tenseOf("Who's he called?", [['Who', 'PRON', 4, 'nsubj'], ...what('he', 'called').slice(1)]), 'present-perfect');
+  agree("Who's she told?", [['Who', 'PRON', 4, 'ccomp'], ...what('she', 'told').slice(1)], "Who's / she / told?", ['present-perfect', "'s"], ['present-perfect', 'told'], ['object', 'Who'], ['subject', 'she']);
   assert.equal(tenseOf("Whose car's he borrowed?", [['Whose', 'DET', 2, 'nmod:poss'], ['car', 'NOUN', 5, 'obj'], ["'s", 'PUNCT', 5, 'punct'], ['he', 'PRON', 5, 'nsubj'], ['borrowed', 'VERB', 0, 'root'], ['?', 'PUNCT', 5, 'punct']]), 'present-perfect');
   assert.equal(only("What's he expected to say?", [['What', 'PRON', 6, 'obj'], ["'s", 'AUX', 4, 'punct'], ['he', 'PRON', 4, 'nsubj'], ['expected', 'VERB', 0, 'root'], ['to', 'PART', 6, 'mark'], ['say', 'VERB', 4, 'xcomp'], ['?', 'PUNCT', 4, 'punct']], 'form')[0][0], 'passive-present');
   // Whoever knows can be the one who feels bad, and only that one can forgive you.
