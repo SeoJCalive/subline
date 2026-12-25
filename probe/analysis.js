@@ -524,6 +524,8 @@
         return {...term, tags: ['Verb', 'Infinitive']};
       // The nearest auxiliary governs the form: must have come, has been waiting.
       const aux = kids(tokens, t).findLast(v => (auxiliary(v) || word(v.form) === "'s" && inverted(tokens, v, t)) && v.end <= t.start), w = aux && word(aux.form);
+      // Don't you dare touch it!, The hard part is telling her.
+      if ((w === 'dare' || t.deprel === 'xcomp' && word(verb.form) === 'dare') && headword(t.form, 'verb') === form) return {...term, tags: ['Verb', 'Infinitive']};
       // Mind if I sit down?
       if (form === 'mind' && !before && kids(tokens, t).some(v => v.deprel === 'advcl' && word(tokens[t.id].form) === 'if')) return {...term, tags: ['Verb', 'PresentTense', 'Infinitive']};
       const copular = aux && (be.test(w) || /^'(?:s|m|re)$/.test(w));
@@ -933,7 +935,7 @@
     // Has the lock on the back gate been changed?: where the verb goes on behind its subject, however long that is.
     const resumes = term => {
       const {token: a, tokens} = at.get(term.start) ?? {}, verb = auxiliary(a) && tokens[a.head - 1];
-      if (verb?.upos !== 'VERB' && !(a?.deprel === 'aux' && kids(tokens, verb).some(v => v.deprel === 'cop' && word(v.form) === 'be' && v.id > a.id))) return;
+      if (verb?.upos !== 'VERB' && word(verb?.form ?? '') !== 'dare' && !(a?.deprel === 'aux' && kids(tokens, verb).some(v => v.deprel === 'cop' && /^be(?:en)?$/.test(word(v.form)) && v.id > a.id))) return;
       const own = kids(tokens, verb).filter(v => v.id < verb.id), subject = own.find(v => /^(?:nsubj|expl)/.test(v.deprel) && v.id > a.id);
       // The point is you never knew, Is that why you ran?: this be stands between two clauses.
       if (!subject || own.some(v => v !== subject && /^nsubj/.test(v.deprel) && !(v.id === a.id - 1 && /^(?:who|what)$/.test(word(v.form))) && !/^(?:size|age|height|length|weight|width)$/.test(word(v.form)) || v.id > a.id && /^(?:why|how|when|where)$/.test(word(v.form)))
@@ -1068,7 +1070,7 @@
           continue;
         }
         // To do all that time: only a do that opens its clause can be an auxiliary.
-        if (support.test(current) && (chain.length > 1 || infinitive) || !follows(current, next) && !((current === "let's" || current === 'gonna' && chain.length > 1) && base(next))) break;
+        if (support.test(current) && (chain.length > 1 || infinitive) || !follows(current, next) && !((/^(?:let's|dare)$/.test(current) || current === 'gonna' && chain.length > 1) && base(next))) break;
         take(k);
       }
       const opening = included[0].index;
@@ -2117,6 +2119,12 @@
         const head = tokens[t.head - 1];
         // Lars finds it odd that they lied: what holds the place of a clause behind the verb is what the verb takes.
         if (t.deprel === 'expl' && word(t.form) === 'it' && head.id < t.id && head.upos === 'VERB') t.deprel = 'obj';
+        // Don't you dare jump: dare is what nobody may do, and jump follows it.
+        if (t.upos === 'AUX' && t.deprel === 'aux' && word(t.form) === 'dare' && head.id > t.id && tokens.some(v => v.id < t.id && [t.id, head.id].includes(v.head) && v.deprel === 'aux' && word(v.form) === 'do')) {
+          for (const v of tokens) if (v.head === head.id && v.id < t.id) v.head = t.id;
+          Object.assign(t, {head: head.head, deprel: head.deprel});
+          Object.assign(head, {head: t.id, deprel: 'xcomp'});
+        }
         // This won't please His Majesty: nobody is called right behind a verb that says who does it and lacks whom.
         if (/^(?:vocative|goeswith)$/.test(t.deprel) && t.id > head.id && head.upos === 'VERB' && subject(head) && !kids(head).some(v => /^(?:i?obj|[xc]comp)$/.test(v.deprel)) &&
             tokens.slice(head.id, t.id - 1).every(v => v.head === t.id && /^(?:nmod:poss|det|amod|compound)$/.test(v.deprel)) && (t.id > head.id + 1 || !intransitive.test(word(head.form)))) t.deprel = 'obj';

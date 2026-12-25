@@ -1910,6 +1910,7 @@ def check_grammar(ui):
         ('Two girls have.', "Who's finished the test?", [('role', 'subject', 'Two girls', None), ('form', 'present-perfect', 'have', '지금과 이어진 일')]),
         ('Everyone has.', 'Has anybody in this house seen the cat?', [('role', 'subject', 'Everyone', None), ('form', 'present-perfect', 'has', '지금과 이어진 일')]),
         ("Where the hell'd my boots go?", '', [('form', 'simple-past', "'d…go", None), ('role', 'subject', 'my boots', None)]),
+        ("Don't you dare run to him, Nora!", '', [('form', 'imperative', "Don't…dare run", None), ('role', 'subject', 'you', None)]),
         ('Thought you had left.', '', [('form', 'simple-past', 'Thought', None), ('role', 'subject', 'you', None), ('form', 'past-perfect', 'had left', '그보다 더 전에')]),
         ('We should call Grandpa.', '', [('role', 'subject', 'We', None), ('form', 'modal-infinitive', 'should call', None), ('role', 'object', 'Grandpa', None)]),
         ('He got fried chicken.', '', [('role', 'subject', 'He', None), ('form', 'simple-past', 'got', None), ('role', 'object', 'fried chicken', None)]),
