@@ -1169,6 +1169,50 @@ async function integration() {
   assert.deepEqual(shown('Slow down...', {parse: [parse('Slow down...', command)], mapDependencies}), []);
   assert.ok(shown(mixed, {parse: [tree], mapDependencies}).every(({ranges}) => ranges[0][0] > noPredicate.length));
   assert.ok(shown(mixed, {parse: [tree], mapDependencies}).some(({kind}) => kind === 'chunk'));
+  // Survive and have take a stretch of time, give in one morning says when, and a ship flies itself.
+  const spoken = (text, tree) => only(text, tree, 'role').map(([name, [[a, b]]]) => [name, text.slice(a, b)]);
+  const timed = (text, tree, at) => {
+    const parsed = parse(text, tree);
+    parsed[0].tokens[at].time = true;
+    return labels(analyze(text, dictionary, {parse: [parsed], mapDependencies}), 'role').map(([name, [[a, b]]]) => [name, text.slice(a, b)]);
+  };
+  assert.deepEqual(timed('Has it survived the morning?', [['Has', 'AUX', 3, 'aux'], ['it', 'PRON', 3, 'nsubj'], ['survived', 'VERB', 0, 'root'], ['the', 'DET', 5, 'det'], ['morning', 'NOUN', 3, 'obl:unmarked'], ['?', 'PUNCT', 3, 'punct']], 4),
+    [['subject', 'it'], ['object', 'the morning']]);
+  assert.deepEqual(timed("She'll give in one morning.", [['She', 'PRON', 4, 'nsubj'], ["'ll", 'AUX', 4, 'aux'], ['give', 'VERB', 0, 'root'], ['in', 'ADP', 3, 'compound:prt'], ['one', 'NUM', 6, 'nummod'], ['morning', 'NOUN', 3, 'obj'], ['.', 'PUNCT', 3, 'punct']], 5),
+    [['subject', 'She']]);
+  assert.deepEqual(spoken('The ship flies itself.', [['The', 'DET', 2, 'det'], ['ship', 'NOUN', 3, 'nsubj'], ['flies', 'VERB', 0, 'root'], ['itself', 'PRON', 3, 'obl:unmarked'], ['.', 'PUNCT', 3, 'punct']]),
+    [['subject', 'The ship'], ['object', 'itself']]);
+  // I'll go myself: a person's self behind a verb that the parse gives no object stays as the parser has it.
+  assert.deepEqual(spoken('He came himself.', [['He', 'PRON', 2, 'nsubj'], ['came', 'VERB', 0, 'root'], ['himself', 'PRON', 2, 'obl:unmarked'], ['.', 'PUNCT', 2, 'punct']]),
+    [['subject', 'He']]);
+  // Got back Monday: a day by name says when, and a verb that has its place already takes no span of time.
+  assert.deepEqual(spoken('We got back Monday.', [['We', 'PRON', 2, 'nsubj'], ['got', 'VERB', 0, 'root'], ['back', 'ADV', 2, 'advmod'], ['Monday', 'PROPN', 2, 'obl:unmarked'], ['.', 'PUNCT', 2, 'punct']]),
+    [['subject', 'We']]);
+  // Call us a taxi asks for one; He called me a liar names me.
+  assert.deepEqual(spoken('Call us a taxi.', [['Call', 'VERB', 0, 'root'], ['us', 'PRON', 1, 'obj'], ['a', 'DET', 4, 'det'], ['taxi', 'NOUN', 1, 'obj'], ['.', 'PUNCT', 1, 'punct']]),
+    [['indirect-object', 'us'], ['object', 'a taxi']]);
+  assert.deepEqual(spoken('He called me a liar.', [['He', 'PRON', 2, 'nsubj'], ['called', 'VERB', 0, 'root'], ['me', 'PRON', 2, 'obj'], ['a', 'DET', 5, 'det'], ['liar', 'NOUN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']]),
+    [['subject', 'He'], ['object', 'me'], ['complement', 'a liar']]);
+  // Two objects side by side are who gets and what is given, but call him Bob makes the second of the first.
+  assert.deepEqual(spoken('She baked the neighbors a pie.', [['She', 'PRON', 2, 'nsubj'], ['baked', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['neighbors', 'NOUN', 2, 'obj'], ['a', 'DET', 6, 'det'], ['pie', 'NOUN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']]),
+    [['subject', 'She'], ['indirect-object', 'the neighbors'], ['object', 'a pie']]);
+  assert.deepEqual(spoken('They call him Bob.', [['They', 'PRON', 2, 'nsubj'], ['call', 'VERB', 0, 'root'], ['him', 'PRON', 2, 'obj'], ['Bob', 'PROPN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']]),
+    [['subject', 'They'], ['object', 'him'], ['complement', 'Bob']]);
+  // For him to say takes the one who says it as a preposition does.
+  assert.deepEqual(only('It is hard for him to say no.', [['It', 'PRON', 3, 'expl'], ['is', 'AUX', 3, 'cop'], ['hard', 'ADJ', 0, 'root'], ['for', 'SCONJ', 7, 'mark'], ['him', 'PRON', 7, 'nsubj'],
+    ['to', 'PART', 7, 'mark'], ['say', 'VERB', 3, 'csubj'], ['no', 'INTJ', 7, 'obj']], 'chunk').filter(([name]) => name === 'prepositional-phrase'), [['prepositional-phrase', [[11, 18]]]]);
+  // Live here rent-free: free in a hyphenated word tells how it is done.
+  assert.deepEqual(only('He lived there rent-free.', [['He', 'PRON', 2, 'nsubj'], ['lived', 'VERB', 0, 'root'], ['there', 'ADV', 2, 'advmod'], ['rent', 'NOUN', 2, 'obl'], ['-', 'PUNCT', 6, 'punct'],
+    ['free', 'ADJ', 4, 'appos'], ['.', 'PUNCT', 2, 'punct']], 'chunk').filter(([name]) => name === 'adverbial'), [['adverbial', [[9, 14]]], ['adverbial', [[15, 24]]]]);
+  // Get that down, okay?: the particle behind the object has no name, although the parser calls it a complement.
+  assert.deepEqual(only('Get that down, okay?', [['Get', 'VERB', 0, 'root'], ['that', 'PRON', 1, 'obj'], ['down', 'ADV', 1, 'xcomp'], [',', 'PUNCT', 5, 'punct'], ['okay', 'INTJ', 1, 'discourse'], ['?', 'PUNCT', 1, 'punct']], 'chunk'),
+    [['verb', [[0, 3]]], ['object', [[4, 8]]]]);
+  // Say "over" when you are done: when opens a clause of its own behind what is said.
+  assert.deepEqual(only('Say "over" when you are done.', [['Say', 'VERB', 0, 'root'], ['"', 'PUNCT', 3, 'punct'], ['over', 'ADV', 1, 'ccomp'], ['"', 'PUNCT', 3, 'punct'], ['when', 'ADV', 7, 'advmod'], ['you', 'PRON', 7, 'nsubj'],
+    ['are', 'AUX', 7, 'cop'], ['done', 'ADJ', 1, 'ccomp'], ['.', 'PUNCT', 1, 'punct']], 'chunk').filter(([name]) => name === 'conjunction'), [['conjunction', [[11, 15]]]]);
+  // Both opens the two clauses that and joins.
+  assert.deepEqual(only('She knows both where he went and why.', [['She', 'PRON', 2, 'nsubj'], ['knows', 'VERB', 0, 'root'], ['both', 'DET', 4, 'cc:preconj'], ['where', 'ADV', 6, 'advmod'],
+    ['he', 'PRON', 6, 'nsubj'], ['went', 'VERB', 2, 'ccomp'], ['and', 'CCONJ', 8, 'cc'], ['why', 'ADV', 6, 'conj']], 'chunk').filter(([name]) => name === 'conjunction'), [['conjunction', [[10, 14]]], ['conjunction', [[29, 32]]]]);
 }
 
 integration().then(() => console.log('Verb, expression, and dependency integration rules passed.')).catch(error => {

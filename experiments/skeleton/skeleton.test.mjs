@@ -118,6 +118,15 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['Then where did the fog come from?', 'adverbial', 'where'],
     ['They sold like nine boats.', 'object', 'like nine boats'],
     ['He swims like a fish.', 'prepositional-phrase', 'like a fish'],
+    ['Are you in or out?', 'complement', 'in or out'],
+    ['This door locks itself.', 'object', 'itself'],
+    ['She baked the neighbors a pie.', 'indirect-object', 'the neighbors'],
+    ['They call him Bob.', 'complement', 'Bob'],
+    ['They live in Paris, London, and Rome.', 'prepositional-phrase', 'London'],
+    ['It is time for us to leave.', 'prepositional-phrase', 'for us'],
+    ['He is standing directly behind you.', 'prepositional-phrase', 'directly behind you'],
+    ['We saw him like an hour ago.', 'adverbial', 'like an hour ago'],
+    ['She knows both where he went and why he left.', 'conjunction', 'both'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
     const annotation = tag(name ?? '', phrase, source);
