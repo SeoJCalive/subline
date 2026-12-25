@@ -1895,6 +1895,7 @@ def check_grammar(ui):
         ('She does nothing but complain.', '', [('role', 'subject', 'She', None), ('form', 'simple-present', 'does', None), ('role', 'object', 'nothing', None), ('form', 'bare-infinitive', 'complain', None)]),
         ('He sleeps with the window open.', '', [('role', 'subject', 'He', None), ('form', 'simple-present', 'sleeps', None), ('role', 'complement', 'open', None)]),
         ("When everyone's at lunch, take the key.", '', [('role', 'subject', 'everyone', None), ('form', 'simple-present', "'s", None), ('form', 'imperative', 'take', None), ('role', 'object', 'the key', None)]),
+        ('Somebody, I guess, left the gate open.', '', [('role', 'subject', 'Somebody', None), ('role', 'subject', 'I', None), ('form', 'simple-present', 'guess', None), ('form', 'simple-past', 'left', None), ('role', 'object', 'the gate', None), ('role', 'complement', 'open', None)]),
         ('Climb right up!', 'Okay, listen,', [('form', 'imperative', 'Climb right up', None)]),
         ('Are you glad you came out?', 'I like it', [('form', 'simple-present', 'Are', None), ('role', 'subject', 'you', None), ('role', 'complement', 'glad', None), ('role', 'subject', 'you', None), ('form', 'simple-past', 'came out', None)]),
     ]

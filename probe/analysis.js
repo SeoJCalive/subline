@@ -1635,6 +1635,31 @@
     }
   }
 
+  // Nobody, I guess, told him: with a tense and nobody else to do it, the verb behind the aside has the pronoun before it for
+  // its subject. Somebody, I beg you, help! has no tense. Taste that before serving: no -ing makes a clause with that.
+  const asides = /^(?:appears?|assume|believe|bet|fear|figure|gather|guess|hear|hope|imagine|know|presume|reckon|say|seems?|suppose|suspect|swear|think)$/;
+  function settleAside(tokens, roots) {
+    const kids = v => tokens.filter(d => d.head === v.id);
+    for (const t of tokens) {
+      const form = word(t.form), before = tokens[t.id - 2], [comma, who, say, close] = tokens.slice(t.id, t.id + 4), above = tokens[t.head - 1];
+      if (form === 'that' && t.deprel === 'mark' && before?.upos === 'VERB' && /ing$/.test(above?.form) && /^(?:before|after|while|when|without|since|by)$/.test(word(comma?.form ?? '')) && !kids(above).some(v => /^(?:aux|cop|nsubj|expl)/.test(v.deprel))) {
+        Object.assign(t, {upos: 'PRON', head: before.id, deprel: 'obj'});
+        continue;
+      }
+      const no = form === 'one' && word(before?.form ?? '') === 'no', lead = no ? tokens[before.id - 2] : before;
+      if (!no && !/^(?:i|he|she|we|they|it|(?:some|every|no)(?:one|body|thing))$/.test(form) || lead && !/^(?:PUNCT|CCONJ|INTJ)$/.test(lead.upos)) continue;
+      if (comma?.form !== ',' || close?.form !== ',' || !/^(?:i|we|it)$/.test(word(who.form)) || !asides.test(word(say.form))) continue;
+      const first = tokens.slice(close.id).find(v => v.upos !== 'ADV'), helped = first && /^(?:aux|cop)/.test(first.deprel) && first.head > first.id;
+      const verb = helped ? tokens[first.head - 1] : first, done = word(first?.form ?? '');
+      if (!first || !helped && (first.upos !== 'VERB' && first.upos !== 'AUX' || !be.test(done) && !have.test(done) && !inflects(done, roots) && !(/[^s]s$/.test(done) && headword(done, 'verb') !== done)) || kids(verb).some(v => /^(?:nsubj|expl)/.test(v.deprel))) continue;
+      const {head, deprel} = topOf(tokens, [t, say, verb]);
+      for (const v of tokens) if (v !== say && v !== verb && (v.head === t.id && v.deprel !== 'det' || v.head === say.id && (v.id < t.id || v.id > close.id))) v.head = verb.id;
+      Object.assign(verb, {head, deprel: head ? deprel : 'root'});
+      Object.assign(say, {head: verb.id, deprel: 'parataxis'});
+      Object.assign(t, {head: verb.id, deprel: 'nsubj'});
+    }
+  }
+
   // Nobody's on guard, When everyone's at lunch: what a preposition opens belongs to nobody, so at the head of a clause this 's is be.
   // We met at Peter's in June and Peter's from last year broke name what is his.
   function settleBeing(tokens) {
@@ -1787,6 +1812,7 @@
     settleTree(tokens);
     settleBeing(tokens);
     settleWith(tokens);
+    settleAside(tokens, dictionary.roots);
     settleYou(tokens, index);
     settleHelped(tokens, index);
     const ofKind = (noun, ...names) => names.some(name => isKind(noun.form, index, ...index.kinds[name]));
