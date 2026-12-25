@@ -155,6 +155,9 @@
 - `What's chewing the rope?`, `What's in the crate?`에서 달리 주어가 없는 `What`을 `주어`로 부릅니다.
 - `You coward, he left!`의 `You coward`는 부르는 말이라 이름 없이 한 덩어리로 두고, `You two`와 `You soldiers`는 한 덩어리 `주어`입니다.
 - `I'll page Rosa.`, `You'd better scram.`, `They might have cast a net.`처럼 드물게 동사로 쓰는 말도 조동사 뒤에서는 동사에 묶고 시제 이름을 붙입니다.
+- `Trying to sleep?`, `Ready to sail?`, `Nobody watching the gate?`처럼 be, have, 주어를 뺀 문장에도 이름과 `/`가 붙습니다. `Thanks, Olga.`, `Trouble at the mine?`처럼 동사가 없는 문장은 나누지 않습니다.
+- 마침표 없이 끝난 앞 자막 뒤에 대문자로 시작한 짧은 말(`Whoops.`, `How many?`)을 앞 문장의 목적어나 주어로 부르던 것을 고쳤습니다.
+- `The clerk OK'd it.`, `They've ID'd him.`, `We 86'd the stew.`처럼 머리글자나 숫자에 붙은 `'d`를 동사와 한 덩어리로 묶고 제 시제 이름을 붙입니다.
 
 ## 0.1.0
 

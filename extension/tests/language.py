@@ -271,12 +271,12 @@ def check(context, url):
         };
         await wait(() => doc.querySelector('.sl-layer'));
         const note = doc.querySelector('#preview .below'), layer = doc.querySelector('.sl-layer');
-        if (doc.querySelectorAll('.sl-row').length !== 2 || !doc.querySelector('.sl-slash') ||
+        if (doc.querySelectorAll('.sl-row').length !== 2 ||
             parseFloat(getComputedStyle(note).fontSize)*layer.style.zoom < 16) throw Error('Popup shrank the meanings');
         const sample = doc.querySelector('#sample');
         sample.selectedIndex = 1;
         sample.dispatchEvent(new Event('change'));
-        await wait(() => doc.querySelectorAll('.sl-row').length === 2);
+        await wait(() => doc.querySelectorAll('.sl-row').length === 2 && doc.querySelector('.sl-slash'));
         if (doc.querySelector('.sl-layer').style.zoom*32 < 20) throw Error('Popup shrank the dialogue');
         // A preview that pushes the size of the popup would draw itself without end.
         let sizes = 0;
