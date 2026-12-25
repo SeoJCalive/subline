@@ -746,8 +746,9 @@ function settleFixed(tokens, text, listedParticle) {
     } else if (word === 'first' && nextTo === 'of' && third('all') && t.upos === 'ADV' && next.head === after.id && after.head === t.id) {
       attach(t, next, after);
     } else if (word === 'so' && nextTo === 'to' && third('speak') && t.head === after.id &&
-        (base(next) === 'fixed' || base(next) === 'mark' && /[,–—]\s*$/.test(text.slice(0, t.start)))) {
-      Object.assign(t, {head: after.head, deprel: after.head ? 'advmod' : 'root'});
+        (base(next) === 'fixed' || base(next) === 'mark' && (/[,–—]\s*$/.test(text.slice(0, t.start)) || !tokens[after.id] || tokens[after.id].upos === 'PUNCT'))) {
+      // He's late, so to speak: said of the whole, it names no part of it.
+      Object.assign(t, {head: after.head, deprel: after.head ? 'discourse' : 'root', upos: 'INTJ'});
       attach(t, next, after);
     } else if (word === 'upside' && nextTo === 'down' && t.upos === 'ADV' &&
         (t.head === next.id || t.head === next.head) && /^(?:advmod|compound:prt)$/.test(next.deprel)) {

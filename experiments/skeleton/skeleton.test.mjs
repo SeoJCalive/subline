@@ -36,7 +36,6 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
   const { analyze } = await load('slopsift');
   for (const [source, name, phrase] of [
     ['First of all, secure the hatch.', 'adverbial', 'First of all'],
-    ['The clock is our compass, so to speak.', 'adverbial', 'so to speak'],
     ['The painter hung the portrait upside down.', 'adverbial', 'upside down'],
     ['I brought bread in case they were hungry.', 'conjunction', 'in case'],
     ['I will wait for you no matter how long it takes.', 'adverbial', 'no matter how long'],
@@ -150,6 +149,7 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
   for (const [source, phrase] of [
     ['Did the choir sing or something?', 'or something'],
     ['The rope is strong, but what about the ladder?', 'what about the ladder'],
+    ['The clock is our compass, so to speak.', 'so to speak'],
     ['Did the cook add salt or not?', 'or not'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase), end = start + phrase.length;
