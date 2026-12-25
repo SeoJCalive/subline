@@ -858,6 +858,9 @@ async function integration() {
   assert.equal(tenseOf('Why bother?', bother()), 'bare-infinitive');
   assert.equal(tenseOf('Why not bother?', bother(['not', 'PART', 3, 'advmod'])), 'bare-infinitive');
   assert.equal(tenseOf('Why did he bother?', bother(['did', 'AUX', 4, 'aux'], ['he', 'PRON', 4, 'nsubj'])), 'simple-past');
+  // What hangs from the mark at the end is no subject.
+  agree('With a handful of coins to buy bread.', [['With', 'ADP', 3, 'case'], ['a', 'DET', 3, 'det'], ['handful', 'NOUN', 9, 'nsubj'], ['of', 'ADP', 5, 'case'], ['coins', 'NOUN', 3, 'nmod'], ['to', 'PART', 7, 'mark'], ['buy', 'VERB', 5, 'acl'], ['bread', 'NOUN', 7, 'obj'], ['.', 'PUNCT', 0, 'root']],
+    'With a handful of coins / to buy / bread.', ['to-infinitive', 'to buy'], ['object', 'bread']);
   // Messed-up tells how it is, and not what somebody did.
   assert.deepEqual(only('I know how messed-up it is.', [['I', 'PRON', 2, 'nsubj'], ['know', 'VERB', 0, 'root'], ['how', 'ADV', 4, 'advmod'], ['messed', 'VERB', 8, 'nsubj'], ['-', 'PUNCT', 6, 'punct'], ['up', 'ADP', 4, 'compound:prt'], ['it', 'PRON', 8, 'nsubj'], ['is', 'AUX', 2, 'ccomp'], ['.', 'PUNCT', 2, 'punct']], 'form').map(([label]) => label), ['simple-present', 'simple-present']);
   // What and why have a place in their own clause, however the parser hangs them.

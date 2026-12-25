@@ -1400,6 +1400,13 @@
   // The one that was fired is a subject as the one that fired him is, for every rule that asks for one.
   function settleTree(tokens) {
     for (const t of tokens) if (/^[nc]subj:pass$/.test(t.deprel)) t.deprel = t.deprel.slice(0, 5);
+    // With a bagful of apples to feed the horses.: the parser can hang everything from the mark at the end.
+    const mark = tokens.find(t => !t.head && t.upos === 'PUNCT'), first = mark && tokens.find(t => t.head === mark.id && t.upos !== 'PUNCT');
+    if (first) {
+      for (const t of tokens) if (t.head === mark.id) t.head = first.id;
+      Object.assign(first, {head: 0, deprel: 'root'});
+      Object.assign(mark, {head: first.id, deprel: 'punct'});
+    }
     // A rule can leave a word hanging from itself, or two from each other. No rule that climbs the tree would ever come out of there.
     for (const t of tokens) {
       let up = tokens[t.head - 1], steps = 0;
