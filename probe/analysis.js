@@ -1595,7 +1595,7 @@
       const own = kids(verb).filter(v => v !== t), other = own.includes(next) && /^(?:i|you|he|she|it|we|they|there)$/.test(word(next.form)) && /^(?:nsubj|expl)/.test(next.deprel);
       if (other && (next.deprel === 'expl' || be.test(word(verb.form)) || own.some(v => /^(?:cop|obj|xcomp|ccomp)$/.test(v.deprel) || v.deprel === 'aux' && (be.test(word(v.form)) || clitic.test(word(v.form)))) || clitic.test(word(tokens[next.id]?.form ?? '')))) return void called(t, verb);
       const helped = /^(?:AUX|PART)$/.test(next.upos) && kids(verb).find(v => /^nsubj/.test(v.deprel) && v.id > next.id && v.id < verb.id);
-      if (helped && !kids(verb).some(v => v.id < verb.id && /^(?:what|who|which|whose)$/.test(word(v.form)))) {
+      if (helped && !tokens.slice(next.id, helped.id).some(v => v.form === ',') && !kids(verb).some(v => v.id < verb.id && /^(?:what|who|which|whose)$/.test(word(v.form)))) {
         for (const v of kids(t)) Object.assign(v, {head: verb.id, deprel: v === next ? 'aux' : 'advmod'}, v === next && {upos: 'AUX'});
         called(t, verb);
       } else if (next === verb && !verb.head && verb.upos === 'VERB' && plain && tokens.at(-1).form !== '?' && word(tokens[verb.id]?.form ?? '') !== 'like' && !kids(verb).some(v => /^(?:aux|nsubj)/.test(v.deprel) && v !== t)) called(t, verb);
@@ -2103,6 +2103,18 @@
         const head = tokens[t.head - 1];
         // Lars finds it odd that they lied: what holds the place of a clause behind the verb is what the verb takes.
         if (t.deprel === 'expl' && word(t.form) === 'it' && head.id < t.id && head.upos === 'VERB') t.deprel = 'obj';
+        // This won't please His Majesty: nobody is called right behind a verb that says who does it and lacks whom.
+        if (/^(?:vocative|goeswith)$/.test(t.deprel) && t.id > head.id && head.upos === 'VERB' && subject(head) && !kids(head).some(v => /^(?:i?obj|[xc]comp)$/.test(v.deprel)) &&
+            tokens.slice(head.id, t.id - 1).every(v => v.head === t.id && /^(?:nmod:poss|det|amod|compound)$/.test(v.deprel)) && (t.id > head.id + 1 || !intransitive.test(word(head.form)))) t.deprel = 'obj';
+        // Colonel I can't: a title belongs to no pronoun.
+        if (t.deprel === 'nmod:desc' && t.id === head.id - 1 && /^(?:i|you|he|she|it|we|they)$/.test(word(head.form)) && head.head) Object.assign(t, {head: head.head, deprel: 'vocative'});
+        // I wouldn't worry about that sir: no sir is that one.
+        const that = /^(?:sir|ma'am|madam)$/.test(word(t.form)) && t.head && kids(t).find(v => /^(?:this|that)$/.test(word(v.form)) && v.id === t.id - 1);
+        if (that) {
+          for (const v of kids(t)) if (v.id < that.id) v.head = that.id;
+          Object.assign(that, {upos: 'PRON', head: t.head, deprel: kids(that).some(v => v.deprel === 'case') ? 'obl' : 'obj'});
+          t.deprel = 'vocative';
+        }
         // Whoever it is: what the parser takes for a clause of its own says who it is.
         if (t.upos === 'AUX' && be.test(word(t.form)) && /^acl/.test(t.deprel) && !kids(t).length && kids(head).some(v => v.deprel === 'nsubj' && v.id > head.id && v.id < t.id)) t.deprel = 'cop';
         // Which is why the best thing is sleep: a second be has a subject of its own, and what follows it is said of that one.

@@ -1906,6 +1906,7 @@ def check_grammar(ui):
         ('He got elected captain.', '', [('role', 'subject', 'He', None), ('form', 'simple-past', 'got elected', None), ('role', 'complement', 'captain', None)]),
         ('Hugo finds it odd that they lied.', '', [('role', 'subject', 'Hugo', None), ('form', 'simple-present', 'finds', None), ('role', 'object', 'it', None), ('role', 'complement', 'odd', None), ('role', 'subject', 'they', None), ('form', 'simple-past', 'lied', None)]),
         ('We heard her sneezing.', '', [('role', 'subject', 'We', None), ('form', 'simple-past', 'heard', None), ('role', 'object', 'her', None), ('form', 'participle', 'sneezing', None)]),
+        ('We should call Grandpa.', '', [('role', 'subject', 'We', None), ('form', 'modal-infinitive', 'should call', None), ('role', 'object', 'Grandpa', None)]),
         ('He got fried chicken.', '', [('role', 'subject', 'He', None), ('form', 'simple-past', 'got', None), ('role', 'object', 'fried chicken', None)]),
         ('You coward, he left!', '', [('role', 'subject', 'he', None), ('form', 'simple-past', 'left', None)]),
         ('You cook, he left.', '', [('role', 'subject', 'You', None), ('form', 'simple-present', 'cook', None), ('role', 'subject', 'he', None), ('form', 'simple-past', 'left', None)]),
