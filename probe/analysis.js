@@ -2176,6 +2176,15 @@
         const said = own && kids(t).find(v => v.id > again.id && /^(?:NOUN|PROPN|PRON|ADJ|NUM)$/.test(v.upos));
         if (said) for (const v of [again, own]) v.head = said.id;
       }
+      // Who is?, And which one is, Tom?: with nothing else to say it of, what is asked for is the subject.
+      for (const is of tokens) {
+        const asked = tokens[is.head - 1], group = asked && [asked, ...kids(asked)];
+        if (is.deprel !== 'cop' || !(asked.id < is.id) || !group.some(v => /^(?:what|who|which|whose)$/.test(word(v.form)) && v.id <= asked.id) || group.some(v => /^(?:nsubj|expl|csubj|case|mark)/.test(v.deprel)) ||
+            !tokens.slice(is.id).every(v => /^(?:PUNCT|PART|ADV|INTJ)$/.test(v.upos) || v.deprel === 'vocative')) continue;
+        for (const v of kids(asked)) if (v.id > asked.id || /^(?:cc|discourse|punct|vocative)$/.test(v.deprel)) v.head = is.id;
+        Object.assign(is, {head: asked.head, deprel: asked.deprel});
+        Object.assign(asked, {head: is.id, deprel: 'nsubj'});
+      }
       // What's making that noise?, What's in the bag?: with nobody else to do it or to be there, what is asked for is the subject.
       // What is she making? has somebody.
       for (const what of tokens) {
