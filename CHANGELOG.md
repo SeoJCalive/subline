@@ -145,6 +145,7 @@
 - `The road is still wet.`, `He's probably hungry.`처럼 be 뒤의 `still`, `always`, `already`, `probably`를 뒤의 말과 나누고 `부사어`로 부릅니다. `more than six of them`, `the people upstairs`, `the dog next door`, `twice a day`는 한 덩어리입니다.
 - `Trying to sleep?`, `Ready to sail?`, `Nobody watching the gate?`처럼 be, have, 주어를 뺀 문장에도 이름과 `/`가 붙습니다. `Thanks, Olga.`, `Trouble at the mine?`처럼 동사가 없는 문장은 나누지 않습니다.
 - 마침표 없이 끝난 앞 자막 뒤에 대문자로 시작한 짧은 말(`Whoops.`, `How many?`)을 앞 문장의 목적어나 주어로 부르던 것을 고쳤습니다.
+- `The clerk OK'd it.`, `They've ID'd him.`, `We 86'd the stew.`처럼 머리글자나 숫자에 붙은 `'d`를 동사와 한 덩어리로 묶고 제 시제 이름을 붙입니다.
 
 ## 0.1.0
 

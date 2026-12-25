@@ -516,6 +516,9 @@ async function integration() {
     [['We', 'PRON', 2, 'nsubj'], ['thanked', 'VERB', 0, 'root'], last, ['.', 'PUNCT', 2, 'punct']])]}), 'role');
   assert.deepEqual(next('We thanked', 'Splendid.', 'Splendid', 'ADJ', 2, 'xcomp'), []);
   assert.deepEqual(next('We thanked', 'Olga.', 'Olga', 'PROPN', 2, 'obj'), [['object', [[0, 4]]]]);
+  // The clerk OK'd it: letters read one by one take 'd as an ending, unless they name who would do it.
+  for (const [text, read] of [["The clerk OK'd the permit.", 'The clerk OKed the permit.'], ["She's been cc'd", "She's been cced"], ["They 86'd the stew.", 'They bbed the stew.'],
+    ["TJ'd never agree.", "TJ'd never agree."], ["The DA'd better hurry.", "The DA'd better hurry."], ["I'd OK it.", "I'd OK it."]]) assert.equal(prepareUtterances(text)[0].text, read);
   // Nothing is told behind a comma that only asks for consent, and who she is stands in whoever.
   agree('Tell them to wait, all right?', [['Tell', 'VERB', 0, 'root'], ['them', 'PRON', 1, 'iobj'], ['to', 'PART', 4, 'mark'], ['wait', 'VERB', 1, 'xcomp'], [',', 'PUNCT', 7, 'punct'], ['all', 'ADV', 7, 'advmod'], ['right', 'ADV', 1, 'parataxis'], ['?', 'PUNCT', 1, 'punct']],
     'Tell / them / to wait, / all right?', ['imperative', 'Tell'], ['to-infinitive', 'to wait'], ['object', 'them']);

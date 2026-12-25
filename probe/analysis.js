@@ -1029,8 +1029,19 @@
   const speaks = name => !/\p{Ll}/u.test(name) || tagged(name, '(#Person|#Actor|#ProperNoun)');
   const hideCues = text => text.replace(cue, (match, gap, indent, name, at) => !/(?:^|\n)[ \t]*$/.test(text.slice(0, at) + gap) || !speaks(name) ? match
     : (text.slice(0, at).trim() ? '\u2029' : gap) + indent + skip(name + ':'));
+  // She CC'd me, We 86'd the fish: behind letters or numbers that are read one by one, 'd ends a verb that both know as CCed. It is
+  // would or had only where they name somebody and a verb follows: TJ'd better go, The DA'd never agree.
+  const initials = /(?<![\p{L}\p{M}\d'’])(\p{Lu}{2,}|\d+|[^\P{Ll}aeiouy]{2,}|[Oo]k(?:ay)?)['’]d(?![\p{L}\d])/gu;
+  const spellOut = (match, letters, at, text) => {
+    const before = word(text.slice(0, at).match(/[\p{L}'’]+(?=\s+$)/u)?.[0] ?? '');
+    const next = (text.slice(at + match.length).match(/^(?:\s+[\p{L}'’]+)+/u)?.[0] ?? '').trim().split(/\s+/).find(w => !tagged(w, '(#Adverb|#Negative)') || /^(?:better|rather)$/i.test(w));
+    const helps = !!next && (/^(?:better|rather)$/i.test(next) || irregular.test(word(next)) || tagged(next, '#Verb') && (headword(next, 'verb') === word(next) || tagged(next, '#PastTense')));
+    const done = [personal, be, have].some(kind => kind.test(before)) || /^(?:g[eo]t(?:s|ting|ten)?|(?:some|any|every|no)(?:one|body))$|['’](?:ve|s|d|re|m|t)$/.test(before);
+    // Both take a number apart, so it goes in as letters.
+    return done || !helps ? letters.replace(/\d/g, 'b') + 'ed' : match;
+  };
   const mask = text => settlePauses(markDots(hideCues(text.replace(speaker, match => ' '.repeat(match.length)))
-    .replace(captions, match => ' '.repeat(match.length)).replace(/[♩♪♫♬]/g, ' ').replace(joining, (match, at, line) => match === 'n' && letter(at, line) ? match : match.replace(/n/i, '&').replace(/[^&]/g, ' '))
+    .replace(captions, match => ' '.repeat(match.length)).replace(initials, spellOut).replace(/[♩♪♫♬]/g, ' ').replace(joining, (match, at, line) => match === 'n' && letter(at, line) ? match : match.replace(/n/i, '&').replace(/[^&]/g, ' '))
     .replace(stammer, (match, repeated, onset, at) => !repeated && /\p{Lu}/u.test(text[at]) && /\p{Lu}/u.test(text[at + match.length])
       && /[\p{L}\d,][ \t]+$/u.test(text.slice(0, at)) ? match : ' '.repeat(match.length)).replace(mended, mend).replace(again, skip)));
 
