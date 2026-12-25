@@ -1293,7 +1293,7 @@
   // The one that was fired is a subject as the one that fired him is, for every rule that asks for one.
   function settleTree(tokens) {
     for (const t of tokens) if (/^[nc]subj:pass$/.test(t.deprel)) t.deprel = t.deprel.slice(0, 5);
-    // The parser can hang a word from itself, or two from each other. No rule that climbs the tree would ever come out of there.
+    // A rule can leave a word hanging from itself, or two from each other. No rule that climbs the tree would ever come out of there.
     for (const t of tokens) {
       let up = tokens[t.head - 1], steps = 0;
       while (up && up !== t && steps++ < tokens.length) up = tokens[up.head - 1];
@@ -1822,7 +1822,9 @@
       }
       if (!/^(?:so|neither|nor)$/.test(word(t.form)) || aux?.upos !== 'AUX' || !who || who.id < aux.id || !/^(?:PRON|NOUN|PROPN)$/.test(who.upos) || tokens[who.id] && tokens[who.id].upos !== 'PUNCT' ||
           !tokens.slice(aux.id, who.id - 1).every(v => v.head === who.id && /^(?:det|nmod:poss|amod|compound)$/.test(v.deprel))) continue;
-      Object.assign(aux, {head: who.head, deprel: who.deprel});
+      // And so is he: he can hang below so, which then stands where be belongs.
+      const {head, deprel} = who.head === t.id ? t : who;
+      Object.assign(aux, {head, deprel: deprel === 'advmod' ? 'conj' : deprel});
       for (const v of kids(who)) if (v.id < aux.id || v.id > who.id) v.head = aux.id;
       Object.assign(who, {head: aux.id, deprel: 'nsubj'});
       Object.assign(t, {upos: 'ADV', head: aux.id, deprel: 'advmod'});

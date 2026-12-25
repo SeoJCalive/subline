@@ -500,6 +500,11 @@ function settleFixed(tokens, text, listedParticle) {
         Object.assign(object, {head: t.head, deprel: 'xcomp'});
         Object.assign(t, {head: object.id, deprel: 'advmod'});
       } else if (object && /^(?:NOUN|PROPN|PRON|NUM)$/.test(object.upos) && object.id > next.id) {
+        // Next to the tree: the tree hung from next, and takes its place.
+        if (object.head === t.id) {
+          for (const d of tokens) if (d !== object && d !== next && d.head === t.id) d.head = object.id;
+          Object.assign(object, {head: t.head, deprel: base(t) === 'advmod' ? 'obl' : t.deprel});
+        }
         Object.assign(t, {head: object.id, deprel: 'case', upos: 'ADP'});
       }
       attach(t, next);
