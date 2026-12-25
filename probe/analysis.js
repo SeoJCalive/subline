@@ -1708,6 +1708,13 @@
         if (whom && kids(t).some(v => v.deprel === 'xcomp' && v.id > whom.id)) whom.deprel = 'obj';
         if (/^(?:what|who)$/.test(said) && !kids(t).some(v => /^(?:nsubj$|expl)/.test(v.deprel) && v !== before) && [t.id, ...kids(t).filter(v => v.deprel === 'xcomp').map(v => v.id)].includes(before.head)) Object.assign(before, {head: t.id, deprel: 'nsubj'});
       }
+      // What a long day it was!: what belongs to the day, and so do its verb and who that is said of.
+      if (form === 'what' && /^det/.test(t.deprel) && /^an?$/.test(word(next?.form ?? '')) && head.id > t.id) {
+        for (const v of kids(t)) v.head = head.id;
+        const is = kids(head).find(v => v.deprel === 'cop' && v.id > head.id), root = tokens.find(v => !v.head);
+        for (const v of is ? kids(is) : []) v.head = head.id;
+        if (is && /^nsubj/.test(head.deprel) && root !== head) Object.assign(head, {head: 0, deprel: 'root'}), Object.assign(root, {head: head.id, deprel: 'advcl'});
+      }
       // So the will didn't include me? But His will be done.
       if (/^(?:will|can|might|must)$/.test(t.form) && t.upos === 'AUX' && /^(?:the|an?|my|your|our|their)$/.test(said) && before.upos !== 'PROPN' && (form === 'will' || next?.upos !== 'VERB')) {
         Object.assign(before, {head: t.id, deprel: /^(?:the|an?)$/.test(said) ? 'det' : 'nmod:poss'});
@@ -1788,6 +1795,12 @@
       if (whom) Object.assign(whom, {head: head.id, deprel: 'obj'}), t.deprel = 'xcomp';
       // We can't leave with the baby asleep.
       if (t.upos === 'NOUN' && t.deprel === 'advcl' && t.head && head.id < t.id && index.entries[form + '|adj'] && !known(form, 'noun') && !known(form, 'verb') && !kids(t).some(v => v.upos !== 'PUNCT')) Object.assign(t, {upos: 'ADJ', deprel: 'xcomp'});
+      // Did he ask for rent up front?: no clause goes without a verb.
+      if (t.deprel === 'mark' && /^(?:about|at|by|for|from|in|into|of|on|with|without)$/.test(form) && head.id > t.id && /^(?:NOUN|PROPN|PRON)$/.test(head.upos) && !kids(head).some(v => /^(?:nsubj|expl|aux|cop|csubj|mark)/.test(v.deprel) && v !== t)) {
+        // He walked in without knocking.
+        if (/ing$/.test(head.form) && index.entries[headword(head.form, 'verb') + '|verb']) head.upos = 'VERB';
+        else Object.assign(t, {upos: 'ADP', deprel: 'case'}), head.deprel = head.deprel === 'advcl' ? 'obl' : head.deprel;
+      }
       // Does the kid next to you talk?: what a preposition opens does nothing.
       const opened = /^nsubj/.test(t.deprel) && kids(t).find(v => v.deprel === 'case' && v.upos === 'ADP' && v.id < t.id), doer = opened && kids(head).find(v => /^nsubj/.test(v.deprel) && v.id < opened.id);
       if (doer) {
@@ -1803,6 +1816,20 @@
       // My uncle snores too. But You guys cops?
       const who = (t.upos === 'NOUN' || t.upos === 'PROPN' && /^\p{Ll}/u.test(t.form)) && !t.head && /[^s]s$/.test(form) && index.entries[headword(form, 'verb') + '|verb'] && kids(t).find(v => (/^nsubj/.test(v.deprel) || t.upos === 'PROPN' && v === before && /^(?:compound|nmod)/.test(v.deprel)) && v.id < t.id);
       if (who && /^(?:NOUN|PROPN|PRON)$/.test(who.upos) && !/^(?:i|you|we|they|these|those|every(?:one|body))$/.test(word(who.form)) && !nlp(who.form).has('#Plural') && !kids(who).some(v => v.deprel === 'conj') && !kids(t).some(v => v !== who && /^(?:aux|cop|det|amod|compound|nmod|nummod|case)/.test(v.deprel))) t.upos = 'VERB', who.deprel = 'nsubj';
+      // Do you think it won't? But Stop it will you!
+      const not = /^(?:n't|not)$/.test(word(next?.form ?? '')) ? next : undefined;
+      if (t.upos === 'AUX' && (helps.test(form) || be.test(form)) && head.id < t.id && head.upos === 'VERB' && /^(?:aux|cop|ccomp)$/.test(t.deprel) && /^(?:obj|ccomp)$/.test(before.deprel) && /^(?:PRON|NOUN|PROPN)$/.test(before.upos) && before.head === head.id && ends(not ?? t)) {
+        Object.assign(before, {head: t.id, deprel: 'nsubj'});
+        if (not) not.head = t.id;
+        t.deprel = 'ccomp';
+      }
+      // He asked for gold up front.
+      const within = t.upos === 'NOUN' && /^(?:compound|amod)$/.test(t.deprel) && head.id > t.id && kids(head).find(v => v.deprel === 'case' && v.id > t.id && !/^['’]/.test(v.form));
+      if (within && !tokens.slice(t.id, head.id).some(v => v.form === '-')) {
+        Object.assign(t, {head: head.head, deprel: head.deprel});
+        for (const v of kids(head)) if (v.id < within.id) v.head = t.id;
+        Object.assign(head, {head: t.id, deprel: 'nmod'});
+      }
     }
   }
 
