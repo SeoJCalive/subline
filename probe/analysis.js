@@ -612,6 +612,8 @@
       const {token: t, tokens} = row;
       const prev = tokens[t.id - 2], next = tokens[t.id], head = tokens[t.head - 1];
       const single = ranges.length === 1 && t.end === end;
+      // How messed-up this is, so run-down: a word made of a verb and its particle only describes.
+      if (degree.test(word(prev?.form ?? '')) && /^[-‐‑]$/.test(next?.form ?? '') && next.start === t.end && tokens[next.id]?.start === next.end && particle.test(word(tokens[next.id].form))) return;
       if (single && !/^(?:VERB|AUX)$/.test(t.upos) && !auxiliary(t) && !clitics.has(t.start)) return;
       // He's put on weight has, she's set for life is.
       if (label === 'passive-present' && word(t.form) === "'s" && t.deprel === 'aux' && samePast.test(word(head.form)) && kids(tokens, head).some(v => v.deprel === 'obl')) return null;

@@ -812,6 +812,8 @@ async function integration() {
   assert.equal(tenseOf('Why bother?', bother()), 'bare-infinitive');
   assert.equal(tenseOf('Why not bother?', bother(['not', 'PART', 3, 'advmod'])), 'bare-infinitive');
   assert.equal(tenseOf('Why did he bother?', bother(['did', 'AUX', 4, 'aux'], ['he', 'PRON', 4, 'nsubj'])), 'simple-past');
+  // Messed-up tells how it is, and not what somebody did.
+  assert.deepEqual(only('I know how messed-up it is.', [['I', 'PRON', 2, 'nsubj'], ['know', 'VERB', 0, 'root'], ['how', 'ADV', 4, 'advmod'], ['messed', 'VERB', 8, 'nsubj'], ['-', 'PUNCT', 6, 'punct'], ['up', 'ADP', 4, 'compound:prt'], ['it', 'PRON', 8, 'nsubj'], ['is', 'AUX', 2, 'ccomp'], ['.', 'PUNCT', 2, 'punct']], 'form').map(([label]) => label), ['simple-present', 'simple-present']);
   // What and why have a place in their own clause, however the parser hangs them.
   agree("That's what a ladder's for, isn't it?", [['That', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 0, 'root'], ['what', 'PRON', 5, 'nsubj'], ['a', 'DET', 5, 'det'], ['ladder', 'NOUN', 2, 'nsubj'], ["'s", 'PUNCT', 5, 'punct'], ['for', 'ADP', 3, 'case'],
     [',', 'PUNCT', 7, 'punct'], ['is', 'AUX', 3, 'cop'], ["n't", 'PART', 11, 'advmod'], ['it', 'PRON', 3, 'obj'], ['?', 'PUNCT', 2, 'punct']], "That's / what / a ladder's for, / isn't / it?",
