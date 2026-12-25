@@ -393,12 +393,17 @@
     // What's he said?, Where's she put it?, When's he arrived?: who does it stands behind 's. What's it called? and What's he
     // accused of? ask what is done to it or him.
     const hasDone = (aux, t, tokens) => {
-      const own = kids(tokens, t), form = word(t.form), who = own.find(v => v.deprel === 'nsubj' && v.id > aux.id && v.id < t.id), lead = word(tokens[aux.id - 2]?.form ?? '');
+      const own = kids(tokens, t), form = word(t.form), who = own.find(v => v.deprel === 'nsubj' && v.id > aux.id && v.id < t.id), lead = tokens[aux.id - 2];
       // What's he do? is does.
       if (!who || t.upos !== 'VERB' || !inflects(form, roots) && !samePast.test(form)) return false;
-      if (own.some(v => /^i?obj$/.test(v.deprel) && v.id > t.id) || intransitive.test(form) || happens.test(form) || /^(?:done|lived|slept|stayed|waited|worked|behaved)$/.test(form)) return true;
-      return /^(?:what|who|which)$/.test(lead) && (isPerson(who) || anyone(who, tokens)) && !/^(?:called|named|made|married|engaged|related|involved|supposed|allowed|used|covered|surrounded|known|meant)$/.test(form) &&
-        !(undergone.test(form) && own.some(v => v.id > t.id && v.upos === 'ADP'));
+      if (own.some(v => /^i?obj$/.test(v.deprel) && v.id > t.id || v.deprel === 'advmod' && /^(?:ever|lately|recently)$/.test(word(v.form))) || intransitive.test(form) || happens.test(form) || /^(?:lied|lived|slept|stayed|waited|worked|behaved)$/.test(form)) return true;
+      // Which one's he picked?, What's that fool broken?: whoever stands there cannot be what is done to as well. Only with some
+      // verbs can he: What's it called?, What's he expected to say?, and What's it made of? with a preposition left at its end.
+      const asked = lead && [lead, ...kids(tokens, lead)].find(v => /^(?:what|who|which|whose)$/.test(word(v.form))), person = isAnimate(who) || anyone(who, tokens);
+      if (!asked) return form === 'done' && person;
+      if (samePast.test(form) && !person || /^(?:supposed|allowed|related|engaged|married|owed)$/.test(form) || /^(?:called|named)$/.test(form) && word(asked.form) !== 'who') return false;
+      if (own.some(v => v.deprel === 'xcomp' && v.id > t.id)) return !/^(?:asked|told|expected|made|forced|paid|required|encouraged|taught|ordered|meant|used|known|sent|hired|trained)$/.test(form);
+      return !own.some(v => v.id > t.id && v.upos === 'ADP' && !(v.deprel === 'compound:prt' && direction.test(word(v.form)))) || person && !undergone.test(form) && !/^(?:made|used|covered|known|involved|meant|armed)$/.test(form);
     };
     // He's hit me and he's run away say has. Bare 's broken stays as tagged.
     const perfect = (aux, tokens) => {
@@ -2268,6 +2273,8 @@
         } else if (auxiliary(t) && noun.deprel === 'nmod:poss' && noun.head === t.head) noun.deprel = 'nsubj';
       }
       tokens = tokens.map(rooted);
+      // Which one's he picked?
+      for (const t of tokens) if (t.deprel === 'punct' && /^['’]s$/i.test(t.form) && tokens[t.head - 1]?.upos === 'VERB' && tokens.some(v => v.head === t.head && /^nsubj/.test(v.deprel) && v.id > t.id && v.id < t.head)) Object.assign(t, {upos: 'AUX', deprel: 'aux'});
       // Are you two hungry?, See those 2 over there?: how many they are belongs to the pronoun.
       for (const t of tokens) {
         const who = tokens[t.id - 2];
@@ -2324,6 +2331,8 @@
         const from = what.id + (end ?? 0), told = v => /^(?:nsubj|expl|csubj)/.test(v.deprel);
         const beside = verb => tokens.slice(from, verb.id - 1).every(v => auxiliary(v) || /^(?:ADV|PART|INTJ)$/.test(v.upos)) && kids(verb).some(v => auxiliary(v) && v.id > what.id && v.id < verb.id);
         const above = tokens[what.head - 1];
+        // Who's your mother told?: whoever stands behind the auxiliary is the one who told. But the surgeon who did his bypass is one.
+        if (above?.upos === 'VERB' && what.deprel === 'nsubj' && !/^(?:NOUN|PROPN|PRON)$/.test(tokens[what.id - 2]?.upos) && tokens[from] && auxiliary(tokens[from]) && kids(above).some(v => v.deprel === 'nsubj' && v.id > from + 1 && v.id < above.id)) what.deprel = 'obj';
         if (above?.upos === 'VERB' && above.id > what.id && what.deprel === 'obj' && beside(above) && !kids(above).some(told) && word(tokens[from].form) !== 'do') {
           what.deprel = 'nsubj';
           const done = !kids(above).some(v => /^(?:obj|aux:pass)$/.test(v.deprel)) && kids(above).find(v => v.deprel === 'xcomp' && v.upos === 'NOUN' && kids(v).some(d => d.deprel === 'det'));
@@ -2332,7 +2341,7 @@
         }
         const own = kids(what), is = own.find(v => v.deprel === 'cop' && v.id > what.id), {head, deprel} = what;
         // What is everyone staring at?, What's the baby eating?: the verb has a subject of its own, so what is asked for is its object.
-        const acts = !head && deprel === 'root' && !is && tokens.at(-1).form === '?' && own.find(v => v.upos === 'VERB' && /ing$/i.test(v.form) && kids(v).some(d => d.deprel === 'aux' && d.id === from + 1));
+        const acts = !head && deprel === 'root' && !is && tokens.at(-1).form === '?' && own.find(v => v.upos === 'VERB' && (/ing$/i.test(v.form) || inflects(word(v.form), dictionary?.roots)) && kids(v).some(d => d.deprel === 'aux' && d.id === from + 1));
         const doer = acts && [...kids(acts), ...own].find(v => v.deprel === 'nsubj' && v !== acts && v.id > from + 1 && v.id < acts.id);
         if (doer) {
           for (const v of own) if (v !== acts && v.id > what.id) v.head = acts.id;

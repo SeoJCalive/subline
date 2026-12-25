@@ -876,6 +876,10 @@ async function integration() {
   const aint = (...rest) => [['I', 'PRON', 4, 'nsubj'], ['ai', 'AUX', 4, 'aux'], ["n't", 'PART', 4, 'advmod'], ['invited', 'VERB', 0, 'root'], ...rest, ['.', 'PUNCT', 4, 'punct']];
   assert.equal(tenseOf("I ain't invited him.", aint(['him', 'PRON', 4, 'obj'])), 'present-perfect');
   assert.equal(tenseOf("I ain't invited.", aint()), 'passive-present');
+  // Who has somebody called? But What is he called?, and What is he expected to say?
+  assert.equal(tenseOf("Who's he called?", [['Who', 'PRON', 4, 'nsubj'], ...what('he', 'called').slice(1)]), 'present-perfect');
+  assert.equal(tenseOf("Whose car's he borrowed?", [['Whose', 'DET', 2, 'nmod:poss'], ['car', 'NOUN', 5, 'obj'], ["'s", 'PUNCT', 5, 'punct'], ['he', 'PRON', 5, 'nsubj'], ['borrowed', 'VERB', 0, 'root'], ['?', 'PUNCT', 5, 'punct']]), 'present-perfect');
+  assert.equal(only("What's he expected to say?", [['What', 'PRON', 6, 'obj'], ["'s", 'AUX', 4, 'punct'], ['he', 'PRON', 4, 'nsubj'], ['expected', 'VERB', 0, 'root'], ['to', 'PART', 6, 'mark'], ['say', 'VERB', 4, 'xcomp'], ['?', 'PUNCT', 4, 'punct']], 'form')[0][0], 'passive-present');
   // Messed-up tells how it is, and not what somebody did.
   assert.deepEqual(only('I know how messed-up it is.', [['I', 'PRON', 2, 'nsubj'], ['know', 'VERB', 0, 'root'], ['how', 'ADV', 4, 'advmod'], ['messed', 'VERB', 8, 'nsubj'], ['-', 'PUNCT', 6, 'punct'], ['up', 'ADP', 4, 'compound:prt'], ['it', 'PRON', 8, 'nsubj'], ['is', 'AUX', 2, 'ccomp'], ['.', 'PUNCT', 2, 'punct']], 'form').map(([label]) => label), ['simple-present', 'simple-present']);
   // What and why have a place in their own clause, however the parser hangs them.
