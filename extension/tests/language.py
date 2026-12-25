@@ -1932,6 +1932,8 @@ def check_grammar(ui):
         ('Call me later.', '', [('form', 'imperative', 'Call', None), ('role', 'object', 'me', None)]),
         ("That's so messed up.", '', [('role', 'subject', 'That', None), ('form', 'simple-present', "'s", None), ('role', 'complement', 'so messed up', None)]),
         ('He was beaten up by them.', '', [('role', 'subject', 'He', None), ('form', 'passive-past', 'was beaten up', '되거나 당함')]),
+        ('He was really arrested.', '', [('role', 'subject', 'He', None), ('form', 'passive-past', 'was really arrested', '되거나 당함')]),
+        ('It was all sold.', '', [('role', 'subject', 'It', None), ('form', 'passive-past', 'was all sold', '되거나 당함')]),
         ('Tell me if it hurts.', '', [('form', 'imperative', 'Tell', None), ('role', 'indirect-object', 'me', None), ('role', 'subject', 'it', None), ('form', 'simple-present', 'hurts', None)]),
         ("She's, like, following me.", '', [('role', 'subject', 'She', None), ('form', 'present-progressive', "'s…following", '하는 중'), ('role', 'object', 'me', None)]),
         ('Leave the lamp where it is.', '', [('form', 'imperative', 'Leave', None), ('role', 'object', 'the lamp', None), ('role', 'complement', 'where', None), ('role', 'subject', 'it', None), ('form', 'simple-present', 'is', None)]),

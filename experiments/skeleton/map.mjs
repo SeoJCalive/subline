@@ -1097,7 +1097,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       if (/^g[ia]v/.test(surface(verb)) || kids(verb).some(d => other(d) && (/^i?obj$/.test(base(d)) || d.id > t.id && (base(d) === 'ccomp' && !unreal(d) && !(d.upos === 'INTJ' && comma(d)) || base(d) === 'advmod' && kids(d).some(c => c.deprel === 'nsubj') ||
           (base(d) === 'parataxis' || /^(?:yes|no)$/.test(surface(d))) && !comma(d) ||
           // Tell me why.: a question word alone is what is told, as the clause behind it would be.
-          base(d) === 'advmod' && /^\s+(?:(?:exactly|just|precisely)\s+)?(?:why|how|where|when)\b[\w\s]*$/i.test(text.slice(t.end, d.end)) ||
+          told && base(d) === 'advmod' && /^\s+(?:(?:exactly|just|precisely)\s+)?(?:why|how|where|when)\b[\w\s]*$/i.test(text.slice(t.end, d.end)) ||
           base(d) === 'advcl' && !unreal(d) && (told ? /^\s+(?:if|whether|why)\b/i : /^\s+why\b/i).test(text.slice(t.end)))))) return true;
       for (let up = verb; told && up; up = base(up) === 'xcomp' ? tokens[up.head - 1] : null) {
         // I'll tell them to go, all right? asks and tells nothing.

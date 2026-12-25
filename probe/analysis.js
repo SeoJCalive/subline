@@ -1491,10 +1491,11 @@
         // This is how it is done tells how.
         const manner = own.some(v => word(v.form) === 'how') || /:relcl$/.test(t.deprel) && word(head.form) === 'how';
         const felt = t.feels && !lone && form !== 'born' && !own.some(v => v.deprel === 'compound:prt' || v.deprel === 'xcomp' && /^(?:ADJ|NOUN|PROPN)$/.test(v.upos)) && word(next?.form ?? '') !== 'into' && !!subject && isAnimate(subject) && /^(?:am|is|are|was|were|be|'(?:s|m|re))$/.test(word(aux.form)) && !manner && !own.some(v => /^(?:obj|obl:agent)$/.test(v.deprel) || kids(v).some(d => word(d.form) === 'by'));
-        // That's so messed up, He's all fucked up: a degree word before it makes the participle what is said of the subject, as before tired, unless somebody did it.
+        // That's so messed up, He's all fucked up: with a word of degree before it a participle is what is said of the subject, as before tired, unless somebody did it.
+        // He was really arrested is as true as it is much, and It was all sold tells how much of it was.
         const graded = !manner && !own.some(v => /^(?:obj|obl:agent|ccomp)$/.test(v.deprel) || kids(v).some(d => word(d.form) === 'by')) &&
-          own.some(v => v.id < t.id && v.deprel === 'advmod' && v.id > aux.id && (/^(?:so|too|very|quite|pretty|rather|really|super)$/.test(word(v.form)) ||
-            word(v.form) === 'all' && !!subject && (/^(?:he|she|it|i|that|this)$/.test(word(subject.form)) || /^(?:NOUN|PROPN)$/.test(subject.upos) && !/s$/.test(word(subject.form)))));
+          own.some(v => v.id < t.id && v.deprel === 'advmod' && v.id > aux.id && (/^(?:so|too|very|quite|pretty|super)$/.test(word(v.form)) ||
+            word(v.form) === 'all' && !!subject && /^(?:he|she|i)$/.test(word(subject.form))));
         const state = felt || graded || (lone ? !clipped || absent : t.state && !manner && !own.some(v => /^(?:obj|obl:agent|ccomp)$/.test(v.deprel) && !(stops && v.id > t.id))
           && (aux.deprel === 'cop' || (!!subject && isPerson(subject) ? stops || !clipped || aux.deprel !== 'aux' : stops && !own.some(v => v.deprel === 'mark' || helps.test(word(v.form))))));
         if (state) t.upos = 'ADJ';
