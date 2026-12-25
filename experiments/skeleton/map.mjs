@@ -117,6 +117,13 @@ function settleAdjacent(tokens, text, listedParticle) {
   }
 }
 
+// Hang a word from another one. If that one hung below it, it takes its place first, so that no two words hang from each other.
+const under = (tokens, t, top) => { for (let up = tokens[t.head - 1], left = tokens.length; up && left--; up = tokens[up.head - 1]) if (up === top) return true; };
+function hang(tokens, t, head, deprel) {
+  if (under(tokens, head, t)) Object.assign(head, {head: t.head, deprel: t.deprel});
+  Object.assign(t, {head: head.id, deprel});
+}
+
 // Made it all up, for us both, they all know: what counts a pronoun from behind belongs to it. But tell you all about it,
 // all over the place and left her all alone measure what comes next.
 function settleAll(tokens, text) {
@@ -126,9 +133,9 @@ function settleAll(tokens, text) {
     const own = t.head === who.id, beside = t.head === who.head, behind = next && spaced(text, t, next) ? next : null;
     const place = word === 'all' && behind && base(behind) === 'case' && (own ? /^(?:about|over)$/ : /^(?:about|over|through|around|along|across)$/).test(surface(behind)) && tokens[behind.head - 1];
     const counted = word === 'all' ? /^(?:it|us|you|them|we|they)$/ : /^(?:us|you|them|we|they)$/;
-    if (place) Object.assign(t, {head: place.id, deprel: 'advmod'});
+    if (place) hang(tokens, t, place, 'advmod');
     else if (own && behind && (surface(behind) === 'too' || !counted.test(surface(who)) && /^(?:ADJ|ADV)$/.test(behind.upos)))
-      Object.assign(t, {head: surface(behind) === 'too' ? behind.head : behind.id, deprel: 'advmod'});
+      hang(tokens, t, surface(behind) === 'too' && tokens[behind.head - 1] || behind, 'advmod');
     else if (counted.test(surface(who)) && (own || (base(who) === 'nsubj'
       // You all right? You all set? leave out their be.
       ? word !== 'all' || (who.id > 1 || tokens.at(-1).form !== '?' || tokens.some(d => d.head === t.head && base(d) === 'obj')) && (beside || t.head === behind?.id) && surface(behind ?? t) !== 'but' &&
@@ -244,7 +251,7 @@ function settleWay(tokens, text, listedParticle) {
         Object.assign(noun, {head: t.head, deprel: 'obl'});
         Object.assign(t, {head: noun.id, deprel: 'advmod', upos: 'ADV'});
       } else if (turns && next.upos !== 'NOUN' && base(next) === 'advmod') {
-        Object.assign(next, {head: t.head, deprel: 'advmod'});
+        if (t.head !== next.id) Object.assign(next, {head: t.head, deprel: 'advmod'});
         Object.assign(t, {head: next.id, deprel: 'advmod', upos: 'ADV'});
       }
       continue;
@@ -358,7 +365,7 @@ function settlePlace(tokens) {
     const group = [be_, who, place, ...asks && before && surface(before) === 'why' ? [before] : []];
     const top = group.find(t => !group.includes(tokens[t.head - 1]));
     if (who.id < be_.id) {
-      if (who.head !== place.id) Object.assign(place, {head: be_.id, deprel: 'xcomp'});
+      if (who.head !== place.id) hang(tokens, place, be_, 'xcomp');
       else {
         for (const t of tokens) if (t.head === be_.id && t !== place) t.head = place.id;
         if (place.head === be_.id) Object.assign(place, {head: be_.head, deprel: be_.deprel});
@@ -366,7 +373,18 @@ function settlePlace(tokens) {
       }
       continue;
     }
-    const {head, deprel} = top;
+    // Are they all here?: the place can hang below what be has.
+    const {head, deprel} = top === place && tokens[place.head - 1] && under(tokens, place, be_) ? be_ : top;
+    // Is he right here?: what measures the place is no predicate of its own.
+    const measure = tokens[head - 1];
+    if (measure && measure.id > who.id && measure.id < place.id) {
+      for (const t of tokens) if (t.head === measure.id && t !== place) t.head = place.id;
+      Object.assign(place, {head: measure.head, deprel: measure.deprel});
+      Object.assign(measure, {head: place.id, deprel: 'advmod'});
+      for (const [t, name] of [[be_, 'cop'], [who, 'nsubj']]) Object.assign(t, {head: place.id, deprel: name});
+      be_.upos = 'AUX';
+      continue;
+    }
     for (const t of tokens) if (!group.includes(t) && (t.head === be_.id || t.head === top.id && t.id > shut)) t.head = place.id;
     Object.assign(place, {head, deprel: /^(?:cop|nsubj|discourse|advmod)$/.test(base(top)) ? 'root' : deprel});
     for (const [t, name] of [[be_, 'cop'], [who, 'nsubj'], ...group.slice(3).map(t => [t, 'advmod'])]) Object.assign(t, {head: place.id, deprel: name});
@@ -572,7 +590,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const before = tokens[aux.id - 2];
       if (before?.form === ',' && after?.form === '?') {
         const outer = aux.head === who.id ? who.head : aux.head;
-        const head = outer < aux.id ? outer : 0;
+        const head = outer < aux.id && !(outer && [aux, neg, who].some(d => d.id === outer || under(tokens, tokens[outer - 1], d))) ? outer : 0;
         Object.assign(aux, {head, deprel: head ? 'parataxis' : 'root'});
         Object.assign(neg, {head: aux.id, deprel: 'advmod'});
         Object.assign(who, {upos: 'PRON', head: aux.id, deprel: surface(who) === 'there' ? 'expl' : 'nsubj'});
@@ -633,6 +651,11 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     settleFixed(tokens, text, listedParticle);
     settlePlace(tokens);
     settleLeft(tokens);
+    // No two words may hang from each other below, where phrases are gathered from the top down.
+    for (const t of tokens) if (under(tokens, t, t)) {
+      const root = tokens.find(d => !d.head);
+      Object.assign(t, root ? {head: root.id} : {head: 0, deprel: 'root'});
+    }
     const children = new Map();
     for (const token of tokens) {
       if (!children.has(token.head)) children.set(token.head, []);

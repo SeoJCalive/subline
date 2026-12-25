@@ -733,6 +733,9 @@ async function integration() {
   assert.equal(tenseOf('My son, never go.', [['My', 'PRON', 2, 'nmod:poss'], ['son', 'NOUN', 5, 'nsubj'], [',', 'PUNCT', 2, 'punct'], ['never', 'ADV', 5, 'advmod'], ['go', 'VERB', 0, 'root'], ['.', 'PUNCT', 5, 'punct']]), 'imperative');
   assert.equal(tenseOf('Everybody, just go.', [['Everybody', 'PRON', 4, 'nsubj'], [',', 'PUNCT', 1, 'punct'], ['just', 'ADV', 4, 'advmod'], ['go', 'VERB', 0, 'root'], ['.', 'PUNCT', 4, 'punct']]), 'imperative');
   assert.equal(tenseOf('If he calls, they just go.', [['If', 'SCONJ', 3, 'mark'], ['he', 'PRON', 3, 'nsubj'], ['calls', 'VERB', 7, 'advcl'], [',', 'PUNCT', 3, 'punct'], ['they', 'PRON', 7, 'nsubj'], ['just', 'ADV', 7, 'advmod'], ['go', 'VERB', 0, 'root'], ['.', 'PUNCT', 7, 'punct']]), 'simple-present');
+  // The parser can hang a word from itself, or two from each other. Both end.
+  assert.ok(only('She has thinks broken.', [['She', 'PRON', 2, 'nsubj'], ['has', 'VERB', 0, 'root'], ['thinks', 'VERB', 3, 'obj'], ['broken', 'VERB', 3, 'xcomp']], 'chunk').length);
+  assert.ok(only('Ducks swim and dive.', [['Ducks', 'NOUN', 2, 'nsubj'], ['swim', 'VERB', 4, 'conj'], ['and', 'CCONJ', 4, 'cc'], ['dive', 'VERB', 2, 'conj']], 'chunk').length);
   const drop = [['Drop', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['kids', 'NOUN', 1, 'obj'], ['off', 'ADP', 1, 'compound:prt']];
   assert.deepEqual(only('Drop the kids off.', drop, 'form'), [['imperative', [[0, 4]]]]);
   assert.deepEqual(only('Drop the kids off.', drop, 'chunk').filter(([label]) => label === 'verb'), [['verb', [[0, 4]]]]);

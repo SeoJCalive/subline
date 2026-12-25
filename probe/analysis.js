@@ -1246,6 +1246,18 @@
     hang(tokens, whole && ![t, verb, head].includes(whole) ? whole : subject, t).deprel = 'nsubj';
   }
 
+  // The one that was fired is a subject as the one that fired him is, for every rule that asks for one.
+  function settleTree(tokens) {
+    for (const t of tokens) if (/^[nc]subj:pass$/.test(t.deprel)) t.deprel = t.deprel.slice(0, 5);
+    // The parser can hang a word from itself, or two from each other. No rule that climbs the tree would ever come out of there.
+    for (const t of tokens) {
+      let up = tokens[t.head - 1], steps = 0;
+      while (up && up !== t && steps++ < tokens.length) up = tokens[up.head - 1];
+      const root = up === t && tokens.find(v => !v.head);
+      if (up === t) Object.assign(t, root ? {head: root.id} : {head: 0, deprel: 'root'});
+    }
+  }
+
   const clock = /^(?:dawn|sunrise|morning|noon|midday|afternoon|sunset|dusk|evening|midnight|spring|summer|autumn|fall|winter|march|may|moment|past|end)$/;
 
   // Verbs that go somewhere by themselves, those that nothing goes with unless it is their object, and those that work a machine.
@@ -1369,6 +1381,7 @@
   // the kind of the noun whether this is one.
   function settleParticles(tokens, dictionary, index) {
     settleDots(tokens);
+    settleTree(tokens);
     const ofKind = (noun, ...names) => names.some(name => isKind(noun.form, index, ...index.kinds[name]));
     for (const t of tokens) {
       const next = tokens[t.id], after = next && tokens[next.id], noun = next && tokens[next.head - 1];
@@ -1714,6 +1727,7 @@
       const rooted = t => t.head ? t : {...t, deprel: 'root'};
       let tokens = sentence.tokens.map(t => ({.../^['’]s$/i.test(t.form) ? t : rooted(t)}));
       settleDots(tokens);
+      settleTree(tokens);
       // Who, uh... slapped him? A filled pause is no part of the verb behind it.
       for (const t of tokens) if (t.deprel === 'advmod' && /^(?:uh|um|er|erm)$/.test(word(t.form))) Object.assign(t, {upos: 'INTJ', deprel: 'discourse'});
       const kids = t => tokens.filter(v => v.head === t.id);
@@ -1893,7 +1907,7 @@
         const clause = tokens[t.head - 1], verb = clause && tokens.findLast(v => v.id < clause.id && v.upos === 'VERB' && undergoes.test(word(v.form)));
         const noun = verb && kids(verb).find(v => v.deprel === 'obj' && v.id <= clause.id);
         const joined = /^(?:xcomp|advcl|obj|ccomp|acl:relcl)$/.test(t.deprel) && clause?.id === t.id - 1 ? clause : t.deprel === 'acl:relcl' && clause === noun && tokens[t.id - 2];
-        if (!noun || !joined || !inflected(t) || !alone(t) || joined.upos !== 'VERB' || undergoes.test(word(joined.form)) || causes.test(word(joined.form)) || ![noun.id, verb.id].includes(joined.head) || !subject(joined)) continue;
+        if (!noun || !joined || joined === noun || !inflected(t) || !alone(t) || joined.upos !== 'VERB' || undergoes.test(word(joined.form)) || causes.test(word(joined.form)) || ![noun.id, verb.id].includes(joined.head) || !subject(joined)) continue;
         Object.assign(joined, {head: noun.id, deprel: 'acl:relcl'});
         Object.assign(t, {head: verb.id, deprel: 'xcomp'});
       }
@@ -1997,6 +2011,7 @@
           for (const v of run.slice(1)) Object.assign(v, {head: t.id, deprel: 'fixed'});
         }
       }
+      settleTree(tokens);
       return {...sentence, tokens};
     });
   }
