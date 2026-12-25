@@ -160,6 +160,9 @@ assert.equal(sense('It broke.', 'broke', 'verb', {lemma:'break'}), '깨뜨리다
   assert.deepEqual(settle(['Line','NOUN','compound',2],['up','NOUN','root',0]).map(t => t.upos + t.deprel), ['VERBroot','ADPcompound:prt']);
   const together = (noun, who) => settle([noun,'NOUN','root',0],['with','ADP','case',3],[who,'PRON','obl',1])[0].upos;
   assert.deepEqual([together('Dance','me'),together('War','them')], ['VERB','NOUN']);
+  // She did nothing but dance: she did, and it only did that to somebody.
+  const but = who => settle([who,'PRON','nsubj',2],['did','VERB','root',0],['nothing','PRON','obj',2],['but','ADP','case',5],['dance','NOUN','nmod',3])[4];
+  assert.deepEqual(['She','It'].map(who => [but(who).upos, !!but(who).plain]), [['VERB',true],['NOUN',false]]);
   assert.equal(settle(['It','PRON','nsubj',4],['does','AUX','aux',4],["n't",'PART','advmod',4],['matter','NOUN','root',0])[3].upos, 'VERB');
   assert.equal(settle(['It','PRON','nsubj',4],['will','AUX','aux',4],['be','AUX','cop',4],['matter','NOUN','root',0])[3].upos, 'NOUN');
   assert.equal(settle(['He','PRON','nsubj',2],["'s",'AUX','root',0],['on','PART','case',4],['leave','VERB','xcomp',2])[3].upos, 'NOUN');

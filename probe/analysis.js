@@ -417,6 +417,7 @@
       if (!row) return term;
       const {token: t, tokens} = row, form = word(t.form);
       if (t.heard) return {...term, tags: ['Expression'], verbal: false};
+      if (t.plain) return {...term, tags: ['Verb', 'Infinitive']};
       // I ain't seen him has an object, and He ain't invited none.
       if (form === 'ai' && /^(?:aux|cop)/.test(t.deprel) && term.word !== 'not') {
         const verb = tokens[t.head - 1], done = word(verb.form);
@@ -619,6 +620,7 @@
       const {token: t, tokens} = row;
       const prev = tokens[t.id - 2], next = tokens[t.id], head = tokens[t.head - 1];
       const single = ranges.length === 1 && t.end === end;
+      if (t.plain) return 'bare-infinitive';
       // How messed-up this is, so run-down: a word made of a verb and its particle only describes.
       if (degree.test(word(prev?.form ?? '')) && /^[-‐‑]$/.test(next?.form ?? '') && next.start === t.end && tokens[next.id]?.start === next.end && particle.test(word(tokens[next.id].form))) return;
       if (single && !/^(?:VERB|AUX)$/.test(t.upos) && !auxiliary(t) && !clitics.has(t.start)) return;
@@ -1663,6 +1665,34 @@
     }
   }
 
+  // She did nothing but complain, There's nothing to do but wait, I can't help but laugh: behind but stands what else one does or
+  // can do, and it has no tense. The parser takes it for a verb that is joined to the first one, or for a noun. But It did nothing
+  // but harm names one.
+  function settleBut(tokens, index) {
+    const kids = v => tokens.filter(d => d.head === v.id);
+    for (const but of tokens) {
+      const t = word(but.form) === 'but' && tokens.slice(but.id).find(v => v.upos !== 'ADV'), form = word(t?.form ?? '');
+      if (!t || !/^(?:VERB|NOUN)$/.test(t.upos) || !index.entries[form + '|verb'] || headword(form, 'verb') !== form || tokens[but.id - 2]?.form === ',' ||
+          kids(t).some(v => v !== but && v.id < t.id && v.upos !== 'ADV')) continue;
+      const main = tokens.slice(0, but.id - 1).findLast(v => /^(?:VERB|AUX)$/.test(v.upos)), verb = word(main?.form ?? '');
+      const denied = main && [main, ...kids(main)].some(v => /^(?:ca|can|could)$/.test(word(v.form))) && kids(main).some(v => /^(?:n't|not)$/.test(word(v.form)));
+      if (!(denied && (verb === 'help' || main.upos === 'AUX' && tokens[but.id - 2].upos === 'PART'))) {
+        if (!/^(?:do|does|did|done|doing)$/.test(verb)) continue;
+        const which = /^(?:nothing|anything|everything|little|what|thing|else)$/;
+        let up = main, steps = 0;
+        while (up && ![up, ...kids(up).filter(v => v.deprel === 'obj')].some(v => which.test(word(v.form))) && steps++ < tokens.length) up = /^(?:acl|advcl|amod|xcomp)/.test(up.deprel) ? tokens[up.head - 1] : undefined;
+        if (!up) continue;
+      }
+      const who = kids(main).find(v => /^nsubj/.test(v.deprel));
+      if (t.upos === 'NOUN' && !(who && isAnimate(who) && !/^(?:damage|good|harm|work|wrong)$/.test(form))) continue;
+      for (const v of kids(main)) if (v.deprel === 'conj' && v.id > t.id) v.head = t.id;
+      // Nothing but swim and fish.
+      for (const v of kids(t)) if (v.deprel === 'conj' && v.upos === 'NOUN' && index.entries[word(v.form) + '|verb'] && headword(v.form, 'verb') === word(v.form) && kids(v).every(d => /^(?:cc|punct)$/.test(d.deprel))) v.upos = 'VERB';
+      Object.assign(hang(tokens, t, main), {upos: 'VERB', deprel: 'xcomp', plain: true});
+      Object.assign(but, {upos: 'SCONJ', head: t.id, deprel: 'mark'});
+    }
+  }
+
   // On the TV may be a place, and so the parser wavers between Turn on / the TV and Turn / on the TV, and between
   // turned / down a road and turned down / a road. The dictionary says which particles a verb takes, and the verb and
   // the kind of the noun whether this is one.
@@ -1957,6 +1987,7 @@
         noun.deprel = 'obl';
       }
     }
+    settleBut(tokens, index);
   }
 
   // Now, who's next? Why, that's mine! Wait, you knew him? Set apart in front of a clause, these only ask to be heard. Now we
