@@ -1080,15 +1080,18 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     const receives = t => {
       const verb = tokens[t.head - 1], told = tells.test(surface(verb));
       const other = d => d !== t && !addresses.has(d);
+      // I'd tell you if I knew tells nothing yet, and Tell me if it hurts and He wouldn't tell me if it was true ask whether.
+      const past = d => verbs.some(v => /past/.test(v.name) && v.ranges[0][0] >= Math.min(d.start, ...kids(d).map(c => c.start)) && v.ranges[0][0] <= d.start);
+      const unreal = d => kids(d).some(c => surface(c) === 'if') && kids(verb).some(c => /^(?:would|'d)$/.test(surface(c)) && base(c) === 'aux' && !(surface(tokens[c.id]) === "n't" && kids(verb).some(s => base(s) === 'nsubj' && s.id < c.id))) && !kids(verb).some(c => /^(?:not|never)$/.test(surface(c))) && past(d);
       const comma = d => /,/.test(text.slice(t.end, tokens.find(v => v.id > t.id && (v === d || v.head === d.id) && v.upos !== 'PUNCT').start));
       if (kids(verb).some(d => d.id < t.id && base(d) === 'iobj' && other(d))) return false;
       // Remind me why I'm here: an adverb with a subject of its own is a clause.
-      if (/^g[ia]v/.test(surface(verb)) || kids(verb).some(d => other(d) && (/^i?obj$/.test(base(d)) || d.id > t.id && (base(d) === 'ccomp' || base(d) === 'advmod' && kids(d).some(c => c.deprel === 'nsubj') ||
+      if (/^g[ia]v/.test(surface(verb)) || kids(verb).some(d => other(d) && (/^i?obj$/.test(base(d)) || d.id > t.id && (base(d) === 'ccomp' && !unreal(d) && !(d.upos === 'INTJ' && comma(d)) || base(d) === 'advmod' && kids(d).some(c => c.deprel === 'nsubj') ||
           (base(d) === 'parataxis' || /^(?:yes|no)$/.test(surface(d))) && !comma(d) ||
-          base(d) === 'advcl' && (told ? /^\s+(?:if|whether|why)\b/i : /^\s+why\b/i).test(text.slice(t.end)))))) return true;
+          base(d) === 'advcl' && !unreal(d) && (told ? /^\s+(?:if|whether|why)\b/i : /^\s+why\b/i).test(text.slice(t.end)))))) return true;
       for (let up = verb; told && up; up = base(up) === 'xcomp' ? tokens[up.head - 1] : null) {
         // I'll tell them to go, all right? asks and tells nothing.
-        if (kids(up).some(d => d.id > t.id && (base(d) === 'ccomp' || base(d) === 'parataxis' && (/^(?:VERB|AUX)$/.test(d.upos) || kids(d).some(c => /^(?:nsubj|expl|cop)/.test(c.deprel)))))) return true;
+        if (kids(up).some(d => d.id > t.id && (base(d) === 'ccomp' && !unreal(d) && d.upos !== 'INTJ' || base(d) === 'parataxis' && (/^(?:VERB|AUX)$/.test(d.upos) || kids(d).some(c => /^(?:nsubj|expl|cop)/.test(c.deprel)))))) return true;
       }
       for (let up = verb; up; up = /^[xc]comp$/.test(base(up)) ? tokens[up.head - 1] : null) {
         if (up !== verb && kids(up).some(d => d.id < up.id && base(d) === 'obj')) return true;

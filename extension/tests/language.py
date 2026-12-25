@@ -1925,6 +1925,8 @@ def check_grammar(ui):
         ('I am to be his heir.', '', [('role', 'subject', 'I', None), ('form', 'simple-present', 'am', None), ('form', 'to-infinitive', 'to be', None), ('role', 'complement', 'his heir', None)]),
         ('They saved the best of the wine.', '', [('role', 'subject', 'They', None), ('form', 'simple-past', 'saved', None), ('role', 'object', 'the best of the wine', None)]),
         ('Goddamn it, we had a deal!', '', [('role', 'subject', 'we', None), ('form', 'simple-past', 'had', None), ('role', 'object', 'a deal', None)]),
+        ("I'd tell you if I knew.", '', [('role', 'subject', 'I', None), ('form', 'modal-infinitive', "'d tell", None), ('role', 'object', 'you', None), ('role', 'subject', 'I', None), ('form', 'simple-past', 'knew', None)]),
+        ('Tell me if it hurts.', '', [('form', 'imperative', 'Tell', None), ('role', 'indirect-object', 'me', None), ('role', 'subject', 'it', None), ('form', 'simple-present', 'hurts', None)]),
         ('He got fried chicken.', '', [('role', 'subject', 'He', None), ('form', 'simple-past', 'got', None), ('role', 'object', 'fried chicken', None)]),
         ('You coward, he left!', '', [('role', 'subject', 'he', None), ('form', 'simple-past', 'left', None)]),
         ('You cook, he left.', '', [('role', 'subject', 'You', None), ('form', 'simple-present', 'cook', None), ('role', 'subject', 'he', None), ('form', 'simple-past', 'left', None)]),
