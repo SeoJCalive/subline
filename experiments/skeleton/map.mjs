@@ -7,7 +7,7 @@ const surface = token => token.form.replaceAll('’', "'").toLowerCase();
 const owner = /^['’]s?$/i;
 const subjectPronoun = /^(?:i|you|he|she|it|we|they|this|that|these|those|there)$/;
 const direction = /^(?:up|out|off|on|in|away|back|over|around|down|along|by|through|together|apart|aside|ahead|forward)$/;
-const limit = /^(?:just|only|even|not|almost|nearly|about|exactly|precisely|quite|merely|roughly|hardly|barely|right|straight|halfway|midway|far|deep|high|way|all|more)$/;
+const limit = /^(?:just|only|even|not|almost|nearly|about|exactly|precisely|quite|merely|roughly|hardly|barely|right|straight|halfway|midway|far|deep|high|way|all|more|directly|immediately|squarely)$/;
 const localDirection = /^(?:up|down|in|out|over|back|around)$/;
 const day = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december)$/;
 // Places that take no article: somebody runs out of them, but nobody has none left.
@@ -414,6 +414,12 @@ function settleListed(tokens) {
 // There's like ten people, It took like two weeks: before a number, like means about. But It's like two worlds and He fights like two men compare.
 function settleLike(tokens) {
   for (const t of tokens) {
+    // He left like an hour ago: like goes with how long ago, which is one adverb.
+    const ago = surface(t) === 'like' && tokens.find(d => d.id > t.id && surface(d) === 'ago');
+    if (ago && /^(?:case|advmod|xcomp|mark|discourse|obl)$/.test(base(t)) && tokens.slice(t.id, ago.id - 1).every(d => under(tokens, d, ago))) {
+      Object.assign(t, {head: ago.id, deprel: 'advmod', upos: 'ADV'});
+      continue;
+    }
     let number = tokens[t.id];
     if (surface(t) !== 'like' || !/^(?:case|advmod|discourse|compound:prt|mark)$/.test(t.deprel) || !number) continue;
     if (/^an?$/.test(surface(number))) number = tokens[number.id];
@@ -503,6 +509,15 @@ function settleFor(tokens) {
     if (!who || !nominal.test(who.upos) || /^(?:expl|nsubj:pass)$/.test(who.deprel) || !/^(?:nsubj|nmod|obl|obj|iobj)/.test(who.deprel)) continue;
     Object.assign(f, {head: who.id, deprel: 'case', upos: 'ADP'});
     if (base(who) === 'nsubj') who.deprel = 'obl';
+  }
+}
+
+// Right behind the victim: what says how close a preposition is stands with it, wherever the parser hangs it.
+function settleDegree(tokens) {
+  for (const t of tokens) {
+    const next = tokens[t.id], noun = next && tokens[next.head - 1];
+    if (t.upos === 'ADV' && base(t) === 'advmod' && limit.test(surface(t)) && !/^(?:not|even|only|all|more|about)$/.test(surface(t)) && next?.upos === 'ADP' && base(next) === 'case' &&
+        nominal.test(noun?.upos) && noun.id > next.id && t.head !== noun.id) t.head = noun.id;
   }
 }
 
@@ -1006,6 +1021,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     settleSpan(tokens);
     settleGive(tokens, text);
     settleFor(tokens);
+    settleDegree(tokens);
     // No two words may hang from each other below, where phrases are gathered from the top down.
     for (const t of tokens) if (under(tokens, t, t)) {
       const root = tokens.find(d => !d.head);
