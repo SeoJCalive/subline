@@ -642,6 +642,14 @@ function settleFixed(tokens, text, listedParticle) {
       // No matter what you say, She dances no matter how tired she is: like however, it opens a clause and takes the part its question word plays in it.
       Object.assign(asked(next, after), {head: next.head, deprel: next.head ? 'advcl' : 'root'});
       attach(after, t, next);
+    } else if (word === 'in' && nextTo === 'case' && !(base(t) === 'mark' && base(next) === 'fixed' && next.head === t.id)) {
+      // Bring a coat in case it rains, In case you forget: with a clause right behind it, case is part of the word in, however the parser hangs them.
+      // But In case of fire, He won in case after case.
+      const who = after && tokens.find(d => d.id > next.id && /^(?:nsubj|expl)/.test(d.deprel) && (d === after || under(tokens, after, d))), clause = who && tokens[who.head - 1];
+      if (!clause || clause === t || clause === next) continue;
+      for (const d of kids(next)) d.head = clause.id;
+      Object.assign(t, {head: clause.id, deprel: 'mark', upos: 'SCONJ'});
+      attach(t, next);
     } else if (/^(?:time|moment|minute|second|instant)$/.test(word) && next.upos !== 'PUNCT') {
       // By the time we got there, The moment he saw her, Every time it rains: with a clause right behind it, such a time opens
       // the clause as when does. But I remember the moment he was born, and She waited for the moment he left.
