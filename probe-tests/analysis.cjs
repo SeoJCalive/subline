@@ -775,6 +775,20 @@ async function integration() {
     'She / was elected / queen.', ['passive-past', 'was elected'], ['subject', 'She'], ['complement', 'queen']);
   agree('Left behind, the pup howled.', [['Left', 'VERB', 6, 'advcl'], ['behind', 'ADV', 1, 'advmod'], [',', 'PUNCT', 1, 'punct'], ['the', 'DET', 5, 'det'], ['pup', 'NOUN', 6, 'nsubj'], ['howled', 'VERB', 0, 'root'], ['.', 'PUNCT', 6, 'punct']],
     'Left / behind, / the pup / howled.', ['participle', 'Left'], ['simple-past', 'howled'], ['subject', 'the pup']);
+  // What to and did open goes on behind and.
+  assert.equal(tenseOf('Did he stop and ask?', [['Did', 'AUX', 3, 'aux'], ['he', 'PRON', 3, 'nsubj'], ['stop', 'VERB', 0, 'root'], ['and', 'CCONJ', 5, 'cc'], ['ask', 'VERB', 3, 'conj'], ['?', 'PUNCT', 3, 'punct']]), 'simple-past');
+  assert.equal(tenseOf('We hoped to sit and watch.', [['We', 'PRON', 2, 'nsubj'], ['hoped', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'], ['sit', 'VERB', 2, 'xcomp'], ['and', 'CCONJ', 6, 'cc'], ['watch', 'VERB', 4, 'conj'], ['.', 'PUNCT', 2, 'punct']]), 'to-infinitive');
+  // Somebody is told not to do it behind another command and with you, but I eat and don't pay and Don't you eat? tell and ask.
+  const tears = (...lead) => [...lead, ['and', 'CCONJ', lead.length + 4, 'cc'], ['do', 'AUX', lead.length + 4, 'aux'], ["n't", 'PART', lead.length + 4, 'advmod'], ['tear', 'VERB', lead.length, 'conj'], ['.', 'PUNCT', lead.length, 'punct']];
+  assert.equal(tenseOf("Fold and don't tear.", tears(['Fold', 'VERB', 0, 'root'])), 'imperative');
+  assert.equal(tenseOf("I fold and don't tear.", tears(['I', 'PRON', 2, 'nsubj'], ['fold', 'VERB', 0, 'root'])), 'simple-present');
+  const dont = (end, verb) => [['Do', 'AUX', 4, 'aux'], ["n't", 'PART', 4, 'advmod'], ['you', 'PRON', 4, 'nsubj'], [verb, 'VERB', 0, 'root'], [end, 'PUNCT', 4, 'punct']];
+  assert.equal(tenseOf("Don't you eat!", dont('!', 'eat')), 'imperative');
+  assert.equal(tenseOf("Don't you eat?", dont('?', 'eat')), 'simple-present');
+  // Don't know why. leaves out I.
+  const why = verb => [['Do', 'AUX', 3, 'aux'], ["n't", 'PART', 3, 'advmod'], [verb, 'VERB', 0, 'root'], ['why', 'ADV', 3, 'ccomp'], ['.', 'PUNCT', 3, 'punct']];
+  assert.equal(tenseOf("Don't know why.", why('know')), 'simple-present');
+  assert.equal(tenseOf("Don't ask why.", why('ask')), 'imperative');
   // What and why have a place in their own clause, however the parser hangs them.
   agree("That's what a ladder's for, isn't it?", [['That', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 0, 'root'], ['what', 'PRON', 5, 'nsubj'], ['a', 'DET', 5, 'det'], ['ladder', 'NOUN', 2, 'nsubj'], ["'s", 'PUNCT', 5, 'punct'], ['for', 'ADP', 3, 'case'],
     [',', 'PUNCT', 7, 'punct'], ['is', 'AUX', 3, 'cop'], ["n't", 'PART', 11, 'advmod'], ['it', 'PRON', 3, 'obj'], ['?', 'PUNCT', 2, 'punct']], "That's / what / a ladder's for, / isn't / it?",

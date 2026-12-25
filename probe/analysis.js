@@ -387,6 +387,9 @@
     const auxiliary = t => /^(?:aux|aux:pass|cop)$/.test(t?.deprel);
     // Goin' is going, but win is no -ing.
     const progressive = t => /in[g'’]$/i.test(t.form) || /in$/i.test(t.form) && /['’]/.test(text[t.end] ?? '');
+    // Why bother?, Why not just be honest?: nobody and nothing stands between why and a plain verb.
+    const whyDo = (t, tokens) => headword(t.form, 'verb') === word(t.form) && !kids(tokens, t).some(v => /^nsubj/.test(v.deprel) || /^aux/.test(v.deprel) && v.id < t.id) &&
+      word(tokens.slice(0, t.id - 1).findLast(v => word(v.form) === 'why' || !/^(?:ADV|PART)$/.test(v.upos))?.form ?? '') === 'why';
     // He's hit me and he's run away say has. Bare 's broken stays as tagged.
     const perfect = (aux, tokens) => {
       const t = tokens[aux.head - 1];
@@ -467,7 +470,7 @@
       if (/^\p{Lu}/u.test(t.form) && before && before.upos !== 'PUNCT' || before?.form === '-' && before.end === t.start || form !== 'let' && next?.start === t.end && /^['’]s$/i.test(next.form)) return term;
       if (progressive(t)) return t.deprel === 'nsubj' ? term : {...term, tags: ['Verb', 'Gerund']};
       const helped = aux || kids(tokens, t).some(v => /^['’](?:s|re|m|ve|ll|d)$/i.test(v.form) && v.id < t.id);
-      const plain = headword(t.form, 'verb') === form && (helped ? !(copular && place.test(form)) : t.deprel === 'ccomp' || t.deprel === 'xcomp' && (who || causes.test(word(verb.form)) || follows.test(word(verb.form))) || who && !singular(who, t));
+      const plain = headword(t.form, 'verb') === form && (helped ? !(copular && place.test(form)) : t.deprel === 'ccomp' || whyDo(t, tokens) || t.deprel === 'conj' && verb.upos === 'VERB' && !who && kids(tokens, verb).some(v => auxiliary(v) && !be.test(word(v.form)) && !have.test(word(v.form)) || v.deprel === 'mark' && word(v.form) === 'to') || t.deprel === 'xcomp' && (who || causes.test(word(verb.form)) || follows.test(word(verb.form))) || who && !singular(who, t));
       // Got them., Lost track of time. leave out who did, and Get things done says what is done to them.
       // Washed, dried and folded and Left alone, the dog howled are said of whoever the clause is about.
       const shares = t.deprel === 'conj' && verb.upos === 'VERB' && kids(tokens, verb).some(auxiliary) || t.deprel === 'advcl' && t.head > t.id && !kids(tokens, t).some(v => v.deprel === 'mark') && tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|CCONJ|ADV)$/.test(v.upos));
@@ -518,17 +521,30 @@
       // Hope to see you, but Think big.
       if (/^(?:hope|wish)$/.test(form) && behind.some(v => v.deprel === 'xcomp' && kids(tokens, v).some(c => c.deprel === 'mark'))) return true;
       if (/^(?:hope|wish|think|guess|figure)$/.test(form)) return behind.some(v => v.deprel === 'ccomp' || word(v.form) === 'so') && !/^(?:,|how|what|who|which|why|when|where)$/.test(word(tokens[t.id].form));
-      if (/^(?:love|like|hate)$/.test(form)) return object ? !somebody : behind.some(v => v.deprel === 'xcomp');
+      if (/^(?:love|like|hate)$/.test(form)) return object ? !somebody : behind.some(v => /^(?:xcomp|ccomp|advcl)$/.test(v.deprel));
       // Just feel free to ask.
       if (form === 'feel') return behind.some(v => v.deprel === 'xcomp' && v.upos === 'ADJ' && !kids(tokens, v).some(c => /^(?:xcomp|advcl)$/.test(c.deprel)));
       return form === 'miss' && somebody;
     };
+    // Don't know why, Don't think she heard us, Don't get it leave out I. But Don't get up, Don't believe him, Don't think
+    // you're special and Don't think I didn't notice tell somebody.
+    const denies = (t, tokens) => t?.deprel === 'aux' && word(t.form) === 'do' && /^(?:n't|not)$/.test(word(tokens[t.id]?.form ?? ''));
+    const unsure = (t, tokens) => {
+      const form = word(t.form), behind = kids(tokens, t).filter(v => v.start > t.start), object = behind.find(v => v.deprel === 'obj');
+      const asked = /^(?:how|what|who|which|why|when|where|if|whether)$/.test(word(tokens[t.id]?.form ?? ''));
+      if (/^(?:know|care|understand|recall|remember|recognize|like|mean|agree|suppose|deserve|matter|hear|have|want|wanna|need)$/.test(form)) return true;
+      if (form === 'see') return asked || !!object && kids(tokens, object).some(v => /^(?:any|much|many)$/.test(word(v.form)));
+      if (form === 'get') return asked || /^(?:it|this|that)$/.test(word(object?.form ?? '')) && behind.every(v => v === object || /^(?:punct|discourse|vocative|advmod)$/.test(v.deprel));
+      const clause = behind.find(v => v.deprel === 'ccomp');
+      return /^(?:think|believe|figure|guess)$/.test(form) && !asked && (behind.some(v => word(v.form) === 'so') ||
+        !!clause && !kids(tokens, clause).some(v => /^nsubj/.test(v.deprel) && word(v.form) === 'you' || /^(?:n't|not)$/.test(word(v.form))));
+    };
     // Just don't know and Just don't get it say what I don't, but Just don't touch it and Just don't get caught are commands.
-    const lacks = (t, tokens) => states(t, tokens) || /^(?:know|care|understand|remember|see|have|mean|like|feel|believe|trust|agree)$/.test(word(t.form))
+    const lacks = (t, tokens) => states(t, tokens) || unsure(t, tokens) || /^(?:see|feel|believe|trust)$/.test(word(t.form))
       || /^(?:get|think)$/.test(word(t.form)) && !kids(tokens, t).some(v => v.start > t.start && /^(?:xcomp|obl|ccomp|compound:prt|advcl)/.test(v.deprel));
     // Come on, let's go. Sit down, okay? Give me that, will you?: behind the comma stands what the mark asks, or only a call
     // for consent. Come here often, do you? Want some coffee, honey? and Work here, I guess? ask with the verb itself.
-    const consent = /,\s*(?:ok|okay|all right|alright|yeah|please|(?:will|would|can|could|won['’]t|can['’]t) you)\s*\?$/i;
+    const consent = /,\s*(?:ok|okay|all right|alright|yeah|please|understand|understood|got (?:it|that)|you hear(?: me)?|(?:will|would|can|could|won['’]t|can['’]t) you)\s*\?$/i;
     const urges = (t, tokens) => {
       const rest = text.slice(t.end, tokens.at(-1).end), comma = tokens.slice(t.id).find(v => v.form === ','), behind = comma && tokens[comma.id];
       if (!behind || states(t, tokens)) return false;
@@ -550,7 +566,20 @@
       return {behind: from > 1, leading: tokens.slice(from && from - 1, t.id - 1)};
     };
     // The tense already settled for a verb, which can hang on a word before it: Don't, to, Be quiet.
-    const named = (t, tokens) => settled.get([t, ...kids(tokens, t).filter(v => auxiliary(v) || v.deprel === 'mark')].find(v => settled.has(v)));
+    // The one of have to go and used to go stands on the verb before to.
+    const named = (t, tokens) => {
+      const own = [t, ...kids(tokens, t).filter(v => auxiliary(v) || v.deprel === 'mark')], above = tokens[t.head - 1];
+      return settled.get(own.find(v => settled.has(v)) ?? (t.deprel === 'xcomp' && own.some(v => word(v.form) === 'to') && [above, ...kids(tokens, above).filter(auxiliary)].find(v => settled.has(v))));
+    };
+    // The verb that another one is joined to. The parser can hang it from a noun of a command or from the talking of Stop talking
+    // and listen, and the name of Let's try stands on let.
+    const leads = (t, tokens) => {
+      if (t?.deprel !== 'conj' || !kids(tokens, t).some(v => /^(?:cc|punct)$/.test(v.deprel) && v.id < t.id)) return;
+      let lead = tokens[t.head - 1], steps = 0;
+      while (lead && steps++ < tokens.length && (progressive(lead) || lead.upos !== 'VERB' && !named(lead, tokens))) lead = tokens[lead.head - 1];
+      const above = lead?.deprel === 'xcomp' && tokens[lead.head - 1];
+      return above && word(above.form) === 'let' && word(tokens[above.id]?.form ?? '') === "'s" ? above : lead;
+    };
     const pastOrPresent = (t, tokens) => {
       const children = kids(tokens, t), lead = tokens[t.head - 1];
       if (children.some(v => /^(?:obl:|advmod)/.test(v.deprel)
@@ -631,12 +660,17 @@
           (t.cry || word(prev?.form ?? '') === 'please' || tokens.at(-1).form === '?' && urges(t, tokens)) && !kids(tokens, t).some(v => v.id < t.id && (/^nsubj/.test(v.deprel) || auxiliary(v))) &&
           (asked.behind || /^\p{Lu}/u.test(tokens.find(v => /^\p{L}/u.test(v.form)).form)) && asked.leading.every(v => /^(?:ADV|PUNCT|INTJ|CCONJ)$/.test(v.upos) || aside(v, tokens))) return 'imperative';
       // Are laid in spring and guarded by the male, has eaten and left, can sing and dance: a verb that is joined to another one
-      // shares what stands before it.
+      // shares what stands before it. So does one that is joined behind did, to or let: Did he stop and ask?, to sit and think.
+      // Will he help or be a problem?
+      if (t.deprel === 'cop' && word(t.form) === 'be' && head.deprel === 'conj' && !kids(tokens, head).some(v => /^(?:nsubj|expl|mark|aux)/.test(v.deprel))) {
+        const shared = named(tokens[head.head - 1], tokens);
+        if (/^(?:simple-future|modal-infinitive|to-infinitive)$/.test(shared)) return shared;
+      }
       if (t.upos === 'VERB' && t.deprel === 'conj' && head?.upos === 'VERB' && [t, ...kids(tokens, head).filter(v => v.deprel === 'conj' && v.id > t.id)].some(c => kids(tokens, c).some(v => v.deprel === 'cc' && /^(?:and|or|but)$/.test(word(v.form)))) && !kids(tokens, t).some(v => /^(?:nsubj|expl|mark)/.test(v.deprel) || auxiliary(v))) {
         const shared = named(head, tokens), form = word(t.form), done = inflects(form, roots) && !onlyPast(form) || samePast.test(form) || sameParticiple.test(form);
         const passive = /^passive-/.test(shared) && !kids(tokens, t).some(v => v.deprel === 'obj') && !intransitive.test(form) && !happens.test(form);
         if (done && (passive || /^(?:present|past|future|modal)-perfect$/.test(shared)) || progressive(t) && /^(?:present|past|future|modal)-progressive$/.test(shared) ||
-            headword(form, 'verb') === form && /^(?:simple-future|modal-infinitive)$/.test(shared)) return shared;
+            headword(form, 'verb') === form && (/^(?:simple-future|modal-infinitive|habitual-past|(?:to|bare)-infinitive)$/.test(shared) || /^simple-/.test(shared) && kids(tokens, head).some(v => auxiliary(v) && support.test(word(v.form))))) return shared;
       }
       // Made in 1920, the watch still works. Left alone, the dog howled: set before somebody else's clause, it says what was done to him.
       if (single && t.upos === 'VERB' && /^\p{Lu}/u.test(t.form) && (label === 'simple-past' || label === 'simple-present') && (inflects(word(t.form), roots) && !onlyPast(word(t.form)) || samePast.test(word(t.form))) && tokens.slice(0, t.id - 1).every(v => /^(?:PUNCT|INTJ|CCONJ)$/.test(v.upos)) &&
@@ -653,12 +687,15 @@
             && (/^(?:did|having|'.+)$/.test(word(v.form)) || modal.test(word(v.form)) || be.test(word(v.form)) || have.test(word(v.form)))))) return;
       // Adverbs can open a command (Just call, Never do that, Just be quiet, Just don't touch it), without supplying a subject.
       // So can And and But, unless the verb is all that is left (All we can do is wait. And pray.). What stands behind Or may be what happens otherwise.
-      const denied = t.deprel === 'aux' && word(t.form) === 'do' && /^(?:n't|not)$/.test(word(next?.form ?? ''));
-      const verb = denied || t.deprel === 'cop' && word(t.form) === 'be' ? head : t;
+      const denied = denies(t, tokens);
+      const verb = denied || t.deprel === 'cop' && word(t.form) === 'be' || t.deprel === 'aux:pass' && word(t.form) === 'get' ? head : t;
+      // Don't you move! names who is told. Don't you like it? asks.
+      const called = denied && kids(tokens, verb).find(v => /^nsubj/.test(v.deprel) && v.id > t.id && (word(v.form) === 'you' || anyone(v, tokens)));
+      const asks = tokens.at(-1).form === '?' && !(denied && !called && consent.test(text.slice(verb.end, tokens.at(-1).end)));
       const {behind, leading} = ahead(t, verb, tokens);
-      if ((label === 'simple-present' || label === 'simple-past' && samePast.test(word(t.form))) && (verb !== t || t.upos === 'VERB') && (behind || mainClause(verb)) &&
-          headword(t.form, 'verb') === word(t.form) && tokens.at(-1).form !== '?' &&
-          !kids(tokens, verb).some(v => /^nsubj/.test(v.deprel) || v !== t && auxiliary(v) && !(denied && /^(?:be|get)$/.test(word(v.form)))) && !(denied ? lacks : states)(verb, tokens)) {
+      if ((label === 'simple-present' || label === 'simple-past' && samePast.test(word(t.form))) && (verb !== t || t.upos === 'VERB' || word(t.form) === 'get') && (behind || mainClause(verb)) &&
+          headword(t.form, 'verb') === word(t.form) && !asks &&
+          !kids(tokens, verb).some(v => /^nsubj/.test(v.deprel) && v !== called || v !== t && v.id < verb.id && auxiliary(v) && !(denied && /^(?:be|get|dare)$/.test(word(v.form)))) && !(!denied ? states : leading.at(-1)?.upos === 'ADV' ? lacks : unsure)(verb, tokens)) {
         // Uncapitalized fragments can be continuations; aspectual still and stance adverbs also introduce omitted subjects.
         // Don't fret.
         if ((behind || ((denied || word(t.form) === 'do') && (!leading.length || leading.at(-1).form === ',') || leading.some(v => v.deprel === 'advmod' && v.head === verb.id && !/(?:ly$|^still$)/i.test(v.form) || v.upos === 'CCONJ' && word(v.form) !== 'or' && tokens.slice(t.id).some(d => d.upos !== 'PUNCT'))) &&
@@ -668,15 +705,12 @@
       // Have you eaten? I have. The question names the verb that the answer leaves out.
       if (t.echo && /^simple-(?:present|past)$/.test(label)) return label.replace('simple-', '') + '-perfect';
       // Take it or leave it: a command goes on until somebody else does something.
-      if (/^simple-(?:present|past)$/.test(label) && t.upos === 'VERB' && t.deprel === 'conj' && headword(t.form, 'verb') === word(t.form)
-          && kids(tokens, t).some(v => /^(?:cc|punct)$/.test(v.deprel) && v.end <= start) && !kids(tokens, t).some(v => /^nsubj/.test(v.deprel) || auxiliary(v)) && !states(t, tokens)) {
-        // The parser can hang it from a noun of the command or from the talking of Stop talking and listen, and the name of
-        // Let's try stands on let.
-        let lead = head;
-        while (lead && (progressive(lead) || lead.upos !== 'VERB' && !named(lead, tokens))) lead = tokens[lead.head - 1];
-        const above = lead?.deprel === 'xcomp' && tokens[lead.head - 1];
-        if (above && word(above.form) === 'let' && word(tokens[above.id].form) === "'s") lead = above;
-        if (lead && named(lead, tokens) === 'imperative') return 'imperative';
+      if (/^simple-(?:present|past)$/.test(label) && (t.upos === 'VERB' || verb !== t) && headword(t.form, 'verb') === word(t.form)
+          && !kids(tokens, verb).some(v => /^nsubj/.test(v.deprel) && v !== called || v !== t && v.id < verb.id && auxiliary(v) && !(denied && /^(?:be|get|dare)$/.test(word(v.form)))) && !states(verb, tokens)) {
+        const lead = leads(verb, tokens), name = lead && named(lead, tokens), who = lead && kids(tokens, lead).find(v => /^nsubj/.test(v.deprel));
+        if (name === 'imperative') return 'imperative';
+        // You can have it, but don't lose it. He's nice, but don't trust him: he takes no don't. I eat there and don't pay.
+        if (denied && who && !unsure(verb, tokens) && (word(who.form) === 'you' ? name !== 'simple-present' : singular(who, lead))) return 'imperative';
       }
       if (/^simple-(?:present|past)$/.test(label) && samePast.test(word(t.form)) || label === 'simple-present' && pastOf(word(t.form))) return pastOrPresent(t, tokens);
       // Everybody get down!: a singular subject without -s takes no present.
@@ -737,6 +771,7 @@
       else if (form === 'imperative' && t && kids(tokens, t).some(v => /^i?obj$/.test(v.deprel) && v.id === t.id + 1 && word(v.form) === 'you'))
         form = /^(?:believe|hate|know|like|love|miss|need|thank|trust|want)$/.test(word(t.form)) ? 'simple-present' : null;
       // Need money. and Hope so. leave out I as well.
+      else if (form === 'imperative' && denies(t, tokens) && word(tokens[t.id - 2]?.form ?? '') !== 'please' && !leads(tokens[t.head - 1], tokens) && unsure(tokens[t.head - 1], tokens)) form = 'simple-present';
       else if (form === 'imperative' && t?.upos === 'VERB' && word(t.form) !== 'feel' && !/^(?:please|then|do)$/.test(word(tokens[t.id - 2]?.form ?? '')) && states(t, tokens)) form = 'simple-present';
       settled.set(t, form);
       return form;
