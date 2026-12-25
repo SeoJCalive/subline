@@ -2414,13 +2414,18 @@
       const evidence = analyzeUtterance(raw, dictionary && !singing.test(source) ? dictionary : undefined, collect, target, parsed, source, prefix, parsed ? ignore : recordPredicate, dictionary?.roots);
       const settled = parsed && settleClitics(parsed, evidence.clitics);
       if (settled) {
+        // Staying in Brooklyn + Very well.: behind a capital only a name goes on with the verb of the last line.
+        const lead = settled.flatMap(({tokens}) => tokens).find(t => t.start >= prefix && t.upos !== 'PUNCT');
+        const anew = prefix && lead && /^\p{Lu}/u.test(lead.form) && lead.upos !== 'PROPN' && lead.form !== 'I';
         for (const {tokens} of settled) for (const token of tokens) {
+          if (anew && token.start < prefix) continue;
           if (sentenceAt(token.start)?.reason === 'no-predicate' && (token.finite || parsedPredicate(token, tokens))) recordPredicate(token.start);
         }
       }
-      // Keep the lexical context unchanged; only structure treats earlier ellipses as pauses.
+      // Keep the lexical context unchanged; only structure treats earlier ellipses as pauses. It was... adequate. goes on, and
+      // a capital begins anew: We could always... Why me?
       const first = sentences[0];
-      if (first?.start === 0 && first.reason === 'no-predicate' && !start && !speaker.test(original)
+      if (first?.start === 0 && first.reason === 'no-predicate' && !start && /^[^\p{L}]*\p{Ll}/u.test(raw.slice(prefix)) && !speaker.test(original)
         && !singing.test(original) && /\.{2,}|…/.test(previousCue ?? '')) {
         const context = previousTail(previousCue, completeEnding);
         if (context.length > Math.max(0, prefix - 1)) {

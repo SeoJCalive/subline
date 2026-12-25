@@ -511,6 +511,11 @@ async function integration() {
     ['Nice going.', [['Nice', 'ADJ', 2, 'compound'], ['going', 'VERB', 0, 'root'], ['.', 'PUNCT', 2, 'punct']]],
     ['Leaping lizards!', [['Leaping', 'VERB', 0, 'root'], ['lizards', 'NOUN', 1, 'obj'], ['!', 'PUNCT', 1, 'punct']]],
   ]) assert.deepEqual(labels(analyze(text, dictionary, {parse: [parse(text, tree)], mapDependencies}), 'chunk'), [], text);
+  // We gathered the ropes + Splendid.: a capital begins anew, unless it is that of a name.
+  const next = (previousCue, text, ...last) => labels(analyze(text, dictionary, {previousCue, mapDependencies, parse: [parse(previousCue + ' ' + text,
+    [['We', 'PRON', 2, 'nsubj'], ['thanked', 'VERB', 0, 'root'], last, ['.', 'PUNCT', 2, 'punct']])]}), 'role');
+  assert.deepEqual(next('We thanked', 'Splendid.', 'Splendid', 'ADJ', 2, 'xcomp'), []);
+  assert.deepEqual(next('We thanked', 'Olga.', 'Olga', 'PROPN', 2, 'obj'), [['object', [[0, 4]]]]);
   // Nothing is told behind a comma that only asks for consent, and who she is stands in whoever.
   agree('Tell them to wait, all right?', [['Tell', 'VERB', 0, 'root'], ['them', 'PRON', 1, 'iobj'], ['to', 'PART', 4, 'mark'], ['wait', 'VERB', 1, 'xcomp'], [',', 'PUNCT', 7, 'punct'], ['all', 'ADV', 7, 'advmod'], ['right', 'ADV', 1, 'parataxis'], ['?', 'PUNCT', 1, 'punct']],
     'Tell / them / to wait, / all right?', ['imperative', 'Tell'], ['to-infinitive', 'to wait'], ['object', 'them']);
