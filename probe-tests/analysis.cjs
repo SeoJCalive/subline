@@ -497,6 +497,20 @@ async function integration() {
   agree('You baking again?', [['You', 'PRON', 2, 'nsubj'], ['baking', 'VERB', 0, 'root'], ['again', 'ADV', 2, 'advmod'], ['?', 'PUNCT', 2, 'punct']],
     'You / baking / again?', ['participle', 'baking'], ['subject', 'You']);
   agree('no trouble sleeping.', [['no', 'DET', 2, 'det'], ['trouble', 'NOUN', 3, 'nsubj'], ['sleeping', 'VERB', 0, 'root'], ['.', 'PUNCT', 3, 'punct']], 'no trouble sleeping.', ['participle', 'sleeping']);
+  // Whatever is left out, a verb makes a sentence, and the tree tells which word is one. Compromise knows trouble as a verb.
+  agree('Hiding from the landlord?', [['Hiding', 'VERB', 0, 'root'], ['from', 'ADP', 4, 'case'], ['the', 'DET', 4, 'det'], ['landlord', 'NOUN', 1, 'obl'], ['?', 'PUNCT', 1, 'punct']],
+    'Hiding / from the landlord?', ['participle', 'Hiding']);
+  agree('Ready to sail?', [['Ready', 'ADJ', 0, 'root'], ['to', 'PART', 3, 'mark'], ['sail', 'VERB', 1, 'xcomp'], ['?', 'PUNCT', 1, 'punct']],
+    'Ready / to sail?', ['to-infinitive', 'to sail'], ['complement', 'Ready']);
+  agree('Nobody guarding the bridge?', [['Nobody', 'PRON', 0, 'root'], ['guarding', 'VERB', 1, 'acl'], ['the', 'DET', 4, 'det'], ['bridge', 'NOUN', 2, 'obj'], ['?', 'PUNCT', 2, 'punct']],
+    'Nobody / guarding / the bridge?', ['participle', 'guarding'], ['subject', 'Nobody'], ['object', 'the bridge']);
+  agree('Trouble at the quarry, Constable?', [['Trouble', 'NOUN', 0, 'root'], ['at', 'ADP', 4, 'case'], ['the', 'DET', 4, 'det'], ['quarry', 'NOUN', 1, 'nmod'], [',', 'PUNCT', 6, 'punct'], ['Constable', 'NOUN', 1, 'vocative'], ['?', 'PUNCT', 1, 'punct']],
+    'Trouble at the quarry, Constable?');
+  for (const [text, tree] of [
+    ['Well rowed, Captain.', [['Well', 'INTJ', 2, 'discourse'], ['rowed', 'VERB', 0, 'root'], [',', 'PUNCT', 4, 'punct'], ['Captain', 'NOUN', 2, 'conj'], ['.', 'PUNCT', 2, 'punct']]],
+    ['Nice going.', [['Nice', 'ADJ', 2, 'compound'], ['going', 'VERB', 0, 'root'], ['.', 'PUNCT', 2, 'punct']]],
+    ['Leaping lizards!', [['Leaping', 'VERB', 0, 'root'], ['lizards', 'NOUN', 1, 'obj'], ['!', 'PUNCT', 1, 'punct']]],
+  ]) assert.deepEqual(labels(analyze(text, dictionary, {parse: [parse(text, tree)], mapDependencies}), 'chunk'), [], text);
   // Nothing is told behind a comma that only asks for consent, and who she is stands in whoever.
   agree('Tell them to wait, all right?', [['Tell', 'VERB', 0, 'root'], ['them', 'PRON', 1, 'iobj'], ['to', 'PART', 4, 'mark'], ['wait', 'VERB', 1, 'xcomp'], [',', 'PUNCT', 7, 'punct'], ['all', 'ADV', 7, 'advmod'], ['right', 'ADV', 1, 'parataxis'], ['?', 'PUNCT', 1, 'punct']],
     'Tell / them / to wait, / all right?', ['imperative', 'Tell'], ['to-infinitive', 'to wait'], ['object', 'them']);

@@ -1124,19 +1124,28 @@
     return sentences;
   }
 
+  // A sentence has a structure to show where it has a verb, whether or not its be, have or I is said: Trying to kill her?,
+  // Ever seen one?, Glad to help. The tree tells which word is a verb. Thanks and the cost of it are none.
   function parsedPredicate(token, tokens) {
-    if (!/^(?:VERB|AUX)$/.test(token.upos)) return false;
-    const form = typeof token.feats === 'string' ? token.feats : token.feats?.VerbForm;
-    // You going home?, The doctor been here yet?: whoever does it stands there, and only be or have is left out.
-    const main = token.deprel === 'cop' ? tokens[token.head - 1] : token;
-    if (main.deprel === 'root' && (/^been$/i.test(token.form) || main === token && /ing$/i.test(token.form)) && tokens.some(t => t.head === main.id && t.deprel === 'nsubj' && t.id < token.id) &&
-        (tokens.at(-1).form === '?' || /^\p{Lu}/u.test(tokens.find(t => /^\p{L}/u.test(t.form)).form))) return true;
-    if (form && /(?:^|[|])(?:VerbForm=)?(?:Inf|Ger|Part|Conv)(?:[|]|$)/.test(form)) return false;
-    if (form && /(?:^|[|])(?:VerbForm=)?Fin(?:[|]|$)/.test(form)) return true;
-    // SlopSift's token output omits VerbForm. Exclude explicit non-finite constructions.
-    return !tokens.some(t => t.head === token.id && t.deprel === 'mark' && word(t.form) === 'to')
-      && !/^(?:xcomp|acl)(?::|$)/.test(token.deprel)
-      && !/^(?:been|done|gone|gotten|seen|shown|taken|written)$|ing$/i.test(token.form);
+    // Yogurt's vegan: what an 's is to the word behind it tells more than its tag.
+    if (/^(?:aux|cop)/.test(token.deprel)) return true;
+    // Just e-mail a request.: nothing but a verb has an object.
+    if (!/^(?:VERB|AUX)$/.test(token.upos)) return /^(?:NOUN|PROPN)$/.test(token.upos) && tokens.some(t => t.head === token.id && t.deprel === 'obj');
+    const form = word(token.form), plain = headword(token.form, 'verb') === form && !irregular.test(form);
+    // Flying saucers, a written dispatch. But Hold fire is no kind of fire.
+    if (/^(?:amod|compound)$/.test(token.deprel) && token.head > token.id && !plain) return false;
+    const kids = tokens.filter(t => t.head === token.id && t.upos !== 'PUNCT'), alone = !kids.some(t => /^(?:nsubj|expl|obj|iobj|[xc]comp|mark)/.test(t.deprel));
+    if (/ing$/i.test(token.form)) {
+      // Nice going and No smoking name a thing, and Exhausting! tells what it is like.
+      if (kids.some(t => t.id < token.id && /^(?:det|amod|compound|nmod:poss)$/.test(t.deprel)) || alone && describing.test(form)) return false;
+      // What goes on from the last line may be anything: (I have) no trouble sleeping.
+      if (token.deprel === 'root' && kids.some(t => t.deprel === 'nsubj') && tokens.at(-1).form !== '?' && !/^\p{Lu}/u.test(tokens.find(t => /^\p{L}/u.test(t.form)).form)) return false;
+      // Jumping Jehoshaphat! is an oath.
+      const [oath] = kids;
+      return !(kids.length === 1 && token.deprel === 'root' && oath.id === token.id + 1 && /^(?:NOUN|PROPN)$/.test(oath.upos) && tokens.at(-1).form === '!' && tokens[oath.id] === tokens.at(-1));
+    }
+    // Married?, Well done. and Well played, Doctor. ask how somebody is or tell how good it was.
+    return !alone || token.deprel === 'acl' || !((token.state || token.feels) && tokens.at(-1).form === '?' || !plain && kids.some(t => word(t.form) === 'well' && t.id < token.id));
   }
 
   const names = /^(?:will|may)$/;
@@ -2012,6 +2021,14 @@
       const inflected = t => t.upos === 'VERB' && inflects(word(t.form), dictionary?.roots);
       const alone = t => !kids(t).some(v => auxiliary(v) || /^(?:nsubj|mark|cc)/.test(v.deprel));
       const within = (t, top) => { for (let up = tokens[t.head - 1]; up; up = tokens[up.head - 1]) if (up === top) return true; };
+      // Somebody looking for me?, Y'all coming?: with be left out, whoever stands right before the verb is who does it.
+      for (const t of tokens) {
+        const verb = !t.head && /^(?:you|we|they|y'all|(?:some|any|every|no)(?:one|body))$/.test(word(t.form)) && tokens.slice(t.id).find(v => v.upos !== 'ADV');
+        if (verb?.upos !== 'VERB' || verb.head !== t.id || !/^(?:acl|ccomp|xcomp|parataxis)$/.test(verb.deprel) || !/in[g'’]?$/i.test(verb.form) && !inflected(verb) || !alone(verb)) continue;
+        for (const v of kids(t)) v.head = verb.id;
+        Object.assign(verb, {head: 0, deprel: 'root'});
+        Object.assign(t, {head: verb.id, deprel: 'nsubj'});
+      }
       // Have any of you seen him?: with no subject before it, have asks along with the verb behind.
       for (const have of tokens) {
         if (!/^ha(?:ve|s|d)$/.test(word(have.form)) || tokens.at(-1).form !== '?' || kids(have).some(v => v.deprel === 'nsubj' || auxiliary(v))) continue;
@@ -2389,13 +2406,15 @@
         const sentence = sentenceAt(a);
         if (sentence?.reason === 'no-predicate') sentence.reason = null;
       };
+      const ignore = () => {};
       const collect = (kind, label, ranges) => {
         if (structureKinds.has(kind)) pending.push({kind, label, ranges});
         else add(kind, label, ranges);
       };
-      const evidence = analyzeUtterance(raw, dictionary && !singing.test(source) ? dictionary : undefined, collect, target, parsed, source, prefix, recordPredicate, dictionary?.roots);
-      if (parsed) {
-        for (const {tokens} of parsed) for (const token of tokens) {
+      const evidence = analyzeUtterance(raw, dictionary && !singing.test(source) ? dictionary : undefined, collect, target, parsed, source, prefix, parsed ? ignore : recordPredicate, dictionary?.roots);
+      const settled = parsed && settleClitics(parsed, evidence.clitics);
+      if (settled) {
+        for (const {tokens} of settled) for (const token of tokens) {
           if (sentenceAt(token.start)?.reason === 'no-predicate' && (token.finite || parsedPredicate(token, tokens))) recordPredicate(token.start);
         }
       }
@@ -2406,12 +2425,11 @@
         const context = previousTail(previousCue, completeEnding);
         if (context.length > Math.max(0, prefix - 1)) {
           const joined = context + ' ' + raw.slice(prefix, first.end);
-          const ignore = () => {};
           analyzeUtterance(joined, undefined, ignore, ignore, [], joined, 0, () => { first.reason = null; });
         }
       }
-      if (parsed) {
-        for (const [kind, annotations] of Object.entries(mapDependencies(settleClitics(parsed, evidence.clitics), source, {prefix, verbs: evidence.groups, listedParticle}))) {
+      if (settled) {
+        for (const [kind, annotations] of Object.entries(mapDependencies(settled, source, {prefix, verbs: evidence.groups, listedParticle}))) {
           for (const annotation of annotations) {
             const [label, spans] = annotation.split('@');
             collect(kind, label, spans.split('+').map(span => span.split(':').map(Number)));
