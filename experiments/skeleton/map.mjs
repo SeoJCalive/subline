@@ -575,6 +575,9 @@ function settleFixed(tokens, text, listedParticle) {
       // We ran out of milk, but He ran out of the house and out of town.
       const noun = tokens[next.head - 1];
       if (!bare.test(surface(noun)) && noun.upos !== 'PROPN' && !kids(noun).some(d => d.id < noun.id && (d.deprel === 'nmod:poss' || /^(?:an?|the|this|that|these|those)$/.test(surface(d))))) Object.assign(next, {head: t.id, deprel: 'compound:prt'});
+    } else if (/^(?:here|there)$/.test(nextTo) && next.upos === 'ADV' && localDirection.test(word) && word !== 'in' && base(t) === 'case' && t.head === next.id) {
+      // Put it over there. In there may be called either.
+      Object.assign(t, {upos: 'ADV', deprel: 'advmod'});
     } else if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
       const object = tokens[next.head - 1];
       if (object?.upos === 'ADJ' && object.head === t.id) {
