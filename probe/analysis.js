@@ -631,7 +631,10 @@
       if (single && t.deprel === 'discourse' && t.upos === 'VERB' && !t.heard && next?.form === ',' && headword(t.form, 'verb') === word(t.form) && !progressive(t) && !/^(?:say|see|look|listen|wait|damn|bless|thank|fuck|screw)$/.test(word(t.form)) &&
           tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|CCONJ)$/.test(v.upos)) && tokens.some(v => v.id > t.id && /^nsubj|^expl/.test(v.deprel))) return 'imperative';
       if (single && t.deprel === 'discourse' && !kids(tokens, t).some(v => /^nsubj/.test(v.deprel))) return;
-      if (single && prev && /^(?:you know|i mean)$/.test(word(prev.form + ' ' + t.form)) && text[end] === ',') return;
+      // You know, I mean and you see between pauses only ask to be heard. As you know, Do you see, Frank? and What you see, you
+      // keep say it, and You see, Frank? has no other verb. The same line stands in map.mjs.
+      if (single && prev && /^(?:you (?:know|see)|i mean)$/.test(word(prev.form + ' ' + t.form)) && /^(?:PUNCT|CCONJ|INTJ)$/.test(tokens[prev.id - 2]?.upos ?? 'PUNCT') &&
+          !(word(t.form) === 'see' && !tokens.some(v => v !== t && /^(?:VERB|AUX)$/.test(v.upos))) && (next?.form === ',' || tokens[prev.id - 2]?.form === ',' && (!next || /^[.!?]/.test(next.form)))) return;
       if (single && t.upos === 'VERB') {
         const part = tokens.find(v => v.deprel === 'compound:prt' && v.head === t.id && v.start > end);
         if (part) {
@@ -805,7 +808,10 @@
       let a = at.get(adverb.start)?.token;
       if (!v || !/^(?:VERB|AUX)$/.test(v.upos)) return false;
       while (a?.deprel === 'advmod' && a.id < v.id && !/^(?:how|why|when|where)$/.test(word(a.form)) && !kids(tokens, a).some(d => word(d.form) === 'how')) {
-        if (a.head === v.id || auxiliary(v) && a.head === v.head) return !/^(?:so|then|neither|nor|most)$/.test(word(a.form));
+        // Now turn the page and Then drink it, but He then left, I now know, I moved and now teach. The same line stands in map.mjs.
+        const lead = tokens[a.id - 2]?.upos ?? 'PUNCT';
+        if (/^(?:now|then)$/.test(word(a.form)) && /^(?:PUNCT|CCONJ|INTJ)$/.test(lead) && !(word(a.form) === 'now' && lead === 'CCONJ' && tokens.slice(0, a.id - 1).some(d => d.upos === 'VERB'))) return false;
+        if (a.head === v.id || auxiliary(v) && a.head === v.head) return !/^(?:so|neither|nor|most)$/.test(word(a.form));
         a = tokens[a.head - 1];
       }
       return false;
