@@ -929,9 +929,11 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       if (!before) return false;
       // Was that when you heard it?
       if (/^(?:that|this|it)$/.test(surface(before)) && tokens[before.id - 2] && /^(?:is|was)$/.test(surface(tokens[before.id - 2])) && !/^(?:NOUN|PRON|PROPN)$/.test(tokens[before.id - 3]?.upos)) return true;
-      if (be.test(surface(before)) && surface(before) !== 'been' && base(before) !== 'aux') return tokens.some(d => base(d) === 'nsubj' && d.id < before.id && (d.head === before.id || d.head === before.head));
-      const noun = before.upos === 'NOUN' && before.time ? before : null;
-      return !!noun && noun.deprel !== 'obl:unmarked' && (base(noun) !== 'obl' || kids(noun).some(d => surface(d) === 'the')) && !tokens.some(d => surface(d) === 'it' && d.head === noun.id);
+      // I don't know when he left.
+      if (verb.deprel === 'advcl' && tokens[verb.head - 1] === before && /^(?:know|knew|known|wonder|remember|forg[eo]t|ask|guess)(?:s|ed|ing)?$/.test(surface(before))) return true;
+      if (be.test(surface(before)) && before.upos !== 'PART' && surface(before) !== 'been' && base(before) !== 'aux') return tokens.some(d => base(d) === 'nsubj' && d.id < before.id && (d.head === before.id || d.head === before.head));
+      const noun = before.upos === 'NOUN' && (before.time || /^(?:season|era|age|period|phase)$/.test(surface(before))) ? before : null, the = !!noun && kids(noun).some(d => surface(d) === 'the');
+      return !!noun && noun.deprel !== 'obl:unmarked' && (base(noun) !== 'obl' || the) && (the || !tokens.some(d => surface(d) === 'it' && d.head === noun.id));
     };
     const inside = t => tokens.some(d => d !== t && !used.has(d) && phrase(d).includes(t));
     const cry = t => base(t) === 'discourse' || t.upos === 'INTJ' && base(t) !== 'vocative';
@@ -1032,9 +1034,12 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const clause = tokens[t.head - 1], before = tokens[t.id - 2];
       if (used.has(t) || !before || used.has(before) || !(base(t) === 'mark' && /^(?:SCONJ|ADP|ADV)$/.test(t.upos) || surface(t) === 'when' && clause?.deprel === 'advcl')) continue;
       const lead = phrase(before), own = subtree(t, d => base(d) === 'fixed');
-      if (surface(t) === 'as' && before.upos === 'ADV' && clause.head === before.id && /^(?:as|so)$/.test(surface(lead[0])))
-        // As soon as possible has no clause behind it.
-        kids(clause).length === 1 ? add('adverbial', [...lead, ...own, clause]) : add('conjunction', [...lead, ...own]);
+      if (surface(t) === 'as' && before.upos === 'ADV' && clause.head === before.id && /^(?:as|so)$/.test(surface(lead[0]))) {
+        // As soon as possible has no clause behind it. As swiftly / as they had come tells how first.
+        if (kids(clause).length === 1) add('adverbial', [...lead, ...own, clause]);
+        else if (/^(?:soon|long|far|much)$/.test(surface(before))) add('conjunction', [...lead, ...own]);
+        else add('adverbial', lead), add('conjunction', own);
+      }
       else if (before.deprel === 'advmod' && (before.head === t.head || before.head === t.id) && (surface(t) === 'that' || !/^(?:so|then|now)$/.test(surface(before))) ||
           surface(t) === 'if' && /^(?:PRON|DET)$/.test(before.upos) && (!roles[base(before)] || surface(before) === 'what') || surface(t) === 'as' && /^(?:long|soon)$/.test(surface(before)) && before.id > 1 && /^(?:as|so)$/.test(surface(tokens[before.id - 2])) &&
           surface(tokens[t.id] ?? t) !== 'to' && surface(tokens[before.id - 3] ?? t) !== 'just') add('conjunction', [...lead, ...own]);
