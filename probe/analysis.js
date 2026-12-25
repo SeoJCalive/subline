@@ -2362,6 +2362,21 @@
         Object.assign(is, {upos: 'VERB', head: t.id, deprel: 'acl:relcl'});
         Object.assign(last, {head: t.id, deprel: 'case', upos: 'ADP'});
       }
+      // What is it you want?, what it is they need, What was it made you stay?: what is asked for is said of it, and the clause behind
+      // tells which one is meant. The parser hangs these in many ways. What is it doing? and What was it made of? have one clause.
+      for (const it of tokens) {
+        const asks = tokens[it.id - 2], is = be.test(word(asks?.form ?? '')) || clitic.test(word(asks?.form ?? '')) ? asks : tokens[it.id], first = Math.min(it.id, is?.id), last = Math.max(it.id, is?.id);
+        const what = tokens.slice(0, Math.max(first - 1, 0)).findLast(v => v.deprel !== 'flat' && v.upos !== 'ADV'), next = tokens[last];
+        if (word(it.form) !== 'it' || !is || !(be.test(word(is.form)) || clitic.test(word(is.form))) || !/^(?:what|who)$/.test(word(what?.form ?? '')) || !next) continue;
+        const who = tokens.slice(last).find(v => /^nsubj/.test(v.deprel)), verb = who ? tokens[who.head - 1] : next;
+        if (who ? verb.upos !== 'VERB' || verb.id < who.id || !tokens.slice(last, who.id - 1).every(v => v.head === who.id) : is !== asks || verb.upos !== 'VERB' || /ing$/i.test(verb.form) || !kids(verb).some(v => v.deprel === 'obj' && v.id > verb.id)) continue;
+        const group = [what, is, it, verb], {head, deprel} = topOf(tokens, group);
+        for (const v of tokens) if (!group.includes(v) && v.id < first && [is, it, verb].includes(tokens[v.head - 1])) v.head = what.id;
+        Object.assign(what, {head, deprel});
+        Object.assign(is, {upos: 'AUX', head: what.id, deprel: 'cop'});
+        Object.assign(it, {head: what.id, deprel: 'nsubj'});
+        Object.assign(verb, {head: what.id, deprel: 'acl:relcl'});
+      }
       // Not to mention the cost: the parser takes it for a conjunction, but the cost is what is not mentioned.
       for (const not of tokens) {
         const [to, verb] = tokens.slice(not.id, not.id + 2), noun = tokens[not.head - 1];

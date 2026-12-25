@@ -1161,7 +1161,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         const cop = be.test(surface(head)) ? head : [head, ...subjects].flatMap(kids).find(d => base(d) === 'cop');
         // A fronted question word is predicative: Who is that?, Who else could it be?, What kind of animal would that be?
         const asked = cop && t.start < cop.start && /^(?:who|what|which)$/.test(surface(phrase(t)[0])) && [...subjects, ...kids(t).filter(d => d.deprel === 'nsubj')].some(d => d.start > t.end);
-        if (asked || predicative(t)) add('complement', phrase(t));
+        // What it is they need: they stand behind be, but in a clause of their own.
+        if (asked || predicative(t) && !(base(head) === 'acl' && head.id > t.id)) add('complement', phrase(t));
       }
       // Is that your car?: the parser hangs the subject on the noun, so that noun is what is said of it.
       if (roles[base(t)] && kids(t).some(d => d.deprel === 'nsubj' && d.upos === 'PRON')) {
