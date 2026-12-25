@@ -1893,6 +1893,7 @@ def check_grammar(ui):
         ("I'm glad Mom's here.", '', [('role', 'subject', 'I', None), ('form', 'simple-present', "'m", None), ('role', 'complement', 'glad', None), ('role', 'subject', 'Mom', None), ('form', 'simple-present', "'s", None), ('role', 'complement', 'here', None)]),
         ('Head straight back.', '', [('form', 'imperative', 'Head straight back', None)]),
         ('She does nothing but complain.', '', [('role', 'subject', 'She', None), ('form', 'simple-present', 'does', None), ('role', 'object', 'nothing', None), ('form', 'bare-infinitive', 'complain', None)]),
+        ('He sleeps with the window open.', '', [('role', 'subject', 'He', None), ('form', 'simple-present', 'sleeps', None), ('role', 'complement', 'open', None)]),
         ('Climb right up!', 'Okay, listen,', [('form', 'imperative', 'Climb right up', None)]),
         ('Are you glad you came out?', 'I like it', [('form', 'simple-present', 'Are', None), ('role', 'subject', 'you', None), ('role', 'complement', 'glad', None), ('role', 'subject', 'you', None), ('form', 'simple-past', 'came out', None)]),
     ]

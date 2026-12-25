@@ -1613,6 +1613,28 @@
     return !up;
   });
 
+  // He sleeps with the window open: with opens no clause, whatever is said of the window. With what and with how much are
+  // left to the word behind it.
+  function settleWith(tokens) {
+    const kids = v => tokens.filter(d => d.head === v.id);
+    for (const t of tokens) {
+      let noun = tokens[t.id];
+      if (!/^with(?:out)?$/.test(word(t.form)) || !noun || /^(?:wh|how)/.test(word(noun.form))) continue;
+      while (noun.head > noun.id && /^(?:det|nmod:poss|amod|nummod|compound|advmod)/.test(noun.deprel)) noun = tokens[noun.head - 1];
+      const state = /^nsubj/.test(noun.deprel) && noun.head > noun.id && tokens[noun.head - 1];
+      if (!/^(?:NOUN|PROPN|PRON|NUM)$/.test(noun.upos) || t.head === noun.id && !state || t.deprel !== 'mark' && !(state && t.head === noun.id)) continue;
+      const owner = state && kids(state).find(v => /^nsubj/.test(v.deprel) && v.id < t.id);
+      if (state && !owner && t.id > 1 && !state.head) continue;
+      Object.assign(t, {upos: 'ADP', head: noun.id, deprel: 'case'});
+      if (owner) Object.assign(noun, {head: owner.id, deprel: 'nmod'});
+      if (!state || owner) continue;
+      const {head} = state;
+      Object.assign(noun, {head, deprel: head ? 'obl' : 'root'});
+      if (state.upos === 'VERB') Object.assign(state, {head: noun.id, deprel: 'acl'});
+      else Object.assign(state, {head: head || noun.id, deprel: kids(state).some(v => v.deprel === 'case') ? 'obl' : state.upos === 'ADV' ? 'advmod' : 'xcomp'});
+    }
+  }
+
   // You fool, the door was open! Come here, you little thief. You cowards ran away.: a noun beside you says who you are.
   // Nobody but he and she has a verb in -s, and what the dictionary has only as a noun is no verb either. You run, I walk.
   // These are both, but as verbs they ask for somebody.
@@ -1741,6 +1763,7 @@
   function settleParticles(tokens, dictionary, index) {
     settleDots(tokens);
     settleTree(tokens);
+    settleWith(tokens);
     settleYou(tokens, index);
     settleHelped(tokens, index);
     const ofKind = (noun, ...names) => names.some(name => isKind(noun.form, index, ...index.kinds[name]));
