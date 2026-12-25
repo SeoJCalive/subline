@@ -2081,12 +2081,14 @@
         let end = t.id;
         while (tokens[end]?.form === '-' && tokens[end + 1] && tokens[end + 1].form !== '-' && tokens[end - 1].end === tokens[end].start && tokens[end].end === tokens[end + 1].start) end += 2;
         const run = tokens.slice(t.id - 1, end);
-        if (t.upos !== 'NOUN' || run[2]?.upos !== 'ADP' || run.length < 5) continue;
+        // A do-it-yourself kit, Ring-a-ding-ding!: nothing in such a word is a verb of the sentence.
+        if (run.length < 5 || !/^(?:NOUN|VERB|ADJ|ADV)$/.test(t.upos) || !run.some(v => /^(?:ADP|CCONJ|DET|PART|PRON|X)$/.test(v.upos))) continue;
         // It hangs where its highest word did. A lower word may hang from a word that hangs from the noun itself.
         const within = v => { for (let up = tokens[v.head - 1], left = tokens.length; up && left--; up = tokens[up.head - 1]) if (run.includes(up)) return true; };
         const {head, deprel} = [run.at(-1), ...run].find(v => !within(v));
-        for (const v of run.slice(1)) Object.assign(v, {head: t.id, deprel: 'flat'});
-        Object.assign(t, {head, deprel: deprel === 'compound' && head < t.id ? 'nmod' : deprel});
+        for (const v of tokens) if (!run.includes(v) && run.includes(tokens[v.head - 1])) v.head = t.id;
+        for (const v of run) Object.assign(v, {upos: v.upos.replace(/^(?:VERB|AUX)$/, 'X'), head: t.id, deprel: 'flat', separateVerb: true});
+        Object.assign(t, {upos: 'NOUN', head, deprel: deprel === 'compound' && head < t.id ? 'nmod' : deprel});
       }
       // An e-mail is one thing, and not two that hang from the same verb.
       for (const t of tokens) {
