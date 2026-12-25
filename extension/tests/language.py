@@ -1919,6 +1919,8 @@ def check_grammar(ui):
         ('My only regret is leaving her.', '', [('role', 'subject', 'My only regret', None), ('form', 'simple-present', 'is', None), ('form', 'gerund-phrase', 'leaving', None), ('role', 'object', 'her', None)]),
         ('and I overslept again.', '', [('role', 'subject', 'I', None), ('form', 'simple-past', 'overslept', None)]),
         ('Which ones are?', '', [('role', 'subject', 'Which ones', None), ('form', 'simple-present', 'are', None)]),
+        ('What did Will tell you?', '', [('role', 'object', 'What', None), ('form', 'simple-past', 'did…tell', None), ('role', 'subject', 'Will', None), ('role', 'indirect-object', 'you', None)]),
+        ('Will Prescott? I know him.', '', [('role', 'subject', 'I', None), ('form', 'simple-present', 'know', None), ('role', 'object', 'him', None)]),
         ('He got fried chicken.', '', [('role', 'subject', 'He', None), ('form', 'simple-past', 'got', None), ('role', 'object', 'fried chicken', None)]),
         ('You coward, he left!', '', [('role', 'subject', 'he', None), ('form', 'simple-past', 'left', None)]),
         ('You cook, he left.', '', [('role', 'subject', 'You', None), ('form', 'simple-present', 'cook', None), ('role', 'subject', 'he', None), ('form', 'simple-past', 'left', None)]),

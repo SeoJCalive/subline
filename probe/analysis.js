@@ -2095,7 +2095,14 @@
       // Backwards, so that in Will Will come? the name is known before its auxiliary is judged.
       for (const t of tokens.toReversed()) {
         const next = tokens[t.id], head = tokens[t.head - 1];
-        if (!/^(?:Will|May)$/.test(t.form) || t.upos === 'PROPN' && t.deprel !== 'aux' || kids(t).some(v => v.id > t.id && /^nsubj/.test(v.deprel))) continue;
+        if (!/^(?:Will|May)$/.test(t.form) || t.upos === 'PROPN' && t.deprel !== 'aux') continue;
+        // Will Hartley? has no verb but Will, and nobody asks Will Karen? of a last name.
+        if (next?.deprel === 'nsubj' && next.head === t.id && /^\p{Lu}\p{Ll}/u.test(next.form) && tokens.slice(next.id).every(v => v.upos === 'PUNCT') && !nlp(next.form).has('(#FirstName|#Actor)')) {
+          t.upos = 'PROPN';
+          Object.assign(next, {upos: 'PROPN', deprel: 'flat'});
+          continue;
+        }
+        if (kids(t).some(v => v.id > t.id && /^nsubj/.test(v.deprel))) continue;
         // An auxiliary governs a plain verb, and is written small inside a sentence. Will do. and Will you come? have
         // one; Will?, Will Byers, Will didn't know and Did Will leave? have none.
         const verb = head && tokens.find(v => v.start >= t.end && word(v.form) !== "n't" && (v === head && /^(?:VERB|AUX)$/.test(v.upos) || v.head === t.head && auxiliary(v)));
@@ -2104,6 +2111,19 @@
         const inside = !cueQuestion && t.id > 1 && tokens[t.id - 2].upos !== 'PUNCT' && tokens.some(v => /^[a-z]{4}/.test(v.form));
         if (t.deprel === 'aux' && plain && !inside && next.upos !== 'PUNCT' && !kids(head).some(v => v.id < t.id && auxiliary(v))) continue;
         t.upos = 'PROPN';
+        // Where's Will?, What did Will say?, So where's Will tonight?: right behind an auxiliary he is the subject, whatever the parser
+        // took for one.
+        const aux = tokens[t.id - 2], asked = tokens.slice(0, t.id - 1).findLast(v => /^(?:what|who|which|where|when|why|how)$/.test(word(v.form)));
+        if (asked && (aux.upos === 'AUX' || clitic.test(word(aux.form)))) {
+          if (!t.head && kids(t).includes(asked) && kids(t).includes(aux)) {
+            for (const v of kids(t)) v.head = asked.id;
+            Object.assign(asked, {head: 0, deprel: 'root'});
+            aux.deprel = 'cop';
+            t.head = asked.id;
+          } else if (head) for (const v of kids(head)) if (/^nsubj/.test(v.deprel) && (v === asked || v.id > t.id)) v.deprel = v === asked ? 'obj' : 'obl:unmarked';
+          if (t.head) t.deprel = 'nsubj';
+          continue;
+        }
         if (!/^(?:aux|discourse|punct)/.test(t.deprel)) continue;
         if (next?.form === ',') t.deprel = 'vocative';
         else if (/^(?:NOUN|PROPN)$/.test(next?.upos) && capital.test(next.form)) hang(tokens, t, next).deprel = 'compound';
