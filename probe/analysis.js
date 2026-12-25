@@ -434,11 +434,13 @@
       // The third can hang from the second.
       const row = [];
       for (const v of tokens) if (joined(v) && (v.head === lead.id || row.some(d => d.id === v.head))) row.push(v);
-      if (!row.every(v => headword(v.form, 'verb') === word(v.form) && tokens[v.id - 2].form === ',' && !kids(tokens, v).some(d => /^(?:nsubj|expl|mark|cc)/.test(d.deprel) || auxiliary(d))) ||
+      // Never catch us: an adverb of the verb can stand between the comma and it.
+      const after = v => { let k = v.id - 2; while (tokens[k]?.head === v.id && tokens[k].deprel === 'advmod') k--; return tokens[k]?.form === ','; };
+      if (!row.every(v => headword(v.form, 'verb') === word(v.form) && after(v) && !kids(tokens, v).some(d => /^(?:nsubj|expl|mark|cc)/.test(d.deprel) || auxiliary(d))) ||
           kids(tokens, lead).some(v => /^(?:n't|not|never)$/.test(word(v.form)) && v.id < lead.id)) return false;
-      const open = tokens.at(-1).form === ',', whom = about(lead, tokens), other = about(t, tokens), who = word(doer(lead, tokens)?.form ?? '');
-      if (whom && whom === other) return open || row.length > 1;
-      return row.every(v => v.deprel === 'conj') && other !== 'me' && (row.length > 1 || open && who !== 'you' && whom !== 'you');
+      const whom = about(lead, tokens), other = about(t, tokens), who = word(doer(lead, tokens)?.form ?? '');
+      if (whom && whom === other) return true;
+      return other !== 'me' && (row.length > 1 || who !== 'you' && whom !== 'you');
     };
     const settleTerm = term => {
       const row = at.get(term.start);
@@ -561,6 +563,8 @@
       && (/^[!?]/.test(tokens.at(-1).form) || tokens.some(v => /^your(?:self|selves)?$/.test(word(v.form)))
         || /^every/.test(word(s.form)) && kids(tokens, t).some(v => /^(?:obj|compound:prt|xcomp)$/.test(v.deprel)));
     const settled = new Map();
+    // The name of the verb group that ends at each place, for the verb that fillers set apart from it.
+    const ended = new Map();
     // Nobody is told to want something: Just want to talk leaves out its I. For others what stands behind them tells,
     // Just hope he's okay and Just miss her, but Just think about it and Never miss a train.
     const states = (t, tokens) => {
@@ -676,6 +680,14 @@
       if (single && t.deprel === 'discourse' && t.upos === 'VERB' && !t.heard && next?.form === ',' && headword(t.form, 'verb') === word(t.form) && !progressive(t) && !/^(?:say|see|look|listen|wait|damn|bless|thank|fuck|screw)$/.test(word(t.form)) &&
           tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|CCONJ)$/.test(v.upos)) && tokens.some(v => v.id > t.id && /^nsubj|^expl/.test(v.deprel))) return 'imperative';
       if (single && t.deprel === 'discourse' && !kids(tokens, t).some(v => /^nsubj/.test(v.deprel))) return;
+      // We could, like, leave and We can just, like, chill: fillers set a verb apart from its modal, which still names the tense.
+      if (single && t.upos === 'VERB' && /^(?:imperative|simple-(?:present|past))$/.test(label) && headword(t.form, 'verb') === word(t.form) && !kids(tokens, t).some(v => /^(?:nsubj|expl|mark)/.test(v.deprel))) {
+        let k = t.id - 2;
+        const fillers = [];
+        while (k >= 0 && /^(?:ADV|INTJ|PUNCT)$/.test(tokens[k].upos)) fillers.push(tokens[k--]);
+        const shared = k >= 0 && fillers.some(v => v.upos === 'INTJ') && ended.get(tokens[k].end);
+        if (/^(?:simple-future|modal-infinitive|to-infinitive)$/.test(shared)) return shared;
+      }
       // I bet she knew, You bet I will, Bet he's late: bet has no past of its own before a clause, for it is what I say now.
       if (single && t.upos === 'VERB' && word(t.form) === 'bet' && /^(?:simple-(?:present|past)|imperative)$/.test(label) && kids(tokens, t).some(v => v.deprel === 'ccomp' && kids(tokens, v).some(c => /^(?:nsubj|expl)/.test(c.deprel)))) {
         const who = kids(tokens, t).find(v => /^nsubj/.test(v.deprel));
@@ -847,6 +859,7 @@
       else if (form === 'imperative' && denies(t, tokens) && word(tokens[t.id - 2]?.form ?? '') !== 'please' && !leads(tokens[t.head - 1], tokens) && unsure(tokens[t.head - 1], tokens)) form = 'simple-present';
       else if (form === 'imperative' && t?.upos === 'VERB' && word(t.form) !== 'feel' && !/^(?:please|then|do)$/.test(word(tokens[t.id - 2]?.form ?? '')) && states(t, tokens)) form = 'simple-present';
       settled.set(t, form);
+      ended.set(ranges.at(-1)[1], form);
       return form;
     };
     // When was the last time you heard from her?: was asks, and heard belongs to another clause.

@@ -871,7 +871,11 @@ async function integration() {
   const pair = (lead, whom, verb, deprel, ...rest) => [['You', 'PRON', 3, 'nsubj'], ['can', 'AUX', 3, 'aux'], [lead, 'VERB', 0, 'root'], ...whom ? [[whom, 'PRON', 3, 'obj']] : [], [',', 'PUNCT', whom ? 6 : 5, 'punct'], [verb, 'VERB', 3, deprel], ...rest, [',', 'PUNCT', 3, 'punct']];
   assert.equal(tenseOf('You can boil them, roast them,', pair('boil', 'them', 'roast', 'parataxis', ['them', 'PRON', 6, 'obj'])), 'modal-infinitive');
   assert.equal(tenseOf('You can stay, sit down,', pair('stay', '', 'sit', 'conj', ['down', 'ADV', 5, 'advmod'])), 'imperative');
+  // A modal goes on behind a comma, but a command does not. And fillers keep a verb with its modal.
   const names = (text, tree) => only(text, tree, 'form').map(([label]) => label);
+  assert.deepEqual(names("We'll go home, rest, eat.", [['We', 'PRON', 3, 'nsubj'], ["'ll", 'AUX', 3, 'aux'], ['go', 'VERB', 0, 'root'], ['home', 'ADV', 3, 'advmod'], [',', 'PUNCT', 6, 'punct'], ['rest', 'VERB', 3, 'parataxis'], [',', 'PUNCT', 8, 'punct'], ['eat', 'VERB', 3, 'parataxis']]), ['simple-future', 'simple-future', 'simple-future']);
+  assert.deepEqual(names('Sit down, shut up.', [['Sit', 'VERB', 0, 'root'], ['down', 'ADV', 1, 'advmod'], [',', 'PUNCT', 4, 'punct'], ['shut', 'VERB', 1, 'conj'], ['up', 'ADP', 4, 'compound:prt']]), ['imperative', 'imperative']);
+  assert.deepEqual(names('We could, like, leave.', [['We', 'PRON', 4, 'nsubj'], ['could', 'AUX', 6, 'aux'], [',', 'PUNCT', 4, 'punct'], ['like', 'INTJ', 6, 'discourse'], [',', 'PUNCT', 4, 'punct'], ['leave', 'VERB', 0, 'root']]), ['modal-infinitive', 'modal-infinitive']);
   // Pass me the salt? asks somebody to, and Want some salt? only leaves out Do you.
   assert.equal(tenseOf('Pass me the salt?', [['Pass', 'VERB', 0, 'root'], ['me', 'PRON', 1, 'iobj'], ['the', 'DET', 4, 'det'], ['salt', 'NOUN', 1, 'obj'], ['?', 'PUNCT', 1, 'punct']]), 'imperative');
   assert.equal(tenseOf('Run those prints again?', [['Run', 'VERB', 0, 'root'], ['those', 'DET', 3, 'det'], ['prints', 'NOUN', 1, 'obj'], ['again', 'ADV', 1, 'advmod'], ['?', 'PUNCT', 1, 'punct']]), 'imperative');
