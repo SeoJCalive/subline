@@ -1075,7 +1075,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     for (const t of tokens) {
       if (used.has(t) || surface(t) === "n't") continue;
       const next = tokens[t.id];
-      if (next && !used.has(next) && /^(?:you know|i mean)$/.test(surface(t) + ' ' + surface(next)) && text[next.end] === ',') {
+      if (next && !used.has(next) && /^(?:you (?:know|see)|i mean)$/.test(surface(t) + ' ' + surface(next)) && /^(?:PUNCT|CCONJ|INTJ)$/.test(tokens[t.id - 2]?.upos ?? 'PUNCT') &&
+          !(surface(next) === 'see' && !tokens.some(d => d !== next && /^(?:VERB|AUX)$/.test(d.upos))) && (tokens[next.id]?.form === ',' || tokens[t.id - 2]?.form === ',' && (!tokens[next.id] || /^[.!?]/.test(tokens[next.id].form)))) {
         add(null, [t, next]);
       }
       if (base(t) === 'expl' && surface(t) === 'there' && kids(t).some(d => d.deprel === 'nsubj')) {
@@ -1162,7 +1163,9 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         // I don't much want to, who really knew: an adverb between two words of the verb, or between subject and verb.
         let from = t.id - 1;
         while (tokens[from - 1]?.deprel === 'advmod' && tokens[from - 1].head === t.id && !used.has(tokens[from - 1]) &&
-          !/^(?:so|then|neither|nor|most|all|both|each|when|where|why|how)$/.test(surface(tokens[from - 1]))) from--;
+          !/^(?:so|neither|nor|most|all|both|each|when|where|why|how)$/.test(surface(tokens[from - 1])) &&
+          !(/^(?:now|then)$/.test(surface(tokens[from - 1])) && /^(?:PUNCT|CCONJ|INTJ)$/.test(tokens[from - 2]?.upos ?? 'PUNCT') &&
+            !(surface(tokens[from - 1]) === 'now' && tokens[from - 2]?.upos === 'CCONJ' && tokens.slice(0, from - 1).some(d => d.upos === 'VERB')))) from--;
         const left = tokens[from - 1];
         if (verbal && left && (group.includes(left) || surface(left) === "n't" || left.deprel === 'nsubj' && left.head === t.id)) group.push(...tokens.slice(from, t.id - 1));
         // The parser calls the same particle compound:prt in one sentence and advmod in the next: has sunk in, go back out.

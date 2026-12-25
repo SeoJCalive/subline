@@ -796,6 +796,45 @@ async function integration() {
     'She / was elected / queen.', ['passive-past', 'was elected'], ['subject', 'She'], ['complement', 'queen']);
   agree('Left behind, the pup howled.', [['Left', 'VERB', 6, 'advcl'], ['behind', 'ADV', 1, 'advmod'], [',', 'PUNCT', 1, 'punct'], ['the', 'DET', 5, 'det'], ['pup', 'NOUN', 6, 'nsubj'], ['howled', 'VERB', 0, 'root'], ['.', 'PUNCT', 6, 'punct']],
     'Left / behind, / the pup / howled.', ['participle', 'Left'], ['simple-past', 'howled'], ['subject', 'the pup']);
+  // What to and did open goes on behind and.
+  assert.equal(tenseOf('Did he stop and ask?', [['Did', 'AUX', 3, 'aux'], ['he', 'PRON', 3, 'nsubj'], ['stop', 'VERB', 0, 'root'], ['and', 'CCONJ', 5, 'cc'], ['ask', 'VERB', 3, 'conj'], ['?', 'PUNCT', 3, 'punct']]), 'simple-past');
+  assert.equal(tenseOf('We hoped to sit and watch.', [['We', 'PRON', 2, 'nsubj'], ['hoped', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'], ['sit', 'VERB', 2, 'xcomp'], ['and', 'CCONJ', 6, 'cc'], ['watch', 'VERB', 4, 'conj'], ['.', 'PUNCT', 2, 'punct']]), 'to-infinitive');
+  // Somebody is told not to do it behind another command and with you, but I eat and don't pay and Don't you eat? tell and ask.
+  const tears = (...lead) => [...lead, ['and', 'CCONJ', lead.length + 4, 'cc'], ['do', 'AUX', lead.length + 4, 'aux'], ["n't", 'PART', lead.length + 4, 'advmod'], ['tear', 'VERB', lead.length, 'conj'], ['.', 'PUNCT', lead.length, 'punct']];
+  assert.equal(tenseOf("Fold and don't tear.", tears(['Fold', 'VERB', 0, 'root'])), 'imperative');
+  assert.equal(tenseOf("I fold and don't tear.", tears(['I', 'PRON', 2, 'nsubj'], ['fold', 'VERB', 0, 'root'])), 'simple-present');
+  const dont = (end, verb) => [['Do', 'AUX', 4, 'aux'], ["n't", 'PART', 4, 'advmod'], ['you', 'PRON', 4, 'nsubj'], [verb, 'VERB', 0, 'root'], [end, 'PUNCT', 4, 'punct']];
+  assert.equal(tenseOf("Don't you eat!", dont('!', 'eat')), 'imperative');
+  assert.equal(tenseOf("Don't you eat?", dont('?', 'eat')), 'simple-present');
+  // Don't know why. leaves out I.
+  const why = verb => [['Do', 'AUX', 3, 'aux'], ["n't", 'PART', 3, 'advmod'], [verb, 'VERB', 0, 'root'], ['why', 'ADV', 3, 'ccomp'], ['.', 'PUNCT', 3, 'punct']];
+  assert.equal(tenseOf("Don't know why.", why('know')), 'simple-present');
+  assert.equal(tenseOf("Don't ask why.", why('ask')), 'imperative');
+  // What's she bought? has a buyer, and nobody calls in What's it called?
+  const what = (who, verb) => [['What', 'PRON', 4, 'obj'], ["'s", 'AUX', 4, 'punct'], [who, 'PRON', 4, 'nsubj'], [verb, 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']];
+  assert.equal(tenseOf("What's she bought?", what('she', 'bought')), 'present-perfect');
+  assert.equal(tenseOf("What's it called?", what('it', 'called')), 'passive-present');
+  // Rather asks what one would do.
+  assert.equal(tenseOf("What'd you rather eat?", [['What', 'PRON', 5, 'obj'], ["'d", 'AUX', 5, 'aux'], ['you', 'PRON', 5, 'nsubj'], ['rather', 'ADV', 5, 'advmod'], ['eat', 'VERB', 0, 'root'], ['?', 'PUNCT', 5, 'punct']]), 'modal-infinitive');
+  // You see, he lied. only asks to be heard, and As you see, he lied. says who sees.
+  const lied = (...lead) => [...lead, [',', 'PUNCT', lead.length, 'punct'], ['he', 'PRON', lead.length + 3, 'nsubj'], ['lied', 'VERB', 0, 'root'], ['.', 'PUNCT', lead.length + 3, 'punct']];
+  agree('You see, he lied.', lied(['You', 'PRON', 2, 'nsubj'], ['see', 'VERB', 5, 'parataxis']), 'You see, / he / lied.', ['simple-past', 'lied'], ['subject', 'he']);
+  agree('As you see, he lied.', lied(['As', 'SCONJ', 3, 'mark'], ['you', 'PRON', 3, 'nsubj'], ['see', 'VERB', 6, 'advcl']), 'As / you / see, / he / lied.', ['simple-present', 'see'], ['simple-past', 'lied'], ['subject', 'you'], ['subject', 'he']);
+  // Now stands apart in front of a command, and not behind who does it.
+  agree('Now fold it.', [['Now', 'ADV', 2, 'advmod'], ['fold', 'VERB', 0, 'root'], ['it', 'PRON', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']], 'Now / fold / it.', ['imperative', 'fold'], ['object', 'it']);
+  agree('I now fold it.', [['I', 'PRON', 3, 'nsubj'], ['now', 'ADV', 3, 'advmod'], ['fold', 'VERB', 0, 'root'], ['it', 'PRON', 3, 'obj'], ['.', 'PUNCT', 3, 'punct']], 'I / now fold / it.', ['simple-present', 'now fold'], ['subject', 'I'], ['object', 'it']);
+  // Be goes on with will, however long the subject is.
+  assert.equal(tenseOf('Will the end of it be sad?', [['Will', 'AUX', 7, 'aux'], ['the', 'DET', 3, 'det'], ['end', 'NOUN', 7, 'nsubj'], ['of', 'ADP', 5, 'case'], ['it', 'PRON', 3, 'nmod'], ['be', 'AUX', 7, 'cop'], ['sad', 'ADJ', 0, 'root'], ['?', 'PUNCT', 7, 'punct']]), 'simple-future');
+  // Have to is whole without its verb, and Where are they going to? asks for a place.
+  agree("We don't have to.", [['We', 'PRON', 4, 'nsubj'], ['do', 'AUX', 4, 'aux'], ["n't", 'PART', 4, 'advmod'], ['have', 'VERB', 0, 'root'], ['to', 'PART', 4, 'xcomp'], ['.', 'PUNCT', 4, 'punct']], "We / don't have to.", ['modal-infinitive', "don't have to"], ['subject', 'We']);
+  assert.equal(tenseOf('Where are they going to?', [['Where', 'ADV', 4, 'advmod'], ['are', 'AUX', 4, 'aux'], ['they', 'PRON', 4, 'nsubj'], ['going', 'VERB', 0, 'root'], ['to', 'ADP', 4, 'obl'], ['?', 'PUNCT', 4, 'punct']]), 'present-progressive');
+  // Why bother? names no time, and Why did you ask? does.
+  const bother = (...rest) => [['Why', 'ADV', 2 + rest.length, 'advmod'], ...rest, ['bother', 'VERB', 0, 'root'], ['?', 'PUNCT', 2 + rest.length, 'punct']];
+  assert.equal(tenseOf('Why bother?', bother()), 'bare-infinitive');
+  assert.equal(tenseOf('Why not bother?', bother(['not', 'PART', 3, 'advmod'])), 'bare-infinitive');
+  assert.equal(tenseOf('Why did he bother?', bother(['did', 'AUX', 4, 'aux'], ['he', 'PRON', 4, 'nsubj'])), 'simple-past');
+  // Messed-up tells how it is, and not what somebody did.
+  assert.deepEqual(only('I know how messed-up it is.', [['I', 'PRON', 2, 'nsubj'], ['know', 'VERB', 0, 'root'], ['how', 'ADV', 4, 'advmod'], ['messed', 'VERB', 8, 'nsubj'], ['-', 'PUNCT', 6, 'punct'], ['up', 'ADP', 4, 'compound:prt'], ['it', 'PRON', 8, 'nsubj'], ['is', 'AUX', 2, 'ccomp'], ['.', 'PUNCT', 2, 'punct']], 'form').map(([label]) => label), ['simple-present', 'simple-present']);
   // What and why have a place in their own clause, however the parser hangs them.
   agree("That's what a ladder's for, isn't it?", [['That', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 0, 'root'], ['what', 'PRON', 5, 'nsubj'], ['a', 'DET', 5, 'det'], ['ladder', 'NOUN', 2, 'nsubj'], ["'s", 'PUNCT', 5, 'punct'], ['for', 'ADP', 3, 'case'],
     [',', 'PUNCT', 7, 'punct'], ['is', 'AUX', 3, 'cop'], ["n't", 'PART', 11, 'advmod'], ['it', 'PRON', 3, 'obj'], ['?', 'PUNCT', 2, 'punct']], "That's / what / a ladder's for, / isn't / it?",
@@ -989,6 +1028,10 @@ async function integration() {
   assert.equal(prepareUtterances('You look beautiful.', 'They opened the door and found')[0].prefix, 0);
   assert.equal(prepareUtterances("I'm sure.", 'They opened the door and found')[0].prefix, 0);
   assert.equal(prepareUtterances('You, sir.', 'They opened the door and found')[0].prefix, 31);
+  // So does a verb with a capital, unless the last line waits for one.
+  assert.equal(prepareUtterances('Hide the map!', 'They rowed back to the pier')[0].prefix, 0);
+  assert.equal(prepareUtterances('hide the map!', 'They rowed back and')[0].prefix, 20);
+  assert.equal(prepareUtterances('Hide the map!', 'They wanted to')[0].prefix, 15);
   assert.deepEqual(labels(analyze('repaired the clock.', dictionary, {previousCue: 'Nora has'}), 'form'),
     [['present-perfect', [[0, 8]]]]);
 
