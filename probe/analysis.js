@@ -2142,6 +2142,11 @@
       }
       for (const t of tokens) {
         const head = tokens[t.head - 1];
+        // And I apologize: nothing is joined to a word behind it, so whoever stands there does it.
+        if (t.deprel === 'conj' && head.id > t.id && /^(?:NOUN|PROPN|PRON)$/.test(t.upos) && !subject(head)) {
+          for (const v of kids(t)) if (v.deprel === 'cc') v.head = head.id;
+          t.deprel = 'nsubj';
+        }
         // Lars finds it odd that they lied: what holds the place of a clause behind the verb is what the verb takes.
         if (t.deprel === 'expl' && word(t.form) === 'it' && head.id < t.id && head.upos === 'VERB') t.deprel = 'obj';
         // Don't you dare jump: dare is what nobody may do, and jump follows it.
