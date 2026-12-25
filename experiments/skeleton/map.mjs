@@ -563,6 +563,12 @@ function settleFixed(tokens, text, listedParticle) {
       for (const d of [next, after]) Object.assign(d, {head: t.id, deprel: 'flat'});
       const things = tokens[t.id - 2];
       if (t.upos === 'NUM' && t.deprel !== 'nummod' && things?.upos === 'NOUN') Object.assign(t, {head: things.id, deprel: 'flat'});
+    } else if (word === 'one' && nextTo === 'way' && third('or')) {
+      // Pick one way or the other way.
+      const last = tokens.slice(after.id).find(d => surface(d) !== 'the');
+      if (!last || !/^(?:an)?other$/.test(surface(last)) || last.head > last.id) continue;
+      next.deprel = next.head ? 'obl:unmarked' : 'root';
+      attach(next, ...tokens.slice(next.id, last.id));
     } else if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
       const object = tokens[next.head - 1];
       if (object?.upos === 'ADJ' && object.head === t.id) {
