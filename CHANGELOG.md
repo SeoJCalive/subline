@@ -160,6 +160,9 @@
 - `Trying to sleep?`, `Ready to sail?`, `Nobody watching the gate?`처럼 be, have, 주어를 뺀 문장에도 이름과 `/`가 붙습니다. `Thanks, Olga.`, `Trouble at the mine?`처럼 동사가 없는 문장은 나누지 않습니다.
 - 마침표 없이 끝난 앞 자막 뒤에 대문자로 시작한 짧은 말(`Whoops.`, `How many?`)을 앞 문장의 목적어나 주어로 부르던 것을 고쳤습니다.
 - `The clerk OK'd it.`, `They've ID'd him.`, `We 86'd the stew.`처럼 머리글자나 숫자에 붙은 `'d`를 동사와 한 덩어리로 묶고 제 시제 이름을 붙입니다.
+- `Come here buddy.`, `Marcus wait!`, `Get away from her you creep!`처럼 쉼표 없이 부른 말을 주어나 목적어로 부르지 않고 따로 끊습니다.
+- `with the window open`의 `with the window`는 `전치사구`이고, `Somebody, I guess, left.`의 `Somebody`와 `Did the girl with the broken arm dance?`의 `the girl`은 `주어`입니다.
+- `What made you change?`의 `you`는 `목적어`, `change`는 `원형부정사`입니다. `Is that blackmail?`의 `that`과 `Nobody's on guard.`의 `Nobody`는 `주어`이고, `We thought the bishop insane.`은 `the bishop`과 `insane`을 나눕니다.
 
 ## 0.1.0
 
