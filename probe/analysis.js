@@ -2039,6 +2039,55 @@
           Object.assign(head, {head: t.id, deprel: 'nsubj'});
         }
       }
+      // What's making that noise?, What's in the bag?: with nobody else to do it or to be there, what is asked for is the subject.
+      // What is she making? has somebody.
+      for (const what of tokens) {
+        if (!/^(?:what|who|which)$/.test(word(what.form))) continue;
+        // What on earth: it only swears.
+        const swears = tokens.slice(what.id, what.id + 3), end = swears.map(v => word(v.form)).join(' ').match(/^(?:on earth|in the world|in hell)(?= |$)/)?.[0].split(' ').length;
+        if (end) {
+          const noun = swears[end - 1];
+          for (const v of kids(noun)) if (!swears.includes(v)) v.head = what.id;
+          if (swears.slice(0, end).includes(tokens[what.head - 1])) Object.assign(what, {head: noun.head, deprel: noun.deprel});
+          for (const v of swears.slice(0, end)) Object.assign(v, {head: what.id, deprel: 'flat'});
+        }
+        const from = what.id + (end ?? 0), told = v => /^(?:nsubj|expl|csubj)/.test(v.deprel);
+        const beside = verb => tokens.slice(from, verb.id - 1).every(v => auxiliary(v) || /^(?:ADV|PART|INTJ)$/.test(v.upos)) && kids(verb).some(v => auxiliary(v) && v.id > what.id && v.id < verb.id);
+        const above = tokens[what.head - 1];
+        if (above?.upos === 'VERB' && above.id > what.id && what.deprel === 'obj' && beside(above) && !kids(above).some(told) && word(tokens[from].form) !== 'do') {
+          what.deprel = 'nsubj';
+          const done = !kids(above).some(v => /^(?:obj|aux:pass)$/.test(v.deprel)) && kids(above).find(v => v.deprel === 'xcomp' && v.upos === 'NOUN' && kids(v).some(d => d.deprel === 'det'));
+          if (done) done.deprel = 'obj';
+          continue;
+        }
+        const own = kids(what), is = own.find(v => v.deprel === 'cop' && v.id > what.id), {head, deprel} = what;
+        // What is everyone staring at?, What's the baby eating?: the verb has a subject of its own, so what is asked for is its object.
+        const acts = !head && deprel === 'root' && !is && tokens.at(-1).form === '?' && own.find(v => v.upos === 'VERB' && /ing$/i.test(v.form) && kids(v).some(d => d.deprel === 'aux' && d.id === from + 1));
+        const doer = acts && [...kids(acts), ...own].find(v => v.deprel === 'nsubj' && v !== acts && v.id > from + 1 && v.id < acts.id);
+        if (doer) {
+          for (const v of own) if (v !== acts && v.id > what.id) v.head = acts.id;
+          Object.assign(acts, {head: 0, deprel: 'root'});
+          Object.assign(what, {head: acts.id, deprel: 'obj'});
+          continue;
+        }
+        // What's stopping you?
+        const does = own.find(v => v.deprel === 'acl:relcl' && v.upos === 'VERB' && beside(v) && !kids(v).some(told));
+        // What is Doris cooking?: she is no kind of cooking.
+        const cooks = is && own.find(v => v.deprel === 'nsubj' && v.upos === 'NOUN' && doing(word(v.form))), who = cooks && tokens[cooks.id - 2];
+        const placed = is && !own.some(told) && tokens.find(v => v.id > is.id && [what.id, is.id].includes(v.head) && kids(v).some(d => d.deprel === 'case' && word(d.form) !== 'of') &&
+          tokens.slice(is.id, v.id - 1).every(d => d.head === v.id || /^(?:ADV|PART)$/.test(d.upos)));
+        const top = does || (who?.deprel === 'compound' && who.head === cooks.id && isPerson(who) ? cooks : placed);
+        if (!top) continue;
+        for (const v of [...own, ...is ? kids(is) : []]) if (v !== top && v.id >= from) v.head = top.id;
+        Object.assign(top, {head, deprel});
+        Object.assign(what, {head: top.id, deprel: top === cooks ? 'obj' : 'nsubj'});
+        if (is) is.upos = 'AUX';
+        if (top !== cooks) continue;
+        for (const v of kids(cooks)) if (v.id > is.id && v.id < who.id) v.head = who.id;
+        who.deprel = 'nsubj';
+        cooks.upos = 'VERB';
+        is.deprel = 'aux';
+      }
       const inflected = t => t.upos === 'VERB' && inflects(word(t.form), dictionary?.roots);
       const alone = t => !kids(t).some(v => auxiliary(v) || /^(?:nsubj|mark|cc)/.test(v.deprel));
       const within = (t, top) => { for (let up = tokens[t.head - 1]; up; up = tokens[up.head - 1]) if (up === top) return true; };

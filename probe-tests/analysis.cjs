@@ -497,6 +497,13 @@ async function integration() {
   // How many they are belongs to the pronoun, and leaves the verb whole.
   agree('Are you two leaving?', [['Are', 'AUX', 4, 'aux'], ['you', 'PRON', 4, 'nsubj'], ['two', 'NUM', 4, 'nsubj'], ['leaving', 'VERB', 0, 'root'], ['?', 'PUNCT', 4, 'punct']],
     'Are / you two / leaving?', ['present-progressive', 'Are'], ['present-progressive', 'leaving'], ['subject', 'you two']);
+  // With nobody else to do it or to be there, what is asked for is the subject.
+  agree("What's chewing the rope?", [['What', 'PRON', 3, 'obj'], ["'s", 'AUX', 3, 'aux'], ['chewing', 'VERB', 0, 'root'], ['the', 'DET', 5, 'det'], ['rope', 'NOUN', 3, 'obj'], ['?', 'PUNCT', 3, 'punct']],
+    "What's chewing / the rope?", ['present-progressive', "'s chewing"], ['subject', 'What'], ['object', 'the rope']);
+  agree("What's in the crate?", [['What', 'PRON', 0, 'root'], ["'s", 'AUX', 1, 'cop'], ['in', 'ADP', 5, 'case'], ['the', 'DET', 5, 'det'], ['crate', 'NOUN', 2, 'obl'], ['?', 'PUNCT', 1, 'punct']],
+    "What's / in the crate?", ['simple-present', "'s"], ['subject', 'What']);
+  agree('What is Nora carving?', [['What', 'PRON', 0, 'root'], ['is', 'AUX', 1, 'cop'], ['Nora', 'PROPN', 4, 'compound'], ['carving', 'NOUN', 1, 'nsubj'], ['?', 'PUNCT', 1, 'punct']],
+    'What / is / Nora / carving?', ['present-progressive', 'is'], ['present-progressive', 'carving'], ['object', 'What'], ['subject', 'Nora']);
   // With be left out, whoever does it and the -ing make a sentence. What goes on from the last line may be anything.
   agree('You baking again?', [['You', 'PRON', 2, 'nsubj'], ['baking', 'VERB', 0, 'root'], ['again', 'ADV', 2, 'advmod'], ['?', 'PUNCT', 2, 'punct']],
     'You / baking / again?', ['participle', 'baking'], ['subject', 'You']);
