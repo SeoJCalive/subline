@@ -1173,6 +1173,9 @@ async function integration() {
   // Live here rent-free: free in a hyphenated word tells how it is done.
   assert.deepEqual(only('He lived there rent-free.', [['He', 'PRON', 2, 'nsubj'], ['lived', 'VERB', 0, 'root'], ['there', 'ADV', 2, 'advmod'], ['rent', 'NOUN', 2, 'obl'], ['-', 'PUNCT', 6, 'punct'],
     ['free', 'ADJ', 4, 'appos'], ['.', 'PUNCT', 2, 'punct']], 'chunk').filter(([name]) => name === 'adverbial'), [['adverbial', [[9, 14]]], ['adverbial', [[15, 24]]]]);
+  // Get that down, okay?: the particle behind the object has no name, although the parser calls it a complement.
+  assert.deepEqual(only('Get that down, okay?', [['Get', 'VERB', 0, 'root'], ['that', 'PRON', 1, 'obj'], ['down', 'ADV', 1, 'xcomp'], [',', 'PUNCT', 5, 'punct'], ['okay', 'INTJ', 1, 'discourse'], ['?', 'PUNCT', 1, 'punct']], 'chunk'),
+    [['verb', [[0, 3]]], ['object', [[4, 8]]]]);
 }
 
 integration().then(() => console.log('Verb, expression, and dependency integration rules passed.')).catch(error => {

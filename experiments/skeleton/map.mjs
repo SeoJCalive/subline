@@ -103,7 +103,8 @@ function settleAdjacent(tokens, text, listedParticle) {
     // Called him back, I want my money back, turn it right back on, asked for it back: a direction behind the object is the
     // verb's particle. Raised him together tells how, unless the dictionary lists it, and so do right away, back then, two years
     // back and a way in.
-    if (t.deprel === 'advmod' && verb?.upos === 'VERB' && direction.test(surface(t)) && (/^(?:up|out|off|on|in|away|back|over|down)$/.test(surface(t)) || listedParticle?.(surface(verb), surface(t))) &&
+    // Get that down, okay?: the parser can call the particle a complement of the verb as well.
+    if ((t.deprel === 'advmod' || t.deprel === 'xcomp' && t.upos === 'ADV') && verb?.upos === 'VERB' && direction.test(surface(t)) && (/^(?:up|out|off|on|in|away|back|over|down)$/.test(surface(t)) || listedParticle?.(surface(verb), surface(t))) &&
         !/^(?:here|there|then)$/.test(surface(next ?? t)) && !/^(?:right|straight) away$|^way /.test(surface(tokens[t.id - 2] ?? t) + ' ' + surface(t)) &&
         !tokens.some(d => d.head === t.id && (/^(?:conj|case|obl:unmarked)$/.test(d.deprel) || base(d) === 'advmod' && !/^(?:right|straight|back)$/.test(surface(d))))) {
       const between = tokens.slice(verb.id, t.id - 1), own = between.filter(d => d.head === verb.id && /^(?:i?obj|obl)/.test(d.deprel));
