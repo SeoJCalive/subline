@@ -1149,6 +1149,19 @@ async function integration() {
   assert.deepEqual(shown('Slow down...', {parse: [parse('Slow down...', command)], mapDependencies}), []);
   assert.ok(shown(mixed, {parse: [tree], mapDependencies}).every(({ranges}) => ranges[0][0] > noPredicate.length));
   assert.ok(shown(mixed, {parse: [tree], mapDependencies}).some(({kind}) => kind === 'chunk'));
+  // Survive and have take a stretch of time, give in one morning says when, and a ship flies itself.
+  const spoken = (text, tree) => only(text, tree, 'role').map(([name, [[a, b]]]) => [name, text.slice(a, b)]);
+  const timed = (text, tree, at) => {
+    const parsed = parse(text, tree);
+    parsed[0].tokens[at].time = true;
+    return labels(analyze(text, dictionary, {parse: [parsed], mapDependencies}), 'role').map(([name, [[a, b]]]) => [name, text.slice(a, b)]);
+  };
+  assert.deepEqual(timed('Has it survived the morning?', [['Has', 'AUX', 3, 'aux'], ['it', 'PRON', 3, 'nsubj'], ['survived', 'VERB', 0, 'root'], ['the', 'DET', 5, 'det'], ['morning', 'NOUN', 3, 'obl:unmarked'], ['?', 'PUNCT', 3, 'punct']], 4),
+    [['subject', 'it'], ['object', 'the morning']]);
+  assert.deepEqual(timed("She'll give in one morning.", [['She', 'PRON', 4, 'nsubj'], ["'ll", 'AUX', 4, 'aux'], ['give', 'VERB', 0, 'root'], ['in', 'ADP', 3, 'compound:prt'], ['one', 'NUM', 6, 'nummod'], ['morning', 'NOUN', 3, 'obj'], ['.', 'PUNCT', 3, 'punct']], 5),
+    [['subject', 'She']]);
+  assert.deepEqual(spoken('The ship flies itself.', [['The', 'DET', 2, 'det'], ['ship', 'NOUN', 3, 'nsubj'], ['flies', 'VERB', 0, 'root'], ['itself', 'PRON', 3, 'obl:unmarked'], ['.', 'PUNCT', 3, 'punct']]),
+    [['subject', 'The ship'], ['object', 'itself']]);
 }
 
 integration().then(() => console.log('Verb, expression, and dependency integration rules passed.')).catch(error => {

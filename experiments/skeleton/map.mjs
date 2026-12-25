@@ -435,6 +435,27 @@ function settleLike(tokens) {
   }
 }
 
+// Survived the week, haven't got all day, This ship flies itself: what these verbs act on is a stretch of time, and the one who acts.
+// The parser calls it obj or obl:unmarked by the words around it, not by the verb. Waited an hour, slept all night, one day: how long, or when.
+const spans = /^(?:spen[dt]|wast(?:e|es|ed|ing)|surviv(?:e|es|ed|ing)|outliv(?:e|es|ed|ing)|endur(?:e|es|ed|ing)|miss(?:es|ed|ing)?|pass(?:es|ed|ing)?|ha(?:ve|s|d|ving)|g[eo]t|gotten|getting|need(?:s|ed|ing)?|spar(?:e|es|ed|ing)|sav(?:e|es|ed|ing)|l[eo]s(?:e|es|t|ing)|kill(?:s|ed|ing)?)$/;
+function settleSpan(tokens) {
+  const kids = t => tokens.filter(d => d.head === t.id);
+  for (const t of tokens) {
+    const verb = tokens[t.head - 1];
+    if (!verb || verb.upos !== 'VERB' || verb.id > t.id) continue;
+    const others = kids(verb).filter(d => d !== t && /^i?obj$/.test(base(d)));
+    const particle = kids(verb).some(d => d.deprel === 'compound:prt');
+    const own = kids(t);
+    if (t.deprel === 'obl:unmarked' && !others.length) {
+      // This ship flies itself: with nothing else for the verb to act on, a self is what it acts on. I fixed it myself has its object.
+      if (t.upos === 'PRON' && /sel(?:f|ves)$/.test(surface(t)) && !own.length) t.deprel = 'obj';
+      else if (t.time && nominal.test(t.upos) && spans.test(surface(verb)) && !particle && !own.some(d => /^(?:det|amod)$/.test(base(d)) && /^(?:every|each|this|that|these|those|last|next|other|same|following|previous)$/.test(surface(d)) || base(d) === 'acl')) t.deprel = 'obj';
+    // He'll give in one day, I hope one day to write: one day and some day say when, whatever the verb.
+    } else if (base(t) === 'obj' && t.time && nominal.test(t.upos) && !others.length && (particle || !spans.test(surface(verb))) &&
+        own.some(d => /^(?:nummod|det)$/.test(base(d)) && d.id < t.id && /^(?:one|some|any)$/.test(surface(d))) && !own.some(c => /^(?:amod|nmod|acl|appos|case|obl)/.test(c.deprel))) t.deprel = 'obl:unmarked';
+  }
+}
+
 // What are you talking about?, Who do these boots belong to?: what is asked is the object of the preposition left at the end.
 function settleLeft(tokens) {
   for (const t of tokens) {
@@ -932,6 +953,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
     settleFixed(tokens, text, listedParticle);
     settlePlace(tokens);
     settleLeft(tokens);
+    settleSpan(tokens);
     // No two words may hang from each other below, where phrases are gathered from the top down.
     for (const t of tokens) if (under(tokens, t, t)) {
       const root = tokens.find(d => !d.head);
@@ -979,7 +1001,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       if (t.deprel === 'nmod') return before;
       return t.deprel === 'appos' && !before && /^(?:PROPN|NUM)$/.test(t.upos);
     };
-    const joins = (a, b) => nominal.test(a.upos) && nominal.test(b.upos) || a.upos === b.upos || b.upos === 'PRON' && /^(?:ADJ|ADV)$/.test(a.upos);
+    // Are you in or out?: two places, whatever the parser calls them, are joined as two nouns are.
+    const joins = (a, b) => nominal.test(a.upos) && nominal.test(b.upos) || a.upos === b.upos || spot.test(surface(a)) && spot.test(surface(b)) || b.upos === 'PRON' && /^(?:ADJ|ADV)$/.test(a.upos);
     // One unbroken stretch of words around its root.
     const phrase = (root, cases = false) => {
       const parts = new Set(subtree(root, t => modifier.test(base(t)) || t.deprel === 'nmod:poss' ||
@@ -1108,7 +1131,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         const initial = !row && commaAfter && roles[base(t)] && (carried || duplicate && atOpening);
         // No object follows a comma: I told her, Frank. Neither does a bare nominal complement after a complete verb.
         const final = (duplicate || base(t) !== 'nsubj') && text.slice(0, start).trimEnd().endsWith(',') &&
-          /^\s*(?:[,.!?]|$)/.test(text.slice(end)) && (roles[base(t)] && t.upos !== 'ADJ' ||
+          /^\s*(?:[,.!?]|$)/.test(text.slice(end)) && (roles[base(t)] && t.upos !== 'ADJ' || t.deprel === 'obl:unmarked' && t.upos === 'PROPN' && !t.time ||
             /^(?:conj|xcomp)$/.test(base(t)) && !(base(t) === 'conj' && joins(tokens[t.head - 1], t) && listed(tokens[t.head - 1])) && !kids(t).some(d => /^(?:case|cc)$/.test(base(d))) &&
             (t.upos === 'PROPN' || possessor || nominal.test(t.upos) && /^\s*[.!?]/.test(text.slice(end))));
         // MAN 1: on a line of its own names the speaker, even after an unfinished line.
