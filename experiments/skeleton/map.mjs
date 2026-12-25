@@ -838,7 +838,9 @@ function emit(out, chunks, text, allChunks = true, named = []) {
     else if (name !== 'noun-phrase' && spans.length === 1) {
       // A residual NP has no resolved function. Keep its slash, not a guess at its name.
       const [start, end] = spans[0];
-      const clustered = name === 'adverbial' && !(tokens.length === 1 && (apart.test(surface(tokens[0])) || /^(?:how|why|when|where)$/.test(surface(tokens[0])))) && (/(?:ly|\bnot|\bstill|\byet)\s+$/i.test(text.slice(0, start))
+      // The word before it: remotely today and loudly there are two adverbials, but really well is one, and my family there is not.
+      const near = chunks.flatMap(([, own]) => own).find(t => t.end <= start && /^\s*$/.test(text.slice(t.end, start)));
+      const clustered = name === 'adverbial' && !(tokens.length === 1 && (apart.test(surface(tokens[0])) || /^(?:how|why|when|where)$/.test(surface(tokens[0])))) && (/(?:\bnot|\bstill|\byet)\s+$/i.test(text.slice(0, start)) || near?.upos === 'ADV' && /ly$/i.test(near.form) && (tokens[0].upos === 'ADV' && !spot.test(surface(tokens[0])) || near.head === tokens[0].id)
         || /^\s+(?:not|just|yet|enough|\w+ly)\b/i.test(text.slice(end)));
       // Why not / just ask?: a fixed unit keeps its name whatever stands behind it.
       if (!clustered || tokens.some(t => t.fixedRepair)) out.chunk.push(annotation);
