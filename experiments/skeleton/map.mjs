@@ -510,6 +510,9 @@ function settleFixed(tokens, text, listedParticle) {
       Object.assign(t, {head: above, deprel: above ? 'advmod' : 'root', upos: above ? 'ADV' : 'INTJ'});
       attach(t, next);
       next.upos = 'ADV';
+    } else if (word === 'why' && nextTo === 'not' && head?.id > next.id && next.head === head.id && !kids(head).some(d => /^(?:nsubj|expl|csubj)/.test(d.deprel))) {
+      // Why not ask her? But I know why not everyone came.
+      attach(t, next);
     } else if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
       const object = tokens[next.head - 1];
       if (object?.upos === 'ADJ' && object.head === t.id) {
@@ -644,7 +647,8 @@ function emit(out, chunks, text, allChunks = true, named = []) {
       const [start, end] = spans[0];
       const clustered = name === 'adverbial' && !(tokens.length === 1 && (apart.test(surface(tokens[0])) || /^(?:how|why|when|where)$/.test(surface(tokens[0])))) && (/(?:ly|\bnot|\bstill|\byet)\s+$/i.test(text.slice(0, start))
         || /^\s+(?:not|just|yet|enough|\w+ly)\b/i.test(text.slice(end)));
-      if (!clustered) out.chunk.push(annotation);
+      // Why not / just ask?: a fixed unit keeps its name whatever stands behind it.
+      if (!clustered || tokens.some(t => t.fixedRepair)) out.chunk.push(annotation);
     }
     if (Object.values(roles).includes(name) || name === 'complement') out.role.push(annotation);
   }
