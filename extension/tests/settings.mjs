@@ -24,6 +24,9 @@ assert.equal(preset.theme,'auto');
 assert.equal(settings({'option:theme':'dark'}).theme,'dark');
 assert.ok(!('theme' in appearance));
 for (const key of ['roles','slash','chunks','verbs','tense']) assert.ok(preset[key]);
+// The second name of a word stands above the first until the reader chooses beside it or none. Settings saved earlier have no such choice.
+assert.deepEqual([preset.secondName,opts.secondName,settings({'option:topSize':20}).secondName],['above','above','above']);
+assert.deepEqual(['side','off'].map(choice => settings({'option:secondName':choice,'option:topSize':20})).map(o => [o.secondName,o.topSize]),[['side',20],['off',20]]);
 assert.equal(preset.phrasal,true);
 assert.equal(preset.pair,true);
 assert.equal(settings({'option:pair':false}).pair,false);

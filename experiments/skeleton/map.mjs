@@ -27,7 +27,7 @@ const linking = /^(?:be|bec[ao]m|get|got|look|seem|feel|felt|sound|smell|taste|s
 // Adjectives that tell how something is done as often as adverbs do: do it better, drive slow, hold me tight.
 const flat = /^(?:better|best|worse|worst|right|wrong|tight|slow|slower|fast|faster|quick|quicker|hard|harder|loud|louder|good|great|close|closer|easy|easier|straight|deep|deeper|high|higher|low|lower|long|longer|sure|real|much|more|most|less|last|first|different)$/;
 const speaks = /^(?:sa(?:y|id)|tell|told|ask|answer|repl[yi]|whisper|shout|yell|scream|cr(?:y|ied)|writ|wrote|typ(?:e|ing)|spell|read|mutter|mumble|repeat|mean)/;
-const labels = () => ({ role: [], boundary: [], chunk: [], form: [] });
+const labels = () => ({ role: [], boundary: [], chunk: [], form: [], also: [] });
 
 // Correct the dependency before assigning ownership; preserve the noun's external role.
 // There's going to be a party: what stands before to be is the verb, and the noun behind be is the subject.
@@ -1295,6 +1295,17 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       else if (nominal.test(t.upos) || t.upos === 'ADJ' || t.upos === 'DET' && (base(t) !== 'det' || tokens[t.id]?.upos === 'PUNCT')) add(t.upos === 'ADJ' ? 'complement' : 'noun-phrase', phrase(t));
     }
     chunks.sort((a, b) => a[1][0].start - b[1][0].start);
+    // The one that cares, the house which he built: who, whom, which and that open a clause that tells more of the noun before
+    // them, and are what that clause lacks. That says where somebody is or what is meant (Who is that?), what a clause is
+    // about (I know who did it), and a that that only joins (I know that he left) are none of these, and neither is the which
+    // of They won, which is great or You never tasted it, which is brave, that tells of no noun. Nor is a That behind a capital,
+    // which begins a sentence of its own: a line that goes on from the one before (All three girls / That's right) is read as one.
+    for (const t of tokens) {
+      const clause = tokens[t.head - 1], noun = tokens[clause?.head - 1];
+      if (/^(?:who|whom|which|that)$/.test(surface(t)) && !(capital.test(t.form) && /\p{Ll}/u.test(t.form)) && t.upos === 'PRON' && /^(?:nsubj|obj)$/.test(base(t)) &&
+          clause?.deprel === 'acl:relcl' && (nominal.test(noun?.upos) || noun?.upos === 'DET') && noun.id < t.id &&
+          !(surface(t) === 'which' && /^(?:it|them|him|her|me|us|you)$/.test(surface(noun)))) out.also.push('relative-pronoun@' + t.start + ':' + t.end);
+    }
     emit(out, chunks, text, allChunks, named);
   }
   return out;

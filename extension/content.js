@@ -128,10 +128,12 @@
     const frame = host.getBoundingClientRect();
     const x = Math.max(0,Math.min(innerWidth-width,(left+right-width)/2));
     const lift = layer.classList.contains('sl-raised') ? innerHeight * .1 : 0;
+    // A cap above a name widens the layer upward only. The English stays where it stands with a cap or without.
+    const caps = [...layer.querySelectorAll('.sl-row')].reduce((sum,row) => sum+(parseFloat(row.style.getPropertyValue('--cap')) || 0),0)*Number(layer.style.zoom);
     // The player lifts its subtitle above the controls while they show. Stand above their place all along, or a word
     // moves away from the pointer that comes for it.
     const floor = innerHeight-controls.height;
-    const y = Math.max(0,Math.min(floor,Math.min(floor,bottom)-(bottom-top-height)/2)-height-lift);
+    const y = Math.max(0,Math.min(floor,Math.min(floor,bottom)-(bottom-top-height+caps)/2)-height-lift);
     // zoom affects CSS offsets too; position in the unscaled parent's coordinates.
     layer.style.left = (x-frame.left)/Number(layer.style.zoom)+'px';
     layer.style.top = (y-frame.top)/Number(layer.style.zoom)+'px';

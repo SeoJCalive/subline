@@ -7,7 +7,7 @@ const overlaps = (a,b) => a.ranges.some(r => b.ranges.some(s => intersects(r,s))
 // The words with a meaning below a subtitle under these settings.
 export const glossed = (cue, options, store) => [...automatic(resolve(cue.words,options,store),cue.ranks,options,store)];
 
-function grammar(cue, o, {labels, formSeparator}) {
+export function grammar(cue, o, {labels, formSeparator}) {
   const formName = label => labels[label] || label.split('-').map(part => labels[part]).join(formSeparator);
   const {items, text} = cue;
   // The pieces of pimple-headed are not constituents of their own. The word after M- in M-Maybe is.
@@ -36,7 +36,9 @@ function grammar(cue, o, {labels, formSeparator}) {
       if (parts.length === 2 && name === labels.verb && o.tense) parts.shift();
       else parts.pop();
     }
-    if (choices.length) notes.push({...chunk, choices, meaning:named && o.feeling && form.meaning, color:chunk.label === 'verb' ? o.verbColor : o.topColor});
+    // That, the subject, is also a relative pronoun: the second name says what kind of word the first one names.
+    const kind = o.secondName !== 'off' && role && o.roles && chunk.label !== 'verb' && items.find(i => i.kind === 'also' && overlaps(chunk,i));
+    if (choices.length) notes.push({...chunk, choices, second:kind ? labels[kind.label] : '', meaning:named && o.feeling && form.meaning, color:chunk.label === 'verb' ? o.verbColor : o.topColor});
   }
   return notes;
 }
@@ -360,29 +362,47 @@ function pack(slots, room) {
   }
 }
 
-function annotate(row, notes, spans, {family,size:full,grow}, above, open, width) {
+// A word with two names (that, the subject and relative pronoun) shows the second one smaller and fainter. Beside the first
+// it stands in the same label. Above, it is a cap that costs the row the height of one more line.
+const secondRatio = .78;
+
+function annotate(row, notes, spans, {family,size:full,grow,scale,second:mode}, above, open, width) {
   const slots = [], tag = above ? 'span' : 'button', cls = 'sl-note '+(above ? 'above' : 'below');
   const margin = (width-row.offsetWidth)/2;
   // Canvas text can be narrower than the same label in the page.
   const ruler = node(tag,'',cls), font = `500 ${full*grow}px/1.2 ${family}`;
   ruler.style.font = font;
   row.append(ruler);
-  const size = label => {
+  // The second name is no larger than the first, and no smaller than a reader can make out on the screen.
+  const small = Math.min(full*grow,Math.max(full*grow*secondRatio,legible/scale));
+  const named = second => {
+    const el = node('span',second,'sl-second '+(mode === 'above' ? 'cap' : 'side'));
+    el.style.fontSize = small+'px';
+    return el;
+  };
+  const size = (label, second = '') => {
     ruler.textContent = label;
-    return Math.ceil(ruler.getBoundingClientRect().width)+8;
+    let cap = 0;
+    if (second) {
+      const name = named(second);
+      ruler.append(name);
+      if (mode === 'above') cap = name.getBoundingClientRect().width;
+    }
+    return Math.ceil(Math.max(ruler.getBoundingClientRect().width,cap))+8;
   };
   let room = width;
   for (const item of notes) {
     const parts = spans.filter(s => item.ranges.some(r => intersects(r,s.range)));
-    const first = parts[0], label = item.choices.at(-1), w = size(label);
+    const second = item.settled ? item.second : '';
+    const first = parts[0], label = item.choices.at(-1), w = size(label,second);
     const center = margin+(first.left+parts.at(-1).right)/2;
-    slots.push({item,first,center,label,width:w,reach:(parts.at(-1).right-first.left)/2});
+    slots.push({item,first,center,label,second,width:w,reach:(parts.at(-1).right-first.left)/2});
     room -= w;
   }
   // Larger notes on a small picture must not cost any of them.
   if (room < 0 && grow > 1) {
     ruler.remove();
-    return annotate(row,notes,spans,{family,size:full,grow:1},above,open,width);
+    return annotate(row,notes,spans,{family,size:full,grow:1,scale,second:mode},above,open,width);
   }
   slots.sort((a,b) => a.center-b.center || a.item.ranges[0][0]-b.item.ranges[0][0]);
   // Reserve a reading for every target before spending space on longer forms.
@@ -392,28 +412,32 @@ function annotate(row, notes, spans, {family,size:full,grow}, above, open, width
     if (drop < 0) drop = slots.length-1;
     room += slots.splice(drop,1)[0].width;
   }
-  const expand = (s, label) => {
+  const expand = (s, label, second = s.second) => {
     const min = s.width;
-    s.width = size(label);
+    s.width = size(label,second);
     if (s.width-min <= room) {
       pack(slots,room+min-s.width);
       if (slots.every(n => Math.abs(n.x-n.center) <= n.width/2+n.reach)) {
         room -= s.width-min;
         s.label = label;
+        s.second = second;
         return true;
       }
     }
     s.width = min;
   };
   for (const s of slots) for (const label of s.item.choices) if (label === s.label || expand(s,label)) break;
+  // Only room that every first name leaves is spent on a second one.
+  for (const s of slots) if (s.item.second && !s.item.settled && mode !== 'off') expand(s,s.label,s.item.second);
   // The meaning of a tense takes only the room that every name in the row leaves.
   for (const s of slots) if (s.item.meaning && s.label === s.item.choices[0]) expand(s,s.label+' · '+s.item.meaning);
   ruler.remove();
   pack(slots,room);
   let extent = 0;
-  for (const {item,first,label,x,width:w} of slots) {
+  for (const {item,first,label,second,x,width:w} of slots) {
     const el = node(tag,label,cls);
     Object.assign(el.style,{font,color:item.color,left:(x-margin)+'px'});
+    if (second) el.append(named(second));
     if (!above) {
       // A phrase gloss can cover several independently clickable words.
       if (first.item.word === item.word) el.wordButton = first.el;
@@ -424,8 +448,11 @@ function annotate(row, notes, spans, {family,size:full,grow}, above, open, width
     item.width = w;
     item.choices = [label];
     item.meaning = '';
+    item.second = second;
+    item.settled = true;
     extent = Math.max(extent,2*Math.abs(x-width/2)+w);
   }
+  if (above) row.style.setProperty('--cap',mode === 'above' && slots.some(s => s.second) ? Math.ceil(small*1.2)+'px' : '0px');
   return extent;
 }
 
@@ -433,13 +460,14 @@ function annotate(row, notes, spans, {family,size:full,grow}, above, open, width
 export const legible = 10;
 const rowPadding = 24;
 
-// English keeps its size first. The notes give way down to a legible size, and only then does
-// everything shrink. `lines` holds one [above, below] pair per row, telling which notes it has.
+// English keeps its size first. The notes give way down to a legible size, and only then
+// does everything shrink. `lines` holds one [above, below, cap] triple per row, telling which notes it has, and whether a
+// second name stands above the first.
 function fit(lines, widest, maxWidth, maxHeight, narrow, {mainSize,topSize,belowSize}) {
   let english = 0, notes = 0;
-  for (const [above,below] of lines) {
+  for (const [above,below,cap] of lines) {
     english += mainSize*1.15+(above ? 2 : 3)+3;
-    notes += (above ? topSize*1.2 : 0)+(below ? belowSize*1.2 : 0);
+    notes += (above ? topSize*1.2 : 0)+(below ? belowSize*1.2 : 0)+(cap ? topSize*1.2*Math.min(1,Math.max(secondRatio,legible/topSize)) : 0);
   }
   const width = maxWidth/widest, whole = Math.min(1,width,maxHeight/(english+notes));
   if (!narrow || !notes) return {scale:whole,grow:1};
@@ -495,7 +523,7 @@ function wrap(rows, edges, share, maxWidth, maxHeight, o, {wrapped = maxHeight/2
     return plans.flatMap(plan => own.map(layout => [...plan,layout]));
   },[[]]).map(plan => {
     const own = share(plan.flatMap(({at},i) => [0,...at].map((from,n) => rows[i].spans.slice(from,at[n]))));
-    const {scale} = fit(lanes(own),Math.max(roomFor(own),...plan.map(l => l.widest)),maxWidth,
+    const {scale} = fit(lanes(own,o),Math.max(roomFor(own),...plan.map(l => l.widest)),maxWidth,
       own.length > rows.length ? wrapped : maxHeight,narrow,o);
     // Both lines of a dialogue have to break before either grows. That counts as one more row.
     return {plan,worth:scale/gain**plan.reduce((n,l) => n+l.broken,Math.max(...plan.map(l => l.at.length)))};
@@ -512,7 +540,7 @@ function wrap(rows, edges, share, maxWidth, maxHeight, o, {wrapped = maxHeight/2
   }
 }
 
-const lanes = own => own.map(row => row.map(notes => notes.length > 0));
+const lanes = (own, {secondName}) => own.map(([above,below]) => [above.length > 0,below.length > 0,secondName === 'above' && above.some(n => n.second)]);
 const liveActions = {setRule,setSaved};
 // A video narrower than this drops the slashes of a line that does not fit and breaks it.
 export const narrowVideo = 800;
@@ -633,17 +661,18 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
     natural = layer.offsetWidth;
     extent = Math.max(natural,roomFor(own));
     // Rows keep room on both sides of the English, unless that room would cost its size.
-    const used = lanes(own), spaced = used.map(row => row.includes(true) ? [true,true] : row);
+    const used = lanes(own,o), spaced = used.map(([above,below,cap]) => above || below ? [true,true,cap] : [above,below,cap]);
     const [loose,tight] = [spaced,used].map(lines => ({lines,...fit(lines,extent,maxWidth,maxHeight,small,o)}));
     const fitted = (small || box) && tight.scale > loose.scale ? tight : loose, {lines,grow} = fitted;
     ({scale} = fitted);
     const width = Math.max(extent,maxWidth/scale);
     for (const [i,{row,spans}] of rows.entries()) {
-      row.style.setProperty('--top', (lines[i][0] ? o.topSize*1.2*grow+2 : 3)+'px');
       row.style.setProperty('--below', (lines[i][1] ? o.belowSize*1.2*grow+3 : 3)+'px');
       extent = Math.max(extent,
-        annotate(row,own[i][0],spans,{family:o.topFont,size:o.topSize,grow},true,open,width),
-        annotate(row,own[i][1],spans,{family:o.belowFont,size:o.belowSize,grow},false,open,width));
+        annotate(row,own[i][0],spans,{family:o.topFont,size:o.topSize,grow,scale,second:o.secondName},true,open,width),
+        annotate(row,own[i][1],spans,{family:o.belowFont,size:o.belowSize,grow,scale},false,open,width));
+      // A cap stands in the room of the row above the first names, which are placed by now.
+      row.style.setProperty('--top', (lines[i][0] ? o.topSize*1.2*grow+2 : 3)+parseFloat(row.style.getPropertyValue('--cap'))+'px');
     }
   };
   place(maxWidth,maxHeight,narrow);

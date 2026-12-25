@@ -11,6 +11,7 @@ export const grammarText = {
     "conjunction": "접속사",
     "adjective": "형용사",
     "to-infinitive": "to부정사",
+    "relative-pronoun": "관계대명사",
     "bare-infinitive": "원형부정사",
     "habitual-past": "과거 습관",
     "gerund-phrase": "동명사구",

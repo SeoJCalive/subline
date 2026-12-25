@@ -14,7 +14,11 @@
 .sl-row .sl-group { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:.14em; text-decoration-skip-ink:none; }
 .sl-slash { opacity:.68; font-weight:400; margin-right:.25em; }
 .sl-note { position:absolute; transform:translateX(-50%); white-space:pre; }
-.sl-row .above { top:1px; pointer-events:none; }
+.sl-row .above { top:calc(1px + var(--cap,0px)); pointer-events:none; }
+.sl-second { opacity:.86; line-height:1.2; }
+.sl-second.side { margin-left:.35em; }
+.sl-second.cap { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); }
+.sl-backdrop .sl-second.cap { background:rgb(0 0 0 / 55%); padding:0 3px; border-radius:var(--r-s); }
 .sl-row .below { bottom:1px; }
 /* Above the clear boxes of the player's controls. The background keeps its row together, so there the row rises. */
 .sl-row [aria-pressed].sl-over { position:relative; }

@@ -254,6 +254,7 @@ def check(context, url):
     check_bulk(ui,worker)
     check_save(ui,player,worker)
     check_toggles(ui,worker)
+    check_second(player,worker)
     check_readings(ui)
     check_grammar(ui)
     check_overlap(ui)
@@ -1428,6 +1429,28 @@ def check_toggles(ui,worker):
     ui.locator('#sample').select_option(label='커피 끊기')
     expect(ui.locator('#preview .below')).to_have_text(['표현 · 포기하다 · 그만두다','명사 · 커피'])
     ui.locator('#revert').click()
+    # A word with two names (that is a subject and a relative pronoun) shows the second above the first, beside it, or not at all.
+    ui.locator('nav button').nth(1).click()
+    second = ui.locator('#secondName')
+    ui.locator('#sample').select_option(label='관계대명사')
+    expect(second).to_have_value('above')
+    expect(ui.locator('#preview .sl-second.cap')).to_have_text(['관계대명사'])
+    expect(ui.locator('#preview .above').filter(has_text='관계대명사')).to_contain_text('주어')
+    second.select_option('side')
+    expect(ui.locator('#preview .sl-second.side')).to_have_text(['관계대명사'])
+    expect(ui.locator('#preview .sl-second.cap')).to_have_count(0)
+    second.select_option('off')
+    expect(ui.locator('#preview .sl-second')).to_have_count(0)
+    expect(ui.locator('#preview .above').filter(has_text='주어')).to_have_count(2)
+    # Without the names of the subject and the object it has nothing to stand by.
+    second.select_option('above')
+    ui.locator('#roles').uncheck()
+    expect(second).to_be_disabled()
+    ui.locator('#sample').select_option(label='관계대명사')
+    expect(ui.locator('#preview .sl-second')).to_have_count(0)
+    ui.locator('#roles').check()
+    ui.locator('#sample').select_option(label='관계대명사')
+    expect(ui.locator('#preview .sl-second.cap')).to_have_count(1)
     # The preview keeps the marks of a video of the usual size, however large the letters. A narrow window has a narrow video.
     viewport = ui.viewport_size
     ui.locator('nav button').nth(3).click()
@@ -1675,6 +1698,23 @@ def check_list_meanings(ui,worker):
     assert {'닫다','가까운','끝내다','친한'} <= set(saved['saved:close']['meaning'].split(' · '))
     assert saved['saved:trellis']['meaning'] == ''
     worker.evaluate('chrome.storage.local.remove(["saved:close","saved:run","saved:trellis","option:count"])')
+
+
+def check_second(player,worker):
+    # A second name above the first costs the English neither its size nor its place, so that the next subtitle does not jump.
+    player.bring_to_front()
+    worker.evaluate('() => chrome.storage.local.set({"option:secondName":"above"})')
+    layer = player.locator('.sl-layer')
+    def english(text, caps):
+        player.evaluate(f'show({json.dumps(text)})')
+        expect(layer.locator('.sl-second.cap')).to_have_count(caps)
+        word = layer.get_by_role('button',name='know',exact=True)
+        expect(word).to_be_visible()
+        return word.bounding_box(), word.evaluate('e => parseFloat(getComputedStyle(e).fontSize)*e.currentCSSZoom')
+    (capped,size), (plain,same) = english('I know a man who called.',1), english('I know a man.',0)
+    assert abs(capped['y']-plain['y']) < 1 and abs(capped['height']-plain['height']) < 1 and abs(size-same) < .1, (capped,plain,size,same)
+    worker.evaluate('() => chrome.storage.local.remove("option:secondName")')
+    player.evaluate("show('She has given up coffee.')")
 
 
 def check_readings(ui):

@@ -2,6 +2,7 @@
 
 ## 미출시
 
+- `It's the only one that cares.`의 `that`, `The house which he built is old.`의 `which`처럼 앞의 명사를 꾸미는 절을 여는 `who`, `whom`, `which`, `that`에 둘째 이름 `관계대명사`가 붙습니다. `문법·표현` 탭의 `관계대명사 표시`에서 이름 위(처음 값), 이름 옆, 안 띄움을 고르고, 자리가 모자라면 둘째 이름부터 빠집니다. `I know that he left.`의 `that`, `Who is that?`, `I know who did it.`에는 붙지 않습니다.
 - `The, uh, harbor is closed.`, `We drove for, like, nine hours.`처럼 묶음 가운데에 말버릇 `uh`, `um`, `er`, `like`가 끼어도 묶음이 끊기지 않고 이름이 붙습니다. 전에는 `The, / uh, / harbor`처럼 끊겼습니다. `I like it.`처럼 뜻이 있는 `like`와 `in the ER`은 그대로입니다.
 - `That's so messed up.`, `I was so fucked up.`, `He's all fucked up.`처럼 `so`, `too`, `very`가 앞에 붙거나 사람을 두고 `all`이 앞에 붙은 `messed up`, `fucked up` 같은 말은 be가 제 시제로 나오고 분사 쪽이 `보어`입니다. 전에는 `수동`으로 나왔습니다. `He was beaten up by them.`, `He was really arrested.`, `It was all sold.`처럼 누가 한 일이면 `수동`이 그대로입니다. 앞에 아무 말도 없는 `It's fucked up.`은 일로도 상태로도 읽혀 가르지 못해 `수동`으로 둡니다.
 - `Tell me why.`, `Show me how.`, `She told us when.`처럼 받는 사람 뒤에 의문부사 하나만 오면 받는 사람이 `간접목적어`입니다. 전에는 `목적어`로 나왔습니다. `Tell me.`와 `Call me later.`의 받는 사람은 그대로 `목적어`입니다.

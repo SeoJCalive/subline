@@ -24,7 +24,9 @@
         <div class="bar"><h2 id="levelTitle">${levelHeading}</h2><button id="rules" class="view" aria-haspopup="dialog"></button></div>
         <div id="levels" role="radiogroup" aria-labelledby="levelTitle" aria-describedby="levelReason"></div>
       </section>
-      <section hidden id="grammar"></section>
+      <section hidden id="grammar">
+        <div class="line" id="second"><label for="secondName">${secondName}</label><select id="secondName"><option value="off">${secondNameOff}</option><option value="side">${secondNameSide}</option><option value="above">${secondNameAbove}</option></select></div>
+      </section>
       <section hidden id="words">
         <div class="bar"><h2>${meaningHeading}</h2><div class="line"><label for="count">${count}</label><select id="count"><option value="1">${countOne}</option><option value="2">${countTwo}</option><option value="3">${countThree}</option></select></div></div>
         <label><input type="checkbox" id="posName">${posName}</label>
@@ -42,7 +44,7 @@
       </section>
     </div>
     <aside>
-      <div class="bar"><h2>${previewHeading} <small>${practice}</small></h2><select id="sample" aria-label="${sampleAria}"><option>${sampleCoffee}</option><option>${sampleDialogue}</option><option>${sampleSplit}</option><option>${samplePair}</option><option>${sampleIdiom}</option><option>${levelTab}</option><option>${wordsTab}</option><option>${sampleAdjective}</option><option>${sampleVerb}</option><option>${samplePrep}</option><option>${sampleOther}</option></select></div>
+      <div class="bar"><h2>${previewHeading} <small>${practice}</small></h2><select id="sample" aria-label="${sampleAria}"><option>${sampleCoffee}</option><option>${sampleDialogue}</option><option>${sampleSplit}</option><option>${samplePair}</option><option>${sampleIdiom}</option><option>${levelTab}</option><option>${wordsTab}</option><option>${sampleAdjective}</option><option>${sampleVerb}</option><option>${samplePrep}</option><option>${sampleOther}</option><option>${sampleSecond}</option></select></div>
       <div id="preview"><span>${previewLoading}</span></div>
       <div class="tips">
         <button id="demoSave" title="${demo}" disabled><b></b> <span>${wordClick}</span></button>

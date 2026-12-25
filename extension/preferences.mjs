@@ -18,7 +18,7 @@ export const groups = {
   partsOfSpeech: ['noun','verb','adj','adv','prep','other'],
 };
 const parts = new Set([...groups.partsOfSpeech,'phrase','prep_phrase']);
-const defaults = {...appearance, count:2, posName:false, pauseOnLookup:false, theme:'auto',
+const defaults = {...appearance, count:2, posName:false, pauseOnLookup:false, theme:'auto', secondName:'above',
   ...Object.fromEntries(Object.values(groups).flat().map(k => [k, !['prep','other'].includes(k)]))};
 
 export function settings(store) {

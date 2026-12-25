@@ -293,6 +293,45 @@ async function integration() {
   assert.deepEqual(only('There goes the ferry.', [
     ['There', 'PRON', 2, 'expl'], ['goes', 'VERB', 0, 'root'], ['the', 'DET', 4, 'det'], ['ferry', 'NOUN', 2, 'nsubj'],
   ], 'role'), [['subject', [[11, 20]]]]);
+  // Who, whom, which and that of a clause that tells of the noun before them are relative pronouns. A question, a pointer, a
+  // that that only joins, and a which that takes up a whole sentence are not.
+  const relatives = (text, tree) => only(text, tree, 'also').map(([name, [[a, b]]]) => [name, text.slice(a, b)]);
+  assert.deepEqual(relatives("It's the only one that cares.", [
+    ['It', 'PRON', 5, 'nsubj'], ["'s", 'AUX', 5, 'cop'], ['the', 'DET', 5, 'det'], ['only', 'ADJ', 5, 'amod'], ['one', 'NOUN', 0, 'root'],
+    ['that', 'PRON', 7, 'nsubj'], ['cares', 'VERB', 5, 'acl:relcl'],
+  ]), [['relative-pronoun', 'that']]);
+  assert.deepEqual(relatives('The house which he built is old.', [
+    ['The', 'DET', 2, 'det'], ['house', 'NOUN', 7, 'nsubj'], ['which', 'PRON', 5, 'obj'], ['he', 'PRON', 5, 'nsubj'],
+    ['built', 'VERB', 2, 'acl:relcl'], ['is', 'AUX', 7, 'cop'], ['old', 'ADJ', 0, 'root'],
+  ]), [['relative-pronoun', 'which']]);
+  assert.deepEqual(relatives('The man who lives here left.', [
+    ['The', 'DET', 2, 'det'], ['man', 'NOUN', 6, 'nsubj'], ['who', 'PRON', 4, 'nsubj'], ['lives', 'VERB', 2, 'acl:relcl'],
+    ['here', 'ADV', 4, 'advmod'], ['left', 'VERB', 0, 'root'],
+  ]), [['relative-pronoun', 'who']]);
+  assert.deepEqual(relatives('I know that he left.', [
+    ['I', 'PRON', 2, 'nsubj'], ['know', 'VERB', 0, 'root'], ['that', 'SCONJ', 5, 'mark'], ['he', 'PRON', 5, 'nsubj'], ['left', 'VERB', 2, 'ccomp'],
+  ]), []);
+  assert.deepEqual(relatives('Who is that?', [
+    ['Who', 'PRON', 0, 'root'], ['is', 'AUX', 1, 'cop'], ['that', 'PRON', 1, 'nsubj'],
+  ]), []);
+  assert.deepEqual(relatives('I know who did it.', [
+    ['I', 'PRON', 2, 'nsubj'], ['know', 'VERB', 0, 'root'], ['who', 'PRON', 4, 'nsubj'], ['did', 'VERB', 2, 'ccomp'], ['it', 'PRON', 4, 'obj'],
+  ]), []);
+  assert.deepEqual(relatives("That's all that matters.", [
+    ['That', 'PRON', 3, 'nsubj'], ["'s", 'AUX', 3, 'cop'], ['all', 'DET', 0, 'root'], ['that', 'PRON', 5, 'nsubj'], ['matters', 'VERB', 3, 'acl:relcl'],
+  ]), [['relative-pronoun', 'that']]);
+  assert.deepEqual(relatives('That which separates us is thin.', [
+    ['That', 'PRON', 6, 'nsubj'], ['which', 'PRON', 3, 'nsubj'], ['separates', 'VERB', 1, 'acl:relcl'], ['us', 'PRON', 3, 'obj'], ['is', 'AUX', 6, 'cop'], ['thin', 'ADJ', 0, 'root'],
+  ]), [['relative-pronoun', 'which']]);
+  assert.deepEqual(relatives("All three girls That's right.", [
+    ['All', 'DET', 3, 'det'], ['three', 'NUM', 3, 'nummod'], ['girls', 'NOUN', 0, 'root'], ['That', 'PRON', 6, 'nsubj'], ["'s", 'AUX', 6, 'cop'], ['right', 'ADJ', 3, 'acl:relcl'],
+  ]), []);
+  assert.deepEqual(relatives('You never tasted it, which is brave.', [
+    ['You', 'PRON', 3, 'nsubj'], ['never', 'ADV', 3, 'advmod'], ['tasted', 'VERB', 0, 'root'], ['it', 'PRON', 3, 'obj'], ['which', 'PRON', 7, 'nsubj'], ['is', 'AUX', 7, 'cop'], ['brave', 'ADJ', 4, 'acl:relcl'],
+  ]), []);
+  assert.deepEqual(relatives('They won, which is great.', [
+    ['They', 'PRON', 2, 'nsubj'], ['won', 'VERB', 0, 'root'], ['which', 'PRON', 5, 'nsubj'], ['is', 'AUX', 5, 'cop'], ['great', 'ADJ', 2, 'advcl:relcl'],
+  ]), []);
   const guests = parse('I invited Nora, Omar.', [
     ['I', 'PRON', 2, 'nsubj'], ['invited', 'VERB', 0, 'root'], ['Nora', 'PROPN', 2, 'obj'],
     [',', 'PUNCT', 4, 'punct'], ['Omar', 'PROPN', 3, 'conj'],

@@ -334,12 +334,12 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
 .popup #preview { min-height:146px; padding-block:5px; align-items:end; }
 .popup #preview:has(.sl-raised) { grid-template-rows:auto; align-items:start; }
 .popup #preview .sl-raised { grid-row:auto; }
-.popup #words label { min-height:28px; }
+.popup :is(#words,#grammar) label { min-height:28px; }
 .popup #words .checks { row-gap:0; }
 .popup #words h2:not(:first-child) { margin-top:8px; }
 .popup #pause { margin-top:6px; }
-.popup #style .line { padding-block:1px; }
-.popup #style :is(select,input[type=color],label) { height:30px; min-height:30px; padding-block:2px; }
+.popup #style .line, .popup #second { padding-block:1px; }
+.popup :is(#style,#second) :is(select,input[type=color],label) { height:30px; min-height:30px; padding-block:2px; }
 .popup #rows { row-gap:2px; padding-block:1px; }
 /* Opened rows scroll in the space of five, or the popup would change its size. */
 .popup #recent { --row:32px; max-height:calc(5*var(--row)); overflow-y:auto; }

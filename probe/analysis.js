@@ -1331,7 +1331,7 @@
     return turns;
   }
 
-  const structureKinds = new Set(['role', 'chunk', 'boundary']);
+  const structureKinds = new Set(['role', 'chunk', 'boundary', 'also']);
   // The dot of Mr. parts nothing, so that Mr. Lee stays one piece.
   const unmark = text => text.replace(/\u0307(?=\p{L})/gu, '.').replace(/[\u0307\u2028]/g, ' ');
   // Did you find the...? breaks off as Did you find the... does.
