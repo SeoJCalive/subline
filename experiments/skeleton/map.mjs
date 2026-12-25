@@ -620,7 +620,7 @@ function emit(out, chunks, text, allChunks = true, named = []) {
     else if (name !== 'noun-phrase' && spans.length === 1) {
       // A residual NP has no resolved function. Keep its slash, not a guess at its name.
       const [start, end] = spans[0];
-      const clustered = name === 'adverbial' && (/(?:ly|\bnot|\bstill|\byet)\s+$/i.test(text.slice(0, start))
+      const clustered = name === 'adverbial' && !(tokens.length === 1 && (apart.test(surface(tokens[0])) || /^(?:how|why|when|where)$/.test(surface(tokens[0])))) && (/(?:ly|\bnot|\bstill|\byet)\s+$/i.test(text.slice(0, start))
         || /^\s+(?:not|just|yet|enough|\w+ly)\b/i.test(text.slice(end)));
       if (!clustered) out.chunk.push(annotation);
     }
@@ -762,6 +762,8 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       const head = tokens[t.head - 1], before = t.id < t.head, word = surface(t);
       // Then / see you, as in Then / I'll see / you.
       if (/^(?:VERB|AUX)$/.test(head.upos) || head.finite) return false;
+      // Still, already and never speak of the time or the sentence and not of how wet: is / still / wet, but almost full.
+      if (base(t) === 'advmod' && before && apart.test(word) && kids(head).some(d => base(d) === 'cop' && d.id < t.id)) return false;
       if (base(t) === 'advmod') {
         // The people upstairs complain, as in the man next door. But There's nobody upstairs.
         if (!before) return /^(?:enough|else)$/.test(word) || head.upos === 'ADJ' && direction.test(word) ||
@@ -1066,7 +1068,7 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
         // I don't much want to, who really knew: an adverb between two words of the verb, or between subject and verb.
         let from = t.id - 1;
         while (tokens[from - 1]?.deprel === 'advmod' && tokens[from - 1].head === t.id && !used.has(tokens[from - 1]) &&
-          !/^(?:so|then|neither|most|all|both|each|when|where|why|how)$/.test(surface(tokens[from - 1]))) from--;
+          !/^(?:so|then|neither|nor|most|all|both|each|when|where|why|how)$/.test(surface(tokens[from - 1]))) from--;
         const left = tokens[from - 1];
         if (verbal && left && (group.includes(left) || surface(left) === "n't" || left.deprel === 'nsubj' && left.head === t.id)) group.push(...tokens.slice(from, t.id - 1));
         // The parser calls the same particle compound:prt in one sentence and advmod in the next: has sunk in, go back out.
@@ -1104,13 +1106,14 @@ export function mapDependencies(sentences, text, {allChunks = false, prefix = 0,
       if (inside(t)) continue;
       if (/^(?:sir|ma'am|madam)$/.test(surface(t)) || /^(?:miss|mom|dad|mum)$/.test(surface(t)) &&
           /^\s*[,!?\.]/.test(text.slice(t.end))) add(null, phrase(t));
-      else if (surface(t) === 'so' && /^\s*,/.test(text.slice(t.end))) add(null, [t]);
-      else if (surface(t) === 'when' && tokens[t.head - 1]?.deprel === 'advcl') add('conjunction', [t]);
+      else if (surface(t) === 'so' && /^\s*,/.test(text.slice(t.end)) && !/^(?:VERB|AUX|PART)$/.test(tokens[t.id - 2]?.upos)) add(null, [t]);
+      // A time when we trusted him, That's when she screamed: such a when stands for the time. When he left, we slept.
+      else if (surface(t) === 'when' && tokens[t.head - 1]?.deprel === 'advcl') add(relates(t) ? 'adverbial' : 'conjunction', [t]);
       else if (t.deprel === 'obl:unmarked' || /^(?:today|yesterday|tomorrow|tonight)$/.test(surface(t))) add('adverbial', phrase(t));
       else if (cry(t)) {
         // Oh, my God is one exclamation, with or without its commas. Uh, Sita calls somebody.
         const parts = phrase(t), end = parts[0].id - (tokens[parts[0].id - 2]?.form === ',' ? 2 : 1);
-        const begun = exclaims(t) && chunks.find(([name, before]) => name === null && before.at(-1).id === end && before.some(exclaims) && before.every(d => !cry(d) || exclaims(d)));
+        const begun = exclaims(t) && (tokens[parts[0].id - 2]?.form !== ',' || !tokens.some(d => d.id > t.id && /^(?:VERB|AUX)$/.test(d.upos) && !cry(d)) || kids(t).some(d => surface(d) === 'my') || /^(?:god|gosh|goodness|jesus|christ|lord)$/.test(surface(t))) && chunks.find(([name, before]) => name === null && before.at(-1).id === end && before.some(exclaims) && before.every(d => !cry(d) || exclaims(d)));
         begun ? begun[1].push(...tokens.slice(end, parts[0].id - 1), ...parts) : add(null, parts);
         for (const d of parts) used.add(d);
       }

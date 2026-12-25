@@ -521,7 +521,7 @@ async function integration() {
   agree('Oh, my word, it works.', [['Oh', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 1, 'punct'], ['my', 'PRON', 4, 'nmod:poss'], ['word', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 4, 'punct'], ['it', 'PRON', 7, 'nsubj'], ['works', 'VERB', 0, 'root']],
     'Oh, my word, / it / works.', ['simple-present', 'works'], ['subject', 'it']);
   assert.deepEqual(only('Uh, no, Mira, stop.', [['Uh', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 1, 'punct'], ['no', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 3, 'punct'],
-    ['Mira', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 5, 'punct'], ['stop', 'VERB', 0, 'root']], 'boundary'), [['/', [[8, 8]]], ['/', [[14, 14]]]]);
+    ['Mira', 'INTJ', 7, 'discourse'], [',', 'PUNCT', 5, 'punct'], ['stop', 'VERB', 0, 'root']], 'boundary'), [['/', [[4, 4]]], ['/', [[8, 8]]], ['/', [[14, 14]]]]);
   agree('How the heck did she win?', [['How', 'ADV', 6, 'advmod'], ['the', 'DET', 3, 'det'], ['heck', 'NOUN', 6, 'obl:unmarked'], ['did', 'AUX', 6, 'aux'], ['she', 'PRON', 6, 'nsubj'], ['win', 'VERB', 0, 'root'], ['?', 'PUNCT', 6, 'punct']],
     'How the heck / did / she / win?', ['simple-past', 'did'], ['simple-past', 'win'], ['subject', 'she']);
   // Joined nouns share a place in the sentence. A comma or a second verb parts them.
@@ -757,6 +757,9 @@ async function integration() {
   agree('What a coat you have!', [['What', 'PRON', 5, 'obj'], ['a', 'DET', 3, 'det'], ['coat', 'NOUN', 1, 'nsubj'], ['you', 'PRON', 5, 'nsubj'], ['have', 'VERB', 0, 'root'], ['!', 'PUNCT', 5, 'punct']],
     'What a coat / you / have!', ['simple-present', 'have'], ['object', 'What a coat'], ['subject', 'you']);
   assert.deepEqual(chunks('This is why we row.', [['This', 'PRON', 3, 'nsubj'], ['is', 'AUX', 3, 'cop'], ['why', 'ADV', 0, 'root'], ['we', 'PRON', 5, 'nsubj'], ['row', 'VERB', 3, 'advcl:relcl'], ['.', 'PUNCT', 3, 'punct']]), ['subject', 'verb', 'adverbial', 'subject', 'verb']);
+  // Still speaks of the time and not of how wet, and an adverb is no part of a be that stands by itself.
+  agree('The gate is still wet.', [['The', 'DET', 2, 'det'], ['gate', 'NOUN', 5, 'nsubj'], ['is', 'AUX', 5, 'cop'], ['still', 'ADV', 5, 'advmod'], ['wet', 'ADJ', 0, 'root'], ['.', 'PUNCT', 5, 'punct']],
+    'The gate / is / still / wet.', ['simple-present', 'is'], ['subject', 'The gate'], ['complement', 'wet']);
   agree('They gave us both a map.', [['They', 'PRON', 2, 'nsubj'], ['gave', 'VERB', 0, 'root'], ['us', 'PRON', 2, 'iobj'], ['both', 'DET', 6, 'det:predet'], ['a', 'DET', 6, 'det'], ['map', 'NOUN', 2, 'obj'], ['.', 'PUNCT', 2, 'punct']],
     'They / gave / us both / a map.', ['simple-past', 'gave'], ['subject', 'They'], ['indirect-object', 'us both'], ['object', 'a map']);
   // The parser can hang a word from itself, or two from each other. Both end.
