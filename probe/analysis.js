@@ -440,7 +440,22 @@
           kids(tokens, lead).some(v => /^(?:n't|not|never)$/.test(word(v.form)) && v.id < lead.id)) return false;
       const whom = about(lead, tokens), other = about(t, tokens), who = word(doer(lead, tokens)?.form ?? '');
       if (whom && whom === other) return true;
-      return other !== 'me' && (row.length > 1 || who !== 'you' && whom !== 'you');
+      if (other === 'me' || row.length > 1) return other !== 'me';
+      if (who === 'you' || whom === 'you') return false;
+      // One verb behind the comma: I'll go upstairs, take a shower goes on, I'll call the police, get out tells somebody. What
+      // the sentence cannot tell leaves the verb without a tense ('open').
+      const inside = v => { const seen = new Set([v]); for (const d of seen) for (const c of kids(tokens, d)) if (!row.includes(c) && c.id !== t.id) seen.add(c); return [...seen]; };
+      const own = inside(t).filter(v => v !== t), mine = {i: /^(?:my|myself)$/, we: /^(?:our|ourselves)$/, he: /^(?:his|himself)$/, she: /^(?:her|herself)$/, they: /^(?:their|themselves)$/}[who];
+      // Somebody else's word, or he's back, tell him: what is done to the one who does it is said with a reflexive.
+      if (own.some(v => /^(?:you|your|yours|yourself|yourselves)$/.test(word(v.form))) || other && other === {i: 'me', we: 'us', he: 'him', she: 'her', they: 'them', it: 'it'}[who]) return false;
+      if (mine && own.some(v => mine.test(word(v.form)))) return true;
+      const given = kids(tokens, t).filter(v => /^(?:i?obj|obl)/.test(v.deprel) && v.upos !== 'ADV');
+      const away = kids(tokens, t).some(v => (v.deprel === 'compound:prt' || v.deprel === 'advmod') && particle.test(word(v.form)));
+      const object = given.find(v => /^(?:NOUN|PROPN)$/.test(v.upos));
+      if (object && !kids(tokens, object).some(v => /^(?:this|that|these|those)$/.test(word(v.form)))) return !away || 'open';
+      // Stop, hurry up, get out, drop it: what is said to whoever hears, with nothing of its own to do.
+      if (given.every(v => /^(?:it|that|this)$/.test(word(v.form))) && (/^(?:stop|wait|hurry|relax|listen|look|freeze|run|sit|stand|come|leave|shut|calm|back|drop|hold|move|quit|forget|behave|hush|duck|step|watch)$/.test(word(t.form)) || /^(?:get|go|put)$/.test(word(t.form)) && away)) return false;
+      return 'open';
     };
     // I'd rather die than surrender, Better to ask than guess: behind than, a verb without a subject of its own goes on as the one
     // before did, an infinitive. Compromise knows surrender as a noun.
@@ -533,7 +548,7 @@
       if (/^\p{Lu}/u.test(t.form) && before && before.upos !== 'PUNCT' || before?.form === '-' && before.end === t.start || form !== 'let' && next?.start === t.end && /^['’]s$/i.test(next.form)) return term;
       if (progressive(t)) return t.deprel === 'nsubj' ? term : {...term, tags: ['Verb', 'Gerund']};
       const helped = aux || kids(tokens, t).some(v => /^['’](?:s|re|m|ve|ll|d)$/i.test(v.form) && v.id < t.id);
-      const plain = headword(t.form, 'verb') === form && (helped ? !(copular && place.test(form)) : t.deprel === 'ccomp' || whyDo(t, tokens) || afterThan(t, tokens) || (t.deprel === 'conj' || goesOn(t, tokens)) && verb.upos === 'VERB' && !who && kids(tokens, verb).some(v => auxiliary(v) && !be.test(word(v.form)) && !have.test(word(v.form)) || v.deprel === 'mark' && word(v.form) === 'to') || t.deprel === 'xcomp' && (who || causes.test(word(verb.form)) || follows.test(word(verb.form))) || who && !singular(who, t));
+      const plain = headword(t.form, 'verb') === form && (helped ? !(copular && place.test(form)) : t.deprel === 'ccomp' || whyDo(t, tokens) || afterThan(t, tokens) || (t.deprel === 'conj' || goesOn(t, tokens) === true) && verb.upos === 'VERB' && !who && kids(tokens, verb).some(v => auxiliary(v) && !be.test(word(v.form)) && !have.test(word(v.form)) || v.deprel === 'mark' && word(v.form) === 'to') || t.deprel === 'xcomp' && (who || causes.test(word(verb.form)) || follows.test(word(verb.form))) || who && !singular(who, t));
       // Got them., Lost track of time. leave out who did, and Get things done says what is done to them.
       // Washed, dried and folded and Left alone, the dog howled are said of whoever the clause is about.
       const shares = t.deprel === 'conj' && verb.upos === 'VERB' && kids(tokens, verb).some(auxiliary) || t.deprel === 'advcl' && t.head > t.id && !kids(tokens, t).some(v => v.deprel === 'mark') && tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|CCONJ|ADV)$/.test(v.upos));
@@ -758,7 +773,7 @@
         const shared = named(tokens[head.head - 1], tokens);
         if (/^(?:simple-future|modal-infinitive|to-infinitive)$/.test(shared)) return shared;
       }
-      if (t.upos === 'VERB' && head?.upos === 'VERB' && (t.deprel === 'conj' && [t, ...kids(tokens, head).filter(v => v.deprel === 'conj' && v.id > t.id)].some(c => kids(tokens, c).some(v => v.deprel === 'cc' && /^(?:and|or|but)$/.test(word(v.form)))) || goesOn(t, tokens)) && !kids(tokens, t).some(v => /^(?:nsubj|expl|mark)/.test(v.deprel) || auxiliary(v))) {
+      if (t.upos === 'VERB' && head?.upos === 'VERB' && (t.deprel === 'conj' && [t, ...kids(tokens, head).filter(v => v.deprel === 'conj' && v.id > t.id)].some(c => kids(tokens, c).some(v => v.deprel === 'cc' && /^(?:and|or|but)$/.test(word(v.form)))) || goesOn(t, tokens) === true) && !kids(tokens, t).some(v => /^(?:nsubj|expl|mark)/.test(v.deprel) || auxiliary(v))) {
         const shared = named(head, tokens), form = word(t.form), done = inflects(form, roots) && !onlyPast(form) || samePast.test(form) || sameParticiple.test(form);
         const passive = /^passive-/.test(shared) && !kids(tokens, t).some(v => v.deprel === 'obj') && !intransitive.test(form) && !happens.test(form);
         // I know he didn't do it and feel awful: whoever knows can be the one who feels it as well, and nothing in the sentence tells.
@@ -771,6 +786,8 @@
         if (done && (passive || /^(?:present|past|future|modal)-perfect$/.test(shared)) || progressive(t) && /^(?:present|past|future|modal)-progressive$/.test(shared) ||
             headword(form, 'verb') === form && (/^(?:simple-future|modal-infinitive|habitual-past|(?:to|bare)-infinitive)$/.test(shared) || /^simple-/.test(shared) && kids(tokens, head).some(v => auxiliary(v) && support.test(word(v.form))))) return shared;
       }
+      // I'll call the police, get out. may go on or tell somebody, and nothing in it says which.
+      if ((end === t.end || next?.deprel === 'compound:prt' && next.end === end) && label === 'imperative' && t.upos === 'VERB' && head?.upos === 'VERB' && goesOn(t, tokens) === 'open' && /^(?:simple-future|modal-infinitive|to-infinitive)$/.test(named(head, tokens)) && !kids(tokens, t).some(v => /^(?:nsubj|expl|mark)/.test(v.deprel) || auxiliary(v))) return null;
       // Made in 1920, the watch still works. Left alone, the dog howled: set before somebody else's clause, it says what was done to him.
       if (single && t.upos === 'VERB' && /^\p{Lu}/u.test(t.form) && (label === 'simple-past' || label === 'simple-present') && (inflects(word(t.form), roots) && !onlyPast(word(t.form)) || samePast.test(word(t.form))) && tokens.slice(0, t.id - 1).every(v => /^(?:PUNCT|INTJ|CCONJ)$/.test(v.upos)) &&
           !kids(tokens, t).some(v => /^(?:nsubj|obj|aux)/.test(v.deprel))) {
