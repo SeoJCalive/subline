@@ -871,11 +871,14 @@ async function integration() {
   const pair = (lead, whom, verb, deprel, ...rest) => [['You', 'PRON', 3, 'nsubj'], ['can', 'AUX', 3, 'aux'], [lead, 'VERB', 0, 'root'], ...whom ? [[whom, 'PRON', 3, 'obj']] : [], [',', 'PUNCT', whom ? 6 : 5, 'punct'], [verb, 'VERB', 3, deprel], ...rest, [',', 'PUNCT', 3, 'punct']];
   assert.equal(tenseOf('You can boil them, roast them,', pair('boil', 'them', 'roast', 'parataxis', ['them', 'PRON', 6, 'obj'])), 'modal-infinitive');
   assert.equal(tenseOf('You can stay, sit down,', pair('stay', '', 'sit', 'conj', ['down', 'ADV', 5, 'advmod'])), 'imperative');
+  const names = (text, tree) => only(text, tree, 'form').map(([label]) => label);
   // Pass me the salt? asks somebody to, and Want some salt? only leaves out Do you.
   assert.equal(tenseOf('Pass me the salt?', [['Pass', 'VERB', 0, 'root'], ['me', 'PRON', 1, 'iobj'], ['the', 'DET', 4, 'det'], ['salt', 'NOUN', 1, 'obj'], ['?', 'PUNCT', 1, 'punct']]), 'imperative');
   assert.equal(tenseOf('Run those prints again?', [['Run', 'VERB', 0, 'root'], ['those', 'DET', 3, 'det'], ['prints', 'NOUN', 1, 'obj'], ['again', 'ADV', 1, 'advmod'], ['?', 'PUNCT', 1, 'punct']]), 'imperative');
   assert.equal(tenseOf('Want some salt?', [['Want', 'VERB', 0, 'root'], ['some', 'DET', 3, 'det'], ['salt', 'NOUN', 1, 'obj'], ['?', 'PUNCT', 1, 'punct']]), 'simple-present');
   assert.equal(tenseOf('See the salt?', [['See', 'VERB', 0, 'root'], ['the', 'DET', 3, 'det'], ['salt', 'NOUN', 1, 'obj'], ['?', 'PUNCT', 1, 'punct']]), 'simple-present');
+  // Bet has no past of its own in front of a clause.
+  assert.deepEqual(names('I bet she knew.', [['I', 'PRON', 2, 'nsubj'], ['bet', 'VERB', 0, 'root'], ['she', 'PRON', 4, 'nsubj'], ['knew', 'VERB', 2, 'ccomp']]), ['simple-present', 'simple-past']);
   // Ain't is a verb wherever the parser hears a cry, and has done something with an object behind it.
   agree("Ain't no ghost.", [['Ai', 'INTJ', 4, 'discourse'], ["n't", 'PART', 1, 'advmod'], ['no', 'DET', 4, 'det'], ['ghost', 'NOUN', 0, 'root'], ['.', 'PUNCT', 4, 'punct']], "Ain't / no ghost.", ['simple-present', "Ain't"], ['complement', 'no ghost']);
   const aint = (...rest) => [['I', 'PRON', 4, 'nsubj'], ['ai', 'AUX', 4, 'aux'], ["n't", 'PART', 4, 'advmod'], ['invited', 'VERB', 0, 'root'], ...rest, ['.', 'PUNCT', 4, 'punct']];

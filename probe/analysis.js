@@ -676,6 +676,11 @@
       if (single && t.deprel === 'discourse' && t.upos === 'VERB' && !t.heard && next?.form === ',' && headword(t.form, 'verb') === word(t.form) && !progressive(t) && !/^(?:say|see|look|listen|wait|damn|bless|thank|fuck|screw)$/.test(word(t.form)) &&
           tokens.slice(0, t.id - 1).every(v => /^(?:INTJ|PUNCT|CCONJ)$/.test(v.upos)) && tokens.some(v => v.id > t.id && /^nsubj|^expl/.test(v.deprel))) return 'imperative';
       if (single && t.deprel === 'discourse' && !kids(tokens, t).some(v => /^nsubj/.test(v.deprel))) return;
+      // I bet she knew, You bet I will, Bet he's late: bet has no past of its own before a clause, for it is what I say now.
+      if (single && t.upos === 'VERB' && word(t.form) === 'bet' && /^(?:simple-(?:present|past)|imperative)$/.test(label) && kids(tokens, t).some(v => v.deprel === 'ccomp' && kids(tokens, v).some(c => /^(?:nsubj|expl)/.test(c.deprel)))) {
+        const who = kids(tokens, t).find(v => /^nsubj/.test(v.deprel));
+        if (!who ? mainClause(t) : /^(?:i|you)$/.test(word(who.form))) return 'simple-present';
+      }
       // You know, I mean and you see between pauses only ask to be heard. As you know, Do you see, Frank? and What you see, you
       // keep say it, and You see, Frank? has no other verb. The same line stands in map.mjs.
       if (single && prev && /^(?:you (?:know|see)|i mean)$/.test(word(prev.form + ' ' + t.form)) && /^(?:PUNCT|CCONJ|INTJ)$/.test(tokens[prev.id - 2]?.upos ?? 'PUNCT') &&
