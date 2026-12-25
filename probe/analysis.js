@@ -502,6 +502,9 @@
         : (aux.deprel === 'aux:pass' || have.test(w) || w === "'ve" || w === "'s" && perfect(aux, tokens)
           || copular && samePast.test(form) && !(w === "'s" && inverted(tokens, aux, t))) && 'Participle');
       if (added) return {...term, tags: [...term.tags, 'Verb', added]};
+      // The winds slacken, Thicken the sauce: compromise takes these for the participles of slack and thick. A verb spelled -en
+      // that is a base of its own and stands without an auxiliary is plain.
+      if (!aux && /en$/.test(form) && headword(t.form, 'verb') === form && /Participle|PastTense/.test(term.tags.join())) return {...term, tags: ['Verb', 'Infinitive']};
       // Stand up and fight: a verb behind another one that opens the sentence is one, although compromise knows a noun.
       const joined = t.deprel === 'conj' && verb.upos === 'VERB' && /^(?:root|parataxis)$/.test(verb.deprel) && !kids(tokens, verb).some(v => /^(?:nsubj|mark|aux)/.test(v.deprel)) &&
         !kids(tokens, t).some(v => /^(?:nsubj|mark|aux)/.test(v.deprel)) && !progressive(t) && headword(t.form, 'verb') === form;
@@ -3340,7 +3343,8 @@
   function headword(surface, pos) {
     const form = word(surface);
     if (pos === 'verb') {
-      if (!infinitives.has(form)) infinitives.set(form, nlp(form).tag('Verb').verbs().toInfinitive().text() || form);
+      // Slacken and thicken are no participles of slack and thick: a participle is that of a verb, and no adjective is one.
+      if (!infinitives.has(form)) infinitives.set(form, /en$/.test(form) && nlp(form.slice(0, -2)).has('#Adjective') ? form : nlp(form).tag('Verb').verbs().toInfinitive().text() || form);
       return infinitives.get(form);
     }
     const terms = nlp(form);
