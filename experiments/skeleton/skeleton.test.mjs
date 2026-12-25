@@ -91,6 +91,9 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['She remembers the moment her son left.', 'object', 'the moment'],
     ['According to the baker, the oven is broken.', 'prepositional-phrase', 'According to the baker'],
     ['Eat the soup or something bad will happen.', 'object', 'the soup'],
+    ['Read chapters 3 through 8.', 'object', 'chapters 3 through 8'],
+    ['The museum is open Monday through Friday.', 'adverbial', 'Monday through Friday'],
+    ['The trip takes two to three weeks.', 'object', 'two to three weeks'],
   ]) {
     const { chunk, boundary } = await analyze(source), start = source.indexOf(phrase);
     const annotation = tag(name ?? '', phrase, source);
@@ -113,6 +116,7 @@ test('slopsift: a fixed unit has one name without erasing a syntactic boundary',
     ['He grew up in the attic.', 'in the attic'],
     ['The war is over in Europe.', 'in Europe'],
     ['How did the guests come here?', 'come'],
+    ['The boxer counted ten through the window.', 'through'],
     ['Did the choir sing or something?', 'or something'],
     ['The rope is strong, but what about the ladder?', 'what about'],
   ]) {

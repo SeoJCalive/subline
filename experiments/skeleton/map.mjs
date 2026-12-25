@@ -9,6 +9,7 @@ const subjectPronoun = /^(?:i|you|he|she|it|we|they|this|that|these|those|there)
 const direction = /^(?:up|out|off|on|in|away|back|over|around|down|along|by|through|together|apart|aside|ahead|forward)$/;
 const limit = /^(?:just|only|even|not|almost|nearly|about|exactly|precisely|quite|merely|roughly|hardly|barely|right|straight|halfway|midway|far|deep|high|way|all|more)$/;
 const localDirection = /^(?:up|down|in|out|over|back|around)$/;
+const day = /^(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december)$/;
 // What one tells or asks can follow as a sentence in place of a second object. Him in tell him to go is an object, as in want him to go.
 const tells = /^(?:tell|told|ask|promis|show|teach|taught)/;
 const title = /^(?:Mr|Mrs|Ms|Miss|Dr|Prof|Rev|St|Sgt|Cpl|Pvt|Lt|Capt|Cmdr|Maj|Col|Gen|Adm|Gov|Sen|Rep|Det|Sir|Dame|Lord|Lady|Captain|Colonel|General|President|King|Queen)$/;
@@ -551,6 +552,17 @@ function settleFixed(tokens, text, listedParticle) {
       // According to the map, including you: the parser knows that it is a preposition here, but calls it a verb. Based on her
       // answers and depending on them still tell of something.
       Object.assign(t, {upos: 'ADP', separateVerb: true});
+    } else if (/^(?:through|to)$/.test(nextTo) && after && surface(tokens[t.id - 2] ?? t) !== 'from' && (day.test(word) && day.test(surface(after)) || t.upos === 'NUM' && after.upos === 'NUM') &&
+        // Lead one through two doors, prefer one to two.
+        (after.deprel !== 'nummod' || t.deprel === 'nummod' && t.head === after.head) && (nextTo === 'through' || t.upos !== 'NUM' || after.head === t.id || t.deprel === 'nummod')) {
+      // Chapters 3 through 8, Monday to Friday, two to three weeks: the range is one number.
+      const noun = t.deprel === 'nummod' && head?.id > after.id ? head : null;
+      // The parser may take that to for a preposition of the weeks.
+      if (noun?.deprel === 'obl' && !kids(noun).some(d => d !== next && base(d) === 'case'))
+        noun.deprel = noun.head > noun.id && !kids(tokens[noun.head - 1]).some(d => /^(?:nsubj|expl)/.test(d.deprel)) ? 'nsubj' : (noun.time || noun.head > noun.id) && !/^(?:tak|took|spen|need|ha[ds]|have|want)/.test(surface(tokens[noun.head - 1])) ? 'obl:unmarked' : 'obj';
+      for (const d of [next, after]) Object.assign(d, {head: t.id, deprel: 'flat'});
+      const things = tokens[t.id - 2];
+      if (t.upos === 'NUM' && t.deprel !== 'nummod' && things?.upos === 'NOUN') Object.assign(t, {head: things.id, deprel: 'flat'});
     } else if (word === 'next' && nextTo === 'to' && base(next) === 'case' && t.upos === 'ADV') {
       const object = tokens[next.head - 1];
       if (object?.upos === 'ADJ' && object.head === t.id) {
