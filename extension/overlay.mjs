@@ -441,7 +441,8 @@ function annotate(row, notes, spans, {family,size:full,grow,scale,second:mode}, 
     const el = node(tag,label,cls);
     Object.assign(el.style,{font,color:item.color,left:(x-margin)+'px'});
     if (second) el.append(named(second));
-    if (!above) {
+    if (above) el.ranges = item.ranges;
+    else {
       // A phrase gloss can cover several independently clickable words.
       if (first.item.word === item.word) el.wordButton = first.el;
       el.dataset.at = first.range[0];
@@ -547,6 +548,97 @@ function wrap(rows, edges, share, maxWidth, maxHeight, o, {wrapped = maxHeight/2
 const lineKinds = ['relative','infinitive','preposition'];
 const bracketKinds = ['relative','infinitive','preposition','clause'];
 
+// A link runs between the names of its two words, level with them, and rises over a name in between. Between two rows it
+// joins the name in the lower one and the word above. Heights count from the top of a row until it makes room for them.
+function linkNames(layer, rows, links, o, room, draw) {
+  const gap = 5, order = rows.map(r => r.row);
+  const box = el => {
+    const cap = el.querySelector('.cap'), half = el.offsetWidth/2;
+    return {ranges:el.ranges, x:el.parentNode.offsetLeft+el.offsetLeft, half, wide:Math.max(half,(cap?.offsetWidth ?? 0)/2),
+      y:el.offsetTop+el.offsetHeight/2+2, top:el.offsetTop-(cap?.offsetHeight ?? 0)};
+  };
+  const names = new Map(order.map(row => [row,[...row.querySelectorAll('.above')].map(box)]));
+  const between = (row,p,q) => names.get(row).filter(n => n.x+n.wide > Math.min(p,q) && n.x-n.wide < Math.max(p,q));
+  // I'm has two names: a phrase begins at the first and leans on the last.
+  const named = (row,word,at) => names.get(row).filter(n => n.ranges.some(r => intersects(r,word))).at(at);
+  const beside = (n,side) => ({x:n.x+side*(n.half+gap),y:n.y});
+  // Where a link leaves or reaches a word to rise: next to its name, above the name in a dense row, or right above a
+  // word without one.
+  const foot = ({row,span,name},side) => {
+    if (name) {
+      const x = name.x+side*(name.wide+gap);
+      return between(row,x,x+side*gap).some(n => n !== name) ? {x:name.x,y:name.top-1} : {x,y:name.y};
+    }
+    // Links into a word and out of it stay apart.
+    const x = row.offsetLeft+(span.left+span.right)/2+side*o.mainSize*.2;
+    const over = between(row,x,x);
+    return {x,y:over.length ? Math.min(...over.map(n => n.top))-1 : parseFloat(row.style.getPropertyValue('--top'))};
+  };
+  // The underside of a word, or of the meaning that stands there.
+  const under = ({row,span:{left,right,el}},side) => {
+    const x = row.offsetLeft+(left+right)/2+side*Math.min((right-left)/4,o.mainSize*.2);
+    const glosses = [...row.querySelectorAll('.below')].filter(n => Math.abs(row.offsetLeft+n.offsetLeft-x) < n.offsetWidth/2+gap);
+    return {x,y:Math.max(el.offsetTop+el.offsetHeight,...glosses.map(n => n.offsetTop+n.offsetHeight))+2};
+  };
+  const arcs = [];
+  const arc = (row,p,q,y,clear = 2) => {
+    const it = {row,clear,from:Math.min(p,q),to:Math.max(p,q),top:Math.min(y-12,...between(row,p,q).map(n => n.top-8))};
+    arcs.push(it);
+    return it;
+  };
+  const plans = links.flatMap(([first,target,start,head]) => {
+    const a = {row:first.el.parentNode,span:first}, b = {row:target.el.parentNode,span:target};
+    a.name = named(a.row,start,0);
+    b.name = named(b.row,head,-1);
+    if (a.name === b.name) a.name = b.name = undefined;
+    if (a.row === b.row) {
+      const side = Math.sign(target.left-first.left);
+      if (a.name && b.name) {
+        const from = beside(a.name,side), to = beside(b.name,-side);
+        if ((to.x-from.x)*side >= 14 && !between(a.row,from.x,to.x).some(n => n !== a.name && n !== b.name)) return {from,to,a,b};
+      }
+      const from = foot(a,side), to = foot(b,-side);
+      return {from,to,a,b,over:arc(a.row,from.x,to.x,Math.min(from.y,to.y))};
+    }
+    // It runs over the names of the lower row. Past a row in between it would cut through the English.
+    const [high,low] = order.indexOf(a.row) < order.indexOf(b.row) ? [a,b] : [b,a];
+    if (order.indexOf(low.row)-order.indexOf(high.row) > 1) return [];
+    const middle = ({row,span}) => row.offsetLeft+(span.left+span.right)/2, side = Math.sign(middle(high)-middle(low)) || 1;
+    const lower = foot(low,side), upper = under(high,-side);
+    const over = arc(low.row,lower.x,upper.x,lower.y,Math.max(2,upper.y+12-high.row.offsetHeight));
+    return {from:a === low ? lower : upper,to:a === low ? upper : lower,a,b,over,level:low.row};
+  });
+  // A longer arc passes over the shorter ones that it meets.
+  arcs.sort((p,q) => p.to-p.from-(q.to-q.from));
+  for (const [i,it] of arcs.entries()) for (const inner of arcs.slice(0,i))
+    if (inner.row === it.row && inner.from < it.to && inner.to > it.from) it.top = Math.min(it.top,inner.top-5);
+  const risen = [...new Set(arcs.map(it => it.row))];
+  const most = Math.max(0,(room-layer.offsetHeight)/risen.length);
+  for (const row of risen) {
+    const own = arcs.filter(it => it.row === row);
+    const rise = Math.min(most,Math.max(0,...own.map(it => it.clear-it.top)));
+    row.style.marginTop = rise+'px';
+    for (const it of own) it.top = Math.max(it.top,it.clear-rise);
+  }
+  // The head of the arrow, pointing along (x,y).
+  const head = (at,x,y) => {
+    const l = Math.hypot(x,y)/6, [u,v] = [x/l,y/l];
+    return `M${at.x-u*.8+v*.55} ${at.y-v*.8-u*.55}L${at.x} ${at.y}L${at.x-u*.8-v*.55} ${at.y-v*.8+u*.55}`;
+  };
+  for (const {from,to,a,b,over,level = a.row} of plans) {
+    const p = {x:from.x,y:from.y+a.row.offsetTop}, q = {x:to.x,y:to.y+b.row.offsetTop};
+    const mid = (p.x+q.x)/2, side = Math.sign(q.x-p.x);
+    if (over) {
+      const top = over.top+level.offsetTop, bend = side*Math.min(24,Math.abs(q.x-p.x)/4);
+      draw(`M${p.x} ${p.y}C${p.x} ${p.y+(top-p.y)*.75} ${p.x+bend} ${top} ${mid} ${top}`+
+        `C${q.x-bend} ${top} ${q.x} ${q.y+(top-q.y)*.75} ${q.x} ${q.y}`+head(q,0,q.y-top));
+    } else {
+      const bow = Math.min(16,8+Math.abs(q.x-p.x)*.08);
+      draw(`M${p.x} ${p.y}Q${mid} ${p.y-bow} ${q.x} ${q.y}`+head(q,q.x-mid,bow));
+    }
+  }
+}
+
 // Measure only after wrapping. The marks are not text: they cost no English width,
 // do not split a button and never receive a pointer event.
 function markPhrases(layer, rows, cue, o, room) {
@@ -564,7 +656,7 @@ function markPhrases(layer, rows, cue, o, room) {
     }
     if (o.lines && head && lineKinds.includes(kind)) {
       const target = spans.find(s => intersects(words[head-1],s.range));
-      if (target && target !== first) links.push([first,target]);
+      if (target && target !== first) links.push([first,target,words[start-1],words[head-1]]);
     }
   }
   if (!links.length && !brackets.length) return;
@@ -578,32 +670,8 @@ function markPhrases(layer, rows, cue, o, room) {
     path.setAttribute('d',d);
     marks.append(path);
   };
-  const size = o.mainSize, width = layer.offsetWidth;
-  const linked = new Set(links.flat().map(s => s.el.parentNode));
-  const rise = linked.size ? Math.max(0,Math.min(16+size*.18,(room-layer.offsetHeight)/linked.size)) : 0;
-  for (const row of linked) row.style.marginTop = rise+'px';
-  const point = s => {
-    const row = s.el.parentNode;
-    return {x:row.offsetLeft+(s.left+s.right)/2,y:row.offsetTop-3};
-  };
-  for (const [first,target] of links) {
-    const a = point(first), b = point(target);
-    // Each end stands toward the other, or a link into a word and one out of it read as a single line.
-    const toward = Math.sign(b.x-a.x)*size*.2;
-    a.x += toward;
-    b.x -= toward;
-    const height = Math.max(6,rise-6);
-    // A link crossing rows goes around the text, including the glosses underneath.
-    let path = `M${a.x} ${a.y}`;
-    if (a.y === b.y) {
-      const h = Math.min(height,7+Math.abs(a.x-b.x)*.07)*4/3;
-      path += `C${a.x} ${a.y-h} ${b.x} ${b.y-h} ${b.x} ${b.y}`;
-    } else {
-      const side = a.x+b.x < width ? 3 : width-3;
-      path += `Q${a.x} ${a.y-height} ${side} ${a.y-height} V${b.y-height} Q${b.x} ${b.y-height} ${b.x} ${b.y}`;
-    }
-    draw('sl-link',path+`m-4 -5 l4 5 4 -5`);
-  }
+  if (links.length) linkNames(layer,rows,links,o,room,d => draw('sl-link',d));
+  const size = o.mainSize;
   // Include punctuation outside the button (Will!), but not the following space or slash.
   // A multiword expression can also put a boundary inside a single button.
   const edge = (s,side,at) => {

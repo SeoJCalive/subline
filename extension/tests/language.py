@@ -1749,6 +1749,19 @@ def check_phrases(ui,player,worker):
     worker.evaluate('chrome.storage.local.set({"option:lines":true,"option:brackets":true})')
     expect(layer.locator('.sl-link')).to_have_count(2)
     expect(layer.locator('.sl-bracket')).to_have_count(4)
+    # One link stands between its two names, level with them. The other joins the rows without touching a word or a note.
+    assert layer.evaluate("""layer => {
+      const box = el => el.getBoundingClientRect();
+      const [across,level] = [...layer.querySelectorAll('.sl-link')];
+      const [verb,phrase] = [...layer.querySelectorAll('.sl-row')[1].querySelectorAll('.above')].slice(-2).map(box);
+      const at = box(level), middle = (at.top+at.bottom)/2;
+      const m = across.getScreenCTM(), texts = [...layer.querySelectorAll('[aria-pressed],.sl-note')].map(box);
+      for (let d = 0; d < across.getTotalLength(); d++) {
+        const p = across.getPointAtLength(d).matrixTransform(m);
+        if (texts.some(b => p.x > b.left+2 && p.x < b.right-2 && p.y > b.top+5 && p.y < b.bottom-5)) return false;
+      }
+      return at.left > verb.right && at.right < phrase.left && middle > verb.top && middle < verb.bottom;
+    }""")
     # The exclamation mark follows the button, but stays inside both brackets.
     assert layer.evaluate("""layer => {
       const last = [...layer.querySelectorAll('[aria-pressed]')].at(-1);
