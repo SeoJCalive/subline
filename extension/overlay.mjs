@@ -588,6 +588,10 @@ function markPhrases(layer, rows, cue, o, room) {
   };
   for (const [first,target] of links) {
     const a = point(first), b = point(target);
+    // Each end stands toward the other, or a link into a word and one out of it read as a single line.
+    const toward = Math.sign(b.x-a.x)*size*.2;
+    a.x += toward;
+    b.x -= toward;
     const height = Math.max(6,rise-6);
     // A link crossing rows goes around the text, including the glosses underneath.
     let path = `M${a.x} ${a.y}`;
@@ -612,12 +616,13 @@ function markPhrases(layer, rows, cue, o, room) {
     range.setStart(text,Math.max(0,Math.min(text.length,pos)));
     return range.getBoundingClientRect().left-layer.getBoundingClientRect().left;
   };
-  const step = Math.min(4,size*.12);
+  // Two brackets closing together still fit in one space.
+  const step = size*.09;
   for (const [s,side,at] of brackets) {
     const row = s.el.parentNode, key = side < 0 ? 'opens' : 'closes';
     const n = s[key] || 0;
     s[key] = n+1;
-    const x = edge(s,side,at)+side*(step+n*3.6);
+    const x = edge(s,side,at)+side*step*(1+n);
     const height = size*.8+n*3;
     const y = row.offsetTop+s.el.offsetTop+(s.el.offsetHeight-height)/2;
     draw('sl-bracket',`M${x-side*step} ${y} H${x} v${height} h${-side*step}`);
