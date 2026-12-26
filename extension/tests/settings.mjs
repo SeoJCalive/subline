@@ -24,6 +24,11 @@ assert.equal(preset.theme,'auto');
 assert.equal(settings({'option:theme':'dark'}).theme,'dark');
 assert.ok(!('theme' in appearance));
 for (const key of ['roles','slash','chunks','verbs','tense']) assert.ok(preset[key]);
+for (const lines of [false,true]) for (const brackets of [false,true]) {
+  const old = {'option:secondName':'side','option:slash':false};
+  const o = settings({...old,...lines && {'option:lines':true},...brackets && {'option:brackets':true}});
+  assert.deepEqual([o.lines,o.brackets,o.secondName,o.slash],[lines,brackets,'side',false]);
+}
 // The second name of a word stands above the first until the reader chooses beside it or none. Settings saved earlier have no such choice.
 assert.deepEqual([preset.secondName,opts.secondName,settings({'option:topSize':20}).secondName],['above','above','above']);
 assert.deepEqual(['side','off'].map(choice => settings({'option:secondName':choice,'option:topSize':20})).map(o => [o.secondName,o.topSize]),[['side',20],['off',20]]);

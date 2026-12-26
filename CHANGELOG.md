@@ -2,6 +2,8 @@
 
 ## 미출시
 
+- `문법·표현`에서 관계절·부정사·전치사구를 걸리는 말에 선으로 잇거나 괄호로 묶을 수 있습니다. 안긴절은 괄호로만 묶습니다. 두 표시는 따로 켜거나 함께 쓸 수 있고, 처음에는 둘 다 꺼져 있습니다.
+
 - `I'd like to go.`, `She tried to open it.`, `What do you want to do?`처럼 앞 동사가 바라거나 하려는 일을 to부정사가 말하면 `to go`는 `동사 · to부정사`가 아니라 `목적어`이고, 둘째 이름 `to부정사`가 붙습니다. `I want him to go.`, `He was told to go.`, `It seems to work.`, `I have to go.`와 목적을 말하는 `She stopped to rest.`는 그대로입니다.
 - `It's the only one that cares.`의 `that`, `The house which he built is old.`의 `which`처럼 앞의 명사를 꾸미는 절을 여는 `who`, `whom`, `which`, `that`에 둘째 이름 `관계대명사`가 붙습니다. `문법·표현` 탭의 `관계대명사·to부정사 표시`에서 이름 위(처음 값), 이름 옆, 안 띄움을 고르고, 자리가 모자라면 둘째 이름부터 빠집니다. `I know that he left.`의 `that`, `Who is that?`, `I know who did it.`에는 붙지 않습니다.
 - `The, uh, harbor is closed.`, `We drove for, like, nine hours.`처럼 묶음 가운데에 말버릇 `uh`, `um`, `er`, `like`가 끼어도 묶음이 끊기지 않고 이름이 붙습니다. 전에는 `The, / uh, / harbor`처럼 끊겼습니다. `I like it.`처럼 뜻이 있는 `like`와 `in the ER`은 그대로입니다.

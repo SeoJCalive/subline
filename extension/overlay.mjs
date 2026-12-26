@@ -543,6 +543,88 @@ function wrap(rows, edges, share, maxWidth, maxHeight, o, {wrapped = maxHeight/2
   }
 }
 
+// Enable each kind independently for the two marks.
+const lineKinds = ['relative','infinitive','preposition'];
+const bracketKinds = ['relative','infinitive','preposition','clause'];
+
+// Measure only after wrapping. The marks are not text: they cost no English width,
+// do not split a button and never receive a pointer event.
+function markPhrases(layer, rows, cue, o, room) {
+  const phrases = cue.phrases();
+  if (!phrases.length) return;
+  const words = [...cue.text.matchAll(/\S+/g)].map(m => [m.index,m.index+m[0].length]);
+  const spans = rows.flatMap(r => r.spans);
+  const links = [], brackets = [];
+  for (const {kind,start,end,head} of phrases) {
+    const first = spans.find(s => intersects(words[start-1],s.range));
+    if (!first) continue;
+    if (o.brackets && bracketKinds.includes(kind)) {
+      const last = spans.findLast(s => intersects(words[end-1],s.range));
+      if (last) brackets.push([first,-1,words[start-1][0]],[last,1,words[end-1][1]]);
+    }
+    if (o.lines && head && lineKinds.includes(kind)) {
+      const target = spans.find(s => intersects(words[head-1],s.range));
+      if (target && target !== first) links.push([first,target]);
+    }
+  }
+  if (!links.length && !brackets.length) return;
+  const svg = tag => document.createElementNS('http://www.w3.org/2000/svg',tag);
+  const marks = svg('svg');
+  marks.setAttribute('class','sl-marks');
+  marks.setAttribute('aria-hidden','true');
+  const draw = (name,d) => {
+    const path = svg('path');
+    path.setAttribute('class',name);
+    path.setAttribute('d',d);
+    marks.append(path);
+  };
+  const size = o.mainSize, width = layer.offsetWidth;
+  const linked = new Set(links.flat().map(s => s.el.parentNode));
+  const rise = linked.size ? Math.max(0,Math.min(16+size*.18,(room-layer.offsetHeight)/linked.size)) : 0;
+  for (const row of linked) row.style.marginTop = rise+'px';
+  const point = s => {
+    const row = s.el.parentNode;
+    return {x:row.offsetLeft+(s.left+s.right)/2,y:row.offsetTop-3};
+  };
+  for (const [first,target] of links) {
+    const a = point(first), b = point(target);
+    const height = Math.max(6,rise-6);
+    // A link crossing rows goes around the text, including the glosses underneath.
+    let path = `M${a.x} ${a.y}`;
+    if (a.y === b.y) {
+      const h = Math.min(height,7+Math.abs(a.x-b.x)*.07)*4/3;
+      path += `C${a.x} ${a.y-h} ${b.x} ${b.y-h} ${b.x} ${b.y}`;
+    } else {
+      const side = a.x+b.x < width ? 3 : width-3;
+      path += `Q${a.x} ${a.y-height} ${side} ${a.y-height} V${b.y-height} Q${b.x} ${b.y-height} ${b.x} ${b.y}`;
+    }
+    draw('sl-link',path+`m-4 -5 l4 5 4 -5`);
+  }
+  // Include punctuation outside the button (Will!), but not the following space or slash.
+  // A multiword expression can also put a boundary inside a single button.
+  const edge = (s,side,at) => {
+    const left = side < 0, index = at-s.range[left ? 0 : 1];
+    const outside = side*index > 0;
+    const text = outside ? (left ? s.el.previousSibling : s.el.nextSibling) : s.el.firstChild;
+    if (!index || text?.nodeType !== Node.TEXT_NODE) return s.el.parentNode.offsetLeft+(left ? s.left : s.right);
+    const range = document.createRange();
+    const pos = index+(index < 0 ? text.length : 0);
+    range.setStart(text,Math.max(0,Math.min(text.length,pos)));
+    return range.getBoundingClientRect().left-layer.getBoundingClientRect().left;
+  };
+  const step = Math.min(4,size*.12);
+  for (const [s,side,at] of brackets) {
+    const row = s.el.parentNode, key = side < 0 ? 'opens' : 'closes';
+    const n = s[key] || 0;
+    s[key] = n+1;
+    const x = edge(s,side,at)+side*(step+n*3.6);
+    const height = size*.8+n*3;
+    const y = row.offsetTop+s.el.offsetTop+(s.el.offsetHeight-height)/2;
+    draw('sl-bracket',`M${x-side*step} ${y} H${x} v${height} h${-side*step}`);
+  }
+  layer.append(marks);
+}
+
 const lanes = (own, {secondName}) => own.map(([above,below]) => [above.length > 0,below.length > 0,secondName === 'above' && above.some(n => n.second)]);
 const liveActions = {setRule,setSaved};
 // A video narrower than this drops the slashes of a line that does not fit and breaks it.
@@ -634,6 +716,9 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
   if (box) layer.style.position = 'fixed';
   root.append(layer);
   // A video reserves 12px on each edge.
+  // The half-picture limit below chooses the English size, not the clearance between
+  // a wrapped row's meanings and the links on the next row.
+  const available = box?.height ?? maxHeight;
   const narrow = maxWidth < narrowVideo-rowPadding;
   for (const {spans} of rows) for (const s of spans) s.width = s.el.offsetWidth;
   const touches = (note,{range}) => note.ranges.some(r => intersects(r,range));
@@ -691,6 +776,7 @@ export function draw(root, cue, store, maxWidth, locale, actions = liveActions, 
     layer.style.position = '';
   }
   if (extent > natural) layer.style.minWidth = extent+'px';
+  if (o.lines || o.brackets) markPhrases(layer,rows,cue,o,available/scale);
   layer.style.zoom = scale;
   if (kept) again(layer,kept)?.focus({preventScroll:true});
   root.querySelector('.sl-lookup')?.refresh(store);

@@ -115,10 +115,7 @@ export function respell(written, index, previous = '') {
   plain += text.slice(done);
   // Kinda is marked as kind of is.
   const adverbs = edits.filter(e => e.plain.toLowerCase() === 'kinda').map(e => ({word:phrases[e.word],ranges:[[e.start,e.end]]}));
-  return {text:plain,adverbs,restore:cue => restore(cue,edits,index)};
-}
-
-function restore({items, words, ...cue}, edits, index) {
+  // The structure marks need the original position even when one word becomes several (gimme).
   const back = (at, end) => {
     let shift = 0;
     for (const e of edits) {
@@ -128,6 +125,10 @@ function restore({items, words, ...cue}, edits, index) {
     }
     return at+shift;
   };
+  return {text:plain,adverbs,original:back,restore:cue => restore(cue,edits,index,back)};
+}
+
+function restore({items, words, ...cue}, edits, index, back) {
   const spans = ranges => {
     const found = [];
     for (const range of ranges.map(([a,b]) => a === b ? [back(a),back(a)] : [back(a),back(b,true)]))

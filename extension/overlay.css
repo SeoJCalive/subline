@@ -1,5 +1,6 @@
 .sl-layer { position:relative; display:grid; justify-items:center; width:max-content; pointer-events:none; user-select:none; font:14px/1.4 sans-serif; color:white; direction:ltr; }
 .sl-layer:focus { outline:none; }
+.sl-marks { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; fill:none; stroke:#ffda80; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 1px #000); }
 .sl-row { position:relative; width:max-content; white-space:pre; padding-inline:12px; padding-block:var(--top) var(--below); text-align:left;
   text-shadow:-1px -1px 1px #000, 1px -1px 1px #000, -1px 1px 1px #000, 1px 1px 1px #000, 0 2px 3px #000;
 }

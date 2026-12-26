@@ -255,6 +255,7 @@ def check(context, url):
     check_save(ui,player,worker)
     check_toggles(ui,worker)
     check_second(player,worker)
+    check_phrases(ui,player,worker)
     check_readings(ui)
     check_grammar(ui)
     check_overlap(ui)
@@ -1433,6 +1434,13 @@ def check_toggles(ui,worker):
     # above the first, beside it, or not at all.
     ui.locator('nav button').nth(1).click()
     second = ui.locator('#secondName')
+    # Each switch shows its own example before saving, even without the other mark.
+    for lines,brackets in [(True,False),(True,True),(False,True),(False,False)]:
+        ui.locator('#lines').set_checked(lines)
+        ui.locator('#brackets').set_checked(brackets)
+        expect(ui.locator('#preview .sl-link')).to_have_count(2 if lines else 0)
+        expect(ui.locator('#preview .sl-bracket')).to_have_count(4 if brackets else 0)
+    assert not any(worker.evaluate('chrome.storage.local.get(["option:lines","option:brackets"])').values())
     ui.locator('#sample').select_option(label='관계대명사 · to부정사')
     expect(second).to_have_value('above')
     expect(ui.locator('#preview .sl-second.cap')).to_have_text(['관계대명사','to부정사'])
@@ -1477,7 +1485,7 @@ def check_toggles(ui,worker):
     boxes = 'names => names.map(name => { const {x,y,right,bottom} = document.querySelector(name).getBoundingClientRect(); return [x,y,right,bottom]; })'
     for width in (viewport['width'],360):
         ui.set_viewport_size({'width':width,'height':900})
-        for keys in (['tense','feeling','verbs','roles','slash','chunks'],['phrasal','pair','idiom']):
+        for keys in (['tense','feeling','verbs','roles','slash','chunks','lines','brackets'],['phrasal','pair','idiom']):
             labels, places = [f'label:has(#{key})' for key in keys], set()
             ui.mouse.move(0,0)
             still = ui.evaluate(boxes,labels)
@@ -1700,6 +1708,67 @@ def check_list_meanings(ui,worker):
     assert {'닫다','가까운','끝내다','친한'} <= set(saved['saved:close']['meaning'].split(' · '))
     assert saved['saved:trellis']['meaning'] == ''
     worker.evaluate('chrome.storage.local.remove(["saved:close","saved:run","saved:trellis","option:count"])')
+
+
+def check_phrases(ui,player,worker):
+    cases = [
+        ("I'm the only one\nthat cares about Will!", '', [['relative',5,8,4],['preposition',7,8,6]]),
+        ('that cares about Will.', "I'm the only one", [['relative',1,4,None],['preposition',3,4,2]]),
+        ("… 'cause I want to go.", '', [['clause',2,6,None],['infinitive',5,6,4]]),
+        ('I think that he left.', '', [['clause',3,5,2]]),
+        ('I saw a man wearing a hat.', '', []),
+    ]
+    found = ui.evaluate("""async cases => {
+      const {prepare} = await import('./pipeline.mjs');
+      const analyze = await prepare('ko', await import('./locales/ko.mjs'));
+      const result = [];
+      for (const [text,previous] of cases) result.push((await analyze(text,previous)).phrases()
+        .map(({kind,start,end,head}) => [kind,start,end,head]));
+      return result;
+    }""", cases)
+    assert found == [expected for _,_,expected in cases], found
+    # When a narrow player wraps the English, the second arc still clears the first row's glosses.
+    assert ui.evaluate("""async () => {
+      const locale = await import('./locales/ko.mjs');
+      const analyze = await (await import('./pipeline.mjs')).prepare('ko',locale);
+      const {draw} = await import('./overlay.mjs');
+      const cue = await analyze("I'm the only one that cares about Will!");
+      const root = document.body.appendChild(document.createElement('div'));
+      const layer = draw(root,cue,{level:'all','option:mainSize':48,'option:topSize':24,'option:belowSize':24,
+        'option:lines':true,'option:brackets':true},616,locale,undefined,360);
+      const note = layer.querySelector('.below').getBoundingClientRect();
+      const link = layer.querySelectorAll('.sl-link')[1].getBoundingClientRect();
+      root.remove();
+      return link.top > note.bottom;
+    }""")
+    player.evaluate('text => show(text)',cases[0][0])
+    layer = player.locator('.sl-layer')
+    word = layer.get_by_role('button',name='cares',exact=True)
+    expect(word).to_be_visible()
+    before = word.bounding_box()
+    worker.evaluate('chrome.storage.local.set({"option:lines":true,"option:brackets":true})')
+    expect(layer.locator('.sl-link')).to_have_count(2)
+    expect(layer.locator('.sl-bracket')).to_have_count(4)
+    # The exclamation mark follows the button, but stays inside both brackets.
+    assert layer.evaluate("""layer => {
+      const last = [...layer.querySelectorAll('[aria-pressed]')].at(-1);
+      const range = document.createRange();
+      range.selectNodeContents(last.nextSibling);
+      const right = range.getBoundingClientRect().right;
+      return [...layer.querySelectorAll('.sl-bracket')].filter(b => b.getBoundingClientRect().right > right).length === 2;
+    }""")
+    after = word.bounding_box()
+    assert all(abs(before[k]-after[k]) < 1 for k in ('x','width','height')), (before,after)
+    word.click(modifiers=['Shift'])
+    expect(player.locator('.sl-lookup')).to_be_visible()
+    player.keyboard.press('Escape')
+    # A content clause has a head, but only its brackets are shown.
+    player.evaluate("show('I think that he left.')")
+    expect(layer.locator('.sl-bracket')).to_have_count(2)
+    expect(layer.locator('.sl-link')).to_have_count(0)
+    worker.evaluate('chrome.storage.local.remove(["option:lines","option:brackets"])')
+    expect(layer.locator('.sl-link,.sl-bracket')).to_have_count(0)
+    player.evaluate("show('She has given up coffee.')")
 
 
 def check_second(player,worker):

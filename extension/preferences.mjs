@@ -13,13 +13,13 @@ export const appearance = {
   position: 'original', background: false,
 };
 export const groups = {
-  grammar: ['tense','feeling','verbs','roles','slash','chunks'],
+  grammar: ['tense','feeling','verbs','roles','slash','chunks','lines','brackets'],
   underlines: ['phrasal','pair','idiom'],
   partsOfSpeech: ['noun','verb','adj','adv','prep','other'],
 };
 const parts = new Set([...groups.partsOfSpeech,'phrase','prep_phrase']);
 const defaults = {...appearance, count:2, posName:false, pauseOnLookup:false, theme:'auto', secondName:'above',
-  ...Object.fromEntries(Object.values(groups).flat().map(k => [k, !['prep','other'].includes(k)]))};
+  ...Object.fromEntries(Object.values(groups).flat().map(k => [k, !['prep','other','lines','brackets'].includes(k)]))};
 
 export function settings(store) {
   const [level,threshold] = levels.find(([key]) => key === (store.level ?? 1));

@@ -1,5 +1,6 @@
 import {loadParser, loadExpressions} from './engine.mjs';
 import {mapDependencies} from './assets/map.mjs';
+import {phrases} from './phrases.mjs';
 import {findPhrasals} from './phrasal.mjs';
 import {markMeanings, joinWords, spoken, doing, lexemes, hyphenated, hosted, capital, nameCue, frame, family, readings, headwordSenses, merge, fullWord, addAdverb, verbRoot} from './meanings.mjs';
 import {respell} from './spelling.mjs';
@@ -263,7 +264,7 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
   // The parser reads "It is creaking" as an adjective or a noun as often as a verb.
   const inflected = (surface, pos) => usable && (pos === 'verb' || /(?:ing|ed)$/i.test(surface)) &&
     verbRoot(index,surface.toLowerCase());
-  const read = async (text, previousCue, adverbs) => {
+  const read = async (text, previousCue, adverbs, written, original) => {
     const parse = [], tokens = [], phrasals = [], nodes = new Map();
     const turns = api.prepareUtterances(text, previousCue);
     for (const turn of turns) {
@@ -333,7 +334,14 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
       }
     }
     for (const token of tokens) token.parent = nodes.get(token.parent);
-    const {items, targets} = api.analyze(text, dictionary, {parse, previousCue, mapDependencies});
+    // Keep the very trees used for the names, after clitic repair. A settings change can
+    // redraw this same cue; only walk the trees when a mark is first requested.
+    let turn = 0, found;
+    const {items, targets} = api.analyze(text, dictionary, {parse, previousCue, mapDependencies(sentences, source, options) {
+      turns[turn++].sentences = sentences;
+      return mapDependencies(sentences, source, options);
+    }});
+    const structure = () => found ??= phrases(turns,written,original);
     if (usable) for (const item of items) if (item.kind === 'form') item.meaning = tenseMeaning(item,text,tokens,index.tenses);
     const groups = usable ? adverbs.filter(({ranges:[[at]]}) => tokens.some(t => t.upos === 'ADV' && t.ranges[0][0] === at)).map(({word,ranges}) => expression(word,'phrase',ranges)) : [];
     for (const {kind,label,ranges} of items) {
@@ -552,11 +560,11 @@ export async function prepare(tag, locale, meanings = loadMeanings(tag)) {
         }
       }
     }
-    return {text, items, words, ranks, language:tag, sensesOf, spell:word => spell(word,text), unavailable: !usable};
+    return {text, items, words, ranks, phrases:structure, language:tag, sensesOf, spell:word => spell(word,text), unavailable: !usable};
   };
   const analyze = async (text, previousCue = '') => {
     const plain = respell(text,index,previousCue);
-    const cue = plain.restore(await read(plain.text,respell(previousCue,index).text,plain.adverbs));
+    const cue = plain.restore(await read(plain.text,respell(previousCue,index).text,plain.adverbs,text,plain.original));
     // I'm gonna go, It's gonna rain: the parser calls one of these an auxiliary and the other a verb. Their meanings wait
     // for a click in both, like those of every auxiliary.
     for (const item of cue.words) if (api.helping.test(item.word)) item.uncertain = true;

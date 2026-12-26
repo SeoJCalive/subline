@@ -169,6 +169,15 @@ input[type=text]:focus-visible { outline:none; border-color:var(--accent); box-s
 .line select { flex-shrink:0; }
 .checks { display:grid; grid-template-columns:1fr 1fr; gap:10px 16px; }
 #grammar label { position:relative; }
+/* Make room for the fourth pair of switches without pushing the underlines off screen. */
+@media (min-width:981px) {
+  #grammar .checks { row-gap:6px; }
+  #grammar .checks label { min-height:36px; }
+}
+@media (max-width:610px) {
+  #grammar .checks { row-gap:0; }
+  #grammar .checks label { min-height:30px; }
+}
 /* The meaning of a tense belongs to its name, the switch on its left. */
 #grammar label:has(#feeling)::before { content:''; flex:none; width:9px; height:9px; margin-top:-9px; border:solid var(--check-edge); border-width:0 0 1px 1px; }
 /* The hint of a switch, in place of why the group shows no meaning. It has no height, so that even two lines move nothing. */
@@ -335,8 +344,9 @@ body.popup { min-width:650px; min-height:580px; padding-bottom:8px; }
 .popup #preview:has(.sl-raised) { grid-template-rows:auto; align-items:start; }
 .popup #preview .sl-raised { grid-row:auto; }
 .popup :is(#words,#grammar) label { min-height:28px; }
-.popup #words .checks { row-gap:0; }
-.popup #words h2:not(:first-child) { margin-top:8px; }
+.popup :is(#words,#grammar) .checks { row-gap:0; }
+.popup #grammar .checks label { min-height:24px; }
+.popup :is(#words,#grammar) h2:not(:first-child) { margin-top:8px; }
 .popup #pause { margin-top:6px; }
 .popup #style .line, .popup #second { padding-block:1px; }
 .popup :is(#style,#second) :is(select,input[type=color],label) { height:30px; min-height:30px; padding-block:2px; }
