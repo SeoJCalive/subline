@@ -1,6 +1,18 @@
 (() => {
   const {read} = SubLinePlayer;
   const url = chrome.runtime.getURL.bind(chrome.runtime);
+  // On direct watch navigations, starting analysis at document_end can stall player startup.
+  // Give it the first 1.8 s (format checks began by 1.4 s without analysis). Waiting for
+  // video itself is too late: the first subtitle can arrive with it.
+  let startEarly;
+  const headStart = /^\/watch\/\d+\/?$/.test(location.pathname) ? new Promise(resolve => {
+    const timeout = setTimeout(() => startEarly(),1800);
+    startEarly = () => {
+      clearTimeout(timeout);
+      startEarly = null;
+      resolve();
+    };
+  }) : null;
   let status = 'preparing', store, draw, analyze, current, result, running, last = '', episodeId, paused = false;
   let selectLanguage, activeTag, languageChange, initializationFailed = false;
   // Whether the last subtitles with words were in another language. Before the first ones nobody knows.
@@ -214,6 +226,7 @@
         announce();
         return reset('extensionDisabled');
       }
+      if (startEarly && document.querySelector('video,.player-timedtext-text-container')) startEarly();
       if (paused || !store) return;
       if (store.enabled === false) return reset('disabled');
       if (initializationFailed) return reset('startupFailed');
@@ -341,7 +354,11 @@
       restore();
       root.querySelector('.sl-lookup')?.remove();
       status = store.enabled === false ? 'disabled' : 'preparing';
-      const change = languageChange = i18n.loadCopy(tag).then(async locale => [locale, await pipeline.prepare(tag,locale)]);
+      const change = languageChange = i18n.loadCopy(tag).then(async locale => {
+        await headStart;
+        if (change !== languageChange) return [];
+        return [locale, await pipeline.prepare(tag,locale)];
+      });
       change.then(([locale,ready]) => {
         if (change !== languageChange) return;
         draw = (root,cue,store,width) => renderer.draw(root,cue,store,width,locale);
