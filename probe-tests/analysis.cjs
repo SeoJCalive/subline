@@ -704,6 +704,15 @@ async function integration() {
     "Thank God / we / didn't have / kids.", ['simple-past', "didn't have"], ['subject', 'we'], ['object', 'kids']);
   agree('I thank God every day.', [['I', 'PRON', 2, 'nsubj'], ['thank', 'VERB', 0, 'root'], ['God', 'PROPN', 2, 'iobj'], ['every', 'DET', 5, 'det'], ['day', 'NOUN', 2, 'obl:unmarked'], ['.', 'PUNCT', 2, 'punct']],
     'I / thank / God / every day.', ['simple-present', 'thank'], ['subject', 'I'], ['object', 'God']);
+  // What the first of two speakers trails off with dots is shown as a line alone would be. What the other one cuts off with a dash is not.
+  const twoSpeakers = (text, ...trees) => {
+    const {items} = analyze(text, dictionary, {parse: prepareUtterances(text).map(({text: turn}, i) => parse(turn, trees[i])), mapDependencies});
+    return items.filter(item => item.kind === 'chunk').map(({label, ranges}) => [label, ...ranges.map(([a, b]) => text.slice(a, b))]);
+  };
+  const thinking = [['I', 'PRON', 3, 'nsubj'], ['was', 'AUX', 3, 'aux'], ['thinking', 'VERB', 0, 'root']], no = [['No', 'INTJ', 0, 'root']];
+  for (const dots of ['...', '…']) assert.deepEqual(twoSpeakers(`-I was thinking${dots}\n-No.`, thinking, no), [['subject', 'I'], ['verb', 'was thinking']]);
+  assert.deepEqual(twoSpeakers('-I was thinking--\n-No.', thinking, no), []);
+  assert.deepEqual(twoSpeakers('-Uh...\n-No.', [['Uh', 'INTJ', 0, 'root']], no), []);
   // A bare noun behind the verb leaves it a command, and who needs something is told nothing.
   const bare = (verb, noun) => only(`${verb} ${noun}.`, [[verb, 'VERB', 0, 'root'], [noun, 'NOUN', 1, 'obj']], 'form').map(([name]) => name);
   assert.deepEqual([bare('Answer', 'letters'), bare('Play', 'chess'), bare('Need', 'money'), bare('Found', 'letters')], [['imperative'], ['imperative'], ['simple-present'], ['simple-past']]);

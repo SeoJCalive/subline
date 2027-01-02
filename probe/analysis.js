@@ -1356,8 +1356,9 @@
         }
         from = to;
       }
-      // The end of the last turn that is cut off by the cue goes on in the next cue; an earlier turn was broken off by the other speaker.
-      if (end > prefix && part.slice(from).trim()) sentences.push({start: start + from, end, reason: last ? 'no-predicate' : 'unfinished'});
+      // The end of the last turn that is cut off by the cue goes on in the next cue; an earlier turn was broken off by the other
+      // speaker, unless it trails off by itself: -I was thinking... -No.
+      if (end > prefix && part.slice(from).trim()) sentences.push({start: start + from, end, reason: last || /(?:\.{2,}|…)["”’')\]]*\s*$/.test(part) ? 'no-predicate' : 'unfinished'});
     };
     let start = 0;
     for (let i = 0; i < notes.length; i += 2) {
