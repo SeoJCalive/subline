@@ -13,9 +13,9 @@ for (const row of readFileSync(new URL('../../dict/choices.csv',import.meta.url)
 // Kinds of nouns come from their own senses, never from a list of nouns.
 const objects = {'fee|noun':['요금'],'customer|noun':['손님'],'ferry|noun':['나룻배'],'tram|noun':['전차'],'thief|noun':['도둑'],'invoice|noun':['계좌'],
   'gala|noun':['행사'],'dispute|noun':['불만','소송'],'gossip|noun':['화제'],'cello|noun':['첼로'],'navy|noun':['해군'],'brunch|noun':['브런치'],'arson|noun':['방화'],'knee|noun':['무릎'],'uncle|noun':['삼촌'],'mezcal|noun':['위스키'],'old|adj':['오래된'],
-  'hour|noun':['시간'],'minutes|noun':['회의록'],'minute|noun':['분']};
+  'hour|noun':['시간'],'minutes|noun':['회의록'],'minute|noun':['분'],'dark|adj':['어두운']};
 function interpret(text,token,item,entries=objects) {
-  const index = {schemaVersion:1,forms:{'smoked|verb':'smoke','hours|noun':'hour'},kinds,choices,
+  const index = {schemaVersion:1,forms:{'smoked|verb':'smoke','hours|noun':'hour','took|verb':'take','hauled|verb':'haul'},kinds,choices,
     entries:{[item.word+'|'+item.pos]:item.senses,...entries}};
   const hit = analysis.lookup([{...token,pos:item.pos}],null,index,text,3,language).hits[0];
   if (hit) Object.assign(item,{senses:hit.senses,focus:hit.focus});
@@ -112,6 +112,16 @@ assert.deepEqual(beside('They serve two hours in jail.','serve','verb','serve',s
 // Without the words that tell the longer rows apart, it is one of their senses.
 assert.deepEqual(beside('They serve two hours, in jail.','serve','verb','serve',serve,{object:'hours',objectPos:'NOUN'}),['복역하다','복무하다']);
 assert.deepEqual(beside("Ann's late old uncle.",'late','adj','late',late),['작고한']);
+// What a word stands for when it is the stuff that is done or goes on, not the thing it also names: this shit, some weird shit.
+const shit = ['똥','헛소리','잡동사니','짓거리','일','것들'];
+for (const text of ["I'm sick of this shit.",'Same shit, different night.','Same old shit.','Stop that shit.','Lot of shit happened.',"Lot of shit's happened.",'A lot of old shit happened.','I want some old shit.','They did some dark shit.','You know how this shit goes.'])
+  assert.deepEqual(beside(text,'shit','noun','shit',shit),['짓거리','일'],text);
+for (const [text,verb] of [['Take all of that shit home.'],['Bring this old shit home.'],['I took my shit home.','took'],['Pack your old shit up.','Pack'],['They hauled the shit away.','hauled']])
+  assert.deepEqual(beside(text,'shit','noun','shit',shit,{verb}),['것들','잡동사니'],text);
+for (const text of ['You can take all that shit.',"I can't take all of this shit."])
+  assert.deepEqual(beside(text,'shit','noun','shit',shit,{verb:'take'}),['것들','짓거리'],text);
+for (const text of ['Your advice was shit.',"It's shit, by the way.","That's shit.","That's just shit.",'It smells like shit.','He took a shit.','An old shit.'])
+  assert.deepEqual(beside(text,'shit','noun','shit',shit),[],text);
 assert.deepEqual(beside("It's late, uncle.",'late','adj','late',late),[]);
 // Whether somebody longs for a place does not depend on the tense. What was missed once went by.
 for (const [text,sense] of [['I miss this place.','그리워하다'],["I'll miss this place.",'그리워하다'],["I'm gonna miss this place.",'그리워하다'],

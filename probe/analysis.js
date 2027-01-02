@@ -2825,6 +2825,8 @@
   const clauseEnd = /[.,!?;:…—–"“”()[\]♪]|\n\s*[-‐]/;
   const unitsOf = text => text.replace(/\bcouple of\b/gi,'few').match(/\$|[\p{L}\d]+(?:['’][\p{L}\d]+)*/gu) || [];
   const determiner = /^(?:an?|the|this|that|these|those|some|any|no|another|my|your|his|her|its|our|their)$/;
+  // Words that say how much or which one of a noun, however it is described: some weird shit, a lot of crazy shit.
+  const quantifying = /^(?:this|that|these|those|same|some|any|more|other|such|of)$/;
   // The sense that dict/choices.csv picks for the words beside this one, written around its place:
   // "~ of", "tell [person] ~". Beside a verb stand also its subject and object, however far away, and
   // beside a noun the verb that takes it.
@@ -2832,10 +2834,12 @@
     // Minutes is an entry of its own, but ten minutes are still time.
     const singular = w => w.replace(/s$/,'');
     const ofKind = (name, form) => [form,singular(form)].some(noun => isKind(noun,index,...index.kinds[name]));
+    // That's is that is, not something of that.
+    const contraction = /^(?:it|he|she|that|there|here|what|who|where|how|let)['’]s$/;
     const possessive = w => /^(?:my|your|his|her|its|our|their)$/.test(w) ||
-      /['’]s$/.test(w) && !/^(?:it|he|she|that|there|here|what|who|where|how|let)['’]s$/.test(w);
+      /['’]s$/.test(w) && !contraction.test(w);
     const fits = (name, form, related) => {
-      const w = word(form).replace(/'(?:re|ll|ve|m|d)$/,''), noun = w.replace(/['’]s$/,'');
+      const w = word(form).replace(/'(?:re|ll|ve|m|d)$/,''), noun = contraction.test(w) ? w : w.replace(/['’]s$/,'');
       if (name === "one's") return possessive(w);
       if (name === '[number]') return /^\d/.test(w) || quantity.test(w);
       const object = related && form === t.object;
@@ -2867,7 +2871,7 @@
         const describes = w => determiner.test(w) || quantity.test(w) || !!index.entries[w+'|adj'];
         if (name[0] === '[') while (at < words.length && !fits(name,words[at]) && describes(word(words[at]))) at++;
         // Read backwards they come behind it: how did your brother make out.
-        else if (words === left && names[i-1]?.[0] === '[') while (at < words.length && !fits(name,words[at]) && describes(word(words[at]))) at++;
+        else if (words === left && (names[i-1]?.[0] === '[' || !i && t.pos === 'noun' && quantifying.test(name))) while (at < words.length && !fits(name,words[at]) && describes(word(words[at]))) at++;
         return at < words.length && fits(name,words[at++]);
       });
     };
