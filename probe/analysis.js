@@ -1424,8 +1424,8 @@
   const helping = /^(?:gonna|wanna|gotta|hafta|oughta|tryna|imma|lemme)$/;
   // So I see, so they say: what is seen or said stands in so, unless more follows.
   const reports = /^(?:see|hear|gather|notice|say|tell|understand|seem|appear|think|believe|guess|assume|suppose)$/;
-  // Thank you, Excuse me, See you, Nice to meet you: said whole, as hello is.
-  const greeting = /^(?:(?:god )?bless you|(?:thank|see|catch|talk to|speak to) you|(?:'?scuse|excuse|pardon) (?:me|us)|(?:nice|good|great|lovely|wonderful|glad|pleased|happy|delighted|honou?red|(?:a )?pleasure) (?:to (?:finally )?(?:meet|see|talk to)|meeting|seeing|talking to) you)(?= |$)/;
+  // Thank you, Thank God, Excuse me, See you, Nice to meet you: said whole, as hello is.
+  const greeting = /^(?:(?:god )?bless you|(?:thank|see|catch|talk to|speak to) you|thank god|(?:'?scuse|excuse|pardon) (?:me|us)|(?:nice|good|great|lovely|wonderful|glad|pleased|happy|delighted|honou?red|(?:a )?pleasure) (?:to (?:finally )?(?:meet|see|talk to)|meeting|seeing|talking to) you)(?= |$)/;
   // I want to thank you, Did he excuse me? and Come and see you say who does it or what is done, word by word.
   function settleGreetings(tokens) {
     for (const t of tokens) {
@@ -1435,9 +1435,10 @@
       const top = span.filter(v => !span.includes(tokens[v.head - 1])), [{head, deprel}] = top, lead = tokens[head - 1];
       const around = tokens.filter(v => !span.includes(v) && span.includes(tokens[v.head - 1])), before = tokens[t.id - 2], next = tokens[last.id];
       const joins = deprel === 'conj' && lead?.upos === 'VERB' && tokens[(around.find(v => v.deprel === 'cc')?.id ?? 0) - 2]?.form !== ',';
+      // Thank God we didn't have kids: what follows says why, and is a clause of its own.
       if (top.length > 1 || joins || /^(?:xcomp|csubj|acl|amod|compound|i?obj|obl|nmod)/.test(deprel) || helping.test(word(before?.form ?? '')) ||
           next?.start === last.end && /^['’]\p{L}/u.test(next.form) ||
-          around.some(v => /^(?:nsubj|expl|aux|cop|mark)/.test(v.deprel) || /^[xc]comp/.test(v.deprel) && next?.form !== ',' ||
+          around.some(v => /^(?:nsubj|expl|aux|cop|mark)/.test(v.deprel) || /^[xc]comp/.test(v.deprel) && next?.form !== ',' && said !== 'thank god' ||
             v.id < t.id && /^(?:never|always|often|sometimes|rarely|hardly|barely|only|not)$/.test(word(v.form)))) continue;
       const finite = parsedPredicate(top[0], tokens);
       for (const v of span) Object.assign(v, {head: t.id, deprel: 'flat'}, v.upos === 'VERB' && {upos: 'INTJ'});

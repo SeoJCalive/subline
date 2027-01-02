@@ -696,6 +696,14 @@ async function integration() {
     'We / thank / you.', ['simple-present', 'thank'], ['subject', 'We'], ['object', 'you']);
   agree('I want to thank you.', [['I', 'PRON', 2, 'nsubj'], ['want', 'VERB', 0, 'root'], ['to', 'PART', 4, 'mark'], ['thank', 'VERB', 2, 'xcomp'], ['you', 'PRON', 4, 'obj']],
     'I / want / to thank / you.', ['simple-present', 'want'], ['to-infinitive', 'to thank'], ['subject', 'I'], ['object', 'to thank'], ['object', 'you']);
+  // Thank God is said whole as well, and a clause behind it keeps its own names. Somebody who does thank God does not greet.
+  agree('Thank God.', [['Thank', 'VERB', 0, 'root'], ['God', 'PROPN', 1, 'iobj'], ['.', 'PUNCT', 1, 'punct']], 'Thank God.');
+  agree('Thank God for the school district.', [['Thank', 'VERB', 0, 'root'], ['God', 'PROPN', 1, 'obj'], ['for', 'ADP', 6, 'case'], ['the', 'DET', 6, 'det'], ['school', 'NOUN', 6, 'compound'], ['district', 'NOUN', 1, 'obl'], ['.', 'PUNCT', 1, 'punct']],
+    'Thank God / for the school district.');
+  agree("Thank God we didn't have kids.", [['Thank', 'VERB', 0, 'root'], ['God', 'PROPN', 1, 'iobj'], ['we', 'PRON', 6, 'nsubj'], ['did', 'AUX', 6, 'aux'], ["n't", 'PART', 6, 'advmod'], ['have', 'VERB', 1, 'ccomp'], ['kids', 'NOUN', 6, 'obj'], ['.', 'PUNCT', 1, 'punct']],
+    "Thank God / we / didn't have / kids.", ['simple-past', "didn't have"], ['subject', 'we'], ['object', 'kids']);
+  agree('I thank God every day.', [['I', 'PRON', 2, 'nsubj'], ['thank', 'VERB', 0, 'root'], ['God', 'PROPN', 2, 'iobj'], ['every', 'DET', 5, 'det'], ['day', 'NOUN', 2, 'obl:unmarked'], ['.', 'PUNCT', 2, 'punct']],
+    'I / thank / God / every day.', ['simple-present', 'thank'], ['subject', 'I'], ['object', 'God']);
   // A bare noun behind the verb leaves it a command, and who needs something is told nothing.
   const bare = (verb, noun) => only(`${verb} ${noun}.`, [[verb, 'VERB', 0, 'root'], [noun, 'NOUN', 1, 'obj']], 'form').map(([name]) => name);
   assert.deepEqual([bare('Answer', 'letters'), bare('Play', 'chess'), bare('Need', 'money'), bare('Found', 'letters')], [['imperative'], ['imperative'], ['simple-present'], ['simple-past']]);

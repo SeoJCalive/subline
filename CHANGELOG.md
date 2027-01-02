@@ -2,6 +2,7 @@
 
 ## 미출시
 
+- `Thank God.`, `Thank God for the school district.`은 `Thank you.`처럼 한 덩어리이고 이름이 붙지 않습니다. 뒤에 이어지는 `Thank God we didn't have kids.`의 `we didn't have kids`는 평소대로 나뉩니다. 전에는 `Thank`를 동사, `God`을 목적어로 나눴습니다. `I thank God every day.`처럼 하느님께 감사하는 문장은 그대로입니다.
 - `I'm sick of this shit.`처럼 행동이나 일을 가리키면 `짓거리 · 일`, `take that shit home`처럼 챙겨 가는 물건을 가리키면 `것들 · 잡동사니`가 먼저 보입니다. `take all that shit`처럼 물건을 가져가거나 일을 감내한다는 뜻이 모두 가능하면 `것들 · 짓거리`를 함께 보여 줍니다. `Your advice was shit.`, `It smells like shit.`, `He took a shit.`는 그대로입니다.
 - 넷플릭스 재생 화면을 바로 열거나 새로고침하면 문장 분석 준비를 최대 1.8초 늦게 시작합니다. 준비가 영상이 뜨는 때와 겹치면 영상이 로딩 화면에서 멈출 때가 있어, 겹치는 일을 줄였습니다. 영상이나 자막이 먼저 나오면 바로 시작합니다.
 - `문법·표현`에서 관계절·부정사·전치사구를 걸리는 말에 선으로 잇거나 괄호로 묶을 수 있습니다. 안긴절은 괄호로만 묶습니다. 두 표시는 따로 켜거나 함께 쓸 수 있고, 처음에는 둘 다 꺼져 있습니다.
